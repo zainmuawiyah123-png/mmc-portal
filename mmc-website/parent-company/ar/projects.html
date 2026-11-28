@@ -51,6 +51,10 @@ html[dir="rtl"] .lang{font-family:Cairo,Arial,sans-serif}
 /* Consistent larger company name across all bilingual pages */
 #brand-name{font-size:18px;line-height:1.35;display:inline-block}
 @media(max-width:520px){#brand-name{font-size:14px}}
+
+/* Keep photo cards in the same visual order in Arabic and English */
+html[dir="rtl"] .photo-gallery-grid{direction:ltr}
+html[dir="rtl"] .photo-card figcaption,html[dir="rtl"] .photo-card h3,html[dir="rtl"] .photo-card p{direction:rtl;text-align:right}
 </style>
 </head>
 <body>
