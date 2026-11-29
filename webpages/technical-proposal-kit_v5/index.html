@@ -15,6 +15,20 @@
   .lang-card .pill{display:inline-block;font-size:9px;font-weight:900;letter-spacing:.8px;padding:2px 7px;border-radius:3px;background:#eef1f5;color:#5b6b7c;margin-bottom:7px}
   table.t td{vertical-align:middle}
   @media(max-width:820px){.lang-row{grid-template-columns:1fr}}
+
+   .home-menu{position:relative;flex:0 0 auto;z-index:200}
+   .home-menu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid #496078;border-radius:6px;background:#1b2f45;color:#fff;font-weight:800;font-size:13px;white-space:nowrap}
+   .home-menu>summary::-webkit-details-marker{display:none}
+   .home-menu[open]>summary,.home-menu>summary:hover{background:var(--accent);border-color:var(--accent)}
+   .home-menu-panel{position:absolute;top:calc(100% + 9px);left:0;display:flex;flex-direction:column;gap:4px;width:min(290px,calc(100vw - 28px));max-height:70vh;overflow:auto;padding:10px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 30px rgba(13,27,42,.24)}
+   .home-menu-panel a{display:block;padding:11px 12px;border-radius:6px;color:var(--ink);text-decoration:none;font-weight:700}
+   .home-menu-panel a:hover{background:var(--soft);text-decoration:none}
+   .home-menu-panel .menu-action{display:block;width:100%;margin:0;text-align:start;white-space:normal;cursor:pointer}
+   .home-menu-panel a[aria-current="page"]{background:var(--soft);color:var(--accent)}
+   .home-menu-panel{align-items:stretch}
+   .home-menu-panel>*{flex:0 0 auto}
+ 
+   @media(max-width:650px){.topbar{gap:8px;padding:9px 12px}.home-menu-panel{left:auto;right:0}}
 </style>
 </head>
 <body>
@@ -23,19 +37,22 @@
   <div class="brand"><span class="mark">M</span> MMC Technical Proposal Kit</div>
   <span class="code">TP-KIT v4.0</span>
   <div class="spacer"></div>
-  <a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html">تسجيل الدخول / Sign in</a>
-  <a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html">إنشاء حساب / Register</a>
-  <a class="btn amber" href="portal/pt-9f3c7a1e5b2d/index.html" title="MMC Portal — upload drawings and produce the proposal">🔓 MMC Portal</a>
-  <a class="btn ghost" href="tender-opportunities/index.html">Tender opportunities</a>   <a class="btn ghost" href="marketing/landing.html">Overview</a>
-  <a class="btn ghost" href="marketing/pricing.html">Pricing</a>
-  <a class="btn ghost" href="marketing/compare.html">Compare</a>
-  <a class="btn ghost" href="marketing/faq.html">FAQ</a>
-  <a class="btn amber" href="marketing/subscribe.html">Subscribe</a>
-  <div class="switch" role="group" aria-label="Language">
-    <a href="index.html" class="on" title="Arabic index">AR</a>
-    <span style="background:#b45309;color:#fff">EN</span>
-  </div>
-  <button class="btn" data-print>&#128424; Print</button>
+  <div class="switch" role="group" aria-label="Language"><a href="index-ar.html" lang="ar">AR</a><span class="on" aria-current="true">EN</span></div>
+  <details class="home-menu">
+    <summary aria-label="Open main menu">☰ Main menu</summary>
+    <nav class="home-menu-panel" aria-label="Main menu">
+      <a href="/portal/pt-9f3c7a1e5b2d/login.html">تسجيل الدخول / Sign in</a>
+      <a href="/portal/pt-9f3c7a1e5b2d/register.html">إنشاء حساب / Register</a>
+      <a href="portal/pt-9f3c7a1e5b2d/index.html">🔓 MMC Portal</a>
+      <a href="tender-opportunities/index.html">Tender opportunities</a>
+      <a href="marketing/landing.html">Overview</a>
+      <a href="marketing/pricing.html">Pricing</a>
+      <a href="marketing/compare.html">Compare</a>
+      <a href="marketing/faq.html">FAQ</a>
+      <a href="marketing/subscribe.html">Subscribe</a>
+      <button class="btn menu-action" type="button" data-print>🖨 Print</button>
+    </nav>
+  </details>
 </div>
 
 <div class="sheet">
