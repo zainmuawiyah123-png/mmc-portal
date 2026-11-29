@@ -342,59 +342,54 @@ html[dir="ltr"] .tier .rib{transform:translateX(-50%)}
 
 
 /* ============================================================
-   Dashboard-only vertical navigation
-   Visual layout only: keep dashboard markup, IDs, API and JS intact.
+   Dashboard navigation: compact hamburger + vertical drawer.
+   Dashboard-only presentation; no data or application logic changes.
    ============================================================ */
 body[data-page="dashboard"]{
   display:grid;
-  grid-template-columns:260px minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto 1fr auto;
-  grid-template-areas:"top top" "nav main" "foot foot";
-  align-items:start;
+  grid-template-areas:"top" "main" "foot";
   min-height:100vh;
 }
 body[data-page="dashboard"]>.p-top{grid-area:top;width:100%;min-width:0}
-body[data-page="dashboard"]>.p-nav{
-  grid-area:nav; position:sticky; top:82px; align-self:start;
-  display:flex; flex-direction:column; gap:4px; width:100%;
-  max-height:calc(100vh - 96px); overflow-y:auto; overflow-x:hidden;
-  padding:12px 10px; border-bottom:0; border-left:1px solid var(--line);
-  box-shadow:0 1px 4px rgba(13,27,42,.04);
-}
-body[data-page="dashboard"]>.p-nav a{
-  display:flex; align-items:center; gap:8px; width:100%;
-  padding:10px 11px; white-space:normal; border-bottom:0;
-  border-right:3px solid transparent; border-radius:7px;
-}
-body[data-page="dashboard"]>.p-nav a.on{
-  background:var(--accent-l); border-right-color:var(--accent);
-}
-html[dir="ltr"] body[data-page="dashboard"]>.p-nav a{
-  border-right:0; border-left:3px solid transparent;
-}
-html[dir="ltr"] body[data-page="dashboard"]>.p-nav a.on{border-left-color:var(--accent)}
 body[data-page="dashboard"]>.p-wrap{
-  grid-area:main; width:100%; min-width:0; max-width:none; margin:0;
-  padding:26px clamp(14px,2vw,30px) 70px;
+  grid-area:main;width:100%;min-width:0;max-width:1180px;margin:0 auto;
 }
 body[data-page="dashboard"]>.p-foot{grid-area:foot;width:100%;margin-top:0}
-@media(max-width:850px){
-  body[data-page="dashboard"]{
-    grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto auto 1fr auto;
-    grid-template-areas:"top" "nav" "main" "foot";
-  }
-  body[data-page="dashboard"]>.p-nav{
-    position:static; max-height:none; display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
-    padding:9px; border-left:0; border-bottom:1px solid var(--line);
-  }
-  body[data-page="dashboard"]>.p-nav a{
-    justify-content:flex-start; border:0; padding:9px 10px;
-  }
-  body[data-page="dashboard"]>.p-nav a.on{border:0;background:var(--accent-l)}
-  body[data-page="dashboard"]>.p-wrap{padding:18px 14px 50px}
+body[data-page="dashboard"] .p-menu{
+  position:relative;order:-1;flex:0 0 auto;z-index:100;
 }
-@media(max-width:480px){
-  body[data-page="dashboard"]>.p-nav{grid-template-columns:1fr}
+body[data-page="dashboard"] .p-menu>summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  width:42px;height:40px;border:1px solid #496078;border-radius:7px;
+  color:#fff;background:#1b2f45;font-size:25px;line-height:1;user-select:none;
+}
+body[data-page="dashboard"] .p-menu>summary::-webkit-details-marker{display:none}
+body[data-page="dashboard"] .p-menu>summary:hover,
+body[data-page="dashboard"] .p-menu[open]>summary{background:var(--accent);border-color:var(--accent)}
+body[data-page="dashboard"] .p-menu>.p-nav{
+  position:fixed;top:62px;right:12px;left:auto;z-index:150;
+  display:flex;flex-direction:column;gap:4px;width:min(290px,calc(100vw - 24px));
+  max-height:calc(100vh - 78px);overflow-y:auto;overflow-x:hidden;
+  padding:12px;background:#fff;border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 12px 34px rgba(13,27,42,.22);
+}
+html[dir="ltr"] body[data-page="dashboard"] .p-menu>.p-nav{right:auto;left:12px}
+body[data-page="dashboard"] .p-menu>.p-nav a{
+  display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;
+  white-space:normal;border:0;border-radius:7px;color:var(--mut);
+}
+body[data-page="dashboard"] .p-menu>.p-nav a:hover{
+  background:var(--soft);color:var(--ink);text-decoration:none;
+}
+body[data-page="dashboard"] .p-menu>.p-nav a.on{
+  background:var(--accent-l);color:var(--accent-d);
+}
+@media(max-width:760px){
+  body[data-page="dashboard"]>.p-wrap{padding:18px 14px 50px}
+  body[data-page="dashboard"] .p-menu>.p-nav{top:58px}
+}
+@media print{
+  body[data-page="dashboard"] .p-menu{display:none!important}
 }
