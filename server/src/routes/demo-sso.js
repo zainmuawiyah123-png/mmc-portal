@@ -37,11 +37,48 @@ document.getElementById('login').addEventListener('submit', async (event) => {
     });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error('Access denied. Check the key and try again.');
-    location.replace('/');
+    location.replace('/api/demo-sso/presenter-workspace');
   } catch (error) { status.textContent = error.message || 'Unable to sign in.'; }
 });
 </script></body></html>`;
 }
+
+
+/* Authenticated landing page for the isolated presenter account. */
+router.get('/presenter-workspace', A.requireAuth, (req, res, next) => {
+  try {
+    if (!config.DEMO_MODE) throw E.notFound('Not found');
+    assertDemoIdentity(req);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>MMC Demo Presenter Workspace</title><style>
+      *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#17283b;font-family:Arial,sans-serif}
+      header{background:#172d43;color:#fff;padding:28px max(22px,calc((100% - 1040px)/2))}
+      header small{letter-spacing:2px;color:#a9c0d5;font-weight:700}header h1{margin:10px 0 6px;font-size:28px}
+      main{max-width:1040px;margin:30px auto;padding:0 20px}.intro{color:#526579;line-height:1.6}
+      .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:22px}
+      a.card,button.card{display:block;text-align:left;text-decoration:none;color:inherit;background:#fff;border:1px solid #d9e1ea;border-radius:12px;padding:20px;min-height:150px;cursor:pointer}
+      .card:hover{border-color:#b45309;box-shadow:0 6px 20px #14283b12}.card b{display:block;font-size:17px;margin:0 0 9px}.card span{color:#5c6d7e;line-height:1.5;font-size:13px}
+      .tag{font-size:10px!important;letter-spacing:1px;color:#b45309!important;font-weight:800;margin-bottom:12px;display:block}
+      #status{margin-top:18px;color:#a33}.foot{margin-top:26px;color:#738397;font-size:12px}
+    </style></head><body><header><small>MMC · ISOLATED DEMONSTRATION</small><h1>Demo Presenter Workspace</h1><div>Welcome, MMC Demo Presenter</div></header>
+    <main><p class="intro">Choose a workspace to explore. These are isolated demonstration accounts and sample data, separate from the production portal.</p>
+    <section class="grid">
+      <button class="card" data-post="/api/demo-sso/switch-contractor"><span class="tag">01 · CONTRACTOR</span><b>Contractor Portal</b><span>Open the contractor tender workspace and sample submissions.</span></button>
+      <button class="card" data-post="/api/demo-sso/switch-procurement"><span class="tag">02 · PROCUREMENT</span><b>Procurement Portal</b><span>Explore the isolated sample organization and procurement workflow.</span></button>
+      <button class="card" data-post="/api/demo-sso/switch-consultant"><span class="tag">03 · CONSULTANT</span><b>Consultant Office</b><span>Open the consultant workspace and its separate marketplace.</span></button>
+      <a class="card" href="/api/demo-sso/ai-handoff"><span class="tag">04 · CONSTRUCTION INTELLIGENCE</span><b>MMC AI</b><span>Continue to the isolated MMC AI demonstration workspace.</span></a>
+      <a class="card" href="/api/demo-sso/vendor-handoff"><span class="tag">05 · VENDOR REGISTRY</span><b>Vendor &amp; Service Provider Registry</b><span>Explore the vendor registry demonstration environment.</span></a>
+    </section><p id="status" role="status"></p><p class="foot">Private demo access · Do not enter real customer or production information.</p></main>
+    <script>
+      document.querySelectorAll('button[data-post]').forEach(button=>button.addEventListener('click',async()=>{
+        const status=document.getElementById('status');status.textContent='Opening workspace…';
+        try{const r=await fetch(button.dataset.post,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error?.message||'Unable to open workspace');location.assign(d.redirect);}
+        catch(e){status.textContent=e.message||'Unable to open workspace.';}
+      }));
+    </script></body></html>`);
+  } catch (err) { next(err); }
+});
 
 router.get('/presenter-enabled', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
