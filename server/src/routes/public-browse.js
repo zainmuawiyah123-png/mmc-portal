@@ -226,10 +226,56 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
-    // TED is downloaded directly from its official PDF endpoint using the
-    // same allow-listed, redirect-checked and PDF-signature-verified downloader
-    // used by the Frankfurt preview. No separate relay service or secret is needed.
-    const fetched = await downloadPublicDocument(doc.source_key,doc.document_url);
+    // TED requests must use the Frankfurt relay: Virginia's outbound requests
+    // are answered by CloudFront with an empty HTTP 202 HTML response.
+    // The relay accepts only allow-listed TED URLs and returns verified PDF bytes.
+    let fetched;
+    if (String(doc.source_key).toLowerCase() === 'ted') {
+      const relayUrl = String(process.env.TED_RELAY_URL || '');
+      const relayToken = String(process.env.TED_RELAY_TOKEN || '');
+      if (!relayUrl || !relayToken) {
+        const error = new Error('خدمة تنزيل وثائق TED غير مهيأة. استخدم الرابط الرسمي مؤقتاً.');
+        error.code = 'TED_RELAY_NOT_CONFIGURED';
+        error.status = 503;
+        throw error;
+      }
+      const relay = new URL(relayUrl);
+      if (relay.protocol !== 'https:' || relay.hostname !== 'mmc-international-tenders-preview.onrender.com') {
+        const error = new Error('إعداد خدمة تنزيل TED غير صالح.');
+        error.code = 'TED_RELAY_URL_INVALID';
+        error.status = 503;
+        throw error;
+      }
+      const relayResponse = await fetch(relay.toString(), {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + relayToken,
+          'Content-Type': 'application/json',
+          'Accept': 'application/pdf'
+        },
+        body: JSON.stringify({ url: doc.document_url }),
+        signal: AbortSignal.timeout(60000)
+      });
+      const relayBytes = Buffer.from(await relayResponse.arrayBuffer());
+      const isPdf = relayResponse.headers.get('content-type')?.toLowerCase().includes('application/pdf') &&
+        relayBytes.subarray(0, 1024).includes(Buffer.from('%PDF-'));
+      if (!relayResponse.ok || !isPdf) {
+        const error = new Error('تعذر جلب ملف PDF من خدمة TED. افتح الإعلان الرسمي للمحاولة.');
+        error.code = 'TED_RELAY_DOWNLOAD_FAILED';
+        error.status = 502;
+        throw error;
+      }
+      fetched = {
+        buffer: relayBytes,
+        mime: 'application/pdf',
+        finalUrl: doc.document_url
+      };
+      console.info('[public-document] TED relay returned verified PDF ' + JSON.stringify({
+        bytes: relayBytes.length, pdfSignature: true, relayStatus: relayResponse.status
+      }));
+    } else {
+      fetched = await downloadPublicDocument(doc.source_key,doc.document_url);
+    }
     const filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
