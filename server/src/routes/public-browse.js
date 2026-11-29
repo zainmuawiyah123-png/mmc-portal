@@ -6,6 +6,7 @@ const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
+const { AppError } = require('../lib/errors');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
@@ -248,10 +249,10 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       });
       const relayBuffer = Buffer.from(await relayResponse.arrayBuffer());
       if (!relayResponse.ok) {
-        const error = new Error('تعذر جلب ملف PDF من خدمة TED.');
-        error.status = 502;
-        error.code = 'TED_RELAY_UPSTREAM_ERROR';
-        throw error;
+        const relayStatus = relayResponse.status;
+        const relayContentType = relayResponse.headers.get('content-type') || '';
+        console.error('[TED-RELAY] upstream rejected download', { status: relayStatus, contentType: relayContentType });
+        throw new AppError(502, 'TED_RELAY_UPSTREAM_ERROR', 'رفضت خدمة تنزيل TED الطلب. راجع حالة المصادقة والاتصال.', { relayStatus });
       }
       if (relayBuffer.length === 0 || relayBuffer.length > 25 * 1024 * 1024 ||
           relayResponse.headers.get('content-type') !== 'application/pdf' ||
