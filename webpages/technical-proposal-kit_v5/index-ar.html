@@ -19,6 +19,11 @@
   .home-menu-panel{position:absolute;top:calc(100% + 9px);right:0;display:flex;flex-direction:column;gap:4px;width:min(280px,calc(100vw - 28px));max-height:70vh;overflow:auto;padding:10px;background:#fff;border:1px solid #d7dee7;border-radius:9px;box-shadow:0 12px 30px rgba(13,27,42,.24)}
   .home-menu-panel a{display:block;padding:11px 12px;border-radius:6px;color:#26384b;text-decoration:none;font-weight:700}
   .home-menu-panel a:hover{background:#eef2f6;text-decoration:none}
+   .home-menu-panel .menu-action{display:block;width:100%;margin:0;text-align:start;white-space:normal;cursor:pointer}
+   .home-menu-panel a[aria-current="page"]{background:#eef2f6;color:#b45309}
+   .home-menu-panel{align-items:stretch}
+   .home-menu-panel>*{flex:0 0 auto}
+ 
   @media(max-width:650px){.topbar{gap:8px;padding:9px 12px}.home-menu-panel{right:auto;left:0}}
 </style>
 </head>
@@ -29,16 +34,23 @@
   <span class="code">TP-KIT v1.0</span>
   <div class="spacer"></div>
   <details class="home-menu">
-    <summary>☰ القائمة الرئيسية</summary>
-    <div class="home-menu-panel">
+    <summary aria-label="فتح القائمة الرئيسية">☰ القائمة الرئيسية</summary>
+    <nav class="home-menu-panel" aria-label="القائمة الرئيسية">
+      <a href="portal/pt-9f3c7a1e5b2d/login.html">تسجيل الدخول / Sign in</a>
+      <a href="portal/pt-9f3c7a1e5b2d/register.html">إنشاء حساب / Register</a>
       <a href="portal/pt-9f3c7a1e5b2d/index.html">🔓 بوابة MMC</a>
-      <a href="tender-opportunities/index.html">دليل العطاءات والفرص</a>
-    </div>
+      <a href="tender-opportunities/index.html">دليل العطاءات والفرص / Tender opportunities</a>
+      <a href="marketing/landing.html">Overview</a>
+      <a href="marketing/pricing.html">Pricing</a>
+      <a href="marketing/compare.html">Compare</a>
+      <a href="marketing/faq.html">FAQ</a>
+      <a href="marketing/subscribe.html">Subscribe</a>
+      <a href="index-ar.html" aria-current="page">اللغة: العربية (AR)</a>
+      <a href="index.html">Language: English (EN)</a>
+      <button class="btn menu-action" type="button" data-print>🖨️ طباعة / PDF</button>
+      <button class="btn ghost menu-action" type="button" data-reset>مسح البيانات</button>
+    </nav>
   </details>
-  <button class="btn" data-print>🖨️ طباعة / PDF</button>
-  <button class="btn" data-print>🖨️ طباعة / PDF</button>
-  <div class="switch" role="group" aria-label="اللغة"><span class="on" aria-current="true">AR</span><a href="index.html" title="Unified index / English">EN</a></div>
-    <button class="btn ghost" data-reset>مسح البيانات</button>
 </div>
 
 <div class="sheet">
