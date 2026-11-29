@@ -23,6 +23,11 @@
    .home-menu-panel{position:absolute;top:calc(100% + 9px);left:0;display:flex;flex-direction:column;gap:4px;width:min(290px,calc(100vw - 28px));max-height:70vh;overflow:auto;padding:10px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 12px 30px rgba(13,27,42,.24)}
    .home-menu-panel a{display:block;padding:11px 12px;border-radius:6px;color:var(--ink);text-decoration:none;font-weight:700}
    .home-menu-panel a:hover{background:var(--soft);text-decoration:none}
+   .home-menu-panel .menu-action{display:block;width:100%;margin:0;text-align:start;white-space:normal;cursor:pointer}
+   .home-menu-panel a[aria-current="page"]{background:var(--soft);color:var(--accent)}
+   .home-menu-panel{align-items:stretch}
+   .home-menu-panel>*{flex:0 0 auto}
+ 
    @media(max-width:650px){.topbar{gap:8px;padding:9px 12px}.home-menu-panel{left:auto;right:0}}
 </style>
 </head>
@@ -32,11 +37,11 @@
   <div class="brand"><span class="mark">M</span> MMC Technical Proposal Kit</div>
   <span class="code">TP-KIT v4.0</span>
   <div class="spacer"></div>
-    <a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html">تسجيل الدخول / Sign in</a>
-  <a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html">إنشاء حساب / Register</a>
   <details class="home-menu">
-    <summary>☰ Main menu</summary>
-    <div class="home-menu-panel">
+    <summary aria-label="Open main menu">☰ Main menu</summary>
+    <nav class="home-menu-panel" aria-label="Main menu">
+      <a href="/portal/pt-9f3c7a1e5b2d/login.html">تسجيل الدخول / Sign in</a>
+      <a href="/portal/pt-9f3c7a1e5b2d/register.html">إنشاء حساب / Register</a>
       <a href="portal/pt-9f3c7a1e5b2d/index.html">🔓 MMC Portal</a>
       <a href="tender-opportunities/index.html">Tender opportunities</a>
       <a href="marketing/landing.html">Overview</a>
@@ -44,13 +49,11 @@
       <a href="marketing/compare.html">Compare</a>
       <a href="marketing/faq.html">FAQ</a>
       <a href="marketing/subscribe.html">Subscribe</a>
-    </div>
+      <a href="index-ar.html">Language: العربية (AR)</a>
+      <a href="index.html" aria-current="page">Language: English (EN)</a>
+      <button class="btn menu-action" type="button" data-print>🖨 Print</button>
+    </nav>
   </details>
-  <div class="switch" role="group" aria-label="Language">
-    <a href="index.html" class="on" title="Arabic index">AR</a>
-    <span style="background:#b45309;color:#fff">EN</span>
-  </div>
-  <button class="btn" data-print>&#128424; Print</button>
 </div>
 
 <div class="sheet">
