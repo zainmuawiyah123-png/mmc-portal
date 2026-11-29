@@ -129,7 +129,7 @@ async function readBodyPreview(response, maxChars = 350) {
     const { value } = await reader.read();
     try { await reader.cancel(); } catch (_) {}
     if (!value) return '';
-    return Buffer.from(value).toString('utf8').replace(/\\s+/g, ' ').slice(0, maxChars);
+    return Buffer.from(value).toString('utf8').replace(/\s+/g, ' ').slice(0, maxChars);
   } catch (_) {
     return '';
   }
