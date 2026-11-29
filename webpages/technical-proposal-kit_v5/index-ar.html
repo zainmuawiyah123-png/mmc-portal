@@ -11,6 +11,15 @@
   .topbar .switch a,.topbar .switch span{font-size:11px;font-weight:800;padding:5px 9px;letter-spacing:.4px;color:#9fb0c2;text-decoration:none;line-height:1.4}
   .topbar .switch a:hover{background:#1d3a58;color:#fff}
   .topbar .switch .on{background:#b45309;color:#fff}
+
+  .home-menu{position:relative;flex:0 0 auto;z-index:200}
+  .home-menu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid #496078;border-radius:6px;background:#1b2f45;color:#fff;font-weight:800;font-size:13px;white-space:nowrap}
+  .home-menu>summary::-webkit-details-marker{display:none}
+  .home-menu[open]>summary,.home-menu>summary:hover{background:#b45309;border-color:#b45309}
+  .home-menu-panel{position:absolute;top:calc(100% + 9px);right:0;display:flex;flex-direction:column;gap:4px;width:min(280px,calc(100vw - 28px));max-height:70vh;overflow:auto;padding:10px;background:#fff;border:1px solid #d7dee7;border-radius:9px;box-shadow:0 12px 30px rgba(13,27,42,.24)}
+  .home-menu-panel a{display:block;padding:11px 12px;border-radius:6px;color:#26384b;text-decoration:none;font-weight:700}
+  .home-menu-panel a:hover{background:#eef2f6;text-decoration:none}
+  @media(max-width:650px){.topbar{gap:8px;padding:9px 12px}.home-menu-panel{right:auto;left:0}}
 </style>
 </head>
 <body data-doc="index">
@@ -19,8 +28,14 @@
   <div class="brand"><span class="mark">M</span> حزمة العروض الفنية للمقاولات</div>
   <span class="code">TP-KIT v1.0</span>
   <div class="spacer"></div>
-  <a class="btn amber" href="portal/pt-9f3c7a1e5b2d/index.html" title="بوابة MMC — رفع المخططات وإنتاج العرض">🔓 بوابة MMC</a>
-  <a class="btn ghost" href="tender-opportunities/index.html">دليل العطاءات والفرص</a>   <button class="btn" data-print>🖨️ طباعة / PDF</button>
+  <details class="home-menu">
+    <summary aria-label="فتح القائمة" title="القائمة">☰ <span>القائمة</span></summary>
+    <nav class="home-menu-panel" aria-label="القائمة الرئيسية">
+      <a href="portal/pt-9f3c7a1e5b2d/index.html">🔓 بوابة MMC</a>
+      <a href="tender-opportunities/index.html">دليل العطاءات والفرص</a>
+    </nav>
+  </details>
+  <button class="btn" data-print>🖨️ طباعة / PDF</button>
   <div class="switch" role="group" aria-label="اللغة"><span class="on" aria-current="true">AR</span><a href="index.html" title="Unified index / English">EN</a></div>
     <button class="btn ghost" data-reset>مسح البيانات</button>
 </div>
