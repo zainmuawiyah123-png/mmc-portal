@@ -13,7 +13,26 @@
 .lang-switch{position:fixed;top:14px;inset-inline-end:14px;display:inline-flex;border:1px solid #37506b;border-radius:6px;overflow:hidden;z-index:20;background:#0f2740}
 .lang-switch button{border:0;background:transparent;color:#9fb0c2;font-weight:800;padding:6px 12px;cursor:pointer}
 .lang-switch button.on{background:#b45309;color:#fff}
+
+.auth-menu{position:fixed;top:14px;inset-inline-start:14px;z-index:30}
+.auth-menu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid #496078;border-radius:6px;background:#1b2f45;color:#fff;font-weight:800;font-size:13px;white-space:nowrap}
+.auth-menu>summary::-webkit-details-marker{display:none}
+.auth-menu[open]>summary,.auth-menu>summary:hover{background:#b45309;border-color:#b45309}
+.auth-menu-panel{position:absolute;top:calc(100% + 9px);inset-inline-start:0;display:flex;flex-direction:column;gap:4px;width:min(260px,calc(100vw - 28px));padding:10px;background:#fff;border:1px solid #d7dee7;border-radius:9px;box-shadow:0 12px 30px rgba(13,27,42,.24)}
+.auth-menu-panel a{display:block;padding:11px 12px;border-radius:6px;color:#26384b;text-decoration:none;font-weight:700}
+.auth-menu-panel a:hover{background:#eef2f6;text-decoration:none}
+@media(max-width:520px){.auth-menu{top:12px;inset-inline-start:12px}.auth-menu>summary{padding:6px 10px;font-size:12px}.lang-switch{top:12px;inset-inline-end:12px}}
 </style>
+
+<details class="auth-menu no-print">
+  <summary><span aria-hidden="true">☰</span> <span data-ar="القائمة الرئيسية" data-en="Main menu">القائمة الرئيسية</span></summary>
+  <nav class="auth-menu-panel" aria-label="Main navigation">
+    <a href="login.html" aria-current="page"><span data-ar="تسجيل الدخول" data-en="Sign in">تسجيل الدخول</span></a>
+    <a href="register.html"><span data-ar="إنشاء حساب" data-en="Create account">إنشاء حساب</span></a>
+    <a href="../../index-ar.html"><span data-ar="العودة إلى الفهرس الرئيسي" data-en="Back to main index">العودة إلى الفهرس الرئيسي</span></a>
+  </nav>
+</details>
+
 <div class="lang-switch" role="group" aria-label="Language">
   <button type="button" data-lang-btn="ar" class="on">AR</button>
   <button type="button" data-lang-btn="en">EN</button>

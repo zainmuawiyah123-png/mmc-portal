@@ -122,6 +122,19 @@ async function cancelBody(response) {
   try { if (response.body && typeof response.body.cancel === 'function') await response.body.cancel(); } catch (_) {}
 }
 
+async function readBodyPreview(response, maxChars = 350) {
+  try {
+    if (!response.body || typeof response.body.getReader !== 'function') return '';
+    const reader = response.body.getReader();
+    const { value } = await reader.read();
+    try { await reader.cancel(); } catch (_) {}
+    if (!value) return '';
+    return Buffer.from(value).toString('utf8').replace(/\s+/g, ' ').slice(0, maxChars);
+  } catch (_) {
+    return '';
+  }
+}
+
 async function downloadPublicDocument(sourceKey, rawUrl) {
   if (!isAllowedPublicDocumentUrl(sourceKey, rawUrl)) {
     throw appError(403, 'DOCUMENT_SOURCE_NOT_ALLOWED', 'لا يمكن تنزيل هذا الملف لأن نطاقه ليس ضمن مصادر العطاء الرسمية المعتمدة.');
@@ -214,7 +227,21 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (String(sourceKey).toLowerCase() === 'ted' && responseMime &&
           !['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream'].includes(responseMime)) {
-        await cancelBody(response);
+        const diagnostic = response.status === 202 && responseMime === 'text/html'
+          ? await readBodyPreview(response)
+          : '';
+        if (response.status === 202 && responseMime === 'text/html') {
+          console.warn('[public-document] TED returned HTTP 202 HTML diagnostic', JSON.stringify({
+            retryAfter: response.headers.get('retry-after') || null,
+            location: response.headers.get('location') || null,
+            server: response.headers.get('server') || null,
+            contentLength: response.headers.get('content-length') || null,
+            requestId: response.headers.get('x-request-id') || response.headers.get('x-correlation-id') || null,
+            bodyPreview: diagnostic
+          }));
+        } else {
+          await cancelBody(response);
+        }
         if (moveToTedFallback()) {
           console.warn('[public-document] TED endpoint returned non-PDF content; trying official PDF endpoint', JSON.stringify({
             status: response.status, contentType: responseMime, url: current.origin + current.pathname

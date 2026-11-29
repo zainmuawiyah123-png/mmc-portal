@@ -339,3 +339,57 @@ html[dir="ltr"] .tier .rib{transform:translateX(-50%)}
   a{color:var(--ink)!important; text-decoration:none}
   *{-webkit-print-color-adjust:exact!important; print-color-adjust:exact!important}
 }
+
+
+/* ============================================================
+   Dashboard navigation: compact hamburger + vertical drawer.
+   Dashboard-only presentation; no data or application logic changes.
+   ============================================================ */
+body[data-page="dashboard"]{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto 1fr auto;
+  grid-template-areas:"top" "main" "foot";
+  min-height:100vh;
+}
+body[data-page="dashboard"]>.p-top{grid-area:top;width:100%;min-width:0}
+body[data-page="dashboard"]>.p-wrap{
+  grid-area:main;width:100%;min-width:0;max-width:1180px;margin:0 auto;
+}
+body[data-page="dashboard"]>.p-foot{grid-area:foot;width:100%;margin-top:0}
+body[data-page="dashboard"] .p-menu{
+  position:relative;order:-1;flex:0 0 auto;z-index:100;
+}
+body[data-page="dashboard"] .p-menu>summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  width:42px;height:40px;border:1px solid #496078;border-radius:7px;
+  color:#fff;background:#1b2f45;font-size:25px;line-height:1;user-select:none;
+}
+body[data-page="dashboard"] .p-menu>summary::-webkit-details-marker{display:none}
+body[data-page="dashboard"] .p-menu>summary:hover,
+body[data-page="dashboard"] .p-menu[open]>summary{background:var(--accent);border-color:var(--accent)}
+body[data-page="dashboard"] .p-menu>.p-nav{
+  position:fixed;top:62px;right:12px;left:auto;z-index:150;
+  display:flex;flex-direction:column;gap:4px;width:min(290px,calc(100vw - 24px));
+  max-height:calc(100vh - 78px);overflow-y:auto;overflow-x:hidden;
+  padding:12px;background:#fff;border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 12px 34px rgba(13,27,42,.22);
+}
+html[dir="ltr"] body[data-page="dashboard"] .p-menu>.p-nav{right:auto;left:12px}
+body[data-page="dashboard"] .p-menu>.p-nav a{
+  display:flex;align-items:center;gap:8px;width:100%;padding:11px 12px;
+  white-space:normal;border:0;border-radius:7px;color:var(--mut);
+}
+body[data-page="dashboard"] .p-menu>.p-nav a:hover{
+  background:var(--soft);color:var(--ink);text-decoration:none;
+}
+body[data-page="dashboard"] .p-menu>.p-nav a.on{
+  background:var(--accent-l);color:var(--accent-d);
+}
+@media(max-width:760px){
+  body[data-page="dashboard"]>.p-wrap{padding:18px 14px 50px}
+  body[data-page="dashboard"] .p-menu>.p-nav{top:58px}
+}
+@media print{
+  body[data-page="dashboard"] .p-menu{display:none!important}
+}
