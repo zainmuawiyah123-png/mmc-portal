@@ -123,7 +123,7 @@ function money(n){return n===0?T('مجاني','Free'):'$'+n}function lim(n){retu
  }).catch(function(){planBox.innerHTML='<p>'+T('تعذّر تحميل الباقات حالياً.','Plans could not be loaded right now.')+'</p>'})}
 
 }
-publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textContent=d.user.name;document.getElementById('logout').style.display='';if(d.user.role==='contractor')renderPlan(d);if(!['contractor','admin'].includes(d.user.role))note('هذا المسار مخصص للمقاول.','warn')}).catch(function(){/* remain in public browse mode; never redirect a visitor to sign-in */});document.getElementById('logout').onclick=()=>API.logout().then(()=>location.href='../portal/pt-9f3c7a1e5b2d/login.html');})();</script><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script><script>(function(){var t=document.querySelector('.p-top');if(t&&window.MMC_I18N)MMC_I18N.mountSwitcher(t)})()</script><script>
+publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textContent=d.user.role==='admin'?'':d.user.name;document.getElementById('logout').style.display='';if(d.user.role==='contractor')renderPlan(d);if(!['contractor','admin'].includes(d.user.role))note('هذا المسار مخصص للمقاول.','warn')}).catch(function(){/* remain in public browse mode; never redirect a visitor to sign-in */});document.getElementById('logout').onclick=()=>API.logout().then(()=>location.href='../portal/pt-9f3c7a1e5b2d/login.html');})();</script><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script><script>(function(){var t=document.querySelector('.p-top');if(t&&window.MMC_I18N)MMC_I18N.mountSwitcher(t)})()</script><script>
 (function(){
   var labels = {
     'العطاءات الدولية':'International Tenders',
