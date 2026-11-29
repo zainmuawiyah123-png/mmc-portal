@@ -339,3 +339,62 @@ html[dir="ltr"] .tier .rib{transform:translateX(-50%)}
   a{color:var(--ink)!important; text-decoration:none}
   *{-webkit-print-color-adjust:exact!important; print-color-adjust:exact!important}
 }
+
+
+/* ============================================================
+   Dashboard-only vertical navigation
+   Visual layout only: keep dashboard markup, IDs, API and JS intact.
+   ============================================================ */
+body[data-page="dashboard"]{
+  display:grid;
+  grid-template-columns:260px minmax(0,1fr);
+  grid-template-rows:auto 1fr auto;
+  grid-template-areas:"top top" "nav main" "foot foot";
+  align-items:start;
+  min-height:100vh;
+}
+body[data-page="dashboard"]>.p-top{grid-area:top;width:100%;min-width:0}
+body[data-page="dashboard"]>.p-nav{
+  grid-area:nav; position:sticky; top:82px; align-self:start;
+  display:flex; flex-direction:column; gap:4px; width:100%;
+  max-height:calc(100vh - 96px); overflow-y:auto; overflow-x:hidden;
+  padding:12px 10px; border-bottom:0; border-left:1px solid var(--line);
+  box-shadow:0 1px 4px rgba(13,27,42,.04);
+}
+body[data-page="dashboard"]>.p-nav a{
+  display:flex; align-items:center; gap:8px; width:100%;
+  padding:10px 11px; white-space:normal; border-bottom:0;
+  border-right:3px solid transparent; border-radius:7px;
+}
+body[data-page="dashboard"]>.p-nav a.on{
+  background:var(--accent-l); border-right-color:var(--accent);
+}
+html[dir="ltr"] body[data-page="dashboard"]>.p-nav a{
+  border-right:0; border-left:3px solid transparent;
+}
+html[dir="ltr"] body[data-page="dashboard"]>.p-nav a.on{border-left-color:var(--accent)}
+body[data-page="dashboard"]>.p-wrap{
+  grid-area:main; width:100%; min-width:0; max-width:none; margin:0;
+  padding:26px clamp(14px,2vw,30px) 70px;
+}
+body[data-page="dashboard"]>.p-foot{grid-area:foot;width:100%;margin-top:0}
+@media(max-width:850px){
+  body[data-page="dashboard"]{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto 1fr auto;
+    grid-template-areas:"top" "nav" "main" "foot";
+  }
+  body[data-page="dashboard"]>.p-nav{
+    position:static; max-height:none; display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
+    padding:9px; border-left:0; border-bottom:1px solid var(--line);
+  }
+  body[data-page="dashboard"]>.p-nav a{
+    justify-content:flex-start; border:0; padding:9px 10px;
+  }
+  body[data-page="dashboard"]>.p-nav a.on{border:0;background:var(--accent-l)}
+  body[data-page="dashboard"]>.p-wrap{padding:18px 14px 50px}
+}
+@media(max-width:480px){
+  body[data-page="dashboard"]>.p-nav{grid-template-columns:1fr}
+}
