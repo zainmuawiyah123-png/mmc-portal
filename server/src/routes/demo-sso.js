@@ -86,6 +86,13 @@ router.get('/presenter-enabled', (req, res) => {
 });
 
 router.get('/presenter-login', (req, res) => {
+  // Production must not create demo identities in the live portal database.
+  // Keep the production entry point, but send the presenter to the isolated demo service.
+  if (config.IS_PROD) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, 'https://mmc-portal-preview.onrender.com/api/demo-sso/presenter-login');
+  }
   if (!config.DEMO_MODE || !config.DEMO_PRESENTER_ACCESS_KEY) return res.sendStatus(404);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
