@@ -85,7 +85,7 @@ function noticeLinks(row,publicationNumber,language='en'){
    return index>0 && parts[index-1].toLowerCase()===String(language||'en').toLowerCase() && parts[index+2].toLowerCase()==='pdf';
   }catch(_){return false;}
  });
- const selected=preferred||returned[0]||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf');
+ const selected=preferred||(!returned.length?null:null)||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf');
  return [{title:'Official TED notice PDF',url:selected,format:'pdf'}];
 }
 function normalizeTEDNotice(row,now=Date.now()){
