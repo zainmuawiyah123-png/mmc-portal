@@ -110,32 +110,72 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 90000);
   const session = { signal: controller.signal, cookie: '', csrf: '' };
   try {
-    const list = await fetch(LIST_URL, {
-      headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' },
-      signal: session.signal, redirect: 'follow'
-    });
-    if (!list.ok) throw new Error('EONEPS list returned HTTP ' + list.status);
-    const html = await list.text();
-    session.cookie = cookiesFrom(list);
-    session.csrf = (html.match(/<form[^>]*id=["']frm["'][\s\S]*?<input[^>]*name=["']_csrf["'][^>]*value=["']([^"']+)/i) ||
-      html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
-    if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
-    const notices = parseAnnouncementRows(html).slice(0, Math.max(1, Math.min(100, Number(maxNotices) || 50)));
-    if (!notices.length) throw new Error('EONEPS page loaded but no public Announcement rows were found; no records were changed.');
-    const enriched = [];
-    for (const notice of notices) {
-      const detail = await fetchDetail(notice.seq, session);
-      const ref = detail.referenceNumber || ('EONEPS-' + notice.seq);
-      const title = (detail.subject || detail.title || notice.title).slice(0,300);
-      const closingAt = detail.closingAt;
-      const today = todayAmman();
-      const status = closingAt && closingAt.slice(0,10) < today ? 'closed' : 'open';
-      enriched.push({
-        ...notice, id: ref, title, authority: detail.entityName || notice.authority,
-        closingAt, status, detail, documents: detail.documents || [],
-        sourceUrl: LIST_URL
+    const baseHeaders = { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' };
+    const cookieJar = new Map();
+    const absorbCookies = response => {
+      const values = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [response.headers.get('set-cookie') || ''];
+      for (const value of values) {
+        const pair = String(value).split(';')[0], at = pair.indexOf('=');
+        if (at > 0) cookieJar.set(pair.slice(0, at).trim(), pair.slice(at + 1).trim());
+      }
+      session.cookie = [...cookieJar].map(([k, v]) => k + '=' + v).join('; ');
+    };
+    const wanted = Math.max(1, Math.min(100, Number(maxNotices) || 50));
+    const notices = [], seenSeq = new Set();
+    let pagesRead = 0, lastPageRows = 0;
+    // The official EONEPS pager links use pageIndex=2,3,... . Each page has
+    // ten mixed event rows, so collect Announcement rows across pages.
+    for (let pageNo = 1; pageNo <= 100 && notices.length < wanted; pageNo++) {
+      const pageUrl = new URL(LIST_URL);
+      if (pageNo > 1) pageUrl.searchParams.set('pageIndex', String(pageNo));
+      const response = await fetch(pageUrl, {
+        headers: { ...baseHeaders, ...(session.cookie ? { Cookie: session.cookie } : {}) },
+        signal: session.signal, redirect: 'follow'
+      });
+      if (!response.ok) throw new Error('EONEPS list page ' + pageNo + ' returned HTTP ' + response.status);
+      const html = await response.text();
+      absorbCookies(response);
+      if (!session.csrf) {
+        session.csrf = (html.match(/<form[^>]*id=["']frm["'][\\s\\S]*?<input[^>]*name=["']_csrf["'][^>]*value=["']([^"']+)/i) ||
+          html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
+      }
+      if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
+      const rawRows = String(html).match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+      const pageNotices = parseAnnouncementRows(html);
+      pagesRead++;
+      lastPageRows = pageNotices.length;
+      for (const row of pageNotices) {
+        if (!seenSeq.has(row.seq)) { seenSeq.add(row.seq); notices.push(row); }
+        if (notices.length >= wanted) break;
+      }
+      if (!rawRows.length) break;
+    }
+    if (!notices.length) throw new Error('EONEPS pages loaded but no public Announcement rows were found; no records were changed.');
+    const enriched = [], detailErrors = [];
+    // Five parallel detail requests balance throughput with modest portal load.
+    for (let offset = 0; offset < notices.length; offset += 5) {
+      const batch = notices.slice(offset, offset + 5);
+      const results = await Promise.allSettled(batch.map(notice => fetchDetail(notice.seq, session)));
+      results.forEach((result, index) => {
+        const notice = batch[index];
+        if (result.status !== 'fulfilled') {
+          detailErrors.push({ seq: notice.seq, error: String(result.reason && result.reason.message || result.reason).slice(0,180) });
+          return;
+        }
+        const detail = result.value;
+        const ref = detail.referenceNumber || ('EONEPS-' + notice.seq);
+        const title = (detail.subject || detail.title || notice.title).slice(0,300);
+        const closingAt = detail.closingAt;
+        const today = todayAmman();
+        const status = closingAt && closingAt.slice(0,10) < today ? 'closed' : 'open';
+        enriched.push({
+          ...notice, id: ref, title, authority: detail.entityName || notice.authority,
+          closingAt, status, detail, documents: detail.documents || [],
+          sourceUrl: LIST_URL
+        });
       });
     }
+    if (!enriched.length) throw new Error('EONEPS list was read but all notice detail requests failed; no records were changed.');
     const db = getDB();
     const upsert = db.prepare(`INSERT INTO tender_opportunities
       (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
@@ -176,7 +216,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       return {added,updated,documentsFound};
     });
     const result = tx(enriched);
-    return {...result,received:notices.length,normalized:enriched.length,source:'egypt-eoneps',sourceUrl:LIST_URL};
+    return {...result,received:notices.length,normalized:enriched.length,pagesRead,lastPageRows,detailErrors:detailErrors.slice(0,20),source:'egypt-eoneps',sourceUrl:LIST_URL};
   } finally { clearTimeout(timer); }
 }
 module.exports = { syncEgyptEoneps, parseAnnouncementRows, extractDetail, LIST_URL };
