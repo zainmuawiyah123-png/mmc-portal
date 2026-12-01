@@ -149,7 +149,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
     };
     const wanted = Math.max(1, Math.min(100, Number(maxNotices) || 50));
     const notices = [], seenSeq = new Set();
-    let pagesRead = 0, lastPageRows = 0;
+    let pagesRead = 0, lastPageRows = 0, firstPageHtml = '';
     // EONEPS exposes its public pagination as the pageIndex query parameter.
     // Read consecutive official pages and stop safely on repeated/empty results.
     for (let pageIndex = 1; pageIndex <= 25 && notices.length < wanted; pageIndex++) {
@@ -164,6 +164,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       const html = await response.text();
       absorbCookies(response);
       if (pageIndex === 1) {
+        firstPageHtml = html;
         session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
         if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
       }
@@ -181,7 +182,8 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
         break;
       }
     }
-    console.info('[egypt-eoneps] pagination contract: ' + JSON.stringify(inspectListNavigation(html)));\n    console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
+    console.info('[egypt-eoneps] pagination contract: ' + JSON.stringify(inspectListNavigation(firstPageHtml)));
+    console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
     if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
     const enriched = [], detailErrors = [];
     // Five parallel detail requests balance throughput with modest portal load.
