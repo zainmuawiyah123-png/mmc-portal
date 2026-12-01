@@ -185,17 +185,21 @@ async function syncFindATender({days=45,maxPages=20}={}) {
   const counts=saveRows('findatender',normalized);
   return {...counts,received:releases.length,normalized:normalized.length,source:'findatender',pages:visited.size};
 }
-async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
-  const now=new Date(),from=new Date(now.getTime()-Math.max(1,days)*86400000);
+function buildContractsFinderSearchUrl(from,to) {
   const stamp=d=>d.toISOString().slice(0,19)+'Z';
-  let url=new URL(CF_URL);
+  const url=new URL(CF_URL);
   url.searchParams.set('publishedFrom',stamp(from));
-  url.searchParams.set('publishedTo',stamp(now));
-  // Preserve the previously working all-stage search: Contracts Finder defaults
-  // to all OCDS stages when "stages" is omitted. Its legacy public endpoint uses size. 
-  url.searchParams.set('size','100');
+  url.searchParams.set('publishedTo',stamp(to));
+  // Current Contracts Finder search API uses limit and cursor-based pagination.
+  // Omit stages to retain the full all-stage feed, then normalize tender notices.
+  url.searchParams.set('limit','100');
   url.searchParams.set('orderBy','publishedDate');
   url.searchParams.set('order','DESC');
+  return url;
+}
+async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
+  const now=new Date(),from=new Date(now.getTime()-Math.max(1,days)*86400000);
+  let url=buildContractsFinderSearchUrl(from,now);
   const releases=[],visited=new Set();
   for(let page=0;page<Math.min(20,Math.max(1,maxPages))&&url;page++){
     if(visited.has(url.toString()))throw new Error('Contracts Finder pagination loop detected');
@@ -269,4 +273,4 @@ async function syncSell2Wales({months=3}={}) {
   const counts=saveRows('sell2wales',normalized);
   return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:monthCount,queriesSucceeded,queriesFailed:errors.length,partial:errors.length>0,errors};
 }
-module.exports={normalizeOcdsRelease,isOcdsListPayload,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
+module.exports={normalizeOcdsRelease,isOcdsListPayload,unpackPackages,dedupeLatest,buildContractsFinderSearchUrl,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
