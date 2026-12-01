@@ -135,8 +135,10 @@ test('restore remaps cloud attachment references to a new isolated prefix with r
   const dbPath = path.join(stage, 'database', 'portal.db');
   const db = new Database(dbPath);
   db.exec('CREATE TABLE files (id INTEGER PRIMARY KEY, storage_key TEXT NOT NULL, storage_driver TEXT NOT NULL)');
+  db.exec('CREATE TABLE project_files (id INTEGER PRIMARY KEY, storage_key TEXT NOT NULL, storage_driver TEXT NOT NULL)');
   db.prepare('INSERT INTO files (storage_key, storage_driver) VALUES (?, ?)').run(cloudKey, 's3');
-  const counts = { files: 1 };
+  db.prepare('INSERT INTO project_files (storage_key, storage_driver) VALUES (?, ?)').run(cloudKey, 's3');
+  const counts = { files: 1, project_files: 1 };
   db.close();
   const archivedObject = path.join(stage, 'storage-objects', 's3', ...cloudKey.split('/'));
   fs.writeFileSync(archivedObject, cloudBytes);
@@ -148,11 +150,18 @@ test('restore remaps cloud attachment references to a new isolated prefix with r
     format: 'mmc-full-backup-v1',
     database: { counts },
     uploads: { fileCount: 0 },
-    storageReferences: [{
-      table: 'files', keyColumn: 'storage_key', key: cloudKey, driver: 's3',
-      archivePath: 'storage-objects/s3/' + cloudKey,
-      bytes: cloudBytes.length, sha256: sha256(cloudBytes)
-    }],
+    storageReferences: [
+      {
+        table: 'files', keyColumn: 'storage_key', key: cloudKey, driver: 's3',
+        archivePath: 'storage-objects/s3/' + cloudKey,
+        bytes: cloudBytes.length, sha256: sha256(cloudBytes)
+      },
+      {
+        table: 'project_files', keyColumn: 'storage_key', key: cloudKey, driver: 's3',
+        archivePath: 'storage-objects/s3/' + cloudKey,
+        bytes: cloudBytes.length, sha256: sha256(cloudBytes)
+      }
+    ],
     files: entries
   }));
   const bundle = path.join(root, 'cloud-bundle.tar.gz');
@@ -160,10 +169,12 @@ test('restore remaps cloud attachment references to a new isolated prefix with r
   assert.equal(tar.status, 0, tar.stderr?.toString());
 
   const objects = new Map();
+  let putCount = 0;
   const storage = {
     async exists(key) { return objects.has(key); },
     async put(key, bytes) {
       assert.equal(objects.has(key), false);
+      putCount++;
       objects.set(key, Buffer.from(bytes));
       return { checksum: sha256(bytes) };
     },
@@ -174,13 +185,16 @@ test('restore remaps cloud attachment references to a new isolated prefix with r
     restoreS3Prefix: 'mmc-recovery-test/2026-12-01',
     storage
   });
-  assert.equal(result.cloudObjectsRestored, 1);
+  assert.equal(result.cloudObjectsRestored, 2);
+  assert.equal(putCount, 1);
   const restoredKey = 'mmc-recovery-test/2026-12-01/' + cloudKey;
   assert.equal(sha256(objects.get(restoredKey)), sha256(cloudBytes));
   const restoredDb = new Database(path.join(target, 'database', 'portal.db'), { readonly: true });
   const row = restoredDb.prepare('SELECT storage_key, storage_driver FROM files').get();
+  const projectRow = restoredDb.prepare('SELECT storage_key, storage_driver FROM project_files').get();
   restoredDb.close();
   assert.deepEqual(row, { storage_key: restoredKey, storage_driver: 's3' });
+  assert.deepEqual(projectRow, { storage_key: restoredKey, storage_driver: 's3' });
 });
 
 test('restore refuses cloud objects without an explicit isolated destination prefix', async (t) => {
