@@ -30,32 +30,7 @@ function cookiesFrom(response) {
   return values.map(v => String(v).split(';')[0]).filter(Boolean).join('; ');
 }
 
-function inspectListNavigation(html) {
-  const source = String(html || '');
-  const forms = [...source.matchAll(/<form\b([^>]*)>/gi)].map(m => {
-    const attrs = m[1];
-    return {
-      action: (attrs.match(/action=["']([^"']*)/i) || [])[1] || '',
-      method: (attrs.match(/method=["']([^"']*)/i) || [])[1] || 'get'
-    };
-  });
-  const fields = [...source.matchAll(/<input\b([^>]*)>/gi)].map(m => {
-    const attrs = m[1];
-    const name = (attrs.match(/name=["']([^"']*)/i) || [])[1] || '';
-    const value = (attrs.match(/value=["']([^"']*)/i) || [])[1] || '';
-    return { name, value: /csrf|token|password|session/i.test(name) ? '[redacted]' : value.slice(0, 100) };
-  }).filter(x => x.name);
-  const pager = [];
-  for (const m of source.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-    const label = clean(m[2]).slice(0, 80);
-    const href = m[1].slice(0, 300);
-    if (/page|next|last|first|paging|move/i.test(label + ' ' + href)) pager.push({ label, href });
-  }
-  const js = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-    .map(m => m[1]).filter(x => /pageIndex|fnSearch|paging|currentPage|movePage|selectPtOpNoticeList/i.test(x))
-    .map(x => x.slice(0, 8000)).slice(0, 5);
-  return { forms, fields, pager: pager.slice(-40), js };
-}
+
 function extractEonepsListForm(html) {
   const source = String(html || '');
   const forms = [...source.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)];
@@ -222,7 +197,6 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
         break;
       }
     }
-    console.info('[egypt-eoneps] pagination contract: ' + JSON.stringify(inspectListNavigation(firstPageHtml)));
     console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
     if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
     const enriched = [], detailErrors = [];
