@@ -133,6 +133,10 @@ async function collectStorageReferences(db, uploadDir, stage, storageOverride = 
           if (expected && expected !== previous.sha256) {
             throw new Error('Conflicting checksums for the same stored object: ' + table + ' -> ' + key);
           }
+          const alreadyRecorded = references.some((item) =>
+            item.table === table && item.keyColumn === keyColumn && item.key === key && item.driver === driver
+          );
+          if (!alreadyRecorded) references.push({ table, keyColumn, key, driver, archivePath: previous.archivePath, ...previous });
           continue;
         }
 
