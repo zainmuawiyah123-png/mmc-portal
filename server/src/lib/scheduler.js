@@ -166,13 +166,31 @@ async function runOpportunitySyncCycle() {
   }
 }
 
+async function runEgyptEonepsSyncJob() {
+  const started = Date.now();
+  try {
+    const result = await require('./egypt-eoneps-public').syncEgyptEoneps();
+    persistOpportunitySync('egypt-eoneps', started, { ok: true, ...result });
+    record({ at: new Date().toISOString(), job: 'egypt-eoneps', ok: true,
+      ms: Date.now() - started, message: 'received=' + result.received + ' added=' + result.added + ' updated=' + result.updated });
+    return { ok: true, ...result, ms: Date.now() - started };
+  } catch (err) {
+    const error = (err.message || String(err)).slice(0, 500);
+    persistOpportunitySync('egypt-eoneps', started, { ok: false, error });
+    record({ at: new Date().toISOString(), job: 'egypt-eoneps', ok: false,
+      ms: Date.now() - started, message: error });
+    return { ok: false, error, ms: Date.now() - started };
+  }
+}
+
 function startScheduler() {
-  if (!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED) {
+  if (!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED && !config.EGYPT_SYNC_ENABLED) {
     console.log('[scheduler] معطّل (SCHEDULER_ENABLED=false)');
     return { enabled: false, opportunitySyncEnabled: false, jobs: [] };
   }
   if ((config.SCHEDULER_ENABLED && (!cron.validate(config.BACKUP_CRON) || !cron.validate(config.SUBSCRIPTION_EXPIRY_CRON))) ||
-      (config.OPPORTUNITY_SYNC_ENABLED && !cron.validate(config.OPPORTUNITY_SYNC_CRON))) {
+      (config.OPPORTUNITY_SYNC_ENABLED && !config.EGYPT_ONLY_MODE && !cron.validate(config.OPPORTUNITY_SYNC_CRON)) ||
+      (config.EGYPT_SYNC_ENABLED && !cron.validate(config.EGYPT_SYNC_CRON))) {
     console.error('[scheduler] تعبير cron غير صالح — لم تُجدول المهام');
     return { enabled: false, jobs: [], error: 'invalid cron' };
   }
@@ -181,7 +199,7 @@ function startScheduler() {
     _jobs.push(cron.schedule(expression,callback,{timezone:config.BACKUP_TZ,name}));
     _jobNames.push(name);jobs.push(name);
   };
-  if (config.SCHEDULER_ENABLED) {
+  if (config.SCHEDULER_ENABLED && !config.EGYPT_ONLY_MODE) {
     addJob('db-backup',config.BACKUP_CRON,()=>{
       console.log('[scheduler] بدء النسخة الاحتياطية المجدولة...');
       runBackupJob().catch((e)=>console.error('[scheduler] خطأ النسخ:',e.message));
@@ -200,7 +218,7 @@ function startScheduler() {
       console.log('[scheduler] ✓ إعادة إرسال البريد المعلّق كل 10 دقائق');
     }
   }
-  if (config.OPPORTUNITY_SYNC_ENABLED) {
+  if (config.OPPORTUNITY_SYNC_ENABLED && !config.EGYPT_ONLY_MODE) {
     addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON,()=>{
       console.log('[scheduler] بدء دورة مزامنة العطاءات (بريطانيا ثم بقية المصادر)...');
       runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة مزامنة العطاءات:',e.message));
@@ -213,10 +231,19 @@ function startScheduler() {
     console.log('[scheduler] ✓ النسخة الاحتياطية مجدولة: "' + config.BACKUP_CRON + '" (' + config.BACKUP_TZ + ')');
     console.log('[scheduler] ✓ انتهاء الاشتراكات مجدول: "' + config.SUBSCRIPTION_EXPIRY_CRON + '" (' + config.BACKUP_TZ + ')');
   }
+  if (config.EGYPT_SYNC_ENABLED) {
+    addJob('egypt-eoneps-sync', config.EGYPT_SYNC_CRON, () => {
+      console.log('[scheduler] بدء مزامنة العطاءات المصرية EONEPS...');
+      runEgyptEonepsSyncJob().catch(e => console.error('[scheduler] Egypt EONEPS:', e.message));
+    });
+    setTimeout(() => runEgyptEonepsSyncJob().catch(e => console.error('[scheduler] Egypt initial sync:', e.message)), 25000).unref();
+    console.log('[scheduler] ✓ Egypt EONEPS sync scheduled: "' + config.EGYPT_SYNC_CRON + '" (' + config.BACKUP_TZ + ')');
+  }
   _jobNames = jobs;
   return { enabled: true, jobs, cron: config.BACKUP_CRON,
     subscriptionExpiryCron: config.SUBSCRIPTION_EXPIRY_CRON,
-    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED,
+    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED && !config.EGYPT_ONLY_MODE,
+    egyptSyncEnabled: config.EGYPT_SYNC_ENABLED,
     opportunitySyncCron: config.OPPORTUNITY_SYNC_CRON, tz: config.BACKUP_TZ };
 }
 
