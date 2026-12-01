@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const Database = require('better-sqlite3');
-const { safeRelativePath, validateArchiveEntries, walkFiles, sha256, createBackupBundle } = require('../scripts/backup-bundle');
+const { safeRelativePath, validateArchiveEntries, walkFiles, sha256, createBackupBundle, collectStorageReferences } = require('../scripts/backup-bundle');
 const { restoreBundleToNewDirectory } = require('../scripts/restore-bundle');
 
 test('safeRelativePath accepts normal relative paths', () => {
@@ -212,4 +212,28 @@ test('restore refuses cloud objects without an explicit isolated destination pre
     () => restoreBundleToNewDirectory(bundle, path.join(root, 'restore')),
     /Supply a new --restore-s3-prefix/
   );
+});
+
+
+test('backup inventory preserves one shared storage key referenced by multiple tables', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-shared-storage-ref-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const uploadDir = path.join(root, 'uploads');
+  const stage = path.join(root, 'stage');
+  fs.mkdirSync(uploadDir);
+  fs.mkdirSync(stage);
+  const key = 'shared/contract.pdf';
+  fs.mkdirSync(path.dirname(path.join(uploadDir, key)), { recursive: true });
+  fs.writeFileSync(path.join(uploadDir, key), 'same file');
+  const dbPath = path.join(root, 'db.sqlite');
+  const db = new Database(dbPath);
+  db.exec('CREATE TABLE tender_files (id INTEGER PRIMARY KEY, storage_key TEXT, storage_driver TEXT)');
+  db.exec('CREATE TABLE project_files (id INTEGER PRIMARY KEY, storage_key TEXT, storage_driver TEXT)');
+  db.prepare('INSERT INTO tender_files (storage_key, storage_driver) VALUES (?, ?)').run(key, 'local');
+  db.prepare('INSERT INTO project_files (storage_key, storage_driver) VALUES (?, ?)').run(key, 'local');
+  const inventory = await collectStorageReferences(db, uploadDir, stage);
+  db.close();
+  assert.equal(inventory.references.length, 2);
+  assert.deepEqual(inventory.references.map((item) => item.table).sort(), ['project_files', 'tender_files']);
+  assert.equal(inventory.references[0].archivePath, 'uploads/' + key);
 });
