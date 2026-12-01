@@ -136,11 +136,11 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       const html = await response.text();
       absorbCookies(response);
       if (!session.csrf) {
-        session.csrf = (html.match(/<form[^>]*id=["']frm["'][\\s\\S]*?<input[^>]*name=["']_csrf["'][^>]*value=["']([^"']+)/i) ||
+        session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
           html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
       }
       if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
-      const rawRows = String(html).match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+      const hasRows = /<tr\b/i.test(html);
       const pageNotices = parseAnnouncementRows(html);
       pagesRead++;
       lastPageRows = pageNotices.length;
@@ -148,7 +148,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
         if (!seenSeq.has(row.seq)) { seenSeq.add(row.seq); notices.push(row); }
         if (notices.length >= wanted) break;
       }
-      if (!rawRows.length) break;
+      if (!hasRows) break;
     }
     if (!notices.length) throw new Error('EONEPS pages loaded but no public Announcement rows were found; no records were changed.');
     const enriched = [], detailErrors = [];
