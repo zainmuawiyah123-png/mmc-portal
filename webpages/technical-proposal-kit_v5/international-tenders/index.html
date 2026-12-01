@@ -123,8 +123,8 @@
  async function fetchState(state){
   const rows=[];let offset=0,more=true;
   while(more){
-   const p=new URLSearchParams({status:state,limit:'60',offset:String(offset)});if(q.value.trim())p.set('q',q.value.trim());
-   const r=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin'}),d=await r.json();
+   const p=new URLSearchParams({status:state,limit:'60',offset:String(offset)});if(q.value.trim())p.set('q',q.value.trim());if(country.value)p.set('country',country.value);
+   const r=await fetch('/api/opportunities/feed?'+p.toString(),{credentials:'same-origin'}),d=await r.json();
    if(!r.ok){const err=new Error(d.error?.message||(en()?'Unable to load opportunities':'تعذر تحميل العطاءات'));err.status=r.status;throw err;}
    rows.push(...(d.opportunities||[]));more=Boolean(d.hasMore);offset+=60;
    if(rows.length>10000)throw new Error(en()?'Too many records to load at once. Refine your search.':'عدد النتائج كبير جداً. يرجى تضييق البحث.');
