@@ -128,6 +128,7 @@ async function collectStorageReferences(db, uploadDir, stage, storageOverride = 
 
         const identity = driver + ':' + key;
         const expected = row.checksum_sha256 || row.checksum || row.sha256 || null;
+        const archivePath = driver === 'local' ? 'uploads/' + key : 'storage-objects/s3/' + key;
         if (seen.has(identity)) {
           const previous = seen.get(identity);
           if (expected && expected !== previous.sha256) {
@@ -140,9 +141,7 @@ async function collectStorageReferences(db, uploadDir, stage, storageOverride = 
           continue;
         }
 
-        let archivePath;
         if (driver === 'local') {
-          archivePath = 'uploads/' + key;
           const localPath = path.resolve(uploadDir, ...key.split('/'));
           const root = path.resolve(uploadDir);
           if (localPath !== root && !localPath.startsWith(root + path.sep)) throw new Error('Local storage key escapes UPLOAD_DIR: ' + key);
@@ -154,7 +153,6 @@ async function collectStorageReferences(db, uploadDir, stage, storageOverride = 
           seen.set(identity, localHash);
           references.push({ table, keyColumn, key, driver, archivePath, ...localHash });
         } else {
-          archivePath = 'storage-objects/s3/' + key;
           const destination = path.join(stage, ...archivePath.split('/'));
           fs.mkdirSync(path.dirname(destination), { recursive: true });
           const s3 = storageOverride || require('../src/lib/storage/s3');
