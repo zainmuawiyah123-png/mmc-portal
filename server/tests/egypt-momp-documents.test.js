@@ -7,6 +7,28 @@ const {
   downloadPublicDocument
 } = require('../src/lib/public-tender-documents');
 
+
+const { isOfficialMompUrl, parseMompTenderDocuments } = require('../src/lib/egypt-momp-documents');
+
+test('MOMP parser extracts only official public attachment links from a verified detail page', () => {
+  const html = '<a href="/files/conditions.pdf">تحميل كراسة الشروط</a>' +
+    '<a href="https://mpcis.momp.gov.eg/files/drawings.dwg">Download drawings</a>' +
+    '<a href="https://evil.example/secret.pdf">Download tender document</a>' +
+    '<a href="javascript:alert(1)">Download attachment</a>' +
+    '<a href="/tenders/other">صفحة أخرى</a>';
+  const docs = parseMompTenderDocuments(html, 'https://mpcis.momp.gov.eg/Tenders/Details/123');
+  assert.equal(docs.length, 2);
+  assert.equal(docs[0].url, 'https://mpcis.momp.gov.eg/files/conditions.pdf');
+  assert.equal(docs[0].availability, 'public-source-link');
+  assert.equal(docs[1].url, 'https://mpcis.momp.gov.eg/files/drawings.dwg');
+});
+
+test('MOMP parser rejects an unverified or non-official detail page', () => {
+  assert.equal(isOfficialMompUrl('https://sub.momp.gov.eg/path'), true);
+  assert.equal(isOfficialMompUrl('http://mpcis.momp.gov.eg/path'), false);
+  assert.throws(() => parseMompTenderDocuments('<a href="/x.pdf">Download</a>', 'https://evil.example/'), /non-official/);
+});
+
 test('MOMP document allowlist accepts only HTTPS on the official ministry domain', () => {
   assert.equal(isAllowedPublicDocumentUrl('egypt-momp', 'https://mpcis.momp.gov.eg/files/tender.pdf'), true);
   assert.equal(isAllowedPublicDocumentUrl('egypt-momp', 'https://www.momp.gov.eg/files/tender.pdf'), true);
