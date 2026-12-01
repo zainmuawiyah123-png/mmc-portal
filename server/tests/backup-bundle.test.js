@@ -122,3 +122,93 @@ test('createBackupBundle snapshots SQLite and includes referenced local uploads'
   restoredDb.close();
   assert.deepEqual(fileRow, { storage_key: storedKey, storage_driver: 'local' });
 });
+
+
+test('restore remaps cloud attachment references to a new isolated prefix with read-back verification', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-cloud-restore-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const stage = path.join(root, 'stage');
+  const cloudKey = 'private/contracts/plan.pdf';
+  const cloudBytes = Buffer.from('cloud attachment payload');
+  fs.mkdirSync(path.join(stage, 'database'), { recursive: true });
+  fs.mkdirSync(path.join(stage, 'storage-objects', 's3', 'private', 'contracts'), { recursive: true });
+  const dbPath = path.join(stage, 'database', 'portal.db');
+  const db = new Database(dbPath);
+  db.exec('CREATE TABLE files (id INTEGER PRIMARY KEY, storage_key TEXT NOT NULL, storage_driver TEXT NOT NULL)');
+  db.prepare('INSERT INTO files (storage_key, storage_driver) VALUES (?, ?)').run(cloudKey, 's3');
+  const counts = { files: 1 };
+  db.close();
+  const archivedObject = path.join(stage, 'storage-objects', 's3', ...cloudKey.split('/'));
+  fs.writeFileSync(archivedObject, cloudBytes);
+  const entries = [
+    { path: 'database/portal.db', bytes: fs.statSync(dbPath).size, sha256: sha256(fs.readFileSync(dbPath)) },
+    { path: 'storage-objects/s3/' + cloudKey, bytes: cloudBytes.length, sha256: sha256(cloudBytes) }
+  ];
+  fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify({
+    format: 'mmc-full-backup-v1',
+    database: { counts },
+    uploads: { fileCount: 0 },
+    storageReferences: [{
+      table: 'files', keyColumn: 'storage_key', key: cloudKey, driver: 's3',
+      archivePath: 'storage-objects/s3/' + cloudKey,
+      bytes: cloudBytes.length, sha256: sha256(cloudBytes)
+    }],
+    files: entries
+  }));
+  const bundle = path.join(root, 'cloud-bundle.tar.gz');
+  const tar = spawnSync('tar', ['-czf', bundle, '-C', stage, '.']);
+  assert.equal(tar.status, 0, tar.stderr?.toString());
+
+  const objects = new Map();
+  const storage = {
+    async exists(key) { return objects.has(key); },
+    async put(key, bytes) {
+      assert.equal(objects.has(key), false);
+      objects.set(key, Buffer.from(bytes));
+      return { checksum: sha256(bytes) };
+    },
+    async get(key) { return Buffer.from(objects.get(key)); }
+  };
+  const target = path.join(root, 'restored-cloud');
+  const result = await restoreBundleToNewDirectory(bundle, target, {
+    restoreS3Prefix: 'mmc-recovery-test/2026-12-01',
+    storage
+  });
+  assert.equal(result.cloudObjectsRestored, 1);
+  const restoredKey = 'mmc-recovery-test/2026-12-01/' + cloudKey;
+  assert.equal(sha256(objects.get(restoredKey)), sha256(cloudBytes));
+  const restoredDb = new Database(path.join(target, 'database', 'portal.db'), { readonly: true });
+  const row = restoredDb.prepare('SELECT storage_key, storage_driver FROM files').get();
+  restoredDb.close();
+  assert.deepEqual(row, { storage_key: restoredKey, storage_driver: 's3' });
+});
+
+test('restore refuses cloud objects without an explicit isolated destination prefix', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-cloud-prefix-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const stage = path.join(root, 'stage');
+  const key = 'docs/a.pdf';
+  const bytes = Buffer.from('a');
+  fs.mkdirSync(path.join(stage, 'database'), { recursive: true });
+  fs.mkdirSync(path.join(stage, 'storage-objects', 's3', 'docs'), { recursive: true });
+  const dbPath = path.join(stage, 'database', 'portal.db');
+  const db = new Database(dbPath);
+  db.exec('CREATE TABLE files (id INTEGER PRIMARY KEY, storage_key TEXT, storage_driver TEXT); INSERT INTO files (storage_key, storage_driver) VALUES ("docs/a.pdf", "s3");');
+  db.close();
+  fs.writeFileSync(path.join(stage, 'storage-objects', 's3', key), bytes);
+  fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify({
+    format: 'mmc-full-backup-v1', database: { counts: { files: 1 } }, uploads: { fileCount: 0 },
+    storageReferences: [{ table: 'files', keyColumn: 'storage_key', key, driver: 's3', archivePath: 'storage-objects/s3/' + key, bytes: 1, sha256: sha256(bytes) }],
+    files: [
+      { path: 'database/portal.db', bytes: fs.statSync(dbPath).size, sha256: sha256(fs.readFileSync(dbPath)) },
+      { path: 'storage-objects/s3/' + key, bytes: 1, sha256: sha256(bytes) }
+    ]
+  }));
+  const bundle = path.join(root, 'bundle.tar.gz');
+  const tar = spawnSync('tar', ['-czf', bundle, '-C', stage, '.']);
+  assert.equal(tar.status, 0, tar.stderr?.toString());
+  await assert.rejects(
+    () => restoreBundleToNewDirectory(bundle, path.join(root, 'restore')),
+    /Supply a new --restore-s3-prefix/
+  );
+});
