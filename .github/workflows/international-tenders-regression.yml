@@ -5,6 +5,8 @@ on:
     paths:
       - 'server/src/routes/opportunities.js'
       - 'server/src/lib/uk-public-procurement-sync.js'
+      - 'server/src/lib/scheduler.js'
+      - 'server/tests/scheduler.test.js'
       - 'server/tests/opportunities.test.js'
       - 'server/tests/uk-public-procurement-sync.test.js'
       - 'webpages/technical-proposal-kit_v5/international-tenders/**'
@@ -86,4 +88,4 @@ jobs:
           echo | openssl s_client -connect api.publiccontractsscotland.gov.uk:443 -servername api.publiccontractsscotland.gov.uk -showcerts -verify_return_error 2>&1 | tail -n 35
           NODE_USE_SYSTEM_CA=1 node -e "fetch('https://api.publiccontractsscotland.gov.uk/v1/Notices?noticeType=2&outputType=0').then(async r => console.log(JSON.stringify({mode:'system-ca',status:r.status,bytes:(await r.arrayBuffer()).byteLength}))).catch(e => console.log(JSON.stringify({mode:'system-ca',error:e.message,cause:e.cause&&{code:e.cause.code,message:e.cause.message}})))"
       - name: Test opportunity API and source normalization
-        run: node --test tests/opportunities.test.js tests/uk-public-procurement-sync.test.js
+        run: node --test tests/opportunities.test.js tests/uk-public-procurement-sync.test.js tests/scheduler.test.js
