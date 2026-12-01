@@ -13,9 +13,9 @@ async function probeEgyptOperations(){
   const paging=[...html.matchAll(/.{0,100}(?:pageIndex|currentPageNo|fnPageMove|goPage|pageMove|totalPage|pageSize).{0,180}/gi)].map(m=>clean(m[0])).slice(0,30);
   const links=[...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(m=>({href:m[1].slice(0,300),label:clean(m[2]).slice(0,100)})).filter(x=>x.label||/pageIndex/i.test(x.href)).slice(0,50);
   const onclick=[...html.matchAll(/on(?:click|change)=["']([^"']{0,250})["']/gi)].map(m=>m[1]).slice(0,40);
-  const scripts=[...html.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).join('\\n');
-  const functions=[...scripts.matchAll(/function\\s+([\\w$]+)\\s*\\([^)]*\\)\\s*\\{[\\s\\S]{0,1800}?\\}/g)].map(m=>m[0].slice(0,1800)).filter(x=>/page|move|search|detail|notice/i.test(x)).slice(0,25);
-  const tableSnippets=[...html.matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)].slice(-12).map(m=>m[0].slice(0,2200));
+  const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).join('\n');
+  const functions=[...scripts.matchAll(/function\s+([\w$]+)\s*\([^)]*\)\s*\{[\s\S]{0,1800}?\}/g)].map(m=>m[0].slice(0,1800)).filter(x=>/page|move|search|detail|notice/i.test(x)).slice(0,25);
+  const tableSnippets=[...html.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].slice(-12).map(m=>m[0].slice(0,2200));
   const result={status:response.status,ok:response.ok,finalUrl:response.url,contentType:response.headers.get('content-type'),bytes:Buffer.byteLength(html),rowCount:rows.length,parsedRows:parsed.slice(0,80),formTags,hidden,paging,links,onclick,functions,tableSnippets,elapsedMs:Date.now()-started};
   console.log('[EGYPT-EONEPS-OPERATIONS-PROBE] '+JSON.stringify(result));return result;
  }catch(err){const result={ok:false,error:err.cause?.code||err.name,message:String(err.message||err).slice(0,180),elapsedMs:Date.now()-started};console.error('[EGYPT-EONEPS-OPERATIONS-PROBE] '+JSON.stringify(result));return result}
