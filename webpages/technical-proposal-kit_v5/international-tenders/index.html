@@ -66,22 +66,25 @@
    const res=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(id),{credentials:'same-origin'});
    const data=await res.json();if(!res.ok)throw new Error(data.error?.message||label('تعذر تحميل التفاصيل','Unable to load details'));
    const o=data.opportunity||{},d=data.details||{},t=d.tender||{},buyer=d.buyer||{};
+   const isEgypt=String(o.sourceKey||'').toLowerCase()==='egypt-eoneps';
    const docs=(data.documents||[]);
    const cells=[
-    field('الجهة المالكة','Contracting authority',o.authority||buyer.name),
+    field('الجهة المالكة','Contracting authority',o.authority||d.entityName||buyer.name),
     field('الدولة','Country',o.country),
-    field('رقم العطاء','Tender reference',o.tenderNumber||t.id),
+    field('رقم العطاء','Tender reference',o.tenderNumber||d.referenceNumber||t.id),
     field('تاريخ النشر','Publication date',o.publishedAt||d.releaseDate),
-    field('آخر موعد للتقديم','Closing date',o.closingAt||t.tenderPeriod?.endDate),
+    field('آخر موعد للتقديم','Closing date',o.closingAt||d.deadlineText||t.tenderPeriod?.endDate),
     field('حالة العطاء','Tender status',o.status),
-    field('طريقة الشراء','Procurement method',t.procurementMethodDetails||t.procurementMethod),
+    field('تصنيف الإعلان','Notice category',d.category),
+    field('نوع العملية','Procurement type',d.procurementType||t.procurementMethodDetails||t.procurementMethod),
+    field('موضوع الإعلان','Notice subject',d.subject),
     field('نوع العقد','Contract category',t.mainProcurementCategory),
     field('قيمة العقد','Estimated value',t.value),
     field('مدة العقد','Contract period',t.contractPeriod),
     field('شروط الأهلية','Eligibility',t.eligibilityCriteria),
     field('معايير التقييم','Award criteria',t.awardCriteriaDetails||t.awardCriteria)
    ].join('');
-   const description=t.description||o.summary||'';
+   const description=(isEgypt?(d.subject||d.title||''):(t.description||''))||o.summary||'';
    content.innerHTML='<h2>'+esc(o.title||label('تفاصيل العطاء','Tender details'))+'</h2><p>'+esc(description)+'</p><div class="mmc-detail-grid">'+cells+'</div><h3>'+label('وثائق العطاء المتاحة','Available tender documents')+'</h3><div class="mmc-doc-list">'+(docs.length?docs.map(x=>'<a href="'+esc(x.downloadUrl||x.documentUrl||'#')+'" '+(x.downloadUrl?'':'target="_blank" rel="noopener"')+'>'+esc(x.label||'Tender document')+(x.cached?' · '+label('نسخة محفوظة في MMC','Cached in MMC'):'')+'</a>').join(''):'<p>'+label('لا توجد وثائق عامة مرفقة من المصدر حتى الآن. قد تتطلب الوثائق التسجيل أو الشراء من الجهة.','No public documents are attached yet. Documents may require registration or purchase from the authority.')+'</p>')+'</div><div class="mmc-detail-actions">'+(o.sourceUrl?'<a class="btn" href="'+esc(o.sourceUrl)+'" target="_blank" rel="noopener">'+label('الإعلان الرسمي','Official notice')+' ↗</a>':'')+(o.applicationUrl?'<a class="btn" href="'+esc(o.applicationUrl)+'" target="_blank" rel="noopener">'+label('التقديم الرسمي','Official submission')+' ↗</a>':'')+'</div>';
   }catch(e){content.innerHTML='<p>'+esc(e.message)+'</p>';}
  }
