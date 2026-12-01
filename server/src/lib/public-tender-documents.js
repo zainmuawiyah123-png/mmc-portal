@@ -6,7 +6,7 @@ const { AppError } = require('./errors');
 const MAX_REDIRECTS = 3;
 const REQUEST_TIMEOUT_MS = 25000;
 const SOURCE_HOSTS = Object.freeze({
-  egypt_momp: ['momp.gov.eg'],
+  'egypt-momp': ['momp.gov.eg'],
   apc: ['arabpotash.com'],
   amman: ['gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo'],
