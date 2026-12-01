@@ -79,7 +79,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
-  connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],
+  connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof','egypt-eoneps'],
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
@@ -170,6 +170,14 @@ router.delete('/:id/save', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(a
 
 // MMC administrators curate/import official notices. No public write access.
 router.use(A.requireAuth, A.requireRole('admin'));
+router.post('/admin/sync/egypt-eoneps', wrap(async(req,res)=>{
+ const config=require('../config');
+ if(!config.EGYPT_SYNC_ENABLED) return res.status(503).json({error:{code:'SOURCE_DISABLED',message:'مزامنة مصر غير مفعّلة على هذه الخدمة.'}});
+ const result=await require('../lib/scheduler').runEgyptEonepsSyncJob();
+ if(!result.ok) return res.status(result.skipped?409:502).json({error:{code:result.skipped?'SYNC_RUNNING':'EGYPT_SOURCE_FAILED',message:result.error||'تعذرت مزامنة المصدر المصري.'},...result});
+ res.json(result);
+}));
+
 router.get('/admin/sync-history', wrap(async(req,res)=>{
  const source=clean(req.query.source,80);
  const limit=Math.min(100,Math.max(1,Number(req.query.limit)||30));
