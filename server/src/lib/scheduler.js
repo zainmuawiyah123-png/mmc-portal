@@ -163,10 +163,9 @@ async function runUKOpportunitySyncJob() {
   results.pcs={ok:false,skipped:true,error:'Deferred by decision: upstream PCS TLS certificate validation failure'};
   persistOpportunitySync('pcs',Date.now(),results.pcs);
   console.log('[scheduler] تأجيل PCS حتى إصلاح شهادة TLS لدى المصدر الرسمي');
-  await runSource('sell2wales',()=>require('./uk-public-procurement-sync').syncSell2Wales({months:2}));
-  const failed=Object.entries(results).filter(([,v])=>!v.ok).map(([k])=>k);
+  const failed=Object.entries(results).filter(([,v])=>!v.ok&&!v.skipped).map(([k])=>k);
   const partial=Object.values(results).some(v=>v.partial);
-  const summary=Object.entries(results).map(([k,v])=>k+': '+(v.partial?('PARTIAL +'+(v.added||0)+' / ~'+(v.updated||0)+' ('+(v.errors||[]).length+' queries failed)'):v.ok?('+'+(v.added||0)+' / ~'+(v.updated||0)):('ERROR '+v.error))).join(' | ');
+  const summary=Object.entries(results).map(([k,v])=>k+': '+(v.skipped?'skipped':v.partial?('PARTIAL +'+(v.added||0)+' / ~'+(v.updated||0)+' ('+(v.errors||[]).length+' queries failed)'):v.ok?('+'+(v.added||0)+' / ~'+(v.updated||0)):('ERROR '+v.error))).join(' | ');
   record({at:new Date().toISOString(),job:'uk-opportunity-sync',ok:failed.length===0,ms:Date.now()-started,message:summary});
   return {ok:failed.length===0,partial:partial,failed,results,ms:Date.now()-started};
 }
