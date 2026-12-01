@@ -31,28 +31,30 @@ function cookiesFrom(response) {
 }
 
 function inspectListNavigation(html) {
-  const source=String(html||'');
-  const forms=[...source.matchAll(/<form\\b([^>]*)>/gi)].map(m=>{
-    const attrs=m[1], action=(attrs.match(/action=["']([^"']*)/i)||[])[1]||'';
-    const method=(attrs.match(/method=["']([^"']*)/i)||[])[1]||'get';
-    return {action,method};
+  const source = String(html || '');
+  const forms = [...source.matchAll(/<form\\b([^>]*)>/gi)].map(m => {
+    const attrs = m[1];
+    return {
+      action: (attrs.match(/action=["']([^"']*)/i) || [])[1] || '',
+      method: (attrs.match(/method=["']([^"']*)/i) || [])[1] || 'get'
+    };
   });
-  const controls=[...source.matchAll(/<(?:input|select|button)\\b([^>]*)>/gi)].map(m=>{
-    const a=m[1], name=(a.match(/name=["']([^"']*)/i)||[])[1]||'';
-    const type=(a.match(/type=["']([^"']*)/i)||[])[1]||'';
-    const value=(a.match(/value=["']([^"']*)/i)||[])[1]||'';
-    return {name,type,value:/csrf|token|password|session/i.test(name)?'[redacted]':value.slice(0,100)};
-  }).filter(x=>x.name||x.type);
-  const anchors=[...source.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)].map(m=>{
-    const a=m[1], href=(a.match(/href=["']([^"']*)/i)||[])[1]||'';
-    const onclick=(a.match(/onclick=["']([^"']*)/i)||[])[1]||'';
-    const label=clean(m[2]).slice(0,80);
-    return {label,href:href.slice(0,300),onclick:onclick.slice(0,300)};
-  }).filter(x=>/page|next|frist|first|last|fn|move|list|search|paging/i.test(x.href+' '+x.onclick+' '+x.label)).slice(-60);
-  const scripts=[...source.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1])
-    .filter(x=>/pageIndex|fnSearch|paging|currentPage|movePage|selectPtOpNoticeList/i.test(x))
-    .map(x=>x.slice(0,12000)).slice(0,8);
-  return {forms,controls,anchors,scripts};
+  const fields = [...source.matchAll(/<input\\b([^>]*)>/gi)].map(m => {
+    const attrs = m[1];
+    const name = (attrs.match(/name=["']([^"']*)/i) || [])[1] || '';
+    const value = (attrs.match(/value=["']([^"']*)/i) || [])[1] || '';
+    return { name, value: /csrf|token|password|session/i.test(name) ? '[redacted]' : value.slice(0, 100) };
+  }).filter(x => x.name);
+  const pager = [];
+  for (const m of source.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)) {
+    const label = clean(m[2]).slice(0, 80);
+    const href = m[1].slice(0, 300);
+    if (/page|next|last|first|paging|move/i.test(label + ' ' + href)) pager.push({ label, href });
+  }
+  const js = [...source.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+    .map(m => m[1]).filter(x => /pageIndex|fnSearch|paging|currentPage|movePage|selectPtOpNoticeList/i.test(x))
+    .map(x => x.slice(0, 8000)).slice(0, 5);
+  return { forms, fields, pager: pager.slice(-40), js };
 }
 function parseAnnouncementRows(html) {
   const result = [];
