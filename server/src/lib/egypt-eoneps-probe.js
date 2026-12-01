@@ -41,4 +41,21 @@ async function probeEgyptEoneps(){
   console.error('[EGYPT-EONEPS-DETAIL-PROBE] '+JSON.stringify(result));return result;
  }finally{clearTimeout(timer);}
 }
-module.exports={probeEgyptEoneps,LIST_URL};
+
+const OPERATIONS_URL='https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do?subMenuId=EB01030700';
+async function probeEgyptOperations(){
+ const started=Date.now(),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+ try{
+  const response=await fetch(OPERATIONS_URL,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,redirect:'follow'});
+  const html=await response.text(),rows=html.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi)||[];
+  const forms=[...html.matchAll(/<form\\b[^>]*>[\\s\\S]*?<\\/form>/gi)].map(m=>({tag:m[0].slice(0,500),hidden:[...m[0].matchAll(/<input\\b[^>]*type=[\"']hidden[\"'][^>]*>/gi)].map(x=>x[0].slice(0,250))})).slice(0,5);
+  const parsed=rows.map(tr=>[...tr.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(m=>clean(m[1]))).filter(r=>r.length>=6).slice(0,25);
+  const pagination=[...html.matchAll(/(?:pageIndex|currentPageNo|fnPageMove|goPage|pageMove)[^\\n]{0,180}/gi)].map(m=>m[0].slice(0,180)).slice(0,30);
+  const links=[...html.matchAll(/<a\\b[^>]*href=[\"']([^\"']+)[\"'][^>]*>([\\s\\S]*?)<\\/a>/gi)].map(m=>({href:m[1].slice(0,300),label:clean(m[2]).slice(0,100)})).filter(x=>x.label||/pageIndex/i.test(x.href)).slice(0,40);
+  const onclick=[...html.matchAll(/on(?:click|change)=[\"']([^\"']{0,250})[\"']/gi)].map(m=>m[1]).slice(0,30);
+  const result={status:response.status,ok:response.ok,finalUrl:response.url,contentType:response.headers.get('content-type'),bytes:Buffer.byteLength(html),rowCount:rows.length,parsedRows:parsed,forms,pagination,links,onclick,elapsedMs:Date.now()-started};
+  console.log('[EGYPT-EONEPS-OPERATIONS-PROBE] '+JSON.stringify(result));return result;
+ }catch(err){const result={ok:false,error:err.cause?.code||err.name,message:String(err.message||err).slice(0,180)};console.error('[EGYPT-EONEPS-OPERATIONS-PROBE] '+JSON.stringify(result));return result}
+ finally{clearTimeout(timer)}
+}
+module.exports={probeEgyptEoneps,probeEgyptOperations,LIST_URL,OPERATIONS_URL};
