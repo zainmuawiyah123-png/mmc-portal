@@ -34,6 +34,20 @@ jobs:
           const dateFrom = String(now.getUTCMonth() + 1).padStart(2, '0') + '-' + now.getUTCFullYear();
           const stamp = d => d.toISOString().slice(0, 19);
           const from = new Date(now.getTime() - 7 * 86400000);
+          const searchPages = [
+            ['PCS public search', 'https://www.publiccontractsscotland.gov.uk/search/Search_MainPage.aspx'],
+            ['Sell2Wales public search', 'https://www.sell2wales.gov.wales/search/search_mainpage.aspx?results=true']
+          ];
+          for (const [name, url] of searchPages) {
+            try {
+              const response = await fetch(url, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 MMC read-only feed diagnostic' } });
+              const html = await response.text();
+              const ocids = [...html.matchAll(/ocds-[a-z0-9-]+/gi)].map(x => x[0]);
+              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), ocidCount: new Set(ocids).size, sampleOcids: [...new Set(ocids)].slice(0,5), containsNoticeRows: /Notice Details|Publication date|Reference no:/i.test(html), sample: html.slice(0,240).replace(/\\s+/g,' ') }));
+            } catch (error) {
+              console.log(JSON.stringify({ source: name, error: error.message }));
+            }
+          }
           const probes = [
             ['Find a Tender', 'https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?updatedFrom=' + encodeURIComponent(stamp(from)) + '&updatedTo=' + encodeURIComponent(stamp(now)) + '&limit=5'],
             ['Contracts Finder', 'https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?publishedFrom=' + encodeURIComponent(stamp(from) + 'Z') + '&publishedTo=' + encodeURIComponent(stamp(now) + 'Z') + '&size=5&orderBy=publishedDate&order=DESC'],
