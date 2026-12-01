@@ -166,7 +166,10 @@ async function runOpportunitySyncCycle() {
   }
 }
 
+let egyptSyncRunning = false;
 async function runEgyptEonepsSyncJob() {
+  if (egyptSyncRunning) return { ok: false, skipped: true, error: 'Egypt sync is already running.' };
+  egyptSyncRunning = true;
   const started = Date.now();
   try {
     const result = await require('./egypt-eoneps-public').syncEgyptEoneps();
@@ -180,6 +183,8 @@ async function runEgyptEonepsSyncJob() {
     record({ at: new Date().toISOString(), job: 'egypt-eoneps', ok: false,
       ms: Date.now() - started, message: error });
     return { ok: false, error, ms: Date.now() - started };
+  } finally {
+    egyptSyncRunning = false;
   }
 }
 
@@ -261,4 +266,4 @@ function schedulerStatus() {
     active: _jobs.length > 0, running: _jobs.length, lastRun: _lastRun };
 }
 
-module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, persistOpportunitySync };
+module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, runEgyptEonepsSyncJob, persistOpportunitySync };
