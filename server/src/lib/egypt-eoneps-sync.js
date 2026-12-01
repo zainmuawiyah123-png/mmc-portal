@@ -29,6 +29,24 @@ function cookiesFrom(response) {
   const values = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [response.headers.get('set-cookie') || ''];
   return values.map(v => String(v).split(';')[0]).filter(Boolean).join('; ');
 }
+function inspectListNavigation(html) {
+  const source=String(html||'');
+  const forms=[...source.matchAll(/<form\\b([^>]*)>/gi)].map(m=>{
+    const attrs=m[1], action=(attrs.match(/action=["']([^"']*)/i)||[])[1]||'';
+    const method=(attrs.match(/method=["']([^"']*)/i)||[])[1]||'get';
+    return {action,method};
+  });
+  const controls=[...source.matchAll(/<input\\b([^>]*)>/gi)].map(m=>{
+    const a=m[1], name=(a.match(/name=["']([^"']*)/i)||[])[1]||'';
+    const type=(a.match(/type=["']([^"']*)/i)||[])[1]||'text';
+    const value=(a.match(/value=["']([^"']*)/i)||[])[1]||'';
+    return {name,type,value:/csrf|token|password|session/i.test(name)?'[redacted]':value.slice(0,80)};
+  }).filter(x=>x.name);
+  const nav=[...source.matchAll(/(?:href|onclick)=["']([^"']*(?:page|paging|move|list|search)[^"']*)["']/gi)]
+    .map(m=>m[1].slice(0,240)).slice(0,40);
+  const scripts=[...source.matchAll(/<script\\b[^>]*src=["']([^"']+)["']/gi)].map(m=>m[1]).slice(0,30);
+  return {forms,controls,nav,scripts};
+}
 function parseAnnouncementRows(html) {
   const result = [];
   for (const tr of String(html || '').match(/<tr\b[\s\S]*?<\/tr>/gi) || []) {
@@ -144,6 +162,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       if (notices.length >= wanted) break;
     }
     console.info('[egypt-eoneps] page 1: ' + pageNotices.length + ' announcements; total ' + notices.length + '/' + wanted);
+    console.info('[egypt-eoneps] listing navigation contract: ' + JSON.stringify(inspectListNavigation(html)));
     console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
     if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
     const enriched = [], detailErrors = [];
