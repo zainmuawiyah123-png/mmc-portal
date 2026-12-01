@@ -124,24 +124,18 @@
   if(rows.length>visibleRows.length){const more=document.createElement('div');more.className='empty';more.style.textAlign='center';more.innerHTML='<button type="button" class="btn" id="load-more-international">'+(en()?'Load 30 more':'عرض 30 عطاءً إضافياً')+'</button><div class="muted" style="margin-top:8px">'+(en()?'Showing ':'عرض ')+visibleRows.length+(en()?' of ':' من ')+rows.length+'</div>';box.appendChild(more);}
   document.getElementById('count').textContent=(en()?'International tenders: ':'عدد العطاءات الدولية: ')+rows.length;
  }
- async function fetchState(state){
-  const rows=[];let offset=0,more=true;
-  while(more){
-   const p=new URLSearchParams({status:state,limit:'60',offset:String(offset)});if(q.value.trim())p.set('q',q.value.trim());
-   const r=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin'}),d=await r.json();
-   if(!r.ok){const err=new Error(d.error?.message||(en()?'Unable to load opportunities':'تعذر تحميل العطاءات'));err.status=r.status;throw err;}
-   rows.push(...(d.opportunities||[]));more=Boolean(d.hasMore);offset+=60;
-   if(rows.length>10000)throw new Error(en()?'Too many records to load at once. Refine your search.':'عدد النتائج كبير جداً. يرجى تضييق البحث.');
-  }
-  return rows;
+ async function fetchAll(){
+  const p=new URLSearchParams();if(q.value.trim())p.set('q',q.value.trim());
+  const r=await fetch('/api/public/contractor/opportunities'+(p.toString()?'?'+p.toString():''),{credentials:'same-origin',cache:'no-store'}),d=await r.json();
+  if(!r.ok)throw new Error(d.error?.message||(en()?'Unable to load opportunities':'تعذر تحميل العطاءات'));
+  return d.opportunities||[];
  }
  async function load(){
   visibleLimit=30;
   box.innerHTML='<div class="empty">'+(en()?'Loading international tenders...':'جارٍ تحميل العطاءات الدولية...')+'</div>';
   try{
-   const states=status.value?[status.value]:['open','closed'];
-   const batches=await Promise.all(states.map(fetchState));
-   const allRows=batches.flat().filter(o=>String(o.country||'').toUpperCase()!=='JO');
+   const allRows=(await fetchAll()).filter(o=>String(o.country||'').toUpperCase()!=='JO')
+    .filter(o=>!status.value||String(o.status||'').toLowerCase()===status.value);
    const previousCountry=country.value,previousSource=source.value;
    const codes=[...new Set([...Object.keys(countryNames),...allRows.map(o=>String(o.country||'').toUpperCase())].filter(code=>code&&code!=='JO'))].sort();
    country.innerHTML='<option value="">'+(en()?'All countries outside Jordan':'كل الدول خارج الأردن')+'</option>'+codes.map(code=>'<option value="'+esc(code)+'">'+esc((countryNames[code]||[code,code])[en()?1:0])+'</option>').join('');
