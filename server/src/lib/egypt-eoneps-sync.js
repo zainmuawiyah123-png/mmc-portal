@@ -30,6 +30,30 @@ function cookiesFrom(response) {
   return values.map(v => String(v).split(';')[0]).filter(Boolean).join('; ');
 }
 
+function inspectListNavigation(html) {
+  const source=String(html||'');
+  const forms=[...source.matchAll(/<form\\b([^>]*)>/gi)].map(m=>{
+    const attrs=m[1], action=(attrs.match(/action=["']([^"']*)/i)||[])[1]||'';
+    const method=(attrs.match(/method=["']([^"']*)/i)||[])[1]||'get';
+    return {action,method};
+  });
+  const controls=[...source.matchAll(/<(?:input|select|button)\\b([^>]*)>/gi)].map(m=>{
+    const a=m[1], name=(a.match(/name=["']([^"']*)/i)||[])[1]||'';
+    const type=(a.match(/type=["']([^"']*)/i)||[])[1]||'';
+    const value=(a.match(/value=["']([^"']*)/i)||[])[1]||'';
+    return {name,type,value:/csrf|token|password|session/i.test(name)?'[redacted]':value.slice(0,100)};
+  }).filter(x=>x.name||x.type);
+  const anchors=[...source.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)].map(m=>{
+    const a=m[1], href=(a.match(/href=["']([^"']*)/i)||[])[1]||'';
+    const onclick=(a.match(/onclick=["']([^"']*)/i)||[])[1]||'';
+    const label=clean(m[2]).slice(0,80);
+    return {label,href:href.slice(0,300),onclick:onclick.slice(0,300)};
+  }).filter(x=>/page|next|frist|first|last|fn|move|list|search|paging/i.test(x.href+' '+x.onclick+' '+x.label)).slice(-60);
+  const scripts=[...source.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1])
+    .filter(x=>/pageIndex|fnSearch|paging|currentPage|movePage|selectPtOpNoticeList/i.test(x))
+    .map(x=>x.slice(0,12000)).slice(0,8);
+  return {forms,controls,anchors,scripts};
+}
 function parseAnnouncementRows(html) {
   const result = [];
   for (const tr of String(html || '').match(/<tr\b[\s\S]*?<\/tr>/gi) || []) {
@@ -155,7 +179,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
         break;
       }
     }
-    console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
+    console.info('[egypt-eoneps] pagination contract: ' + JSON.stringify(inspectListNavigation(html)));\n    console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
     if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
     const enriched = [], detailErrors = [];
     // Five parallel detail requests balance throughput with modest portal load.
