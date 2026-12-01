@@ -10,6 +10,8 @@ on:
       - "server/src/config.js"
       - "server/src/index.js"
       - "server/src/lib/scheduler.js"
+      - "server/src/routes/opportunities.js"
+      - "webpages/technical-proposal-kit_v5/tender-opportunities/index.html"
       - "server/tests/egypt-eoneps-sync.test.js"
       - "server/tests/egypt-eoneps-public.test.js"
       - "server/package.json"
@@ -34,7 +36,10 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Run Egypt-only isolation tests
-        run: npm run test:egypt
+        run: |
+          npm run test:egypt
+          node --check src/lib/scheduler.js
+          node --check src/routes/opportunities.js
 
   live-source-smoke:
     runs-on: ubuntu-latest
