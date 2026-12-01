@@ -9,6 +9,8 @@ on:
       - 'server/scripts/backup-bundle.js'
       - 'server/scripts/restore-bundle.js'
       - 'server/tests/backup-bundle.test.js'
+      - 'server/scripts/verify-r2.js'
+      - 'server/tests/verify-r2.test.js'
       - 'server/package.json'
       - '.github/workflows/backup-bundle-safety.yml'
 
