@@ -56,6 +56,25 @@ function inspectListNavigation(html) {
     .map(x => x.slice(0, 8000)).slice(0, 5);
   return { forms, fields, pager: pager.slice(-40), js };
 }
+function extractEonepsListForm(html) {
+  const source = String(html || '');
+  const forms = [...source.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)];
+  const form = forms.find(m => /selectPtOpNoticeList\.do/i.test(m[1])) || forms[forms.length - 1];
+  if (!form) throw new Error('EONEPS announcement search form was not found.');
+  const action = (form[1].match(/action=["']([^"']*)/i) || [])[1] || LIST_URL;
+  const fields = new URLSearchParams();
+  for (const m of form[2].matchAll(/<input\b([^>]*)>/gi)) {
+    const attrs = m[1];
+    const name = (attrs.match(/\bname=["']([^"']*)/i) || [])[1];
+    const value = (attrs.match(/\bvalue=["']([^"']*)/i) || [])[1] || '';
+    const type = (attrs.match(/\btype=["']([^"']*)/i) || [])[1] || 'text';
+    if (!name || /^(?:submit|button|file|image|reset)$/i.test(type)) continue;
+    if (/password|usrPasswd|usrId/i.test(name)) continue;
+    fields.set(name, value);
+  }
+  if (!fields.has('_csrf')) throw new Error('EONEPS search form did not contain a CSRF token.');
+  return { action: new URL(action, ORIGIN).toString(), fields };
+}
 function parseAnnouncementRows(html) {
   const result = [];
   for (const tr of String(html || '').match(/<tr\b[\s\S]*?<\/tr>/gi) || []) {
@@ -150,23 +169,44 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
     const wanted = Math.max(1, Math.min(100, Number(maxNotices) || 50));
     const notices = [], seenSeq = new Set();
     let pagesRead = 0, lastPageRows = 0, firstPageHtml = '';
-    // EONEPS exposes its public pagination as the pageIndex query parameter.
-    // Read consecutive official pages and stop safely on repeated/empty results.
+    // EONEPS pagination is a POST form submission: fn_pageview(pageNo)
+    // writes currentPageNo and submits document.frm to selectPtOpNoticeList.do.
+    // GET ?pageIndex=N is ignored and returns the first four rows again.
+    let listForm = null;
     for (let pageIndex = 1; pageIndex <= 25 && notices.length < wanted; pageIndex++) {
-      const pageUrl = new URL(LIST_URL);
-      pageUrl.searchParams.set('pageIndex', String(pageIndex));
-      console.info('[egypt-eoneps] requesting official listing pageIndex=' + pageIndex);
-      const response = await fetch(pageUrl, {
-        headers: { ...baseHeaders, ...(session.cookie ? { Cookie: session.cookie } : {}) },
-        signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
-      });
-      if (!response.ok) throw new Error('EONEPS list pageIndex=' + pageIndex + ' returned HTTP ' + response.status);
+      let response;
+      if (pageIndex === 1) {
+        console.info('[egypt-eoneps] requesting initial public listing page');
+        response = await fetch(LIST_URL, {
+          headers: { ...baseHeaders, ...(session.cookie ? { Cookie: session.cookie } : {}) },
+          signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
+        });
+      } else {
+        if (!listForm) throw new Error('EONEPS list form was not initialized.');
+        const fields = new URLSearchParams(listForm.fields);
+        fields.set('currentPageNo', String(pageIndex));
+        console.info('[egypt-eoneps] submitting official list form currentPageNo=' + pageIndex);
+        response = await fetch(listForm.action, {
+          method: 'POST',
+          headers: {
+            ...baseHeaders,
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            Origin: ORIGIN,
+            Referer: LIST_URL,
+            ...(session.cookie ? { Cookie: session.cookie } : {})
+          },
+          body: fields.toString(),
+          signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
+        });
+      }
+      if (!response.ok) throw new Error('EONEPS list currentPageNo=' + pageIndex + ' returned HTTP ' + response.status);
       const html = await response.text();
       absorbCookies(response);
       if (pageIndex === 1) {
         firstPageHtml = html;
         session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
         if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
+        listForm = extractEonepsListForm(html);
       }
       const pageNotices = parseAnnouncementRows(html);
       pagesRead++;
@@ -176,9 +216,9 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
         if (!seenSeq.has(row.seq)) { seenSeq.add(row.seq); notices.push(row); addedOnPage++; }
         if (notices.length >= wanted) break;
       }
-      console.info('[egypt-eoneps] pageIndex=' + pageIndex + ': rows=' + pageNotices.length + ', new=' + addedOnPage + ', total=' + notices.length + '/' + wanted);
+      console.info('[egypt-eoneps] currentPageNo=' + pageIndex + ': rows=' + pageNotices.length + ', new=' + addedOnPage + ', total=' + notices.length + '/' + wanted);
       if (!pageNotices.length || addedOnPage === 0) {
-        console.warn('[egypt-eoneps] pagination stopped safely at pageIndex=' + pageIndex + ' (empty or repeated page)');
+        console.warn('[egypt-eoneps] pagination stopped safely at currentPageNo=' + pageIndex + ' (empty or repeated page)');
         break;
       }
     }
