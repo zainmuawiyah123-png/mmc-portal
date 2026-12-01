@@ -237,8 +237,8 @@ async function createBackupBundle(options = {}) {
       uploads: { fileCount: uploadFiles.length },
       storageReferences: storageInventory.references,
       storageRestore: {
-        mode: 'archive-only',
-        note: 'S3 objects are included as verified files under storage-objects/s3/. They are not automatically re-uploaded or remapped during restore.'
+        mode: 'isolated-prefix',
+        note: 'S3 objects are restored only when an explicit new --restore-s3-prefix is supplied; object keys are remapped in the restored database after read-back verification.'
       },
       consistency: {
         database: 'sqlite-vacuum-snapshot',
