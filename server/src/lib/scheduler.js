@@ -166,13 +166,36 @@ async function runOpportunitySyncCycle() {
   }
 }
 
+let egyptSyncRunning = false;
+async function runEgyptEonepsSyncJob() {
+  if (egyptSyncRunning) return { ok: false, skipped: true, error: 'Egypt sync is already running.' };
+  egyptSyncRunning = true;
+  const started = Date.now();
+  try {
+    const result = await require('./egypt-eoneps-public').syncEgyptEoneps();
+    persistOpportunitySync('egypt-eoneps', started, { ok: true, ...result });
+    record({ at: new Date().toISOString(), job: 'egypt-eoneps', ok: true,
+      ms: Date.now() - started, message: 'received=' + result.received + ' added=' + result.added + ' updated=' + result.updated });
+    return { ok: true, ...result, ms: Date.now() - started };
+  } catch (err) {
+    const error = (err.message || String(err)).slice(0, 500);
+    persistOpportunitySync('egypt-eoneps', started, { ok: false, error });
+    record({ at: new Date().toISOString(), job: 'egypt-eoneps', ok: false,
+      ms: Date.now() - started, message: error });
+    return { ok: false, error, ms: Date.now() - started };
+  } finally {
+    egyptSyncRunning = false;
+  }
+}
+
 function startScheduler() {
-  if (!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED) {
+  if (!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED && !config.EGYPT_SYNC_ENABLED) {
     console.log('[scheduler] معطّل (SCHEDULER_ENABLED=false)');
     return { enabled: false, opportunitySyncEnabled: false, jobs: [] };
   }
   if ((config.SCHEDULER_ENABLED && (!cron.validate(config.BACKUP_CRON) || !cron.validate(config.SUBSCRIPTION_EXPIRY_CRON))) ||
-      (config.OPPORTUNITY_SYNC_ENABLED && !cron.validate(config.OPPORTUNITY_SYNC_CRON))) {
+      (config.OPPORTUNITY_SYNC_ENABLED && !cron.validate(config.OPPORTUNITY_SYNC_CRON)) ||
+      (config.EGYPT_SYNC_ENABLED && !cron.validate(config.EGYPT_SYNC_CRON))) {
     console.error('[scheduler] تعبير cron غير صالح — لم تُجدول المهام');
     return { enabled: false, jobs: [], error: 'invalid cron' };
   }
@@ -209,6 +232,13 @@ function startScheduler() {
     setTimeout(()=>runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة المزامنة الأولية:',e.message)),25000).unref();
     console.log('[scheduler] ✓ دورة مزامنة العطاءات مجدولة: "'+config.OPPORTUNITY_SYNC_CRON+'" ('+config.BACKUP_TZ+')');
   }
+  if (config.EGYPT_SYNC_ENABLED) {
+    addJob('egypt-eoneps-sync', config.EGYPT_SYNC_CRON, () => {
+      console.log('[scheduler] بدء مزامنة EONEPS المصرية...');
+      runEgyptEonepsSyncJob().catch(e => console.error('[scheduler] Egypt EONEPS:', e.message));
+    });
+    console.log('[scheduler] ✓ Egypt EONEPS sync scheduled: "' + config.EGYPT_SYNC_CRON + '" (' + config.BACKUP_TZ + ')');
+  }
   if (config.SCHEDULER_ENABLED) {
     console.log('[scheduler] ✓ النسخة الاحتياطية مجدولة: "' + config.BACKUP_CRON + '" (' + config.BACKUP_TZ + ')');
     console.log('[scheduler] ✓ انتهاء الاشتراكات مجدول: "' + config.SUBSCRIPTION_EXPIRY_CRON + '" (' + config.BACKUP_TZ + ')');
@@ -216,7 +246,7 @@ function startScheduler() {
   _jobNames = jobs;
   return { enabled: true, jobs, cron: config.BACKUP_CRON,
     subscriptionExpiryCron: config.SUBSCRIPTION_EXPIRY_CRON,
-    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED,
+    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED, egyptSyncEnabled: config.EGYPT_SYNC_ENABLED,
     opportunitySyncCron: config.OPPORTUNITY_SYNC_CRON, tz: config.BACKUP_TZ };
 }
 
@@ -230,8 +260,8 @@ function stopScheduler() {
 function schedulerStatus() {
   return { enabled: config.SCHEDULER_ENABLED, cron: config.BACKUP_CRON,
     subscriptionExpiryCron: config.SUBSCRIPTION_EXPIRY_CRON, timezone: config.BACKUP_TZ,
-    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED, jobs: _jobNames.slice(),
+    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED, egyptSyncEnabled: config.EGYPT_SYNC_ENABLED, jobs: _jobNames.slice(),
     active: _jobs.length > 0, running: _jobs.length, lastRun: _lastRun };
 }
 
-module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, persistOpportunitySync };
+module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, runEgyptEonepsSyncJob, persistOpportunitySync };

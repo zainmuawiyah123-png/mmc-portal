@@ -1,0 +1,69 @@
+name: Unified international tenders — Egypt safety
+
+on:
+  push:
+    branches:
+      - feature/mmc-egypt-unified-safe-merge
+    paths:
+      - "server/src/lib/egypt-eoneps-*.js"
+      - "server/src/config.js"
+      - "server/src/lib/scheduler.js"
+      - "server/src/routes/opportunities.js"
+      - "server/tests/egypt-eoneps-*.test.js"
+      - "server/tests/opportunities.test.js"
+      - "server/tests/scheduler.test.js"
+      - "server/package.json"
+      - "webpages/technical-proposal-kit_v5/international-tenders/index.html"
+      - ".github/workflows/egypt-unified-safety.yml"
+  pull_request:
+    branches:
+      - feature/international-tenders-phase-1
+    paths:
+      - "server/**"
+      - "webpages/technical-proposal-kit_v5/international-tenders/index.html"
+      - ".github/workflows/egypt-unified-safety.yml"
+  workflow_dispatch:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Egypt adapter isolation tests
+        run: npm run test:egypt
+      - name: Existing international feed and scheduler tests
+        run: node --test tests/opportunities.test.js tests/scheduler.test.js
+      - name: Syntax checks
+        run: |
+          node --check src/lib/egypt-eoneps-sync.js
+          node --check src/lib/egypt-eoneps-public.js
+          node --check src/lib/scheduler.js
+          node --check src/routes/opportunities.js
+      - name: Existing default test suite (baseline regression check)
+        continue-on-error: true
+        run: npm test
+
+  live-public-source-smoke:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - name: Read public EONEPS listing only (no database writes)
+        run: |
+          node -e "const {fetchEgyptListing}=require('./src/lib/egypt-eoneps-public'); fetchEgyptListing().then(rows => { if(!rows.length) throw new Error('No verified public rows'); console.log(JSON.stringify({ok:true,source:'EONEPS public listing',rows:rows.length},null,2)); }).catch(err => { console.error(err.message); process.exit(1); })"
