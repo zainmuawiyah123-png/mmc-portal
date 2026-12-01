@@ -43,7 +43,7 @@ async function probeEgyptOperations(){
   const resultHtml=await post.text(),rows=parseRows(resultHtml);
   const pager=(resultHtml.match(/<[^>]*(?:paging|pagination)[^>]*>[\s\S]{0,5000}?<\/[^>]+>/gi)||[]).map(clean).slice(0,5);
   const pageNumbers=[...resultHtml.matchAll(/fn_pageview\(['"]?(\d+)['"]?\)/gi)].map(m=>Number(m[1]));
-  const controls=[...form.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)].map(m=>m[0].slice(0,500)).slice(0,100);
+  const controlsInfo=[...form.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)].map(m=>m[0].slice(0,500)).slice(0,100);
   const scriptSrc=[...html.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)].map(m=>m[1]).slice(0,100);
   const pagerContext=[...resultHtml.matchAll(/.{0,250}(?:0 results|results|fn_pageview|pagination|paging).{0,400}/gi)].map(m=>clean(m[0])).slice(0,25);
   const result={status:post.status,ok:post.ok,bytes:Buffer.byteLength(resultHtml),addSnippet,utilsPreview,searchFunctions,controlOrder:controls.map(x=>x[0]),searchConditionsLength:searchConditions.length,formFieldNames:[...fields.keys()],dateFrom:fields.get('srchSubmDlineFromDt'),dateTo:fields.get('srchSubmDlineToDt'),pageSize:fields.get('recordCountPerPage'),recordsOnPage:rows.length,records:rows.slice(0,100),pageNumbers:[...new Set(pageNumbers)].sort((a,b)=>a-b),pager,controlsInfo,scriptSrc,pagerContext,elapsedMs:Date.now()-started};
