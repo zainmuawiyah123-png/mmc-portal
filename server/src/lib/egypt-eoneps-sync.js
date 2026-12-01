@@ -150,7 +150,6 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
         if (!seenSeq.has(row.seq)) { seenSeq.add(row.seq); notices.push(row); }
         if (notices.length >= wanted) break;
       }
-      if (!hasRows) break;
     }
     console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
     if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
