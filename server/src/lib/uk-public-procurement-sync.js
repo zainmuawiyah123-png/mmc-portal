@@ -112,6 +112,8 @@ function saveRows(sourceKey, notices) {
 async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
   let lastError;
   const maxAttempts=Math.max(1,attempts);
+  const parsedUrl = new URL(url);
+  const safeEndpoint = parsedUrl.origin + parsedUrl.pathname;
   for(let attempt=1;attempt<=maxAttempts;attempt++){
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
@@ -119,7 +121,7 @@ async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
       const response=await fetch(url,{headers:{Accept:'application/json, application/*+json;q=0.9','User-Agent':'Mozilla/5.0 (compatible; MMC-TenderWise/1.2; +https://mmc-portal-1.onrender.com)'},signal:controller.signal});
       if(!response.ok){
         const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
-        const error=new Error('UK public feed returned HTTP '+response.status);
+        const error=new Error('UK public feed returned HTTP '+response.status+' after attempt '+attempt+'/'+maxAttempts+' ['+safeEndpoint+']');
         if(!retryable||attempt===maxAttempts)throw error;
         const retryHeader=response.headers.get('retry-after');
         const retrySeconds=retryHeader&&/^\d+$/.test(retryHeader)?Number(retryHeader):0;
@@ -132,7 +134,10 @@ async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
     }catch(err){
       lastError=err;
       const retryable=err.name==='AbortError'||/fetch failed|network|socket|timeout/i.test(err.message||'');
-      if(!retryable||attempt===maxAttempts)throw err;
+      if(!retryable||attempt===maxAttempts){
+        const causeCode=err.cause&&err.cause.code?' / '+err.cause.code:'';
+        throw new Error('UK public feed request failed on attempt '+attempt+'/'+maxAttempts+' ['+safeEndpoint+']: '+(err.name||'Error')+' '+(err.message||String(err))+causeCode);
+      }
       await new Promise(resolve=>setTimeout(resolve,Math.min(45000,3000*Math.pow(2,attempt-1))));
     }finally{clearTimeout(timer);}
   }
@@ -208,7 +213,7 @@ async function syncPublicContractsScotland({months=3}={}) {
       url.searchParams.set('dateFrom',dateFrom);
       url.searchParams.set('noticeType',String(noticeType));
       url.searchParams.set('outputType','0');
-      const payload=await getJson(url,{attempts:1,timeoutMs:20000});
+      const payload=await getJson(url,{attempts:3,timeoutMs:30000});
       releases.push(...unpackPackages(payload));
     }
   }
