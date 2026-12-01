@@ -59,7 +59,18 @@ function parseArg(name) {
   return found ? found.slice(prefix.length) : null;
 }
 
-function restoreBundleToNewDirectory(bundlePath, targetPath) {
+function quoteIdentifier(value) {
+  return '"' + String(value).replace(/"/g, '""') + '"';
+}
+
+function validateRestorePrefix(value) {
+  if (!value || !safeRelativePath(value) || value.split('/').some((part) => !/^[A-Za-z0-9._-]+$/.test(part))) {
+    throw new Error('A safe --restore-s3-prefix is required for cloud object restoration.');
+  }
+  return value.replace(/\/+$/, '');
+}
+
+async function restoreBundleToNewDirectory(bundlePath, targetPath, options = {}) {
   if (!bundlePath || !targetPath) throw new Error('Both --file and --to are required.');
   if (!fs.existsSync(bundlePath) || !fs.statSync(bundlePath).isFile()) throw new Error('Backup bundle not found.');
   const target = path.resolve(targetPath);
@@ -102,7 +113,7 @@ function restoreBundleToNewDirectory(bundlePath, targetPath) {
     const databaseEntry = manifest.files.find((item) => item.path === 'database/portal.db');
     if (!databaseEntry) throw new Error('Database snapshot is missing.');
     const databasePath = path.join(extracted, 'database', 'portal.db');
-    const db = new Database(databasePath, { readonly: true });
+    const db = new Database(databasePath);
     const integrity = db.prepare('PRAGMA integrity_check').get();
     const integrityOk = (integrity.integrity_check || integrity['integrity_check']) === 'ok';
     const actualCounts = {};
@@ -110,15 +121,93 @@ function restoreBundleToNewDirectory(bundlePath, targetPath) {
       try { actualCounts[table] = db.prepare('SELECT COUNT(*) AS n FROM "' + table.replace(/"/g, '""') + '"').get().n; }
       catch (_) { actualCounts[table] = null; }
     }
-    db.close();
-    if (!integrityOk) throw new Error('Restored SQLite integrity_check failed.');
+    if (!integrityOk) { db.close(); throw new Error('Restored SQLite integrity_check failed.'); }
     for (const [table, expected] of Object.entries(manifest.database?.counts || {})) {
-      if (actualCounts[table] !== expected) throw new Error('Restored database row count mismatch: ' + table);
+      if (actualCounts[table] !== expected) { db.close(); throw new Error('Restored database row count mismatch: ' + table); }
     }
+
+    const cloudReferences = (manifest.storageReferences || []).filter((item) => item.driver === 's3');
+    let cloudObjectsRestored = 0;
+    if (cloudReferences.length) {
+      if (!options.restoreS3Prefix) {
+        db.close();
+        throw new Error('This bundle contains S3/R2 attachments. Supply a new --restore-s3-prefix to restore them.');
+      }
+      const prefix = validateRestorePrefix(options.restoreS3Prefix);
+      const storage = options.storage || require('../src/lib/storage/s3');
+      const plan = [];
+      const seen = new Set();
+      for (const item of cloudReferences) {
+        if (!item || typeof item.table !== 'string' || typeof item.keyColumn !== 'string' ||
+            typeof item.key !== 'string' || !safeRelativePath(item.key) ||
+            item.archivePath !== 'storage-objects/s3/' + item.key ||
+            !/^[a-f0-9]{64}$/.test(String(item.sha256 || '')) ||
+            !Number.isSafeInteger(item.bytes) || item.bytes < 0) {
+          db.close();
+          throw new Error('Invalid cloud storage reference in bundle manifest.');
+        }
+        const identity = item.table + ':' + item.keyColumn + ':' + item.key;
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        const columns = db.prepare('PRAGMA table_info(' + quoteIdentifier(item.table) + ')').all().map((column) => column.name);
+        if (!columns.includes(item.keyColumn)) {
+          db.close();
+          throw new Error('Cloud storage reference column is missing: ' + item.table + '.' + item.keyColumn);
+        }
+        const driverColumn = item.keyColumn === 'storage_key' ? 'storage_driver' : item.keyColumn.replace(/_key$/, '_driver');
+        const archivePath = path.join(extracted, ...item.archivePath.split('/'));
+        const bytes = fs.readFileSync(archivePath);
+        if (bytes.length !== item.bytes || sha256(bytes) !== item.sha256) {
+          db.close();
+          throw new Error('Cloud object payload failed verification: ' + item.key);
+        }
+        plan.push({ ...item, newKey: prefix + '/' + item.key, bytes, driverColumn: columns.includes(driverColumn) ? driverColumn : null });
+      }
+
+      for (const item of plan) {
+        if (await storage.exists(item.newKey)) {
+          db.close();
+          throw new Error('Restore destination object already exists; refusing to overwrite: ' + item.newKey);
+        }
+      }
+      for (const item of plan) {
+        const uploaded = await storage.put(item.newKey, item.bytes, { mime: 'application/octet-stream', originalName: path.basename(item.key) });
+        if (uploaded?.checksum && uploaded.checksum !== item.sha256) {
+          db.close();
+          throw new Error('Cloud restore upload checksum mismatch: ' + item.newKey);
+        }
+        const downloaded = await storage.get(item.newKey);
+        if (sha256(downloaded) !== item.sha256) {
+          db.close();
+          throw new Error('Cloud restore read-back verification failed: ' + item.newKey);
+        }
+        const assignments = [quoteIdentifier(item.keyColumn) + ' = ?'];
+        const values = [item.newKey];
+        if (item.driverColumn) {
+          assignments.push(quoteIdentifier(item.driverColumn) + ' = ?');
+          values.push('s3');
+        }
+        values.push(item.key);
+        const update = db.prepare('UPDATE ' + quoteIdentifier(item.table) + ' SET ' + assignments.join(', ') + ' WHERE ' + quoteIdentifier(item.keyColumn) + ' = ?').run(...values);
+        if (update.changes < 1) {
+          db.close();
+          throw new Error('No database rows matched cloud storage reference: ' + item.table + '.' + item.keyColumn);
+        }
+        cloudObjectsRestored++;
+      }
+    } else if (options.restoreS3Prefix) {
+      db.close();
+      throw new Error('A cloud restore prefix was supplied, but the bundle contains no cloud storage references.');
+    }
+
+    const finalIntegrity = db.prepare('PRAGMA integrity_check').get();
+    const finalOk = (finalIntegrity.integrity_check || finalIntegrity['integrity_check']) === 'ok';
+    db.close();
+    if (!finalOk) throw new Error('Restored database integrity failed after storage reference remapping.');
 
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.renameSync(extracted, target);
-    return { ok: true, target, format: manifest.format, filesVerified: manifest.files.length, uploadFileCount: manifest.uploads?.fileCount ?? 0, databaseIntegrity: 'ok', databaseCounts: actualCounts };
+    return { ok: true, target, format: manifest.format, filesVerified: manifest.files.length, uploadFileCount: manifest.uploads?.fileCount ?? 0, databaseIntegrity: 'ok', databaseCounts: actualCounts, cloudObjectsRestored };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -126,12 +215,16 @@ function restoreBundleToNewDirectory(bundlePath, targetPath) {
 
 if (require.main === module) {
   try {
-    const result = restoreBundleToNewDirectory(parseArg('file'), parseArg('to'));
-    console.log(JSON.stringify(result, null, 2));
+    restoreBundleToNewDirectory(parseArg('file'), parseArg('to'), {
+      restoreS3Prefix: parseArg('restore-s3-prefix')
+    }).then((result) => console.log(JSON.stringify(result, null, 2))).catch((error) => {
+      console.error('Full bundle restore failed:', error.message);
+      process.exitCode = 1;
+    });
   } catch (error) {
     console.error('Full bundle restore failed:', error.message);
     process.exitCode = 1;
   }
 }
 
-module.exports = { restoreBundleToNewDirectory };
+module.exports = { restoreBundleToNewDirectory, validateRestorePrefix };
