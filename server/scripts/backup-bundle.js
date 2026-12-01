@@ -106,7 +106,7 @@ async function collectStorageReferences(db, uploadDir, stage) {
     const columns = db.prepare('PRAGMA table_info(' + quoteIdentifier(table) + ')').all().map((c) => c.name);
     const keyColumns = columns.filter((column) => column === 'storage_key' || column.endsWith('_storage_key'));
     if (!keyColumns.length) continue;
-    const rows = db.prepare('SELECT * FROM ' + quoteIdentifier(table)).all();
+    const rows = db.prepare('SELECT * FROM ' + quoteIdentifier(table)).iterate();
 
     for (const row of rows) {
       for (const keyColumn of keyColumns) {
@@ -124,8 +124,14 @@ async function collectStorageReferences(db, uploadDir, stage) {
         if (!['local', 's3'].includes(driver)) throw new Error('Unknown storage driver "' + driver + '" for ' + table + '.' + keyColumn);
 
         const identity = driver + ':' + key;
-        if (seen.has(identity)) continue;
-        seen.set(identity, true);
+        const expected = row.checksum_sha256 || row.checksum || row.sha256 || null;
+        if (seen.has(identity)) {
+          const previous = seen.get(identity);
+          if (expected && expected !== previous.sha256) {
+            throw new Error('Conflicting checksums for the same stored object: ' + table + ' -> ' + key);
+          }
+          continue;
+        }
 
         let archivePath;
         if (driver === 'local') {
@@ -137,8 +143,8 @@ async function collectStorageReferences(db, uploadDir, stage) {
             throw new Error('Referenced local upload is missing: ' + table + '.' + keyColumn + ' -> ' + key);
           }
           const localHash = await hashFile(localPath);
-          const expected = row.checksum_sha256 || row.checksum || row.sha256 || null;
           if (expected && expected !== localHash.sha256) throw new Error('Referenced local upload checksum mismatch: ' + table + ' -> ' + key);
+          seen.set(identity, localHash);
           references.push({ table, keyColumn, key, driver, archivePath, ...localHash });
         } else {
           archivePath = 'storage-objects/s3/' + key;
@@ -149,8 +155,8 @@ async function collectStorageReferences(db, uploadDir, stage) {
           const body = result && result.body ? result.body : result;
           await pipeline(body, fs.createWriteStream(destination, { flags: 'wx' }));
           const objectHash = await hashFile(destination);
-          const expected = row.checksum_sha256 || row.checksum || row.sha256 || null;
           if (expected && expected !== objectHash.sha256) throw new Error('Referenced S3 object checksum mismatch: ' + table + ' -> ' + key);
+          seen.set(identity, objectHash);
           references.push({ table, keyColumn, key, driver, archivePath, ...objectHash });
           objectFiles.push({ path: archivePath, ...objectHash });
         }
