@@ -43,7 +43,7 @@ test('walkFiles inventories nested files with stable hashes and rejects symlinks
 });
 
 
-test('restore verifies a full bundle and refuses to overwrite an existing target', (t) => {
+test('restore verifies a full bundle and refuses to overwrite an existing target', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-restore-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const stage = path.join(root, 'stage');
@@ -69,11 +69,11 @@ test('restore verifies a full bundle and refuses to overwrite an existing target
   const tar = spawnSync('tar', ['-czf', bundle, '-C', stage, '.']);
   assert.equal(tar.status, 0, tar.stderr?.toString());
   const target = path.join(root, 'restored');
-  const result = restoreBundleToNewDirectory(bundle, target);
+  const result = await restoreBundleToNewDirectory(bundle, target);
   assert.equal(result.ok, true);
   assert.equal(result.databaseIntegrity, 'ok');
   assert.equal(fs.readFileSync(path.join(target, 'uploads', 'nested', 'plan.txt'), 'utf8'), 'sample upload');
-  assert.throws(() => restoreBundleToNewDirectory(bundle, target), /already exists/);
+  await assert.rejects(() => restoreBundleToNewDirectory(bundle, target), /already exists/);
 
   fs.writeFileSync(path.join(stage, 'unlisted.txt'), 'not in manifest');
   const tamperedBundle = path.join(root, 'tampered.tar.gz');
@@ -110,7 +110,7 @@ test('createBackupBundle snapshots SQLite and includes referenced local uploads'
   assert.equal(fs.existsSync(result.outputPath), true);
 
   const restoredDir = path.join(root, 'restored-bundle');
-  const restored = restoreBundleToNewDirectory(result.outputPath, restoredDir);
+  const restored = await restoreBundleToNewDirectory(result.outputPath, restoredDir);
   assert.equal(restored.ok, true);
   assert.equal(restored.databaseIntegrity, 'ok');
   assert.equal(
