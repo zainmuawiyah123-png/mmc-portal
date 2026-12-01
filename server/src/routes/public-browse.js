@@ -101,6 +101,32 @@ router.get('/contractor/opportunities', (req,res) => {
   })),count:rows.length});
 });
 
+
+router.get('/contractor/opportunities/:id', (req,res) => {
+  const db=getDB();
+  const row=db.prepare(`
+    SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
+           source_url,application_url,status,language,source_key,details_json
+    FROM tender_opportunities WHERE id=? AND status IN ('open','closed')
+  `).get(req.params.id);
+  if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير متاح.'}});
+  let details={}; try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) {}
+  const documents=db.prepare(`
+    SELECT id,label,availability,document_url,storage_key,downloaded_at
+    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id
+  `).all(row.id).filter(d=>d.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,d.document_url))
+    .map(d=>({id:d.id,label:d.label,availability:d.availability,documentUrl:d.document_url,cached:Boolean(d.storage_key),downloadedAt:d.downloaded_at?new Date(d.downloaded_at*1000).toISOString():null}));
+  const today=ammanToday();
+  res.setHeader('Cache-Control','no-store');
+  res.json({opportunity:{
+    id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
+    tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
+    closingAt:row.closing_at,sourceUrl:row.source_url,applicationUrl:row.application_url,
+    status:row.closing_at && String(row.closing_at).slice(0,10)<today?'closed':'open',
+    language:row.language,sourceKey:row.source_key
+  },details,documents});
+});
+
 router.get('/consulting/requests', (req,res) => {
   const db=getDB(), now=Math.floor(Date.now()/1000);
   const q=clean(req.query.q,120), discipline=clean(req.query.discipline,100), country=clean(req.query.country,2).toUpperCase();
