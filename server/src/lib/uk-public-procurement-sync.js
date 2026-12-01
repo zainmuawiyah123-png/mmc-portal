@@ -205,9 +205,9 @@ async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
   return {...counts,received:releases.length,normalized:normalized.length,source:'contractsfinder',pages:visited.size};
 }
 async function syncPublicContractsScotland({months=3}={}) {
-  const releases=[],now=new Date();
-  const types=[2,102];
-  for(let i=0;i<Math.min(6,Math.max(1,months));i++){
+  const releases=[],errors=[],now=new Date();
+  const types=[2,102],monthCount=Math.min(6,Math.max(1,months));
+  for(let i=0;i<monthCount;i++){
     const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1));
     const dateFrom=String(d.getUTCMonth()+1).padStart(2,'0')+'-'+d.getUTCFullYear();
     for(const noticeType of types){
@@ -215,18 +215,22 @@ async function syncPublicContractsScotland({months=3}={}) {
       url.searchParams.set('dateFrom',dateFrom);
       url.searchParams.set('noticeType',String(noticeType));
       url.searchParams.set('outputType','0');
-      const payload=await getJson(url,{attempts:3,timeoutMs:30000});
-      releases.push(...unpackPackages(payload));
+      try {
+        const payload=await getJson(url,{attempts:3,timeoutMs:30000});
+        releases.push(...unpackPackages(payload));
+      } catch(err) {
+        errors.push({dateFrom,noticeType,error:(err.message||String(err)).slice(0,300)});
+      }
     }
   }
   const normalized=dedupeLatest(releases,'pcs');
   const counts=saveRows('pcs',normalized);
-  return {...counts,received:releases.length,normalized:normalized.length,source:'pcs',months:Math.min(6,Math.max(1,months))};
+  return {...counts,received:releases.length,normalized:normalized.length,source:'pcs',months:monthCount,partial:errors.length>0,errors};
 }
 async function syncSell2Wales({months=3}={}) {
-  const releases=[],now=new Date();
-  const types=[2,51];
-  for(let i=0;i<Math.min(6,Math.max(1,months));i++){
+  const releases=[],errors=[],now=new Date();
+  const types=[2,51],monthCount=Math.min(6,Math.max(1,months));
+  for(let i=0;i<monthCount;i++){
     const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1));
     const dateFrom=String(d.getUTCMonth()+1).padStart(2,'0')+'-'+d.getUTCFullYear();
     for(const noticeType of types){
@@ -235,12 +239,16 @@ async function syncSell2Wales({months=3}={}) {
       url.searchParams.set('noticeType',String(noticeType));
       url.searchParams.set('outputType','0');
       url.searchParams.set('locale','2057');
-      const payload=await getJson(url);
-      releases.push(...unpackPackages(payload));
+      try {
+        const payload=await getJson(url);
+        releases.push(...unpackPackages(payload));
+      } catch(err) {
+        errors.push({dateFrom,noticeType,error:(err.message||String(err)).slice(0,300)});
+      }
     }
   }
   const normalized=dedupeLatest(releases,'sell2wales');
   const counts=saveRows('sell2wales',normalized);
-  return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:Math.min(6,Math.max(1,months))};
+  return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:monthCount,partial:errors.length>0,errors};
 }
 module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
