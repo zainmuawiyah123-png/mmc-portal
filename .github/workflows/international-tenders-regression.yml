@@ -53,11 +53,12 @@ jobs:
                   const arrays = [data, data && data.releases, data && data.packages, data && data.records, data && data.results];
                   const arr = arrays.find(Array.isArray);
                   count = arr ? arr.length : 'JSON without recognized top-level list';
+                  if (!arr) console.log(JSON.stringify({ source: name, responseJson: data }));
                 } catch {}
                 console.log(JSON.stringify({ source: name, status: response.status, ok: response.ok, bytes: Buffer.byteLength(body), records: count, sample: body.slice(0, 180).replace(/\\s+/g, ' ') }));
                 if (!response.ok) console.log('::warning::' + name + ' returned HTTP ' + response.status);
               } catch (error) {
-                console.log(JSON.stringify({ source: name, error: error.name + ': ' + error.message }));
+                console.log(JSON.stringify({ source: name, error: error.name + ': ' + error.message, cause: error.cause ? { name: error.cause.name, code: error.cause.code, message: error.cause.message } : null }));
                 console.log('::warning::' + name + ' probe failed: ' + error.message);
               } finally {
                 clearTimeout(timer);
