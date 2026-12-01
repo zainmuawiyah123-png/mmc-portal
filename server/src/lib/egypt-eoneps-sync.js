@@ -98,7 +98,9 @@ function parseDocumentLinks(html) {
     let url;
     try { const u = new URL(m[1], ORIGIN); if (u.origin !== ORIGIN || u.protocol !== 'https:') continue; url = u.toString(); } catch (_) { continue; }
     const label = clean(m[2]) || 'وثيقة العطاء';
-    if (!/\.(?:pdf|docx?|xlsx?|zip|dwg|dxf|jpe?g|png)$/i.test(new URL(url).pathname) && !/(attachment|download|document|مرفق|وثيقة)/i.test(label)) continue;
+    // EONEPS detail pages contain generic navigation links labelled "Attachment".
+    // Only accept an explicit file URL; never misclassify menu/navigation links as tender documents.
+    if (!/\.(?:pdf|docx?|xlsx?|zip|dwg|dxf|jpe?g|png|tiff?)$/i.test(new URL(url).pathname)) continue;
     if (seen.has(url)) continue;
     seen.add(url); docs.push({ url, label: label.slice(0,240) });
   }
@@ -149,6 +151,9 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       let added=0, updated=0, documentsFound=0;
       for (const n of items) {
         const old = db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('egypt-eoneps',n.id);
+        // Reconcile source attachments on every sync so previously misclassified
+        // navigation links are removed when the official notice has no files.
+        if (old) db.prepare('DELETE FROM tender_opportunity_public_documents WHERE opportunity_id=?').run(old.id);
         const rowId = old ? old.id : uid('opp_');
         const summary = [
           'إعلان رسمي من بوابة التعاقدات الإلكترونية الحكومية المصرية (EONEPS).',
