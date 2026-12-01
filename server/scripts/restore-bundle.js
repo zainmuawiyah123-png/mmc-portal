@@ -164,36 +164,55 @@ async function restoreBundleToNewDirectory(bundlePath, targetPath, options = {})
         plan.push({ ...item, newKey: prefix + '/' + item.key, bytes, driverColumn: columns.includes(driverColumn) ? driverColumn : null });
       }
 
-      for (const item of plan) {
+      const uniqueObjects = new Map();
+      for (const item of plan) uniqueObjects.set(item.newKey, item);
+      for (const item of uniqueObjects.values()) {
         if (await storage.exists(item.newKey)) {
           db.close();
           throw new Error('Restore destination object already exists; refusing to overwrite: ' + item.newKey);
         }
       }
-      for (const item of plan) {
-        const uploaded = await storage.put(item.newKey, item.bytes, { mime: 'application/octet-stream', originalName: path.basename(item.key) });
-        if (uploaded?.checksum && uploaded.checksum !== item.sha256) {
-          db.close();
-          throw new Error('Cloud restore upload checksum mismatch: ' + item.newKey);
+
+      const createdKeys = [];
+      const uploadedKeys = new Set();
+      try {
+        for (const item of plan) {
+          if (!uploadedKeys.has(item.newKey)) {
+            const uploaded = await storage.put(item.newKey, item.bytes, { mime: 'application/octet-stream', originalName: path.basename(item.key) });
+            createdKeys.push(item.newKey);
+            if (uploaded?.checksum && uploaded.checksum !== item.sha256) {
+              throw new Error('Cloud restore upload checksum mismatch: ' + item.newKey);
+            }
+            const downloaded = await storage.get(item.newKey);
+            if (sha256(downloaded) !== item.sha256) {
+              throw new Error('Cloud restore read-back verification failed: ' + item.newKey);
+            }
+            uploadedKeys.add(item.newKey);
+          }
+          const assignments = [quoteIdentifier(item.keyColumn) + ' = ?'];
+          const values = [item.newKey];
+          if (item.driverColumn) {
+            assignments.push(quoteIdentifier(item.driverColumn) + ' = ?');
+            values.push('s3');
+          }
+          values.push(item.key);
+          const update = db.prepare('UPDATE ' + quoteIdentifier(item.table) + ' SET ' + assignments.join(', ') + ' WHERE ' + quoteIdentifier(item.keyColumn) + ' = ?').run(...values);
+          if (update.changes < 1) {
+            throw new Error('No database rows matched cloud storage reference: ' + item.table + '.' + item.keyColumn);
+          }
+          cloudObjectsRestored++;
         }
-        const downloaded = await storage.get(item.newKey);
-        if (sha256(downloaded) !== item.sha256) {
-          db.close();
-          throw new Error('Cloud restore read-back verification failed: ' + item.newKey);
+      } catch (restoreError) {
+        db.close();
+        const cleanupFailures = [];
+        for (const key of createdKeys.reverse()) {
+          try { await storage.delete(key); }
+          catch (cleanupError) { cleanupFailures.push(key + ': ' + cleanupError.message); }
         }
-        const assignments = [quoteIdentifier(item.keyColumn) + ' = ?'];
-        const values = [item.newKey];
-        if (item.driverColumn) {
-          assignments.push(quoteIdentifier(item.driverColumn) + ' = ?');
-          values.push('s3');
+        if (cleanupFailures.length) {
+          throw new Error(restoreError.message + '; cleanup failed for newly-created objects: ' + cleanupFailures.join('; '));
         }
-        values.push(item.key);
-        const update = db.prepare('UPDATE ' + quoteIdentifier(item.table) + ' SET ' + assignments.join(', ') + ' WHERE ' + quoteIdentifier(item.keyColumn) + ' = ?').run(...values);
-        if (update.changes < 1) {
-          db.close();
-          throw new Error('No database rows matched cloud storage reference: ' + item.table + '.' + item.keyColumn);
-        }
-        cloudObjectsRestored++;
+        throw restoreError;
       }
     } else if (options.restoreS3Prefix) {
       db.close();
