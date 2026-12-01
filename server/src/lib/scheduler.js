@@ -194,7 +194,8 @@ function startScheduler() {
     return { enabled: false, opportunitySyncEnabled: false, jobs: [] };
   }
   if ((config.SCHEDULER_ENABLED && (!cron.validate(config.BACKUP_CRON) || !cron.validate(config.SUBSCRIPTION_EXPIRY_CRON))) ||
-      (config.OPPORTUNITY_SYNC_ENABLED && !cron.validate(config.OPPORTUNITY_SYNC_CRON)) ||\n      (config.EGYPT_SYNC_ENABLED && !cron.validate(config.EGYPT_SYNC_CRON))) {
+      (config.OPPORTUNITY_SYNC_ENABLED && !cron.validate(config.OPPORTUNITY_SYNC_CRON)) ||
+      (config.EGYPT_SYNC_ENABLED && !cron.validate(config.EGYPT_SYNC_CRON))) {
     console.error('[scheduler] تعبير cron غير صالح — لم تُجدول المهام');
     return { enabled: false, jobs: [], error: 'invalid cron' };
   }
