@@ -100,6 +100,10 @@ const config = {
   /** فحص الاشتراكات المنتهية يومياً — افتراضي 03:00 بتوقيت المنطقة */
   SUBSCRIPTION_EXPIRY_CRON: v('SUBSCRIPTION_EXPIRY_CRON', '0 3 * * *'),
   OPPORTUNITY_SYNC_ENABLED: v('OPPORTUNITY_SYNC_ENABLED', 'false') === 'true',
+  // Isolated country preview: never import or schedule feeds for other markets.
+  EGYPT_ONLY_MODE: v('EGYPT_ONLY_MODE', 'false') === 'true',
+  EGYPT_SYNC_ENABLED: v('EGYPT_SYNC_ENABLED', 'false') === 'true',
+  EGYPT_SYNC_CRON: v('EGYPT_SYNC_CRON', '30 */6 * * *'),
   UNGM_ACCESS_TOKEN: v('UNGM_ACCESS_TOKEN', ''),
   OPPORTUNITY_SYNC_CRON: v('OPPORTUNITY_SYNC_CRON', '15 */6 * * *'),
   BACKUP_TZ: v('BACKUP_TZ', 'Asia/Riyadh'),
