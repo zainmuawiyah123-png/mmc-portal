@@ -26,7 +26,9 @@ test('public browse feeds are readable without a session and return safe collect
  assert.equal(c.status,200);assert.ok(Array.isArray(c.data.opportunities));assert.equal(typeof c.data.count,'number');
  assert.equal(s.status,200);assert.ok(Array.isArray(s.data.requests));assert.equal(typeof s.data.count,'number');
  assert.equal(sf.status,200);assert.ok(Array.isArray(sf.data.tenders));assert.equal(typeof sf.data.count,'number');
- for(const r of [p,c,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
+ for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
+ // The external contractor opportunity feed is intentionally not cached because its closing/status data changes frequently.
+ assert.match(c.headers.get('cache-control')||'',/no-store/);
 });
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
  for(const url of ['/api/public/procurement/tenders','/api/public/contractor/opportunities','/api/public/consulting/requests','/api/public/consulting/firm-tenders']){
