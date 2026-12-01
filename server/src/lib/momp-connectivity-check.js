@@ -6,7 +6,9 @@ async function runMompConnectivityCheck() {
   const targets = [
     'https://www.momp.gov.eg/Tenders/index',
     'https://mpcis.momp.gov.eg/Tenders/Index',
-    'https://mpcis.momp.gov.eg/tenders/index'
+    'https://mpcis.momp.gov.eg/tenders/index',
+    'https://htsdss.momp.gov.eg/Ar/Tenders.aspx',
+    'https://fact200.momp.gov.eg/Ar/TendersFact.aspx'
   ];
   for (const target of targets) {
     const started = Date.now();
