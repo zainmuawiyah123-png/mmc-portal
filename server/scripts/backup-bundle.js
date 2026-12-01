@@ -112,7 +112,9 @@ async function collectStorageReferences(db, uploadDir, stage) {
       for (const keyColumn of keyColumns) {
         const key = row[keyColumn];
         if (typeof key !== 'string' || !key.trim()) continue;
-        if (key.includes('..') || key.startsWith('/') || key.includes('\\') || /[\u0000-\u001f]/.test(key)) {
+        if (key.length > 512 || key.startsWith('/') || key.includes('\\') ||
+            /[\u0000-\u001f\u007f]/.test(key) ||
+            key.split('/').some((part) => !part || part === '.' || part === '..')) {
           throw new Error('Unsafe storage key found in ' + table + '.' + keyColumn);
         }
         const driverColumn = keyColumn === 'storage_key'
@@ -231,6 +233,10 @@ async function createBackupBundle(options = {}) {
       database: { path: 'database/portal.db', integrity: 'ok', counts: snapshotCounts },
       uploads: { fileCount: uploadFiles.length },
       storageReferences: storageInventory.references,
+      storageRestore: {
+        mode: 'archive-only',
+        note: 'S3 objects are included as verified files under storage-objects/s3/. They are not automatically re-uploaded or remapped during restore.'
+      },
       files
     };
     fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2), { flag: 'wx' });
