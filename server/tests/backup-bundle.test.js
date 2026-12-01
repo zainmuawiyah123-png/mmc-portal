@@ -74,4 +74,13 @@ test('restore verifies a full bundle and refuses to overwrite an existing target
   assert.equal(result.databaseIntegrity, 'ok');
   assert.equal(fs.readFileSync(path.join(target, 'uploads', 'nested', 'plan.txt'), 'utf8'), 'sample upload');
   assert.throws(() => restoreBundleToNewDirectory(bundle, target), /already exists/);
+
+  fs.writeFileSync(path.join(stage, 'unlisted.txt'), 'not in manifest');
+  const tamperedBundle = path.join(root, 'tampered.tar.gz');
+  const tamperedTar = spawnSync('tar', ['-czf', tamperedBundle, '-C', stage, '.']);
+  assert.equal(tamperedTar.status, 0, tamperedTar.stderr?.toString());
+  assert.throws(
+    () => restoreBundleToNewDirectory(tamperedBundle, path.join(root, 'restored-tampered')),
+    /unmanifested files/
+  );
 });
