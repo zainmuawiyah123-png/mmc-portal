@@ -321,6 +321,12 @@ function start() {
       console.log('  صحة التخزين  : ✗ خطأ في التهيئة — ' + e.message);
     }
 
+    // One-shot MOMP source reachability test on Frankfurt preview only; no DB writes.
+    if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
+      setTimeout(() => require('./lib/momp-connectivity-check').runMompConnectivityCheck()
+        .catch(error => console.error('[MOMP-CONNECTIVITY] diagnostic failed:', error.message)), 3000).unref();
+    }
+
     // One-shot end-to-end downloader test on Frankfurt preview only.
     if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
       setTimeout(async () => {
