@@ -40,7 +40,14 @@ jobs:
             ['Sell2Wales noticeType 2', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=2&outputType=0&locale=2057'],
             ['Sell2Wales noticeType 51', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=51&outputType=0&locale=2057']
           ];
-          (async () => {
+          const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+          const prevMonth = String(prev.getUTCMonth() + 1).padStart(2, '0') + '-' + prev.getUTCFullYear();
+          probes.push(
+            ['Sell2Wales type 51 default date', 'https://api.sell2wales.gov.wales/v1/Notices?noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales type 51 previous month', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + prevMonth + '&noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales type 52 current month', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=52&outputType=0&locale=2057']
+          );
+                    (async () => {
             for (const [name, url] of probes) {
               const controller = new AbortController();
               const timer = setTimeout(() => controller.abort(), 25000);
@@ -66,5 +73,10 @@ jobs:
             }
           })().catch(error => { console.error(error); process.exitCode = 1; });
           NODE
+      - name: Diagnose PCS TLS chain without disabling verification
+        working-directory: .
+        run: |
+          echo | openssl s_client -connect api.publiccontractsscotland.gov.uk:443 -servername api.publiccontractsscotland.gov.uk -showcerts -verify_return_error 2>&1 | tail -n 35
+          NODE_USE_SYSTEM_CA=1 node -e "fetch('https://api.publiccontractsscotland.gov.uk/v1/Notices?noticeType=2&outputType=0').then(async r => console.log(JSON.stringify({mode:'system-ca',status:r.status,bytes:(await r.arrayBuffer()).byteLength}))).catch(e => console.log(JSON.stringify({mode:'system-ca',error:e.message,cause:e.cause&&{code:e.cause.code,message:e.cause.message}})))"
       - name: Test opportunity API and source normalization
         run: node --test tests/opportunities.test.js tests/uk-public-procurement-sync.test.js
