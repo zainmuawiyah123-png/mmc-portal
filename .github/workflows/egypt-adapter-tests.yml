@@ -7,6 +7,9 @@ on:
     paths:
       - "server/src/lib/egypt-eoneps-sync.js"
       - "server/src/lib/egypt-eoneps-public.js"
+      - "server/src/config.js"
+      - "server/src/index.js"
+      - "server/src/lib/scheduler.js"
       - "server/tests/egypt-eoneps-sync.test.js"
       - "server/tests/egypt-eoneps-public.test.js"
       - "server/package.json"
