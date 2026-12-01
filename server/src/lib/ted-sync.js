@@ -87,7 +87,7 @@ function noticeLinks(row,publicationNumber,language='en'){
  });
  const selected=preferred
   ? (preferred.endsWith('/pdfs') ? preferred.slice(0,-1) : preferred)
-  : (returned[0]||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf'));
+  : ('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf');
  return [{title:'Official TED notice PDF',url:selected,format:'pdf'}];
 }
 function normalizeTEDNotice(row,now=Date.now()){
