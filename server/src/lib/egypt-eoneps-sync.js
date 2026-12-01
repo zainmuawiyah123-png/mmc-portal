@@ -122,46 +122,28 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
     };
     const wanted = Math.max(1, Math.min(100, Number(maxNotices) || 50));
     const notices = [], seenSeq = new Set();
-    let pagesRead = 0, lastPageRows = 0, totalPages = 1;
-    // EONEPS publishes numbered page links (pageIndex=2, 3, ...). Keep the
-    // same public session/cookies and follow those exact page indices rather
-    // than guessing alternate form actions.
-    for (let pageNo = 1; pageNo <= Math.min(100, Math.max(1, totalPages)); pageNo++) {
-      const pageUrl = new URL(LIST_URL);
-      if (pageNo > 1) pageUrl.searchParams.set('pageIndex', String(pageNo));
-      console.info('[egypt-eoneps] requesting public listing page ' + pageNo);
-      const response = await fetch(pageUrl, {
-        headers: { ...baseHeaders, ...(session.cookie ? { Cookie: session.cookie } : {}), ...(pageNo > 1 ? { Referer: LIST_URL } : {}) },
-        signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
-      });
-      if (!response.ok) throw new Error('EONEPS list page ' + pageNo + ' returned HTTP ' + response.status);
-      const html = await response.text();
-      absorbCookies(response);
-      if (!session.csrf) {
-        session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
-      }
-      if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
-      const visibleText = clean(html);
-      const pageCountMatch = visibleText.match(/\(\s*1\s*\/\s*(\d+)\s*\)/) || html.match(/pageIndex=(\d+)/gi);
-      if (pageNo === 1 && pageCountMatch) {
-        const discovered = Number(pageCountMatch[1] || String(pageCountMatch[pageCountMatch.length - 1]).match(/(\d+)/)?.[1]);
-        if (Number.isFinite(discovered) && discovered > 0) totalPages = Math.min(discovered, 339);
-      }
-      const hasRows = /<tr\b/i.test(html);
-      if (!hasRows) {
-        console.warn('[egypt-eoneps] listing page ' + pageNo + ' contained no table rows; stopping pagination');
-        break;
-      }
-      const pageNotices = parseAnnouncementRows(html);
-      pagesRead++;
-      lastPageRows = pageNotices.length;
-      for (const row of pageNotices) {
-        if (!seenSeq.has(row.seq)) { seenSeq.add(row.seq); notices.push(row); }
-        if (notices.length >= wanted) break;
-      }
-      console.info('[egypt-eoneps] page ' + pageNo + ': ' + pageNotices.length + ' announcements; total ' + notices.length + '/' + wanted);
-      if (notices.length >= wanted || pageNo >= totalPages) break;
+    let pagesRead = 0, lastPageRows = 0;
+    // Safety-first: use only the verified first listing page until the portal's
+    // actual pagination request contract is confirmed. pageIndex was ignored by
+    // EONEPS and returned duplicate rows on every request.
+    console.info('[egypt-eoneps] requesting verified public listing page 1');
+    const response = await fetch(new URL(LIST_URL), {
+      headers: { ...baseHeaders },
+      signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
+    });
+    if (!response.ok) throw new Error('EONEPS list page 1 returned HTTP ' + response.status);
+    const html = await response.text();
+    absorbCookies(response);
+    session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
+    if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
+    const pageNotices = parseAnnouncementRows(html);
+    pagesRead = 1;
+    lastPageRows = pageNotices.length;
+    for (const row of pageNotices) {
+      if (!seenSeq.has(row.seq)) { seenSeq.add(row.seq); notices.push(row); }
+      if (notices.length >= wanted) break;
     }
+    console.info('[egypt-eoneps] page 1: ' + pageNotices.length + ' announcements; total ' + notices.length + '/' + wanted);
     console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
     if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
     const enriched = [], detailErrors = [];
