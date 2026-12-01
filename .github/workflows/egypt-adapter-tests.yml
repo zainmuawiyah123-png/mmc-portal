@@ -35,3 +35,20 @@ jobs:
         run: npm ci
       - name: Run Egypt-only isolation tests
         run: npm run test:egypt
+
+  live-source-smoke:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Check out isolated branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify live public EONEPS listing without writing to a database
+        run: |
+          node -e "const {fetchEgyptListing}=require('./src/lib/egypt-eoneps-public'); fetchEgyptListing().then(rows => { console.log(JSON.stringify({ok:true,source:'EONEPS public listing',rows:rows.length,sample:rows.slice(0,3).map(r=>({externalId:r.externalId,title:r.title,publishedAt:r.publishedAt,closingAt:r.closingAt}))},null,2)); }).catch(err => { console.error('LIVE_SOURCE_CHECK_FAILED:',err.message); process.exit(1); })"
