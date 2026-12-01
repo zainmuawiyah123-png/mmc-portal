@@ -76,8 +76,12 @@
     field('آخر موعد للتقديم','Closing date',o.closingAt||d.deadlineText||t.tenderPeriod?.endDate),
     field('حالة العطاء','Tender status',o.status),
     field('تصنيف الإعلان','Notice category',d.category),
+    field('عنوان الإعلان الأصلي','Original notice title',d.title),
     field('نوع العملية','Procurement type',d.procurementType||t.procurementMethodDetails||t.procurementMethod),
     field('موضوع الإعلان','Notice subject',d.subject),
+    field('تاريخ انتهاء التقديم','Submission deadline',d.deadlineText),
+    field('الجهة / كود الجهة','Entity code',d.entityCode),
+    field('بوابة المصدر','Source portal',d.sourcePageTitle),
     field('نوع العقد','Contract category',t.mainProcurementCategory),
     field('قيمة العقد','Estimated value',t.value),
     field('مدة العقد','Contract period',t.contractPeriod),
@@ -135,7 +139,7 @@
   box.innerHTML='<div class="empty">'+(en()?'Loading international tenders...':'جارٍ تحميل العطاءات الدولية...')+'</div>';
   try{
    const allRows=(await fetchAll()).filter(o=>String(o.country||'').toUpperCase()!=='JO')
-    .filter(o=>!status.value||String(o.status||'').toLowerCase()===status.value);
+    .filter(o=>!status.value||(status.value==='open'?String(o.status||'').toLowerCase()==='open':String(o.status||'').toLowerCase()!=='open'));
    const previousCountry=country.value,previousSource=source.value;
    const codes=[...new Set([...Object.keys(countryNames),...allRows.map(o=>String(o.country||'').toUpperCase())].filter(code=>code&&code!=='JO'))].sort();
    country.innerHTML='<option value="">'+(en()?'All countries outside Jordan':'كل الدول خارج الأردن')+'</option>'+codes.map(code=>'<option value="'+esc(code)+'">'+esc((countryNames[code]||[code,code])[en()?1:0])+'</option>').join('');
