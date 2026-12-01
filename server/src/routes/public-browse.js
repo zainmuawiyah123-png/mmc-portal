@@ -74,7 +74,9 @@ router.get('/contractor/opportunities', (req,res) => {
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const status=clean(req.query.status,20), source=clean(req.query.source,80), sector=clean(req.query.sector,80);
-  const clauses=["status IN ('open','closed')"], values=[];
+  // Every row in this table is a published public-source opportunity. Do not
+  // silently hide records because an upstream source uses a different status label.
+  const clauses=["1=1"], values=[];
   const today=ammanToday();
   if(status==='open'){clauses.push("(closing_at IS NULL OR substr(closing_at,1,10)>=?)");values.push(today);}
   else if(status==='closed'){clauses.push("(closing_at IS NOT NULL AND substr(closing_at,1,10)<?)");values.push(today);}
@@ -151,7 +153,7 @@ router.get('/consulting/firm-tenders', (req,res) => {
 
 router.get('/contractor/opportunities/:id', (req,res) => {
   const db=getDB();
-  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
+  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
