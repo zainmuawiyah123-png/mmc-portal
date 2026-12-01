@@ -20,17 +20,19 @@ test('safeRelativePath rejects traversal and absolute paths', () => {
   }
 });
 
-test('archive listing rejects path traversal', () => {
+test('archive listing rejects traversal, dot segments and control characters', () => {
   assert.throws(() => validateArchiveEntries(['./manifest.json', '../outside']), /Unsafe archive path/);
+  assert.throws(() => validateArchiveEntries(['./uploads/../outside']), /Unsafe archive path/);
+  assert.throws(() => validateArchiveEntries(['./uploads/bad\\nname.pdf']), /Unsafe archive path/);
   assert.equal(validateArchiveEntries(['./manifest.json', './uploads/a.pdf']), true);
 });
 
-test('walkFiles inventories nested files with stable hashes and rejects symlinks', (t) => {
+test('walkFiles inventories nested files with stable hashes and rejects symlinks', async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-backup-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'nested'));
   fs.writeFileSync(path.join(root, 'nested', 'a.txt'), 'hello');
-  const files = walkFiles(root);
+  const files = await walkFiles(root);
   assert.equal(files.length, 1);
   assert.equal(files[0].relative, 'nested/a.txt');
   assert.equal(files[0].sha256, sha256(Buffer.from('hello')));
