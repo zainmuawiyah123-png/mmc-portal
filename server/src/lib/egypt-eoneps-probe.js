@@ -16,8 +16,8 @@ async function probeEgyptEoneps(){
    if(sample.length>=8)break;
   }
   const rowMarkup=rows.filter(tr=>/Announcement/i.test(clean(tr))).slice(0,3).map(tr=>tr.slice(0,5000));
-  const formMarkup=[...html.matchAll(/<form\\b[\\s\\S]*?<\\/form>/gi)].slice(0,5).map(m=>m[0].slice(0,2500));
-  const scriptHints=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(s=>/notice|detail|operation|select|view|move|submit/i.test(s)).map(s=>s.slice(0,1800)).slice(0,8);
+  const formMarkup=html.split(/<form\b/i).slice(1,6).map(part=>('<form'+part.split(/<\/form>/i)[0]+'</form>').slice(0,2500));
+  const scriptHints=html.split(/<script\b[^>]*>/i).slice(1).map(part=>part.split(/<\/script>/i)[0]).filter(s=>/notice|detail|operation|select|view|move|submit/i.test(s)).map(s=>s.slice(0,1800)).slice(0,8);
   const result={requested:LIST_URL,finalUrl:response.url,status:response.status,ok:response.ok,contentType:response.headers.get('content-type'),bytes:Buffer.byteLength(html),tableRows:rows.length,sample,rowMarkup,formMarkup,scriptHints,elapsedMs:Date.now()-started};
   console.log('[EGYPT-EONEPS-PROBE] '+JSON.stringify(result));
   return result;
