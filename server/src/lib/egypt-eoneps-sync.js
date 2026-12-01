@@ -1,16 +1,9 @@
 'use strict';
 
 /**
- * Egypt EONEPS connector (isolated rollout).
- *
- * Safety contract:
- * - Only records explicitly marked country=EG are accepted.
- * - A source-scoped unique key (source_key, external_id) prevents duplicates.
- * - Existing rows have descriptive fields refreshed, but their status is NEVER
- *   overwritten by an import run.
- * - Missing source rows are never deleted or closed.
- * - The connector is intentionally not scheduled until the public list/detail
- *   response format has been verified against a live official response.
+ * Egypt EONEPS persistence adapter. The public-site parser/scheduler is
+ * intentionally separate and must not be enabled until a live public fixture
+ * is verified.
  */
 const { getDB, uid } = require('../db');
 
@@ -40,6 +33,7 @@ const UPSERT_SQL = `
     application_url=excluded.application_url,
     language=excluded.language,
     updated_at=unixepoch()
+  WHERE tender_opportunities.country='EG'
 `;
 
 function assertOfficialUrl(value) {
@@ -86,7 +80,7 @@ function normalizeEgyptRows(rows) {
 function persistEgyptRows(rows, db = getDB()) {
   const normalized = normalizeEgyptRows(rows);
   const findExisting = db.prepare(
-    "SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?"
+    'SELECT id, country FROM tender_opportunities WHERE source_key=? AND external_id=?'
   );
   const upsert = db.prepare(UPSERT_SQL);
   const tx = db.transaction((items) => {
@@ -94,10 +88,10 @@ function persistEgyptRows(rows, db = getDB()) {
     let updated = 0;
     for (const row of items) {
       const existing = findExisting.get(SOURCE_KEY, row.externalId);
-      upsert.run({
-        rowId: existing ? existing.id : uid('opp_'),
-        ...row
-      });
+      if (existing && existing.country !== 'EG') {
+        throw new Error('Egypt source key collides with a non-Egypt record; transaction rolled back.');
+      }
+      upsert.run({ rowId: existing ? existing.id : uid('opp_'), ...row });
       if (existing) updated += 1;
       else added += 1;
     }
@@ -113,11 +107,6 @@ function persistEgyptRows(rows, db = getDB()) {
 }
 
 module.exports = {
-  SOURCE_KEY,
-  LIST_URL,
-  OFFICIAL_HOSTS,
-  UPSERT_SQL,
-  assertOfficialUrl,
-  normalizeEgyptRows,
-  persistEgyptRows
+  SOURCE_KEY, LIST_URL, OFFICIAL_HOSTS, UPSERT_SQL,
+  assertOfficialUrl, normalizeEgyptRows, persistEgyptRows
 };
