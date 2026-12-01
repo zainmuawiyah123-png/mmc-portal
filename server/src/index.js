@@ -279,6 +279,8 @@ function start() {
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
   migrate(config.DB_PATH);              // idempotent
 
+  // Country-isolated previews must not seed any non-Egypt source.
+  if (!config.EGYPT_ONLY_MODE) {
   // The verified GAM snapshot is curated in source control; import it after
   // migrations so new deployments populate the tender directory automatically.
   const gamSyncStartedAt = Date.now();
@@ -299,6 +301,8 @@ function start() {
   } catch (err) {
     try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
     console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+  }
+
   }
 
   const app = createApp();
@@ -325,6 +329,8 @@ function start() {
     }
 
     require('./lib/scheduler').startScheduler();
+    // Country-isolated previews never run the global or UK feed groups.
+    if (!config.EGYPT_ONLY_MODE) {
     // Rebuild preview tender directory from all configured public feeds on every
     // service start. This is independent of the legacy TED-only startup flag.
     setTimeout(async () => {
@@ -344,6 +350,7 @@ function start() {
         console.error('[international-startup] UK feeds failed:', err.message);
       }
     }, 5000).unref();
+    }
 
     console.log('  البوابة      : http://localhost:' + config.PORT + '/portal/pt-9f3c7a1e5b2d/login.html');
     console.log('  الملفات      : ' + (config.WEB_ROOT || path.resolve(config.ROOT, '..', 'webpages', 'technical-proposal-kit_v5')));
