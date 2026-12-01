@@ -54,6 +54,7 @@ function displayProcedure(value){
 function isoDate(value){
  const text=firstText(value);
  if(!text)return null;
+ if(/^\d{4}-\d{2}-\d{2}$/.test(text))return text;
  const d=new Date(text);
  return Number.isNaN(d.getTime())?(/^\d{4}-\d{2}-\d{2}/.test(text)?text.slice(0,10):null):d.toISOString();
 }
@@ -122,7 +123,8 @@ function normalizeTEDNotice(row,now=Date.now()){
  const procedure=displayProcedure(row['procedure-type']);
  const value=firstText(row['estimated-value-proc']);
  const currency=firstText(row['estimated-value-cur-proc']);
- const expired=closing ? new Date(closing).getTime()<now : false;
+ const todayAmman=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date(now));
+ const expired=closing ? (/^\\d{4}-\\d{2}-\\d{2}$/.test(closing) ? closing<todayAmman : new Date(closing).getTime()<=now) : false;
  const docs=noticeLinks(row,publicationNumber,officialLanguage);
  const procurementDocuments=officialPortalLinks(row);
  const submissionUrls=flattenValues(row['submission-url-lot']).map(safeOfficialHttps).filter(Boolean);
