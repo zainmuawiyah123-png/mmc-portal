@@ -137,7 +137,6 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       absorbCookies(response);
       if (!session.csrf) {
         session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
-          html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
       }
       if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
       const hasRows = /<tr\b/i.test(html);
