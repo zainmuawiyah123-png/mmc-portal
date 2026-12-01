@@ -231,6 +231,13 @@ function startScheduler() {
     setTimeout(()=>runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة المزامنة الأولية:',e.message)),25000).unref();
     console.log('[scheduler] ✓ دورة مزامنة العطاءات مجدولة: "'+config.OPPORTUNITY_SYNC_CRON+'" ('+config.BACKUP_TZ+')');
   }
+  if (config.EGYPT_SYNC_ENABLED) {
+    addJob('egypt-eoneps-sync', config.EGYPT_SYNC_CRON, () => {
+      console.log('[scheduler] بدء مزامنة EONEPS المصرية...');
+      runEgyptEonepsSyncJob().catch(e => console.error('[scheduler] Egypt EONEPS:', e.message));
+    });
+    console.log('[scheduler] ✓ Egypt EONEPS sync scheduled: "' + config.EGYPT_SYNC_CRON + '" (' + config.BACKUP_TZ + ')');
+  }
   if (config.SCHEDULER_ENABLED) {
     console.log('[scheduler] ✓ النسخة الاحتياطية مجدولة: "' + config.BACKUP_CRON + '" (' + config.BACKUP_TZ + ')');
     console.log('[scheduler] ✓ انتهاء الاشتراكات مجدول: "' + config.SUBSCRIPTION_EXPIRY_CRON + '" (' + config.BACKUP_TZ + ')');
@@ -238,7 +245,7 @@ function startScheduler() {
   _jobNames = jobs;
   return { enabled: true, jobs, cron: config.BACKUP_CRON,
     subscriptionExpiryCron: config.SUBSCRIPTION_EXPIRY_CRON,
-    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED,
+    opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED, egyptSyncEnabled: config.EGYPT_SYNC_ENABLED,
     opportunitySyncCron: config.OPPORTUNITY_SYNC_CRON, tz: config.BACKUP_TZ };
 }
 
