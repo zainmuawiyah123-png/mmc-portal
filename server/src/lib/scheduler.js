@@ -135,7 +135,7 @@ function classifyUKFeedResult(result={}) {
   const errors=Array.isArray(result.errors)?result.errors:[];
   const hasErrors=result.partial===true || errors.length>0;
   const hasData=Number(result.received)>0 || Number(result.normalized)>0 ||
-    Number(result.added)>0 || Number(result.updated)>0;
+    Number(result.added)>0 || Number(result.updated)>0 || Number(result.queriesSucceeded)>0;
   const error=errors.map(x=>[x.dateFrom,x.noticeType].filter(Boolean).join('/')+': '+(x.error||'query failed'))
     .join(' | ').slice(0,300) || (hasErrors?'One or more UK feed queries failed':result.error);
   return {ok:!hasErrors,partial:hasErrors&&hasData,...(error?{error}: {})};
