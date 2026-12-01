@@ -321,26 +321,6 @@ function start() {
       console.log('  صحة التخزين  : ✗ خطأ في التهيئة — ' + e.message);
     }
 
-    // One-shot Egypt EONEPS import on the isolated Frankfurt preview only.
-    // The production service is never eligible for this run.
-    if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
-      setTimeout(async () => {
-        const started = Date.now();
-        try {
-          const result = await require('./lib/egypt-eoneps-sync').syncEgyptEoneps({ maxNotices: 100 });
-          console.log('[EGYPT-EONEPS-PREVIEW-IMPORT] ' + JSON.stringify({ ...result, elapsedMs: Date.now() - started }));
-        } catch (error) {
-          console.error('[EGYPT-EONEPS-PREVIEW-IMPORT] ' + JSON.stringify({ ok: false, error: String(error.message || error).slice(0, 500), elapsedMs: Date.now() - started }));
-        }
-      }, 8000).unref();
-    }
-
-    // One-shot MOMP source reachability test on Frankfurt preview only; no DB writes.
-    if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
-      setTimeout(() => require('./lib/momp-connectivity-check').runMompConnectivityCheck()
-        .catch(error => console.error('[MOMP-CONNECTIVITY] diagnostic failed:', error.message)), 3000).unref();
-    }
-
     // One-shot end-to-end downloader test on Frankfurt preview only.
     if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
       setTimeout(async () => {
