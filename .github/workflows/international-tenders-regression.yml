@@ -67,7 +67,7 @@ jobs:
               const html = await response.text();
               const forms = [...html.matchAll(/<form\\b[^>]*>/gi)].map(x => x[0].slice(0, 500));
               const fields = [...html.matchAll(/<(?:input|select|button)\\b[^>]*>/gi)].map(x => x[0]).filter(x => /name=|id=|value=/i.test(x)).slice(0, 100);
-          const anchors = [...html.matchAll(/<a\\b[^>]*href=["'][^"']+["'][^>]*>[\\s\\S]*?<\\/a>/gi)].map(x => x[0].replace(/\\s+/g,' ').slice(0,700)).filter(x => /DEC68335|ocds-|notice/i.test(x)).slice(0,12);
+    const anchors = [...html.matchAll(/<a\b[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi)].map(x => x[0].replace(/\s+/g,' ').slice(0,700)).filter(x => /DEC68335|ocds-|notice/i.test(x)).slice(0,12);
               console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), forms, fields, anchors }));
             } catch (error) {
               console.log(JSON.stringify({ source: name, error: error.message }));
