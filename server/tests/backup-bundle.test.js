@@ -251,3 +251,60 @@ test('backup inventory preserves one shared storage key referenced by multiple t
   assert.deepEqual(inventory.references.map((item) => item.table).sort(), ['project_files', 'tender_files']);
   assert.equal(inventory.references[0].archivePath, 'uploads/' + key);
 });
+
+
+test('cloud restore rolls back only newly uploaded destination objects when verification fails', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-cloud-rollback-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const stage = path.join(root, 'stage');
+  fs.mkdirSync(path.join(stage, 'database'), { recursive: true });
+  fs.mkdirSync(path.join(stage, 'storage-objects', 's3', 'docs'), { recursive: true });
+  const dbPath = path.join(stage, 'database', 'portal.db');
+  const db = new Database(dbPath);
+  db.exec('CREATE TABLE files (id INTEGER PRIMARY KEY, storage_key TEXT, storage_driver TEXT)');
+  const sourceA = 'docs/a.pdf';
+  const sourceB = 'docs/b.pdf';
+  db.prepare('INSERT INTO files (storage_key, storage_driver) VALUES (?, ?)').run(sourceA, 's3');
+  db.prepare('INSERT INTO files (storage_key, storage_driver) VALUES (?, ?)').run(sourceB, 's3');
+  db.close();
+
+  const entries = [{ path: 'database/portal.db', bytes: fs.statSync(dbPath).size, sha256: sha256(fs.readFileSync(dbPath)) }];
+  const refs = [];
+  for (const [key, payload] of [[sourceA, Buffer.from('a')], [sourceB, Buffer.from('b')]]) {
+    const archivePath = 'storage-objects/s3/' + key;
+    const fullPath = path.join(stage, ...archivePath.split('/'));
+    fs.writeFileSync(fullPath, payload);
+    const item = { path: archivePath, bytes: payload.length, sha256: sha256(payload) };
+    entries.push(item);
+    refs.push({ table: 'files', keyColumn: 'storage_key', key, driver: 's3', archivePath, bytes: item.bytes, sha256: item.sha256 });
+  }
+  fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify({
+    format: 'mmc-full-backup-v1', database: { counts: { files: 2 } },
+    uploads: { fileCount: 0 }, storageReferences: refs, files: entries
+  }));
+  const bundle = path.join(root, 'rollback.tar.gz');
+  const tar = spawnSync('tar', ['-czf', bundle, '-C', stage, '.']);
+  assert.equal(tar.status, 0, tar.stderr?.toString());
+
+  const objects = new Map();
+  const deleted = [];
+  const storage = {
+    async exists(key) { return objects.has(key); },
+    async put(key, bytes) { objects.set(key, Buffer.from(bytes)); return {}; },
+    async get(key) {
+      const value = objects.get(key);
+      return key.endsWith('/docs/b.pdf') ? Buffer.from('corrupted') : Buffer.from(value);
+    },
+    async delete(key) { deleted.push(key); objects.delete(key); }
+  };
+  await assert.rejects(
+    () => restoreBundleToNewDirectory(bundle, path.join(root, 'restore'), {
+      restoreS3Prefix: 'mmc-recovery-test/rollback',
+      storage
+    }),
+    /read-back verification failed/
+  );
+  assert.equal(objects.size, 0);
+  assert.equal(deleted.length, 2);
+  assert.ok(deleted.every((key) => key.startsWith('mmc-recovery-test/rollback/')));
+});
