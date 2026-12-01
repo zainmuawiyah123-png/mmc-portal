@@ -80,7 +80,7 @@ async function fetchDetail(seq, session) {
       Cookie: session.cookie, Origin: ORIGIN, Referer: LIST_URL,
       'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'
     },
-    body: body.toString(), signal: session.signal, redirect: 'follow'
+    body: body.toString(), signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
   });
   if (!response.ok || !String(response.headers.get('content-type') || '').includes('text/html')) {
     throw new Error('EONEPS detail request failed with HTTP ' + response.status);
@@ -123,17 +123,20 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
     const wanted = Math.max(1, Math.min(100, Number(maxNotices) || 50));
     const notices = [], seenSeq = new Set();
     let pagesRead = 0, lastPageRows = 0;
-    // The official EONEPS pager links use pageIndex=2,3,... . Each page has
-    // ten mixed event rows, so collect Announcement rows across pages.
-    for (let pageNo = 1; pageNo <= 100 && notices.length < wanted; pageNo++) {
+    // Start with the verified public listing page only. EONEPS pagination is
+    // session/form driven; guessing pageIndex can repeat or stall the remote portal.
+    // Per-request timeout keeps this source from blocking the whole sync cycle.
+    const pageNo = 1;
+    {
       const pageUrl = new URL(LIST_URL);
-      if (pageNo > 1) pageUrl.searchParams.set('pageIndex', String(pageNo));
+      console.info('[egypt-eoneps] requesting public listing page 1');
       const response = await fetch(pageUrl, {
         headers: { ...baseHeaders, ...(session.cookie ? { Cookie: session.cookie } : {}) },
-        signal: session.signal, redirect: 'follow'
+        signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
       });
       if (!response.ok) throw new Error('EONEPS list page ' + pageNo + ' returned HTTP ' + response.status);
       const html = await response.text();
+      console.info('[egypt-eoneps] listing page 1 received (' + html.length + ' chars)');
       absorbCookies(response);
       if (!session.csrf) {
         session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
@@ -149,12 +152,15 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       }
       if (!hasRows) break;
     }
-    if (!notices.length) throw new Error('EONEPS pages loaded but no public Announcement rows were found; no records were changed.');
+    console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
+    if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
     const enriched = [], detailErrors = [];
     // Five parallel detail requests balance throughput with modest portal load.
     for (let offset = 0; offset < notices.length; offset += 5) {
       const batch = notices.slice(offset, offset + 5);
+      console.info('[egypt-eoneps] fetching detail batch ' + (Math.floor(offset / 5) + 1) + ' (' + batch.length + ' notices)');
       const results = await Promise.allSettled(batch.map(notice => fetchDetail(notice.seq, session)));
+      console.info('[egypt-eoneps] detail batch completed');
       results.forEach((result, index) => {
         const notice = batch[index];
         if (result.status !== 'fulfilled') {
