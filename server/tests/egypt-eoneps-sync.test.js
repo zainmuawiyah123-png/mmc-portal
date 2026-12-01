@@ -17,7 +17,7 @@ const sample = (overrides = {}) => ({
 
 function makeDb() {
   const db = new Database(':memory:');
-  db.exec(`
+  db.exec(\`
     CREATE TABLE tender_opportunities (
       id TEXT PRIMARY KEY, source_key TEXT NOT NULL, external_id TEXT NOT NULL,
       title TEXT NOT NULL, authority TEXT, country TEXT NOT NULL DEFAULT 'JO',
@@ -27,7 +27,7 @@ function makeDb() {
       imported_at INTEGER DEFAULT (unixepoch()), updated_at INTEGER DEFAULT (unixepoch()),
       UNIQUE(source_key, external_id)
     );
-  `);
+  \`);
   return db;
 }
 
@@ -47,9 +47,9 @@ test('deduplicates repeated external IDs within one source response', () => {
 test('upsert never changes an existing record status', () => {
   const updateClause = UPSERT_SQL.split('DO UPDATE SET')[1];
   assert.ok(updateClause);
-  assert.doesNotMatch(updateClause, /status\\s*=/i);
-  assert.match(UPSERT_SQL, /ON CONFLICT\\(source_key, external_id\\)/);
-  assert.match(UPSERT_SQL, /WHERE tender_opportunities\\.country='EG'/);
+  assert.doesNotMatch(updateClause, /status\s*=/i);
+  assert.match(UPSERT_SQL, /ON CONFLICT\(source_key, external_id\)/);
+  assert.match(UPSERT_SQL, /WHERE tender_opportunities\.country='EG'/);
 });
 
 test('inserts Egypt rows and updates the same row without changing its status', () => {
@@ -73,10 +73,10 @@ test('inserts Egypt rows and updates the same row without changing its status', 
 test('refuses source-key collision with a non-Egypt tender and rolls back', () => {
   const db = makeDb();
   try {
-    db.prepare(`INSERT INTO tender_opportunities
+    db.prepare(\`INSERT INTO tender_opportunities
       (id,source_key,external_id,title,country,source_url,status)
       VALUES ('foreign-1','egypt-eoneps','EG-TEST-001','Jordan tender','JO',
-      'https://example.org','open')`).run();
+      'https://example.org','open')\`).run();
     assert.throws(() => persistEgyptRows([sample()], db), /non-Egypt record/);
     const row = db.prepare('SELECT country,title FROM tender_opportunities').get();
     assert.equal(row.country, 'JO');
