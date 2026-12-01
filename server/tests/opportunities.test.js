@@ -194,7 +194,7 @@ test('UNGM curated FAO notice respects its 23:59 deadline and shares the existin
 test('tender opportunity UI recognizes standard and RFC 5987 PDF filenames before download', () => {
   const uiPath = path.resolve(__dirname, '../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html');
   const html = fs.readFileSync(uiPath, 'utf8');
-  assert.ok(html.includes('const isPdfName=/filename\\\\*?=.*\\\\.pdf'), 'the UI must use the corrected PDF filename expression');
+  assert.ok(html.includes('const isPdfName=/filename\\*?=.*\\.pdf'), 'the UI must use the corrected PDF filename expression');
   const filenamePattern = /filename\\*?=.*\\.pdf(?:["']|$)/i;
   assert.equal(filenamePattern.test('attachment; filename="tender.pdf"'), true);
   assert.equal(filenamePattern.test("attachment; filename*=UTF-8''tender.pdf"), true);
