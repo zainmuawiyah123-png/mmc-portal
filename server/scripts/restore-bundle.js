@@ -31,6 +31,18 @@ function validateArchiveTypes(bundlePath) {
   }
 }
 
+function listRegularFiles(root, relative = '') {
+  const files = [];
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name);
+    const rel = relative ? relative + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) files.push(...listRegularFiles(full, rel));
+    else if (entry.isFile()) files.push(rel);
+    else throw new Error('Archive contains a non-regular filesystem entry: ' + rel);
+  }
+  return files;
+}
+
 function rejectSymlinks(root) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const full = path.join(root, entry.name);
@@ -67,13 +79,26 @@ function restoreBundleToNewDirectory(bundlePath, targetPath) {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     if (manifest.format !== 'mmc-full-backup-v1' || !Array.isArray(manifest.files)) throw new Error('Unsupported backup bundle format.');
 
+    const expectedPaths = new Set(['manifest.json']);
     for (const item of manifest.files) {
-      if (!item || !safeRelativePath(item.path)) throw new Error('Unsafe manifest path.');
+      if (!item || !safeRelativePath(item.path) || expectedPaths.has(item.path) ||
+          !Number.isSafeInteger(item.bytes) || item.bytes < 0 ||
+          !/^[a-f0-9]{64}$/.test(String(item.sha256 || ''))) {
+        throw new Error('Unsafe or duplicate manifest entry.');
+      }
+      expectedPaths.add(item.path);
       const filePath = path.join(extracted, ...item.path.split('/'));
       if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) throw new Error('Missing bundle file: ' + item.path);
       const data = fs.readFileSync(filePath);
       if (data.length !== item.bytes || sha256(data) !== item.sha256) throw new Error('Bundle file integrity check failed: ' + item.path);
     }
+    const actualPaths = listRegularFiles(extracted).sort();
+    const expectedList = [...expectedPaths].sort();
+    if (actualPaths.length !== expectedList.length ||
+        actualPaths.some((file, index) => file !== expectedList[index])) {
+      throw new Error('Archive contains missing or unmanifested files.');
+    }
+
     const databaseEntry = manifest.files.find((item) => item.path === 'database/portal.db');
     if (!databaseEntry) throw new Error('Database snapshot is missing.');
     const databasePath = path.join(extracted, 'database', 'portal.db');
