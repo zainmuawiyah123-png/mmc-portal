@@ -143,7 +143,7 @@
    const codes=[...new Set([...Object.keys(countryNames),...allRows.map(o=>String(o.country||'').toUpperCase())].filter(code=>code&&code!=='JO'))].sort();
    country.innerHTML='<option value="">'+(en()?'All countries outside Jordan':'كل الدول خارج الأردن')+'</option>'+codes.map(code=>'<option value="'+esc(code)+'">'+esc((countryNames[code]||[code,code])[en()?1:0])+'</option>').join('');
    country.value=codes.includes(previousCountry)?previousCountry:'';
-   const sources=[...new Set(allRows.map(o=>String(o.sourceKey||'').toLowerCase()).filter(Boolean))].sort();
+   const sources=[...new Set([...Object.keys(sourceNames),...allRows.map(o=>String(o.sourceKey||'').toLowerCase()).filter(Boolean)])].sort();
    source.innerHTML='<option value="">'+(en()?'All sources':'كل المصادر')+'</option>'+sources.map(key=>'<option value="'+esc(key)+'">'+esc((sourceNames[key]||[key,key])[en()?1:0])+'</option>').join('');
    source.value=sources.includes(previousSource)?previousSource:'';
    loadedRows=allRows;applyFilters();
