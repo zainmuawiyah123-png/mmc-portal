@@ -31,7 +31,8 @@ function sha256(data) {
 
 function safeRelativePath(value) {
   if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/') ||
-      /^[A-Za-z]:/.test(value) || value.split('/').some((part) => part === '..' || part === '')) {
+      /^[A-Za-z]:/.test(value) || /[\u0000-\u001f\u007f]/.test(value) ||
+      value.split('/').some((part) => part === '..' || part === '.' || part === '')) {
     return false;
   }
   return true;
@@ -55,15 +56,15 @@ function countRows(db) {
   return counts;
 }
 
-function walkFiles(root, relative = '') {
+async function walkFiles(root, relative = '') {
   if (!fs.existsSync(root)) return [];
   const out = [];
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const abs = path.join(root, entry.name);
     const rel = relative ? relative + '/' + entry.name : entry.name;
     if (entry.isSymbolicLink()) throw new Error('Symbolic links are not allowed in upload backups: ' + rel);
-    if (entry.isDirectory()) out.push(...walkFiles(abs, rel));
-    else if (entry.isFile()) out.push({ abs, relative: rel, bytes: fs.statSync(abs).size, sha256: sha256(fs.readFileSync(abs)) });
+    if (entry.isDirectory()) out.push(...await walkFiles(abs, rel));
+    else if (entry.isFile()) out.push({ abs, relative: rel, ...(await hashFile(abs)) });
     else throw new Error('Unsupported filesystem entry in uploads: ' + rel);
   }
   return out;
@@ -196,19 +197,23 @@ async function createBackupBundle(options = {}) {
     snapshotDb.close();
     if (!integrityOk) throw new Error('SQLite snapshot integrity verification failed; bundle cancelled.');
 
-    const uploadFiles = walkFiles(uploadDir);
+    const uploadFiles = await walkFiles(uploadDir);
     for (const item of uploadFiles) {
       const dest = path.join(uploadStage, ...item.relative.split('/'));
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(item.abs, dest, fs.constants.COPYFILE_EXCL);
-      const copied = fs.readFileSync(dest);
-      const sourceAfter = fs.statSync(item.abs);
-      if (sha256(copied) !== item.sha256 || sourceAfter.size !== item.bytes) {
+      const copied = await hashFile(dest);
+      const sourceAfter = await hashFile(item.abs);
+      if (copied.sha256 !== item.sha256 || copied.bytes !== item.bytes ||
+          sourceAfter.sha256 !== item.sha256 || sourceAfter.bytes !== item.bytes) {
         throw new Error('Upload changed while backup was being copied: ' + item.relative);
       }
     }
 
-    const storageInventory = await collectStorageReferences(new Database(snapshot, { readonly: true }), uploadDir, stage);
+    const inventoryDb = new Database(snapshot, { readonly: true });
+    let storageInventory;
+    try { storageInventory = await collectStorageReferences(inventoryDb, uploadDir, stage); }
+    finally { inventoryDb.close(); }
     const files = [
       { path: 'database/portal.db', bytes: fs.statSync(snapshot).size, sha256: sha256(fs.readFileSync(snapshot)) },
       ...uploadFiles.map((f) => ({ path: 'uploads/' + f.relative, bytes: f.bytes, sha256: f.sha256 })),
@@ -227,6 +232,10 @@ async function createBackupBundle(options = {}) {
     runTar(['-czf', outputPath, '-C', stage, '.']);
     const listing = runTar(['-tzf', outputPath]).split(/\r?\n/).filter(Boolean);
     validateArchiveEntries(listing);
+    const bundleSize = fs.statSync(outputPath).size;
+    if (bundleSize > 128 * 1024 * 1024) {
+      throw new Error('Bundle exceeds the safe in-memory upload limit (128 MiB); use a streaming-capable storage uploader before attempting cloud upload.');
+    }
     const bundleBytes = fs.readFileSync(outputPath);
     const bundleHash = sha256(bundleBytes);
 
