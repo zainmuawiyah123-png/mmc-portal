@@ -1,0 +1,32 @@
+name: Egypt adapter safety tests
+
+on:
+  push:
+    branches:
+      - feature/egypt-tender-import-isolated
+    paths:
+      - "server/src/lib/egypt-eoneps-sync.js"
+      - "server/tests/egypt-eoneps-sync.test.js"
+      - "server/package.json"
+      - ".github/workflows/egypt-adapter-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  egypt-adapter-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Check out isolated branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run Egypt-only isolation tests
+        run: npm run test:egypt
