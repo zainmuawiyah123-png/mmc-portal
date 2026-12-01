@@ -48,6 +48,21 @@ jobs:
               console.log(JSON.stringify({ source: name, error: error.message }));
             }
           }
+          const downloadPages = [
+            ['PCS official OCDS download', 'https://www.publiccontractsscotland.gov.uk/NoticeDownload/Download.aspx'],
+            ['Sell2Wales official OCDS download', 'https://www.sell2wales.gov.wales/Notice/Download/Download.aspx']
+          ];
+          for (const [name, url] of downloadPages) {
+            try {
+              const response = await fetch(url, { headers: { accept: 'text/html', 'user-agent': 'MMC-UK-feed-readonly-diagnostic/1.0' } });
+              const html = await response.text();
+              const forms = [...html.matchAll(/<form\\b[^>]*>/gi)].map(x => x[0].slice(0, 500));
+              const fields = [...html.matchAll(/<(?:input|select)\\b[^>]*>/gi)].map(x => x[0]).filter(x => /name=|id=/i.test(x)).slice(0, 50);
+              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), forms, fields }));
+            } catch (error) {
+              console.log(JSON.stringify({ source: name, error: error.message }));
+            }
+          }
           const probes = [
             ['Find a Tender', 'https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?updatedFrom=' + encodeURIComponent(stamp(from)) + '&updatedTo=' + encodeURIComponent(stamp(now)) + '&limit=5'],
             ['Contracts Finder', 'https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?publishedFrom=' + encodeURIComponent(stamp(from) + 'Z') + '&publishedTo=' + encodeURIComponent(stamp(now) + 'Z') + '&size=5&orderBy=publishedDate&order=DESC'],
