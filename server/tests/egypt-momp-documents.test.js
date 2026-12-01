@@ -8,11 +8,11 @@ const {
 } = require('../src/lib/public-tender-documents');
 
 test('MOMP document allowlist accepts only HTTPS on the official ministry domain', () => {
-  assert.equal(isAllowedPublicDocumentUrl('egypt_momp', 'https://mpcis.momp.gov.eg/files/tender.pdf'), true);
-  assert.equal(isAllowedPublicDocumentUrl('egypt_momp', 'https://www.momp.gov.eg/files/tender.pdf'), true);
-  assert.equal(isAllowedPublicDocumentUrl('egypt_momp', 'http://mpcis.momp.gov.eg/files/tender.pdf'), false);
-  assert.equal(isAllowedPublicDocumentUrl('egypt_momp', 'https://momp.gov.eg.evil.example/tender.pdf'), false);
-  assert.equal(isAllowedPublicDocumentUrl('egypt_momp', 'https://evil.example/tender.pdf'), false);
+  assert.equal(isAllowedPublicDocumentUrl('egypt-momp', 'https://mpcis.momp.gov.eg/files/tender.pdf'), true);
+  assert.equal(isAllowedPublicDocumentUrl('egypt-momp', 'https://www.momp.gov.eg/files/tender.pdf'), true);
+  assert.equal(isAllowedPublicDocumentUrl('egypt-momp', 'http://mpcis.momp.gov.eg/files/tender.pdf'), false);
+  assert.equal(isAllowedPublicDocumentUrl('egypt-momp', 'https://momp.gov.eg.evil.example/tender.pdf'), false);
+  assert.equal(isAllowedPublicDocumentUrl('egypt-momp', 'https://evil.example/tender.pdf'), false);
   assert.equal(isAllowedPublicDocumentUrl('egypt-eoneps', 'https://mpcis.momp.gov.eg/files/tender.pdf'), false);
 });
 
@@ -28,7 +28,7 @@ test('MOMP downloader accepts a PDF only when the response body has a PDF signat
     });
   };
   try {
-    const result = await downloadPublicDocument('egypt_momp', 'https://mpcis.momp.gov.eg/files/tender.pdf');
+    const result = await downloadPublicDocument('egypt-momp', 'https://mpcis.momp.gov.eg/files/tender.pdf');
     assert.deepEqual(result.buffer, bytes);
     assert.equal(result.mime, 'application/pdf');
     assert.equal(result.extension, '.pdf');
@@ -46,7 +46,7 @@ test('MOMP downloader rejects HTML/login responses even when the URL ends in PDF
   });
   try {
     await assert.rejects(
-      downloadPublicDocument('egypt_momp', 'https://mpcis.momp.gov.eg/login/tender.pdf'),
+      downloadPublicDocument('egypt-momp', 'https://mpcis.momp.gov.eg/login/tender.pdf'),
       error => error.code === 'UNSUPPORTED_MEDIA_TYPE'
     );
   } finally {
@@ -62,7 +62,7 @@ test('MOMP downloader refuses redirects outside the ministry domain', async () =
   });
   try {
     await assert.rejects(
-      downloadPublicDocument('egypt_momp', 'https://www.momp.gov.eg/files/tender.pdf'),
+      downloadPublicDocument('egypt-momp', 'https://www.momp.gov.eg/files/tender.pdf'),
       error => error.code === 'DOCUMENT_REDIRECT_NOT_ALLOWED'
     );
   } finally {
