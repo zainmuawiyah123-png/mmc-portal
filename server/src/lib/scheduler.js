@@ -134,11 +134,13 @@ async function runOpportunitySyncJob() {
 function classifyUKFeedResult(result={}) {
   const errors=Array.isArray(result.errors)?result.errors:[];
   const hasErrors=result.partial===true || errors.length>0;
+  const emptyUnexpected=result.empty===true;
   const hasData=Number(result.received)>0 || Number(result.normalized)>0 ||
     Number(result.added)>0 || Number(result.updated)>0 || Number(result.queriesSucceeded)>0;
   const error=errors.map(x=>[x.dateFrom,x.noticeType].filter(Boolean).join('/')+': '+(x.error||'query failed'))
     .join(' | ').slice(0,300) || (hasErrors?'One or more UK feed queries failed':result.error);
-  return {ok:!hasErrors,partial:hasErrors&&hasData,...(error?{error}: {})};
+  const finalError=error || (emptyUnexpected?'Feed returned zero notices for the requested window':null);
+  return {ok:!hasErrors&&!emptyUnexpected,partial:(hasErrors||emptyUnexpected)&&hasData,...(finalError?{error:finalError}: {})};
 }
 
 async function runUKOpportunitySyncJob() {
@@ -157,7 +159,10 @@ async function runUKOpportunitySyncJob() {
   };
   await runSource('findatender',()=>require('./uk-public-procurement-sync').syncFindATender({days:45,maxPages:20}));
   await runSource('contractsfinder',()=>require('./uk-public-procurement-sync').syncContractsFinder({days:30,maxPages:5}));
-  await runSource('pcs',()=>require('./uk-public-procurement-sync').syncPublicContractsScotland({months:2}));
+  // PCS is intentionally deferred until its upstream TLS certificate chain is fixed.
+  results.pcs={ok:false,skipped:true,error:'Deferred by decision: upstream PCS TLS certificate validation failure'};
+  persistOpportunitySync('pcs',Date.now(),results.pcs);
+  console.log('[scheduler] تأجيل PCS حتى إصلاح شهادة TLS لدى المصدر الرسمي');
   await runSource('sell2wales',()=>require('./uk-public-procurement-sync').syncSell2Wales({months:2}));
   const failed=Object.entries(results).filter(([,v])=>!v.ok).map(([k])=>k);
   const partial=Object.values(results).some(v=>v.partial);
