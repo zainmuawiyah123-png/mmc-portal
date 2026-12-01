@@ -51,7 +51,7 @@ jobs:
               const response = await fetch(url, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 MMC read-only feed diagnostic' } });
               const html = await response.text();
               const ocids = [...html.matchAll(/ocds-[a-z0-9-]+/gi)].map(x => x[0]);
-              const snippets = [...new Set(ocids)].slice(0,3).map(id => { const at = html.indexOf(id); return html.slice(Math.max(0, at - 900), Math.min(html.length, at + 1700)).replace(/\\s+/g,' ').slice(0,5200); });
+              const snippets = [...new Set(ocids)].slice(0,3).map(id => { const at = html.indexOf(id); return html.slice(Math.max(0, at - 5200), Math.min(html.length, at + 2600)).replace(/\\s+/g,' ').slice(0,5200); });
               console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), ocidCount: new Set(ocids).size, sampleOcids: [...new Set(ocids)].slice(0,5), containsNoticeRows: /Notice Details|Publication date|Reference no:/i.test(html), snippets, sample: html.slice(0,240).replace(/\\s+/g,' ') }));
             } catch (error) {
               console.log(JSON.stringify({ source: name, error: error.message }));
@@ -66,8 +66,9 @@ jobs:
               const response = await fetch(url, { headers: { accept: 'text/html', 'user-agent': 'MMC-UK-feed-readonly-diagnostic/1.0' } });
               const html = await response.text();
               const forms = [...html.matchAll(/<form\\b[^>]*>/gi)].map(x => x[0].slice(0, 500));
-              const fields = [...html.matchAll(/<(?:input|select)\\b[^>]*>/gi)].map(x => x[0]).filter(x => /name=|id=/i.test(x)).slice(0, 50);
-              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), forms, fields }));
+              const fields = [...html.matchAll(/<(?:input|select|button)\\b[^>]*>/gi)].map(x => x[0]).filter(x => /name=|id=|value=/i.test(x)).slice(0, 100);
+          const anchors = [...html.matchAll(/<a\\b[^>]*href=["'][^"']+["'][^>]*>[\\s\\S]*?<\\/a>/gi)].map(x => x[0].replace(/\\s+/g,' ').slice(0,700)).filter(x => /DEC68335|ocds-|notice/i.test(x)).slice(0,12);
+              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), forms, fields, anchors }));
             } catch (error) {
               console.log(JSON.stringify({ source: name, error: error.message }));
             }
