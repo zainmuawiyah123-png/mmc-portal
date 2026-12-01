@@ -323,8 +323,8 @@ function start() {
 
     // One-shot Egypt EONEPS connectivity probe on Frankfurt preview only; read-only.
     if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
-      setTimeout(() => require('./lib/egypt-eoneps-probe').probeEgyptEoneps()
-        .catch(error => console.error('[EGYPT-EONEPS-PROBE] diagnostic failed:', error.message)), 3500).unref();
+      setTimeout(() => require('./lib/egypt-eoneps-probe').probeEgyptOperations()
+        .catch(error => console.error('[EGYPT-EONEPS-OPERATIONS-PROBE] diagnostic failed:', error.message)), 3500).unref();
     }
 
     // One-shot MOMP source reachability test on Frankfurt preview only; no DB writes.
