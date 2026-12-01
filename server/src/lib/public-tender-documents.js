@@ -19,6 +19,8 @@ const SOURCE_HOSTS = Object.freeze({
   memr: ['memr.gov.jo'],
   mwi: ['mwi.gov.jo'],
   emrc: ['emrc.gov.jo'],
+  // Narrow allowlist for the Egyptian Ministry of Military Production public portal.
+  'egypt-momp': ['momp.gov.eg'],
   unicef_jo: ['unicef.org'],
   unhcr_jo: ['unhcr.org'],
   joneps: ['joneps.gov.jo'],
