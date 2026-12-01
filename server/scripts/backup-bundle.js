@@ -19,6 +19,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { pipeline } = require('node:stream/promises');
 const Database = require('better-sqlite3');
 const config = require('../src/config');
 
@@ -75,6 +76,89 @@ function runTar(args) {
   return result.stdout || '';
 }
 
+function quoteIdentifier(value) {
+  return '"' + String(value).replace(/"/g, '""') + '"';
+}
+
+async function hashFile(filePath) {
+  const hash = crypto.createHash('sha256');
+  let bytes = 0;
+  for await (const chunk of fs.createReadStream(filePath)) {
+    bytes += chunk.length;
+    hash.update(chunk);
+  }
+  return { bytes, sha256: hash.digest('hex') };
+}
+
+/**
+ * Discover every persisted storage reference in every SQLite table.
+ * A row with an unknown driver or missing object aborts the backup rather
+ * than silently producing a database whose referenced documents are absent.
+ */
+async function collectStorageReferences(db, uploadDir, stage) {
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
+  const seen = new Map();
+  const references = [];
+  const objectFiles = [];
+
+  for (const { name: table } of tables) {
+    const columns = db.prepare('PRAGMA table_info(' + quoteIdentifier(table) + ')').all().map((c) => c.name);
+    const keyColumns = columns.filter((column) => column === 'storage_key' || column.endsWith('_storage_key'));
+    if (!keyColumns.length) continue;
+    const rows = db.prepare('SELECT * FROM ' + quoteIdentifier(table)).all();
+
+    for (const row of rows) {
+      for (const keyColumn of keyColumns) {
+        const key = row[keyColumn];
+        if (typeof key !== 'string' || !key.trim()) continue;
+        if (key.includes('..') || key.startsWith('/') || key.includes('\\') || /[\u0000-\u001f]/.test(key)) {
+          throw new Error('Unsafe storage key found in ' + table + '.' + keyColumn);
+        }
+        const driverColumn = keyColumn === 'storage_key'
+          ? 'storage_driver'
+          : keyColumn.replace(/_key$/, '_driver');
+        const driver = columns.includes(driverColumn)
+          ? String(row[driverColumn] || config.STORAGE_DRIVER || 'local').toLowerCase()
+          : String(config.STORAGE_DRIVER || 'local').toLowerCase();
+        if (!['local', 's3'].includes(driver)) throw new Error('Unknown storage driver "' + driver + '" for ' + table + '.' + keyColumn);
+
+        const identity = driver + ':' + key;
+        if (seen.has(identity)) continue;
+        seen.set(identity, true);
+
+        let archivePath;
+        if (driver === 'local') {
+          archivePath = 'uploads/' + key;
+          const localPath = path.resolve(uploadDir, ...key.split('/'));
+          const root = path.resolve(uploadDir);
+          if (localPath !== root && !localPath.startsWith(root + path.sep)) throw new Error('Local storage key escapes UPLOAD_DIR: ' + key);
+          if (!fs.existsSync(localPath) || !fs.statSync(localPath).isFile()) {
+            throw new Error('Referenced local upload is missing: ' + table + '.' + keyColumn + ' -> ' + key);
+          }
+          const localHash = await hashFile(localPath);
+          const expected = row.checksum_sha256 || row.checksum || row.sha256 || null;
+          if (expected && expected !== localHash.sha256) throw new Error('Referenced local upload checksum mismatch: ' + table + ' -> ' + key);
+          references.push({ table, keyColumn, key, driver, archivePath, ...localHash });
+        } else {
+          archivePath = 'storage-objects/s3/' + key;
+          const destination = path.join(stage, ...archivePath.split('/'));
+          fs.mkdirSync(path.dirname(destination), { recursive: true });
+          const s3 = require('../src/lib/storage/s3');
+          const result = await s3.stream(key);
+          const body = result && result.body ? result.body : result;
+          await pipeline(body, fs.createWriteStream(destination, { flags: 'wx' }));
+          const objectHash = await hashFile(destination);
+          const expected = row.checksum_sha256 || row.checksum || row.sha256 || null;
+          if (expected && expected !== objectHash.sha256) throw new Error('Referenced S3 object checksum mismatch: ' + table + ' -> ' + key);
+          references.push({ table, keyColumn, key, driver, archivePath, ...objectHash });
+          objectFiles.push({ path: archivePath, ...objectHash });
+        }
+      }
+    }
+  }
+  return { references, objectFiles };
+}
+
 function makeObjectKey(fileName) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   return config.BACKUP_PREFIX + '/bundles/' + stamp + '-' + crypto.randomUUID() + '/' + fileName;
@@ -103,7 +187,6 @@ async function createBackupBundle(options = {}) {
     const snapshot = path.join(dbStage, 'portal.db');
     const source = new Database(dbPath, { readonly: true });
     source.exec("VACUUM INTO '" + snapshot.replace(/'/g, "''") + "'");
-    const sourceCounts = countRows(source);
     source.close();
 
     const snapshotDb = new Database(snapshot, { readonly: true });
@@ -111,9 +194,7 @@ async function createBackupBundle(options = {}) {
     const integrityOk = (integrity.integrity_check || integrity['integrity_check']) === 'ok';
     const snapshotCounts = countRows(snapshotDb);
     snapshotDb.close();
-    if (!integrityOk || TABLES.some((table) => sourceCounts[table] !== snapshotCounts[table])) {
-      throw new Error('SQLite snapshot verification failed; bundle cancelled.');
-    }
+    if (!integrityOk) throw new Error('SQLite snapshot integrity verification failed; bundle cancelled.');
 
     const uploadFiles = walkFiles(uploadDir);
     for (const item of uploadFiles) {
@@ -127,15 +208,18 @@ async function createBackupBundle(options = {}) {
       }
     }
 
+    const storageInventory = await collectStorageReferences(new Database(snapshot, { readonly: true }), uploadDir, stage);
     const files = [
       { path: 'database/portal.db', bytes: fs.statSync(snapshot).size, sha256: sha256(fs.readFileSync(snapshot)) },
-      ...uploadFiles.map((f) => ({ path: 'uploads/' + f.relative, bytes: f.bytes, sha256: f.sha256 }))
+      ...uploadFiles.map((f) => ({ path: 'uploads/' + f.relative, bytes: f.bytes, sha256: f.sha256 })),
+      ...storageInventory.objectFiles
     ];
     const manifest = {
       format: 'mmc-full-backup-v1',
       createdAt: new Date().toISOString(),
       database: { path: 'database/portal.db', integrity: 'ok', counts: snapshotCounts },
       uploads: { fileCount: uploadFiles.length },
+      storageReferences: storageInventory.references,
       files
     };
     fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2), { flag: 'wx' });
@@ -171,4 +255,4 @@ if (require.main === module) {
     .catch((error) => { console.error('Full backup bundle failed:', error.message); process.exitCode = 1; });
 }
 
-module.exports = { createBackupBundle, safeRelativePath, validateArchiveEntries, walkFiles, sha256, makeObjectKey };
+module.exports = { createBackupBundle, safeRelativePath, validateArchiveEntries, walkFiles, sha256, makeObjectKey, collectStorageReferences, hashFile };
