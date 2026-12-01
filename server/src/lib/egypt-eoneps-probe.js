@@ -22,6 +22,8 @@ async function probeEgyptOperations(){
   for(const m of form.matchAll(/<input\b([^>]*)>/gi)){const a=m[1],n=(a.match(/\bname=["']([^"']+)["']/i)||[])[1];if(!n)continue;const v=(a.match(/\bvalue=["']([^"']*)["']/i)||[])[1]||'';fields.set(n,v)}
   for(const m of form.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)){const n=(m[1].match(/\bname=["']([^"']+)["']/i)||[])[1];if(!n)continue;const opts=[...m[2].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)];const sel=opts.find(o=>/\bselected\b/i.test(o[1]))||opts[0];if(sel){const v=(sel[1].match(/\bvalue=["']([^"']*)["']/i)||[])[1]||clean(sel[2]);fields.set(n,v)}}
   fields.set('_csrf',csrf);fields.set('currentPageNo','1');fields.set('recordCountPerPage','100');fields.set('srchSubmDlineFromDt','01/12/2026');fields.set('srchSubmDlineToDt','01/12/2027');
+  const searchConditions=[...fields.entries()].filter(([k])=>!['_csrf','currentPageNo','searchConditions'].includes(k)).map(([k,v])=>'[sep]'+k+'[sep]'+v).join('');
+  fields.set('searchConditions',searchConditions);
   const post=await fetch(URL_LIST,{method:'POST',headers:{Accept:'text/html,application/xhtml+xml','Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',Cookie:cookie,Origin:'https://www.eps-gags.gov.eg',Referer:URL_LIST,'User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},body:fields.toString(),signal:controller.signal});
   const resultHtml=await post.text(),rows=parseRows(resultHtml);
   const pager=(resultHtml.match(/<[^>]*(?:paging|pagination)[^>]*>[\s\S]{0,5000}?<\/[^>]+>/gi)||[]).map(clean).slice(0,5);
