@@ -4,7 +4,7 @@
  * Full backup bundle: SQLite snapshot + uploaded files in one gzip tar archive.
  * This is an explicit CLI only. It is NOT wired to the scheduler.
  *
- *   node scripts/backup-bundle.js [--local-only]
+ *   node scripts/backup-bundle.js [--upload-cloud]
  *   node scripts/restore-bundle.js --file=/path/to/bundle.tar.gz --to=/new/empty/location
  *
  * Safety properties:
@@ -166,7 +166,7 @@ function makeObjectKey(fileName) {
 }
 
 async function createBackupBundle(options = {}) {
-  const localOnly = options.localOnly === true;
+  const uploadCloud = options.uploadCloud === true;
   const outputDir = options.outputDir || config.BACKUP_DIR;
   const dbPath = options.dbPath || config.DB_PATH;
   const uploadDir = options.uploadDir || config.UPLOAD_DIR;
@@ -240,7 +240,10 @@ async function createBackupBundle(options = {}) {
     const bundleHash = sha256(bundleBytes);
 
     let uploadedKey = null;
-    if (!localOnly && config.STORAGE_DRIVER === 's3' && config.BACKUP_UPLOAD) {
+    if (uploadCloud) {
+      if (config.STORAGE_DRIVER !== 's3' || !config.BACKUP_UPLOAD) {
+        throw new Error('Cloud upload was explicitly requested, but STORAGE_DRIVER=s3 and BACKUP_UPLOAD=true are not both configured.');
+      }
       const storage = require('../src/lib/storage/s3');
       uploadedKey = makeObjectKey(fileName);
       await storage.put(uploadedKey, bundleBytes, { mime: 'application/gzip', originalName: fileName });
@@ -260,7 +263,7 @@ async function createBackupBundle(options = {}) {
 }
 
 if (require.main === module) {
-  createBackupBundle({ localOnly: process.argv.includes('--local-only') })
+  createBackupBundle({ uploadCloud: process.argv.includes('--upload-cloud') })
     .catch((error) => { console.error('Full backup bundle failed:', error.message); process.exitCode = 1; });
 }
 
