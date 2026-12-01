@@ -191,11 +191,9 @@ async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
   let url=new URL(CF_URL);
   url.searchParams.set('publishedFrom',stamp(from));
   url.searchParams.set('publishedTo',stamp(now));
-  // Current Contracts Finder search documentation uses "limit" (1-100).
-  // Keep "size" as a compatibility alias for older deployments of the endpoint.
-  url.searchParams.set('limit','100');
+  // Preserve the previously working all-stage search: Contracts Finder defaults
+  // to all OCDS stages when "stages" is omitted. Its legacy public endpoint uses size. 
   url.searchParams.set('size','100');
-  url.searchParams.set('stages','tender');
   url.searchParams.set('orderBy','publishedDate');
   url.searchParams.set('order','DESC');
   const releases=[],visited=new Set();
