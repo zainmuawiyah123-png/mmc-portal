@@ -79,7 +79,7 @@ test('restore verifies a full bundle and refuses to overwrite an existing target
   const tamperedBundle = path.join(root, 'tampered.tar.gz');
   const tamperedTar = spawnSync('tar', ['-czf', tamperedBundle, '-C', stage, '.']);
   assert.equal(tamperedTar.status, 0, tamperedTar.stderr?.toString());
-  assert.throws(
+  await assert.rejects(
     () => restoreBundleToNewDirectory(tamperedBundle, path.join(root, 'restored-tampered')),
     /unmanifested files/
   );
@@ -193,7 +193,8 @@ test('restore refuses cloud objects without an explicit isolated destination pre
   fs.mkdirSync(path.join(stage, 'storage-objects', 's3', 'docs'), { recursive: true });
   const dbPath = path.join(stage, 'database', 'portal.db');
   const db = new Database(dbPath);
-  db.exec('CREATE TABLE files (id INTEGER PRIMARY KEY, storage_key TEXT, storage_driver TEXT); INSERT INTO files (storage_key, storage_driver) VALUES ("docs/a.pdf", "s3");');
+  db.exec('CREATE TABLE files (id INTEGER PRIMARY KEY, storage_key TEXT, storage_driver TEXT)');
+  db.prepare('INSERT INTO files (storage_key, storage_driver) VALUES (?, ?)').run(key, 's3');
   db.close();
   fs.writeFileSync(path.join(stage, 'storage-objects', 's3', key), bytes);
   fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify({
