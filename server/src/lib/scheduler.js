@@ -112,6 +112,7 @@ async function runOpportunitySyncJob() {
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
   await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
+  await runSource('egypt-eoneps',()=>require('./egypt-eoneps-sync').syncEgyptEoneps({maxNotices:50}));
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
