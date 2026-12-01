@@ -6,7 +6,9 @@ on:
       - feature/egypt-tender-import-isolated
     paths:
       - "server/src/lib/egypt-eoneps-sync.js"
+      - "server/src/lib/egypt-eoneps-public.js"
       - "server/tests/egypt-eoneps-sync.test.js"
+      - "server/tests/egypt-eoneps-public.test.js"
       - "server/package.json"
       - ".github/workflows/egypt-adapter-tests.yml"
   workflow_dispatch:
