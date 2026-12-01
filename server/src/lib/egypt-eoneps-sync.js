@@ -32,10 +32,10 @@ function cookiesFrom(response) {
 function parseAnnouncementRows(html) {
   const result = [];
   for (const tr of String(html || '').match(/<tr\b[\s\S]*?<\/tr>/gi) || []) {
-    const category = (clean((tr.match(/<td\b[^>]*>([\s\S]*?)<\/td>/i) || [])[1]) || '');
-    if (!/Announcement/i.test(category)) continue; // Never import Award/Evaluation/opening events as new tenders.
-    const seq = (tr.match(/fnMoveDetail\(['"]([^'"]+)['"]\)/i) || [])[1] || '';
-    const cells = [...tr.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m => clean(m[1]));
+    const cells = [...tr.matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(m => clean(m[1]));
+    const category = cells[1] || '';
+    if (!/^Announcement$/i.test(category)) continue; // Exclude award, evaluation and opening events.
+    const seq = (tr.match(/fnMoveDetail\\(['"]([^'"]+)['"]\\)/i) || [])[1] || '';
     if (!seq || cells.length < 6 || !cells[3]) continue;
     const entityCell = cells[2] || '';
     const entityCode = (entityCell.match(/^\[(\d{4,})\]/) || [])[1] || '';
