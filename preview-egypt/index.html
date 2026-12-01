@@ -25,15 +25,55 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:30px 12px}
 <main class="wrap">
 <div class="crumb">الرئيسية　/　العطاءات الدولية　/　مصر</div>
 <section class="hero"><div><h1>العطاءات المصرية</h1><div class="muted">فرص المناقصات الحكومية المستوردة إلى منصة MMC</div></div><span class="pill">مصدر الاستيراد: EONEPS</span></section>
-<div class="filters" aria-label="فلاتر المعاينة"><input aria-label="بحث" placeholder="ابحث برقم العطاء أو اسمه" disabled><select disabled><option>كل أنواع العطاءات</option></select><select disabled><option>كل الحالات</option></select></div>
-<article class="card">
+<div class="filters" aria-label="فلاتر العطاءات">
+<input id="searchInput" aria-label="بحث" placeholder="ابحث برقم العطاء أو اسمه" type="search">
+<select id="typeFilter" aria-label="نوع العطاء"><option value="all">كل أنواع العطاءات</option><option value="equipment">توريد أجهزة ومعدات</option></select>
+<select id="statusFilter" aria-label="حالة العطاء"><option value="all">كل الحالات</option><option value="published">منشور</option></select>
+<button class="btn" id="resetFilters" type="button">إعادة ضبط</button>
+</div>
+<div id="resultsCount" class="muted" aria-live="polite" style="margin:0 2px 12px">يعرض 1 من 1 عطاء</div>
+<article class="card tender-card" data-search="شراء أجهزة إنذار PUT/13101900/2026/2027/000023-00 مصر" data-type="equipment" data-status="published">
 <div class="cardhead"><span class="muted">فرصة مناقصة · مصر</span><span class="status">منشور في المصدر</span></div>
 <h2>شراء أجهزة إنذار</h2>
 <div class="label">الرقم المرجعي الأصلي</div><div class="number">PUT/13101900/2026/2027/000023-00</div>
 <div class="meta"><div><div class="label">تاريخ النشر</div><div class="value">30 نوفمبر 2026</div></div><div><div class="label">آخر موعد للتقديم</div><div class="value">29 ديسمبر 2026</div></div></div>
 <div class="actions"><a class="btn" href="https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do?subMenuId=EB01030700" target="_blank" rel="noopener">عرض مرجع الإعلان</a></div>
 </article>
+<div id="emptyState" class="card" hidden style="text-align:center;color:#64748b">لا توجد عطاءات تطابق البحث أو الفلاتر الحالية.</div>
 <div class="note"><strong>تنويه مهم:</strong> هذه صفحة معاينة مستقلة لتصميم واجهة الاستيراد. الإعلان أعلاه عينة مستخرجة من القائمة العامة للمصدر أثناء اختبار الاتصال؛ لم يُكتب بعد في قاعدة بيانات MMC، ولم يتم تفعيل المزامنة الدورية أو ربط هذه الصفحة ببيانات الإنتاج. لن تؤثر هذه المعاينة على عطاءات الدول الأخرى.</div>
 </main>
+<script>
+(function () {
+  const search = document.getElementById('searchInput');
+  const type = document.getElementById('typeFilter');
+  const status = document.getElementById('statusFilter');
+  const card = document.querySelector('.tender-card');
+  const empty = document.getElementById('emptyState');
+  const count = document.getElementById('resultsCount');
+  const reset = document.getElementById('resetFilters');
+
+  function applyFilters() {
+    const term = search.value.trim().toLocaleLowerCase('ar');
+    const matchesText = !term || card.dataset.search.toLocaleLowerCase('ar').includes(term);
+    const matchesType = type.value === 'all' || card.dataset.type === type.value;
+    const matchesStatus = status.value === 'all' || card.dataset.status === status.value;
+    const visible = matchesText && matchesType && matchesStatus;
+    card.hidden = !visible;
+    empty.hidden = visible;
+    count.textContent = visible ? 'يعرض 1 من 1 عطاء' : 'لا توجد نتائج مطابقة';
+  }
+
+  search.addEventListener('input', applyFilters);
+  type.addEventListener('change', applyFilters);
+  status.addEventListener('change', applyFilters);
+  reset.addEventListener('click', function () {
+    search.value = '';
+    type.value = 'all';
+    status.value = 'all';
+    applyFilters();
+    search.focus();
+  });
+})();
+</script>
 <footer>MMC · Egypt Import Preview · بيئة عرض منفصلة عن قاعدة بيانات المنصة</footer>
 </body></html>
