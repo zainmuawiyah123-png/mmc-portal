@@ -68,7 +68,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
  const where=cl.join(' AND ');
  const total=db.prepare('SELECT COUNT(*) n FROM tender_opportunities WHERE '+where).get(...vals).n;
  const order=sort==='new'?'imported_at DESC, COALESCE(closing_at,\'9999-12-31\') ASC':'COALESCE(closing_at,\'9999-12-31\') ASC, imported_at DESC';
- const rows=db.prepare('WITH filtered AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY '+order+') AS source_rank FROM tender_opportunities WHERE '+where+') SELECT * FROM filtered ORDER BY source_rank ASC, COALESCE(closing_at,\'9999-12-31\') ASC, imported_at DESC LIMIT ? OFFSET ?').all(...vals,limit,offset);
+ const rows=db.prepare('WITH filtered AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY '+order+') AS source_rank FROM tender_opportunities WHERE '+where+') SELECT * FROM filtered ORDER BY source_rank ASC, '+order+' LIMIT ? OFFSET ?').all(...vals,limit,offset);
  const savedSet=new Set(rows.length?db.prepare('SELECT opportunity_id FROM opportunity_saved WHERE user_id=? AND opportunity_id IN ('+rows.map(()=>'?').join(',')+')').all(me,...rows.map(r=>r.id)).map(r=>r.opportunity_id):[]);
  const openN=(extra,...v)=>db.prepare('SELECT COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+')'+(extra?' AND '+extra:'')).get(today,...v).n;
  const group=(col)=>Object.fromEntries(db.prepare('SELECT '+col+' k, COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+') GROUP BY '+col).all(today).map(r=>[r.k,r.n]));
