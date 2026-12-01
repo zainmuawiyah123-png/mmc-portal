@@ -29,7 +29,7 @@ test('TED notice is normalized with one canonical PDF representation and a separ
  assert.equal(item.language,'de');
  assert.equal(item.sourceUrl,'https://ted.europa.eu/de/notice/-/detail/806685-2026');
  assert.equal(item.details.officialLinks.length,1);
- assert.equal(item.sourceUrl,'https://ted.europa.eu/en/notice/806685-2026');
+
 });
 
 test('TED notice without a stable publication number or title is ignored',()=>{
