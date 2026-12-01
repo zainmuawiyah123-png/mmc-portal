@@ -53,6 +53,7 @@ test('TED notice links contain exactly one canonical PDF URL',()=>{
  assert.equal(links.length,1);
  assert.equal(links[0].title,'Official TED notice PDF');
  assert.equal(links[0].url,'https://ted.europa.eu/de/notice/806685-2026/pdf');
+ assert.equal(noticeLinks({links:{pdf:'https://ted.europa.eu/en/notice/806685-2026/pdf',pdfs:'https://ted.europa.eu/de/notice/806685-2026/pdfs'}},'806685-2026','de')[0].url,'https://ted.europa.eu/de/notice/806685-2026/pdf');
  assert.equal(links[0].format,'pdf');
 });
 
