@@ -24,8 +24,12 @@ async function probeEgyptOperations(){
    const dr=await fetch(new URL('/eb/operation/moveOpSuplrDetail.do',OPERATIONS_URL),{method:'POST',headers:{Accept:'text/html,application/xhtml+xml','Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',Cookie:cookie,Origin:'https://www.eps-gags.gov.eg',Referer:OPERATIONS_URL,'User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},body:body.toString(),signal:controller.signal,redirect:'follow'});
    const dh=await dr.text();
    const text=clean(dh);
-   const dlinks=[...dh.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(m=>({href:m[1].slice(0,400),label:clean(m[2]).slice(0,100)})).slice(0,40);
-   detailProbe={status:dr.status,finalUrl:dr.url,contentType:dr.headers.get('content-type'),bytes:Buffer.byteLength(dh),text:text.slice(0,7000),links:dlinks,formSnippet:dh.match(/<form[^>]*>[\s\S]*?<\/form>/i)?.[0]?.slice(0,5000)||''};
+   const dlinks=[...dh.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(m=>({href:m[1].slice(0,400),label:clean(m[2]).slice(0,100)})).slice(0,80);
+   const dscript=[...dh.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).join('\\n');
+   const dfunc=[...dscript.matchAll(/function\s+([\w$]+)\s*\([^)]*\)\s*\{[\s\S]{0,1800}?\}/g)].map(m=>m[0].slice(0,1800)).filter(x=>/file|down|attach|doc|detail/i.test(x)).slice(0,30);
+   const dclick=[...dh.matchAll(/on(?:click|change)=["']([^"']{0,300})["']/gi)].map(m=>m[1]).filter(x=>/file|down|attach|doc/i.test(x)).slice(0,50);
+   const dsnips=['Operation specification documents','Request for Proposal','Final budget upload template'].map(term=>{const i=dh.indexOf(term);return i>=0?dh.slice(Math.max(0,i-1000),i+2200):''}).filter(Boolean);
+   detailProbe={status:dr.status,finalUrl:dr.url,contentType:dr.headers.get('content-type'),bytes:Buffer.byteLength(dh),text:text.slice(0,7000),links:dlinks,functions:dfunc,onclick:dclick,documentSnippets:dsnips,formSnippet:dh.match(/<form[^>]*>[\s\S]*?<\/form>/i)?.[0]?.slice(0,5000)||''};
   }
   const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).join('\n');
   const functions=[...scripts.matchAll(/function\s+([\w$]+)\s*\([^)]*\)\s*\{[\s\S]{0,1800}?\}/g)].map(m=>m[0].slice(0,1800)).filter(x=>/page|move|search|detail|notice/i.test(x)).slice(0,25);
