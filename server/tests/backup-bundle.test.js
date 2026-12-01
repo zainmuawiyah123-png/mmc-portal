@@ -39,7 +39,7 @@ test('walkFiles inventories nested files with stable hashes and rejects symlinks
   const outside = path.join(root, 'outside.txt');
   fs.writeFileSync(outside, 'outside');
   fs.symlinkSync(outside, path.join(root, 'link.txt'));
-  assert.throws(() => walkFiles(root), /Symbolic links/);
+  await assert.rejects(() => walkFiles(root), /Symbolic links/);
 });
 
 
