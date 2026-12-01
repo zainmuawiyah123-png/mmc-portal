@@ -18,6 +18,13 @@ const isoDate = v => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 const pick = (obj, keys) => Object.fromEntries(keys.filter(k=>obj && obj[k]!==undefined && obj[k]!==null).map(k=>[k,obj[k]]));
+function isOcdsListPayload(payload) {
+  if (Array.isArray(payload)) return true;
+  if (!payload || typeof payload !== 'object') return false;
+  return Array.isArray(payload.releases) || Array.isArray(payload.packages) ||
+    Array.isArray(payload.records) || Array.isArray(payload.results) ||
+    Boolean(payload.package && Array.isArray(payload.package.releases));
+}
 function unpackPackages(payload) {
   if (!payload || typeof payload !== 'object') return [];
   if (Array.isArray(payload)) return payload.flatMap(unpackPackages);
@@ -218,6 +225,7 @@ async function syncPublicContractsScotland({months=3}={}) {
       url.searchParams.set('outputType','0');
       try {
         const payload=await getJson(url,{attempts:3,timeoutMs:30000});
+        if (!isOcdsListPayload(payload)) throw new Error('PCS API returned metadata without an OCDS notice list');
         queriesSucceeded++;
         releases.push(...unpackPackages(payload));
       } catch(err) {
@@ -244,6 +252,7 @@ async function syncSell2Wales({months=3}={}) {
       url.searchParams.set('locale','2057');
       try {
         const payload=await getJson(url);
+        if (!isOcdsListPayload(payload)) throw new Error('Sell2Wales API returned metadata without an OCDS notice list');
         queriesSucceeded++;
         releases.push(...unpackPackages(payload));
       } catch(err) {
@@ -255,4 +264,4 @@ async function syncSell2Wales({months=3}={}) {
   const counts=saveRows('sell2wales',normalized);
   return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:monthCount,queriesSucceeded,queriesFailed:errors.length,partial:errors.length>0,errors};
 }
-module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
+module.exports={normalizeOcdsRelease,isOcdsListPayload,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
