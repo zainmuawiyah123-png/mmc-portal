@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const Database = require('better-sqlite3');
-const { safeRelativePath, validateArchiveEntries, walkFiles, sha256 } = require('../scripts/backup-bundle');
+const { safeRelativePath, validateArchiveEntries, walkFiles, sha256, createBackupBundle } = require('../scripts/backup-bundle');
 const { restoreBundleToNewDirectory } = require('../scripts/restore-bundle');
 
 test('safeRelativePath accepts normal relative paths', () => {
@@ -83,4 +83,42 @@ test('restore verifies a full bundle and refuses to overwrite an existing target
     () => restoreBundleToNewDirectory(tamperedBundle, path.join(root, 'restored-tampered')),
     /unmanifested files/
   );
+});
+
+
+test('createBackupBundle snapshots SQLite and includes referenced local uploads', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-full-backup-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dbPath = path.join(root, 'source.db');
+  const uploadDir = path.join(root, 'uploads');
+  const outputDir = path.join(root, 'backups');
+  const storedKey = 'users/7/tenders/11/plan.pdf';
+  const storedPath = path.join(uploadDir, ...storedKey.split('/'));
+  fs.mkdirSync(path.dirname(storedPath), { recursive: true });
+  fs.writeFileSync(storedPath, 'verified local attachment');
+
+  const db = new Database(dbPath);
+  db.exec('CREATE TABLE files (id INTEGER PRIMARY KEY, storage_key TEXT NOT NULL, storage_driver TEXT NOT NULL, checksum_sha256 TEXT)');
+  db.prepare('INSERT INTO files (storage_key, storage_driver, checksum_sha256) VALUES (?, ?, ?)')
+    .run(storedKey, 'local', sha256(Buffer.from('verified local attachment')));
+  db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY); INSERT INTO users DEFAULT VALUES;');
+  db.close();
+
+  const result = await createBackupBundle({ dbPath, uploadDir, outputDir });
+  assert.equal(result.ok, true);
+  assert.equal(result.uploadFileCount, 1);
+  assert.equal(fs.existsSync(result.outputPath), true);
+
+  const restoredDir = path.join(root, 'restored-bundle');
+  const restored = restoreBundleToNewDirectory(result.outputPath, restoredDir);
+  assert.equal(restored.ok, true);
+  assert.equal(restored.databaseIntegrity, 'ok');
+  assert.equal(
+    fs.readFileSync(path.join(restoredDir, 'uploads', ...storedKey.split('/')), 'utf8'),
+    'verified local attachment'
+  );
+  const restoredDb = new Database(path.join(restoredDir, 'database', 'portal.db'), { readonly: true });
+  const fileRow = restoredDb.prepare('SELECT storage_key, storage_driver FROM files').get();
+  restoredDb.close();
+  assert.deepEqual(fileRow, { storage_key: storedKey, storage_driver: 'local' });
 });
