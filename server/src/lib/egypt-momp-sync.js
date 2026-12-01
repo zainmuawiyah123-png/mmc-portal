@@ -48,7 +48,7 @@ function normalizeMompRows(rows) {
 
 function persistMompRows(rows, db = getDB()) {
   const normalized = normalizeMompRows(rows);
-  const upsert = db.prepare(\`
+  const upsert = db.prepare(`
     INSERT INTO tender_opportunities
       (id,source_key,external_id,title,authority,country,sector,tender_number,summary,
        published_at,closing_at,source_url,application_url,status,language)
@@ -62,14 +62,14 @@ function persistMompRows(rows, db = getDB()) {
       source_url=excluded.source_url,application_url=excluded.application_url,
       language=excluded.language,updated_at=unixepoch()
     WHERE tender_opportunities.country='EG'
-  \`);
-  const docUpsert = db.prepare(\`
+  `);
+  const docUpsert = db.prepare(`
     INSERT INTO tender_opportunity_public_documents
       (id,opportunity_id,label,document_url,availability)
     VALUES (@id,@opportunityId,@label,@documentUrl,@availability)
     ON CONFLICT(opportunity_id,document_url) DO UPDATE SET
       label=excluded.label,availability=excluded.availability
-  \`);
+  `);
   const tx = db.transaction(items => {
     let added = 0, updated = 0, documentsFound = 0;
     for (const row of items) {
