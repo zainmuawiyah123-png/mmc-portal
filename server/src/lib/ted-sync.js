@@ -36,7 +36,7 @@ function flattenValues(value){
  return [clean(value,500)];
 }
 function cpvSector(value){
- const code=flattenValues(value).map(x=>String(x).replace(/\\D/g,'').slice(0,2)).find(Boolean);
+ const code=flattenValues(value).map(x=>String(x).replace(/\D/g,'').slice(0,2)).find(Boolean);
  const labels={'03':'الزراعة والأغذية','09':'الطاقة','14':'التعدين والمواد الخام','15':'الأغذية والمشروبات','30':'معدات وتقنية المعلومات','31':'المعدات الكهربائية','32':'معدات الاتصالات','33':'المعدات الطبية','34':'النقل والمركبات','35':'الأمن والسلامة','38':'معدات المختبرات','42':'الآلات الصناعية','43':'معدات البناء والتعدين','44':'مواد ومنشآت البناء','45':'الإنشاءات والأعمال المدنية','48':'البرمجيات وأنظمة المعلومات','50':'الصيانة والإصلاح','55':'الفنادق والضيافة','60':'النقل والخدمات اللوجستية','63':'الخدمات اللوجستية','64':'البريد والاتصالات','66':'الخدمات المالية والتأمين','70':'الخدمات المهنية والعقارية','71':'الهندسة والاستشارات الفنية','72':'تقنية المعلومات','73':'البحث والتطوير','75':'الخدمات العامة','79':'الخدمات الإدارية والتجارية','80':'التعليم والتدريب','85':'الخدمات الصحية','90':'البيئة وإدارة النفايات'};
  return labels[code]||null;
 }
@@ -117,14 +117,14 @@ function normalizeTEDNotice(row,now=Date.now()){
  const cpv=cpvSector(row['classification-cpv']);
  const buyer=firstText(row['buyer-name'])||'EU public contracting authority';
  const buyerCountry=countryCode(row['buyer-country']);
- const performance=flattenValues(row['place-of-performance']).map(x=>String(x).replace(/^[A-Z]{2,3}\\s*[-:]?\\s*/,'')).filter(x=>/[A-Za-z\u0600-\u06FF]/.test(x)).slice(0,3).join(' · ');
+ const performance=flattenValues(row['place-of-performance']).map(x=>String(x).replace(/^[A-Z]{2,3}\s*[-:]?\s*/,'')).filter(x=>/[A-Za-z\u0600-\u06FF]/.test(x)).slice(0,3).join(' · ');
  const officialLanguage=tedLanguageCode(row['document-official-language-lot']||row['document-official-language-part']);
  const type=displayNoticeType(row['notice-type'],officialLanguage);
  const procedure=displayProcedure(row['procedure-type']);
  const value=firstText(row['estimated-value-proc']);
  const currency=firstText(row['estimated-value-cur-proc']);
  const todayAmman=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date(now));
- const expired=closing ? (/^\\d{4}-\\d{2}-\\d{2}$/.test(closing) ? closing<todayAmman : new Date(closing).getTime()<=now) : false;
+ const expired=closing ? (/^\d{4}-\d{2}-\d{2}$/.test(closing) ? closing<todayAmman : new Date(closing).getTime()<=now) : false;
  const docs=noticeLinks(row,publicationNumber,officialLanguage);
  const procurementDocuments=officialPortalLinks(row);
  const submissionUrls=flattenValues(row['submission-url-lot']).map(safeOfficialHttps).filter(Boolean);
