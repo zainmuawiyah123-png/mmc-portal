@@ -58,6 +58,7 @@ function countRows(db) {
 
 async function walkFiles(root, relative = '') {
   if (!fs.existsSync(root)) return [];
+  if (fs.lstatSync(root).isSymbolicLink()) throw new Error('Upload directory must not be a symbolic link: ' + root);
   const out = [];
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const abs = path.join(root, entry.name);
@@ -236,6 +237,11 @@ async function createBackupBundle(options = {}) {
       storageRestore: {
         mode: 'archive-only',
         note: 'S3 objects are included as verified files under storage-objects/s3/. They are not automatically re-uploaded or remapped during restore.'
+      },
+      consistency: {
+        database: 'sqlite-vacuum-snapshot',
+        uploads: 'per-file-hash-verified',
+        note: 'Database and object storage are not frozen as one atomic transaction. For a strict point-in-time recovery, pause writes/uploads during backup.'
       },
       files
     };
