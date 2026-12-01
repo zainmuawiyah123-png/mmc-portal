@@ -97,7 +97,7 @@ async function hashFile(filePath) {
  * A row with an unknown driver or missing object aborts the backup rather
  * than silently producing a database whose referenced documents are absent.
  */
-async function collectStorageReferences(db, uploadDir, stage) {
+async function collectStorageReferences(db, uploadDir, stage, storageOverride = null) {
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
   const seen = new Map();
   const references = [];
@@ -153,7 +153,7 @@ async function collectStorageReferences(db, uploadDir, stage) {
           archivePath = 'storage-objects/s3/' + key;
           const destination = path.join(stage, ...archivePath.split('/'));
           fs.mkdirSync(path.dirname(destination), { recursive: true });
-          const s3 = require('../src/lib/storage/s3');
+          const s3 = storageOverride || require('../src/lib/storage/s3');
           const result = await s3.stream(key);
           const body = result && result.body ? result.body : result;
           await pipeline(body, fs.createWriteStream(destination, { flags: 'wx' }));
@@ -221,7 +221,7 @@ async function createBackupBundle(options = {}) {
 
     const inventoryDb = new Database(snapshot, { readonly: true });
     let storageInventory;
-    try { storageInventory = await collectStorageReferences(inventoryDb, uploadDir, stage); }
+    try { storageInventory = await collectStorageReferences(inventoryDb, uploadDir, stage, options.storage || null); }
     finally { inventoryDb.close(); }
     const files = [
       { path: 'database/portal.db', bytes: fs.statSync(snapshot).size, sha256: sha256(fs.readFileSync(snapshot)) },
