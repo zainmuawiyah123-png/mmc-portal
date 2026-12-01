@@ -37,6 +37,7 @@ jobs:
         working-directory: .
         run: |
           node <<'NODE'
+          (async () => {
           const now = new Date();
           const dateFrom = String(now.getUTCMonth() + 1).padStart(2, '0') + '-' + now.getUTCFullYear();
           const stamp = d => d.toISOString().slice(0, 19);
@@ -118,6 +119,7 @@ jobs:
                 clearTimeout(timer);
               }
             }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
           })().catch(error => { console.error(error); process.exitCode = 1; });
           NODE
       - name: Diagnose PCS TLS chain without disabling verification
