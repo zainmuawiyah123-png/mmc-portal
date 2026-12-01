@@ -11,6 +11,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const Database = require('better-sqlite3');
 const { safeRelativePath, validateArchiveEntries, sha256 } = require('./backup-bundle');
 
 function runTar(args) {
@@ -18,6 +19,16 @@ function runTar(args) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('tar failed: ' + (result.stderr || result.stdout || result.status));
   return result.stdout || '';
+}
+
+function rejectSymlinks(root) {
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name);
+    const stat = fs.lstatSync(full);
+    if (stat.isSymbolicLink()) throw new Error('Archive contains a symbolic link: ' + full);
+    if (stat.isDirectory()) rejectSymlinks(full);
+    else if (!stat.isFile()) throw new Error('Archive contains an unsupported filesystem entry: ' + full);
+  }
 }
 
 function parseArg(name) {
@@ -39,6 +50,7 @@ function restoreBundleToNewDirectory(bundlePath, targetPath) {
   fs.mkdirSync(extracted);
   try {
     runTar(['--no-same-owner', '--no-same-permissions', '-xzf', bundlePath, '-C', extracted]);
+    rejectSymlinks(extracted);
     const manifestPath = path.join(extracted, 'manifest.json');
     if (!fs.existsSync(manifestPath)) throw new Error('Bundle manifest is missing.');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
@@ -51,11 +63,26 @@ function restoreBundleToNewDirectory(bundlePath, targetPath) {
       const data = fs.readFileSync(filePath);
       if (data.length !== item.bytes || sha256(data) !== item.sha256) throw new Error('Bundle file integrity check failed: ' + item.path);
     }
-    if (!manifest.files.some((item) => item.path === 'database/portal.db')) throw new Error('Database snapshot is missing.');
+    const databaseEntry = manifest.files.find((item) => item.path === 'database/portal.db');
+    if (!databaseEntry) throw new Error('Database snapshot is missing.');
+    const databasePath = path.join(extracted, 'database', 'portal.db');
+    const db = new Database(databasePath, { readonly: true });
+    const integrity = db.prepare('PRAGMA integrity_check').get();
+    const integrityOk = (integrity.integrity_check || integrity['integrity_check']) === 'ok';
+    const actualCounts = {};
+    for (const table of Object.keys(manifest.database?.counts || {})) {
+      try { actualCounts[table] = db.prepare('SELECT COUNT(*) AS n FROM "' + table.replace(/"/g, '""') + '"').get().n; }
+      catch (_) { actualCounts[table] = null; }
+    }
+    db.close();
+    if (!integrityOk) throw new Error('Restored SQLite integrity_check failed.');
+    for (const [table, expected] of Object.entries(manifest.database?.counts || {})) {
+      if (actualCounts[table] !== expected) throw new Error('Restored database row count mismatch: ' + table);
+    }
 
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.renameSync(extracted, target);
-    return { ok: true, target, format: manifest.format, filesVerified: manifest.files.length, uploadFileCount: manifest.uploads?.fileCount ?? 0 };
+    return { ok: true, target, format: manifest.format, filesVerified: manifest.files.length, uploadFileCount: manifest.uploads?.fileCount ?? 0, databaseIntegrity: 'ok', databaseCounts: actualCounts };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
