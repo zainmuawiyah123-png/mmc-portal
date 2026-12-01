@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { normalizeOcdsRelease, unpackPackages } = require('../src/lib/uk-public-procurement-sync');
+const { normalizeOcdsRelease, unpackPackages, isOcdsListPayload } = require('../src/lib/uk-public-procurement-sync');
 
 test('unpacks OCDS release packages and records', () => {
   assert.deepEqual(unpackPackages({packages:[{releases:[{id:'R1'}]}]}), [{id:'R1'}]);
@@ -94,3 +94,12 @@ test('Find a Tender falls back to the official portal when release ID is not a n
   assert.equal(row.sourceUrl,'https://www.find-tender.service.gov.uk/');
 });
 
+
+test('UK feed accepts explicit OCDS empty lists but rejects metadata-only responses', () => {
+  assert.equal(isOcdsListPayload({releases:[]}), true);
+  assert.equal(isOcdsListPayload({packages:[]}), true);
+  assert.equal(isOcdsListPayload({records:[]}), true);
+  assert.equal(isOcdsListPayload({results:[]}), true);
+  assert.equal(isOcdsListPayload({uri:'https://api.sell2wales.gov.wales/v1/Notices',version:'1.1',publisher:{name:'Sell2Wales'}}), false);
+  assert.equal(isOcdsListPayload({error:'server error'}), false);
+});
