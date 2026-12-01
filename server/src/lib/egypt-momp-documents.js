@@ -5,7 +5,7 @@
 const { URL } = require('url');
 
 const OFFICIAL_HOST = 'momp.gov.eg';
-const FILE_EXTENSIONS = /\\.(?:pdf|dwg|dxf|jpe?g|png|webp|tiff?|xlsx?|docx?|txt|csv|zip)$/i;
+const FILE_EXTENSIONS = /\.(?:pdf|dwg|dxf|jpe?g|png|webp|tiff?|xlsx?|docx?|txt|csv|zip)$/i;
 const ATTACHMENT_LABEL = /download|attachment|tender document|document|تحميل|وثائق|مرفق|كراسة الشروط/i;
 
 function isOfficialMompUrl(value) {
@@ -22,14 +22,14 @@ function isOfficialMompUrl(value) {
 
 function cleanLabel(value) {
   return String(value || '')
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/[\\u00a0\\s]+/g, ' ')
+    .replace(/[\u00a0\s]+/g, ' ')
     .trim();
 }
 
@@ -42,7 +42,7 @@ function parseMompTenderDocuments(html, detailUrl) {
   }
   const documents = [];
   const seen = new Set();
-  for (const match of html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)) {
+  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     let url;
     try { url = new URL(match[1].replace(/&amp;/gi, '&'), detailUrl); } catch (_) { continue; }
     if (!isOfficialMompUrl(url.toString())) continue;
