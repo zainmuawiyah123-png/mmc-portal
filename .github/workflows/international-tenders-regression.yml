@@ -48,7 +48,11 @@ jobs:
             ['Sell2Wales type 52 current month', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=52&outputType=0&locale=2057'],
             ['Sell2Wales type 51 TED output', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=51&outputType=1&locale=2057'],
             ['Sell2Wales type 51 Sep 2026', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=09-2026&noticeType=51&outputType=0&locale=2057'],
-            ['Sell2Wales type 2 Nov 2026', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=11-2026&noticeType=2&outputType=0&locale=2057']
+            ['Sell2Wales type 2 Nov 2026', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=11-2026&noticeType=2&outputType=0&locale=2057'],
+            ['Sell2Wales documented example type 2 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=2&outputType=0&locale=2057'],
+            ['Sell2Wales type 3 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=3&outputType=0&locale=2057'],
+            ['Sell2Wales type 51 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales type 52 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=52&outputType=0&locale=2057']
           );
                     (async () => {
             for (const [name, url] of probes) {
