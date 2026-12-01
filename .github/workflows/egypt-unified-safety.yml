@@ -15,6 +15,13 @@ on:
       - "server/package.json"
       - "webpages/technical-proposal-kit_v5/international-tenders/index.html"
       - ".github/workflows/egypt-unified-safety.yml"
+  pull_request:
+    branches:
+      - feature/international-tenders-phase-1
+    paths:
+      - "server/**"
+      - "webpages/technical-proposal-kit_v5/international-tenders/index.html"
+      - ".github/workflows/egypt-unified-safety.yml"
   workflow_dispatch:
 
 jobs:
