@@ -120,6 +120,11 @@ async function createBackupBundle(options = {}) {
       const dest = path.join(uploadStage, ...item.relative.split('/'));
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(item.abs, dest, fs.constants.COPYFILE_EXCL);
+      const copied = fs.readFileSync(dest);
+      const sourceAfter = fs.statSync(item.abs);
+      if (sha256(copied) !== item.sha256 || sourceAfter.size !== item.bytes) {
+        throw new Error('Upload changed while backup was being copied: ' + item.relative);
+      }
     }
 
     const files = [
