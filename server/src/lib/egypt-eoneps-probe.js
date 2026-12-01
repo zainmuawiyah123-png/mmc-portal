@@ -17,6 +17,7 @@ async function probeEgyptOperations(){
   const utilsPreview={status:utilResponse.status,bytes:Buffer.byteLength(utilText),contains:utilAt>=0,snippet:utilAt>=0?utilText.slice(Math.max(0,utilAt-1000),utilAt+5000):utilText.slice(0,1000)};
 
   const searchFunctions=[...utilText.matchAll(/function\\s+util_initCompSearchConditionsCurrentFrame[\\s\\S]{0,5000}?\\n\\}/g)].map(m=>m[0]).slice(0,2);
+  const form=(html.match(/<form name="frm"[^>]*>[\s\S]*?<\/form>/i)||[])[0]||'';
   const controls=[];
   const controlRe=/<input\b([^>]*)>|<select\b([^>]*)>([\s\S]*?)<\/select>/gi;
   for(const m of form.matchAll(controlRe)){
