@@ -239,11 +239,15 @@ async function createBackupBundle(options = {}) {
     const listing = runTar(['-tzf', outputPath]).split(/\r?\n/).filter(Boolean);
     validateArchiveEntries(listing);
     const bundleSize = fs.statSync(outputPath).size;
-    if (bundleSize > 128 * 1024 * 1024) {
-      throw new Error('Bundle exceeds the safe in-memory upload limit (128 MiB); use a streaming-capable storage uploader before attempting cloud upload.');
+    const bundleDigest = await hashFile(outputPath);
+    const bundleHash = bundleDigest.sha256;
+    let bundleBytes = null;
+    if (uploadCloud) {
+      if (bundleSize > 128 * 1024 * 1024) {
+        throw new Error('Bundle exceeds the safe in-memory cloud upload limit (128 MiB); use a streaming-capable storage uploader before attempting cloud upload.');
+      }
+      bundleBytes = fs.readFileSync(outputPath);
     }
-    const bundleBytes = fs.readFileSync(outputPath);
-    const bundleHash = sha256(bundleBytes);
 
     let uploadedKey = null;
     if (uploadCloud) {
@@ -258,7 +262,7 @@ async function createBackupBundle(options = {}) {
     }
 
     const result = {
-      ok: true, fileName, outputPath, bytes: bundleBytes.length, sha256: bundleHash,
+      ok: true, fileName, outputPath, bytes: bundleSize, sha256: bundleHash,
       uploadedKey, databaseCounts: snapshotCounts, uploadFileCount: uploadFiles.length
     };
     console.log(JSON.stringify(result, null, 2));
