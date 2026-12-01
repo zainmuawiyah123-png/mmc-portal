@@ -1,0 +1,31 @@
+name: Backup bundle safety
+
+on:
+  push:
+    branches:
+      - feature/mmc-safe-full-backup-bundle
+  pull_request:
+    paths:
+      - 'server/scripts/backup-bundle.js'
+      - 'server/scripts/restore-bundle.js'
+      - 'server/tests/backup-bundle.test.js'
+      - 'server/scripts/verify-r2.js'
+      - 'server/tests/verify-r2.test.js'
+      - 'server/package.json'
+      - '.github/workflows/backup-bundle-safety.yml'
+
+jobs:
+  backup-bundle-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run test:backup-bundle
