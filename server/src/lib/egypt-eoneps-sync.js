@@ -9,7 +9,7 @@ const { getDB, uid } = require('../db');
 
 const SOURCE_KEY = 'egypt-eoneps';
 const OFFICIAL_HOSTS = new Set(['eps-gags.gov.eg', 'www.eps-gags.gov.eg']);
-const LIST_URL = 'https://www.eps-gags.gov.eg/';
+const LIST_URL = 'https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do?subMenuId=EB01030700';
 
 const UPSERT_SQL = `
   INSERT INTO tender_opportunities
