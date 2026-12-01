@@ -1,5 +1,12 @@
 name: International tenders regression
 on:
+  push:
+    branches: [fix/uk-feed-resilience-2026-12-01]
+    paths:
+      - 'server/src/lib/uk-public-procurement-sync.js'
+      - 'server/src/lib/scheduler.js'
+      - 'server/tests/**'
+      - '.github/workflows/international-tenders-regression.yml'
   pull_request:
     branches: [main]
     paths:
