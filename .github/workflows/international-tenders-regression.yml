@@ -40,7 +40,9 @@ jobs:
             ['PCS noticeType 2', 'https://api.publiccontractsscotland.gov.uk/v1/Notices?dateFrom=' + dateFrom + '&noticeType=2&outputType=0'],
             ['PCS noticeType 102', 'https://api.publiccontractsscotland.gov.uk/v1/Notices?dateFrom=' + dateFrom + '&noticeType=102&outputType=0'],
             ['Sell2Wales noticeType 2', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=2&outputType=0&locale=2057'],
-            ['Sell2Wales noticeType 51', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=51&outputType=0&locale=2057']
+            ['Sell2Wales noticeType 51', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=51&outputType=0&locale=2057'],
+            ['PCS known notice family', 'https://api.publiccontractsscotland.gov.uk/v1/Notice?id=ocds-r6ebe6-0000849785'],
+            ['Sell2Wales known notice family', 'https://api.sell2wales.gov.wales/v1/Notice?id=ocds-h6vhtk-07c7ea&locale=2057']
           ];
           const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
           const prevMonth = String(prev.getUTCMonth() + 1).padStart(2, '0') + '-' + prev.getUTCFullYear();
