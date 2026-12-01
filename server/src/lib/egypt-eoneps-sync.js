@@ -89,7 +89,7 @@ async function fetchDetail(seq, session) {
   if (!detail.referenceNumber && !detail.closingAt && !detail.title) {
     throw new Error('EONEPS detail page did not contain recognizable public notice fields (seqno ' + seq + ').');
   }
-  return detail;
+  return { ...detail, documents: parseDocumentLinks(html) };
 }
 function parseDocumentLinks(html) {
   const docs = [], seen = new Set();
@@ -129,7 +129,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
       const status = closingAt && closingAt.slice(0,10) < today ? 'closed' : 'open';
       enriched.push({
         ...notice, id: ref, title, authority: detail.entityName || notice.authority,
-        closingAt, status, detail,
+        closingAt, status, detail, documents: detail.documents || [],
         sourceUrl: LIST_URL
       });
     }
@@ -158,7 +158,7 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
           rowId, externalId:n.id, title:n.title, authority:n.authority, sector:null,
           tenderNumber:n.id, summary, publishedAt:n.publishedAt ? n.publishedAt.slice(0,10) : null,
           closingAt:n.closingAt ? n.closingAt.replace('T',' ') : null, sourceUrl:n.sourceUrl,
-          status:n.status, detailsJson:JSON.stringify({...n.detail, sequence:n.seq, entityCode:n.entityCode, officialPortal:ORIGIN})
+          status:n.status, detailsJson:JSON.stringify({...n.detail, documents:undefined, sequence:n.seq, entityCode:n.entityCode, officialPortal:ORIGIN})
         });
         const opportunityId = rowId;
         for (const doc of n.documents || []) {
