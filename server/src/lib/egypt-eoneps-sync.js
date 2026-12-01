@@ -122,27 +122,36 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
     };
     const wanted = Math.max(1, Math.min(100, Number(maxNotices) || 50));
     const notices = [], seenSeq = new Set();
-    let pagesRead = 0, lastPageRows = 0;
-    // Start with the verified public listing page only. EONEPS pagination is
-    // session/form driven; guessing pageIndex can repeat or stall the remote portal.
-    // Per-request timeout keeps this source from blocking the whole sync cycle.
-    const pageNo = 1;
-    {
+    let pagesRead = 0, lastPageRows = 0, totalPages = 1;
+    // EONEPS publishes numbered page links (pageIndex=2, 3, ...). Keep the
+    // same public session/cookies and follow those exact page indices rather
+    // than guessing alternate form actions.
+    for (let pageNo = 1; pageNo <= Math.min(100, Math.max(1, totalPages)); pageNo++) {
       const pageUrl = new URL(LIST_URL);
-      console.info('[egypt-eoneps] requesting public listing page 1');
+      if (pageNo > 1) pageUrl.searchParams.set('pageIndex', String(pageNo));
+      console.info('[egypt-eoneps] requesting public listing page ' + pageNo);
       const response = await fetch(pageUrl, {
-        headers: { ...baseHeaders, ...(session.cookie ? { Cookie: session.cookie } : {}) },
+        headers: { ...baseHeaders, ...(session.cookie ? { Cookie: session.cookie } : {}), ...(pageNo > 1 ? { Referer: LIST_URL } : {}) },
         signal: AbortSignal.any([session.signal, AbortSignal.timeout(15000)]), redirect: 'follow'
       });
       if (!response.ok) throw new Error('EONEPS list page ' + pageNo + ' returned HTTP ' + response.status);
       const html = await response.text();
-      console.info('[egypt-eoneps] listing page 1 received (' + html.length + ' chars)');
       absorbCookies(response);
       if (!session.csrf) {
         session.csrf = (html.match(/name=["']_csrf["'][^>]*value=["']([^"']+)/i) || [])[1] || '';
       }
       if (!session.cookie || !session.csrf) throw new Error('EONEPS public session/CSRF token was not issued; no records were changed.');
+      const visibleText = clean(html);
+      const pageCountMatch = visibleText.match(/\(\s*1\s*\/\s*(\d+)\s*\)/) || html.match(/pageIndex=(\d+)/gi);
+      if (pageNo === 1 && pageCountMatch) {
+        const discovered = Number(pageCountMatch[1] || String(pageCountMatch[pageCountMatch.length - 1]).match(/(\d+)/)?.[1]);
+        if (Number.isFinite(discovered) && discovered > 0) totalPages = Math.min(discovered, 339);
+      }
       const hasRows = /<tr\b/i.test(html);
+      if (!hasRows) {
+        console.warn('[egypt-eoneps] listing page ' + pageNo + ' contained no table rows; stopping pagination');
+        break;
+      }
       const pageNotices = parseAnnouncementRows(html);
       pagesRead++;
       lastPageRows = pageNotices.length;
@@ -150,6 +159,8 @@ async function syncEgyptEoneps({ maxNotices = 50 } = {}) {
         if (!seenSeq.has(row.seq)) { seenSeq.add(row.seq); notices.push(row); }
         if (notices.length >= wanted) break;
       }
+      console.info('[egypt-eoneps] page ' + pageNo + ': ' + pageNotices.length + ' announcements; total ' + notices.length + '/' + wanted);
+      if (notices.length >= wanted || pageNo >= totalPages) break;
     }
     console.info('[egypt-eoneps] public announcements parsed: ' + notices.length);
     if (!notices.length) throw new Error('EONEPS first public listing page contained no recognizable Announcement rows; no records were changed.');
