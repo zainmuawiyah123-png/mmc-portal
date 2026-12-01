@@ -136,7 +136,7 @@ async function collectStorageReferences(db, uploadDir, stage, storageOverride = 
           const alreadyRecorded = references.some((item) =>
             item.table === table && item.keyColumn === keyColumn && item.key === key && item.driver === driver
           );
-          if (!alreadyRecorded) references.push({ table, keyColumn, key, driver, archivePath: previous.archivePath, ...previous });
+          if (!alreadyRecorded) references.push({ table, keyColumn, key, driver, archivePath, ...previous });
           continue;
         }
 
