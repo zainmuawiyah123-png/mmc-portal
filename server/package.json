@@ -20,7 +20,8 @@
     "test:public": "node --test tests/public-browse.test.js",
     "backup:bundle": "node scripts/backup-bundle.js",
     "restore:bundle": "node scripts/restore-bundle.js",
-    "test:backup-bundle": "node --test tests/backup-bundle.test.js"
+    "test:backup-bundle": "node --test tests/backup-bundle.test.js tests/verify-r2.test.js",
+    "verify:r2": "node scripts/verify-r2.js"
   },
   "engines": {
     "node": "22.x"
