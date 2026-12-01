@@ -2,78 +2,56 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MMC | معاينة استيراد العطاءات المصرية</title>
+<title>MMC | معاينة العطاءات المصرية</title>
 <style>
-:root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fa}
-*{box-sizing:border-box}body{margin:0}.top{background:#10233f;color:#fff;padding:24px max(20px,calc((100% - 1080px)/2));display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-.brand{font-size:22px;font-weight:700}.sub{color:#cbd5e1;font-size:13px;margin-top:6px}.wrap{max-width:1080px;margin:28px auto;padding:0 18px}
-.crumb{color:#64748b;font-size:13px;margin-bottom:18px}.hero{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
-h1{font-size:26px;margin:0 0 8px}.muted{color:#64748b;font-size:14px}.pill{display:inline-block;border-radius:999px;padding:7px 12px;background:#e0f2fe;color:#075985;font-size:12px;font-weight:bold}
-.filters{display:flex;gap:10px;flex-wrap:wrap;background:white;border:1px solid #e2e8f0;padding:14px;border-radius:14px;margin-bottom:16px}
-.filters input,.filters select{border:1px solid #cbd5e1;border-radius:9px;padding:11px;background:#fff;color:#334155;min-width:170px}
-.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;box-shadow:0 8px 24px #0f172a0a}
-.cardhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.status{color:#166534;background:#dcfce7;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:bold}
-h2{font-size:20px;margin:18px 0 8px}.number{direction:ltr;text-align:right;color:#475569;font-family:monospace;font-size:13px;overflow-wrap:anywhere}
-.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}.meta div{background:#f8fafc;border-radius:10px;padding:13px}.label{font-size:12px;color:#64748b;margin-bottom:7px}.value{font-weight:bold}
-.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{display:inline-block;text-decoration:none;border:0;border-radius:9px;padding:11px 16px;background:#12345a;color:white;font-weight:bold}.note{margin-top:18px;border:1px solid #f5d38a;background:#fffbeb;color:#854d0e;border-radius:12px;padding:14px;font-size:13px;line-height:1.8}
-footer{text-align:center;color:#94a3b8;font-size:12px;padding:30px 12px}
-@media(max-width:600px){.meta{grid-template-columns:1fr}.top{padding:18px}.wrap{margin:20px auto}h1{font-size:22px}}
+:root{font-family:Tahoma,Arial,sans-serif;color:#18263b;background:#f4f7fb}
+*{box-sizing:border-box}body{margin:0}.top{background:#10233f;color:#fff;padding:20px max(18px,calc((100% - 1120px)/2));display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.brand{font-size:21px;font-weight:800}.sub{color:#cbd5e1;font-size:12px;margin-top:6px}.wrap{max-width:1120px;margin:26px auto;padding:0 18px}.crumb{font-size:12px;color:#758399;margin-bottom:18px}.hero{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}h1{font-size:26px;margin:0 0 8px}.muted{font-size:13px;color:#708096}.tag{display:inline-block;padding:7px 12px;border-radius:30px;background:#e1f1ff;color:#075985;font-size:12px;font-weight:700}.panel,.tender,.stats{background:white;border:1px solid #e1e8f0;border-radius:15px;box-shadow:0 8px 25px #10233f08}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:15px;margin-bottom:16px}.stat{background:#f7f9fc;padding:13px;border-radius:10px}.stat b{display:block;font-size:19px;margin-top:5px}.filters{display:flex;gap:10px;flex-wrap:wrap;padding:14px;margin-bottom:14px}.filters input,.filters select{min-width:170px;flex:1;border:1px solid #cad4e0;border-radius:9px;padding:12px;background:#fff;color:#26364d;font:inherit;font-size:13px}.btn{border:0;border-radius:9px;padding:11px 16px;background:#123b65;color:white;font-weight:700;font:inherit;font-size:13px;cursor:pointer}.btn.secondary{background:#e8eef5;color:#1d3552}.resultline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 2px}.tender{padding:20px;margin-bottom:14px}.tender[hidden]{display:none}.tenderhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.status{background:#dcfce7;color:#166534;border-radius:25px;padding:6px 11px;font-size:12px;font-weight:700}.tender h2{font-size:19px;margin:18px 0 8px}.number{direction:ltr;text-align:right;font:13px monospace;color:#4b5c73;overflow-wrap:anywhere}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:18px 0}.meta>div{background:#f7f9fc;border-radius:10px;padding:12px}.label{font-size:11px;color:#7b8798;margin-bottom:6px}.value{font-size:13px;font-weight:700}.link{display:inline-block;text-decoration:none;background:#123b65;color:white;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700}.empty{padding:28px;text-align:center;color:#718096}.notice{background:#fff8e8;border:1px solid #f2d9a1;color:#805512;padding:14px 16px;border-radius:12px;font-size:12px;line-height:1.9;margin-top:16px}.syncbox{padding:15px;margin-top:14px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.syncbox strong{font-size:14px}.syncbox p{margin:5px 0 0;color:#708096;font-size:12px}footer{text-align:center;color:#94a3b8;font-size:11px;padding:28px 10px}
+@media(max-width:650px){.stats{grid-template-columns:1fr}.meta{grid-template-columns:1fr}h1{font-size:22px}.wrap{margin:18px auto}.top{padding:17px}}
 </style>
 </head>
 <body>
-<header class="top"><div><div class="brand">MMC · العطاءات الدولية</div><div class="sub">منصة موحدة لاستكشاف فرص التوريد والمناقصات</div></div><span class="pill">معاينة مستقلة · مصر EG</span></header>
+<header class="top"><div><div class="brand">MMC · العطاءات الدولية</div><div class="sub">دليل فرص التوريد والمناقصات — معاينة واجهة مصر</div></div><span class="tag">مصر · EG</span></header>
 <main class="wrap">
 <div class="crumb">الرئيسية　/　العطاءات الدولية　/　مصر</div>
-<section class="hero"><div><h1>العطاءات المصرية</h1><div class="muted">فرص المناقصات الحكومية المستوردة إلى منصة MMC</div></div><span class="pill">مصدر الاستيراد: EONEPS</span></section>
-<div class="filters" aria-label="فلاتر العطاءات">
-<input id="searchInput" aria-label="بحث" placeholder="ابحث برقم العطاء أو اسمه" type="search">
-<select id="typeFilter" aria-label="نوع العطاء"><option value="all">كل أنواع العطاءات</option><option value="equipment">توريد أجهزة ومعدات</option></select>
+<section class="hero"><div><h1>العطاءات الحكومية المصرية</h1><div class="muted">واجهة موحدة للبحث عن العطاءات المستوردة من المصدر الرسمي</div></div><span class="tag">المصدر: EONEPS</span></section>
+<section class="stats" aria-label="ملخص العطاءات">
+<div class="stat"><span class="muted">العطاءات في هذه العينة</span><b id="totalCount">1</b></div>
+<div class="stat"><span class="muted">الدولة</span><b>مصر · EG</b></div>
+<div class="stat"><span class="muted">مصدر البيانات</span><b style="font-size:15px">EONEPS</b></div>
+</section>
+<section class="panel filters" aria-label="البحث والتصفية">
+<input id="searchInput" type="search" placeholder="ابحث باسم العطاء أو رقمه..." aria-label="البحث باسم العطاء أو رقمه">
+<select id="typeFilter" aria-label="نوع العطاء"><option value="all">كل أنواع العطاءات</option><option value="equipment">أجهزة ومعدات</option></select>
 <select id="statusFilter" aria-label="حالة العطاء"><option value="all">كل الحالات</option><option value="published">منشور</option></select>
-<button class="btn" id="resetFilters" type="button">إعادة ضبط</button>
-</div>
-<div id="resultsCount" class="muted" aria-live="polite" style="margin:0 2px 12px">يعرض 1 من 1 عطاء</div>
-<article class="card tender-card" data-search="شراء أجهزة إنذار PUT/13101900/2026/2027/000023-00 مصر" data-type="equipment" data-status="published">
-<div class="cardhead"><span class="muted">فرصة مناقصة · مصر</span><span class="status">منشور في المصدر</span></div>
-<h2>شراء أجهزة إنذار</h2>
-<div class="label">الرقم المرجعي الأصلي</div><div class="number">PUT/13101900/2026/2027/000023-00</div>
+<button class="btn secondary" id="resetFilters" type="button">مسح البحث</button>
+</section>
+<div class="resultline"><span class="muted" id="resultsCount" aria-live="polite">يعرض 1 من 1 عطاء</span><span class="muted">ترتيب حسب أحدث نشر</span></div>
+<article class="tender tender-card" data-search="شراء أجهزة إنذار شراء اجهزة انذار PUT/13101900/2026/2027/000023-00 مصر" data-type="equipment" data-status="published">
+<div class="tenderhead"><span class="muted">فرصة مناقصة · مصر</span><span class="status">منشور في المصدر</span></div>
+<h2>شراء أجهزة إنذار</h2><div class="label">رقم العطاء الأصلي</div><div class="number">PUT/13101900/2026/2027/000023-00</div>
 <div class="meta"><div><div class="label">تاريخ النشر</div><div class="value">30 نوفمبر 2026</div></div><div><div class="label">آخر موعد للتقديم</div><div class="value">29 ديسمبر 2026</div></div></div>
-<div class="actions"><a class="btn" href="https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do?subMenuId=EB01030700" target="_blank" rel="noopener">عرض مرجع الإعلان</a></div>
+<a class="link" href="https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do?subMenuId=EB01030700" target="_blank" rel="noopener">فتح الإعلان في المصدر الرسمي</a>
 </article>
-<div id="emptyState" class="card" hidden style="text-align:center;color:#64748b">لا توجد عطاءات تطابق البحث أو الفلاتر الحالية.</div>
-<div class="note"><strong>تنويه مهم:</strong> هذه صفحة معاينة مستقلة لتصميم واجهة الاستيراد. الإعلان أعلاه عينة مستخرجة من القائمة العامة للمصدر أثناء اختبار الاتصال؛ لم يُكتب بعد في قاعدة بيانات MMC، ولم يتم تفعيل المزامنة الدورية أو ربط هذه الصفحة ببيانات الإنتاج. لن تؤثر هذه المعاينة على عطاءات الدول الأخرى.</div>
+<div id="emptyState" class="panel empty" hidden>لا توجد عطاءات تطابق البحث أو الفلاتر. جرّب كلمة أخرى أو امسح البحث.</div>
+<section class="panel syncbox"><div><strong>حالة المزامنة التلقائية</strong><p>محرك الاستيراد قيد الاختبار المعزول. لم يتم ربطه بعد بقاعدة بيانات الإنتاج.</p></div><span class="tag">غير مفعّلة على الإنتاج</span></section>
+<div class="notice"><strong>ملاحظة حول هذه المعاينة:</strong> هذه واجهة عرض تفاعلية مستقلة. العطاء المعروض عينة حقيقية تم استخراجها من صفحة EONEPS العامة في اختبار القراءة. البحث والفلاتر يعملان على العينة المعروضة فقط؛ لم يتم بعد إدخالها في قاعدة بيانات MMC أو تشغيل التزامن الدوري. لا يوجد اتصال بقاعدة بيانات الإنتاج في هذه الصفحة.</div>
 </main>
+<footer>MMC · Egypt Tender Preview · بيئة عرض مستقلة</footer>
 <script>
-(function () {
-  const search = document.getElementById('searchInput');
-  const type = document.getElementById('typeFilter');
-  const status = document.getElementById('statusFilter');
-  const card = document.querySelector('.tender-card');
-  const empty = document.getElementById('emptyState');
-  const count = document.getElementById('resultsCount');
-  const reset = document.getElementById('resetFilters');
-
-  function applyFilters() {
-    const term = search.value.trim().toLocaleLowerCase('ar');
-    const matchesText = !term || card.dataset.search.toLocaleLowerCase('ar').includes(term);
-    const matchesType = type.value === 'all' || card.dataset.type === type.value;
-    const matchesStatus = status.value === 'all' || card.dataset.status === status.value;
-    const visible = matchesText && matchesType && matchesStatus;
-    card.hidden = !visible;
-    empty.hidden = visible;
-    count.textContent = visible ? 'يعرض 1 من 1 عطاء' : 'لا توجد نتائج مطابقة';
-  }
-
-  search.addEventListener('input', applyFilters);
-  type.addEventListener('change', applyFilters);
-  status.addEventListener('change', applyFilters);
-  reset.addEventListener('click', function () {
-    search.value = '';
-    type.value = 'all';
-    status.value = 'all';
-    applyFilters();
-    search.focus();
-  });
+(function(){
+ const search=document.getElementById('searchInput'),type=document.getElementById('typeFilter'),status=document.getElementById('statusFilter'),card=document.querySelector('.tender-card'),empty=document.getElementById('emptyState'),count=document.getElementById('resultsCount'),reset=document.getElementById('resetFilters');
+ const total=1;
+ function apply(){
+  const term=search.value.trim().toLocaleLowerCase('ar');
+  const textMatch=!term||card.dataset.search.toLocaleLowerCase('ar').includes(term);
+  const typeMatch=type.value==='all'||card.dataset.type===type.value;
+  const statusMatch=status.value==='all'||card.dataset.status===status.value;
+  const visible=textMatch&&typeMatch&&statusMatch;
+  card.hidden=!visible;empty.hidden=visible;
+  count.textContent=visible?'يعرض 1 من '+total+' عطاء':'لا توجد نتائج مطابقة';
+ }
+ search.addEventListener('input',apply);type.addEventListener('change',apply);status.addEventListener('change',apply);
+ reset.addEventListener('click',()=>{search.value='';type.value='all';status.value='all';apply();search.focus()});
 })();
 </script>
-<footer>MMC · Egypt Import Preview · بيئة عرض منفصلة عن قاعدة بيانات المنصة</footer>
 </body></html>
