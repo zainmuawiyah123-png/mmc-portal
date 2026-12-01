@@ -21,6 +21,16 @@ function runTar(args) {
   return result.stdout || '';
 }
 
+function validateArchiveTypes(bundlePath) {
+  const listing = runTar(['-tvzf', bundlePath]).split(/\r?\n/).filter(Boolean);
+  for (const line of listing) {
+    const kind = line[0];
+    if (kind !== '-' && kind !== 'd') {
+      throw new Error('Archive contains a link or special filesystem entry; restore refused.');
+    }
+  }
+}
+
 function rejectSymlinks(root) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const full = path.join(root, entry.name);
@@ -44,6 +54,7 @@ function restoreBundleToNewDirectory(bundlePath, targetPath) {
   if (fs.existsSync(target)) throw new Error('Restore target already exists; refusing to overwrite it.');
   const entries = runTar(['-tzf', bundlePath]).split(/\r?\n/).filter(Boolean);
   validateArchiveEntries(entries);
+  validateArchiveTypes(bundlePath);
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-restore-bundle-'));
   const extracted = path.join(work, 'payload');
