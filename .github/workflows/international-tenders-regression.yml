@@ -51,7 +51,8 @@ jobs:
               const response = await fetch(url, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 MMC read-only feed diagnostic' } });
               const html = await response.text();
               const ocids = [...html.matchAll(/ocds-[a-z0-9-]+/gi)].map(x => x[0]);
-              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), ocidCount: new Set(ocids).size, sampleOcids: [...new Set(ocids)].slice(0,5), containsNoticeRows: /Notice Details|Publication date|Reference no:/i.test(html), sample: html.slice(0,240).replace(/\\s+/g,' ') }));
+              const snippets = [...new Set(ocids)].slice(0,3).map(id => { const at = html.indexOf(id); return html.slice(Math.max(0, at - 900), Math.min(html.length, at + 1700)).replace(/\\s+/g,' ').slice(0,2200); });
+              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), ocidCount: new Set(ocids).size, sampleOcids: [...new Set(ocids)].slice(0,5), containsNoticeRows: /Notice Details|Publication date|Reference no:/i.test(html), snippets, sample: html.slice(0,240).replace(/\\s+/g,' ') }));
             } catch (error) {
               console.log(JSON.stringify({ source: name, error: error.message }));
             }
