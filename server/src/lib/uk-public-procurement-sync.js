@@ -191,7 +191,11 @@ async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
   let url=new URL(CF_URL);
   url.searchParams.set('publishedFrom',stamp(from));
   url.searchParams.set('publishedTo',stamp(now));
+  // Current Contracts Finder search documentation uses "limit" (1-100).
+  // Keep "size" as a compatibility alias for older deployments of the endpoint.
+  url.searchParams.set('limit','100');
   url.searchParams.set('size','100');
+  url.searchParams.set('stages','tender');
   url.searchParams.set('orderBy','publishedDate');
   url.searchParams.set('order','DESC');
   const releases=[],visited=new Set();
@@ -199,7 +203,9 @@ async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
     if(visited.has(url.toString()))throw new Error('Contracts Finder pagination loop detected');
     visited.add(url.toString());
     const payload=await getJson(url);
-    releases.push(...unpackPackages(payload));
+    if (!isOcdsListPayload(payload)) throw new Error('Contracts Finder returned a response without an OCDS notice list');
+    const pageReleases=unpackPackages(payload);
+    releases.push(...pageReleases);
     const next=payload&&payload.links&&payload.links.next;
     if(!next){url=null;break;}
     const nextUrl=new URL(next,CF_URL);
@@ -209,7 +215,8 @@ async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
   }
   const normalized=dedupeLatest(releases,'contractsfinder');
   const counts=saveRows('contractsfinder',normalized);
-  return {...counts,received:releases.length,normalized:normalized.length,source:'contractsfinder',pages:visited.size};
+  return {...counts,received:releases.length,normalized:normalized.length,source:'contractsfinder',pages:visited.size,
+    ...(releases.length===0?{empty:true,error:'Contracts Finder returned an empty OCDS result for the requested publication window'}:{})};
 }
 async function syncPublicContractsScotland({months=3}={}) {
   const releases=[],errors=[],now=new Date();
