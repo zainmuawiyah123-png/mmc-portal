@@ -82,10 +82,12 @@ function noticeLinks(row,publicationNumber,language='en'){
   try{
    const parts=new URL(value).pathname.split('/').filter(Boolean);
    const index=parts.lastIndexOf('notice');
-   return index>0 && parts[index-1].toLowerCase()===String(language||'en').toLowerCase() && parts[index+2].toLowerCase()==='pdf';
+   return index>0 && parts[index-1].toLowerCase()===String(language||'en').toLowerCase() && ['pdf','pdfs'].includes(parts[index+2].toLowerCase());
   }catch(_){return false;}
  });
- const selected=preferred||(!returned.length?null:null)||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf');
+ const selected=preferred
+  ? preferred.replace(/\\/pdfs(?=\\?|$)/i,'/pdf')
+  : (returned[0]||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf'));
  return [{title:'Official TED notice PDF',url:selected,format:'pdf'}];
 }
 function normalizeTEDNotice(row,now=Date.now()){
