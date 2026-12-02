@@ -48,6 +48,36 @@ html[dir="ltr"] .contractor-side{right:auto;left:18px}
 .contractor-menu-backdrop.is-open{display:block}
 .contractor-side a{display:block!important}
 @media(max-width:900px){.contractor-layout{display:block!important;padding:10px}.contractor-side{position:fixed!important;display:none!important;grid-template-columns:none!important;top:68px!important;max-height:calc(100vh - 82px)!important}.contractor-side.is-open{display:block!important}.contractor-side-title,.contractor-side-subtitle{grid-column:auto!important}}
+/* Ensure the final Account/Plans item remains reachable in the mobile drawer */
+#contractorMenu.contractor-side{
+  box-sizing:border-box;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  padding-bottom:calc(28px + env(safe-area-inset-bottom, 0px))!important;
+  scrollbar-gutter:stable;
+}
+#contractorMenu .contractor-side-subtitle,
+#contractorMenu a{flex-shrink:0}
+#contractorMenu a[href="#plans-section"]{
+  display:block!important;
+  visibility:visible!important;
+  position:relative;
+  z-index:1;
+  margin-bottom:12px!important;
+  min-height:44px;
+  border:1px solid #e6d3a8;
+  background:#fff8e8;
+  color:#805500!important;
+  font-weight:900;
+}
+@media(max-width:900px){
+  #contractorMenu.contractor-side{
+    max-height:calc(100dvh - 82px)!important;
+    padding-bottom:calc(34px + env(safe-area-inset-bottom, 0px))!important;
+  }
+}
 </style></head>
 <body><div class="p-top"><div class="brand"><span class="mark">M</span><span><span data-ar="بوابة المقاول" data-en="Contractor Portal">بوابة المقاول</span><small>MMC Electronic Tender Submission</small></span></div><div class="spacer"></div><button class="contractor-menu-trigger" id="contractorMenuToggle" type="button" aria-label="فتح القائمة / Open menu" aria-controls="contractorMenu" aria-expanded="false"><span></span><span></span><span></span></button><a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fbid%2F">تسجيل الدخول</a><a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html?role=contractor">تسجيل شركة مقاولات</a><span data-user-name></span><button class="btn ghost" id="logout"><span data-ar="خروج" data-en="Log out">خروج</span></button></div><div class="contractor-menu-backdrop" id="contractorMenuBackdrop"></div><div class="contractor-layout"><aside class="contractor-side" id="contractorMenu"><div class="contractor-side-title"><span data-ar="بوابة المقاول" data-en="Contractor Portal">بوابة المقاول</span></div>
 <div class="contractor-side-subtitle"><span data-ar="1 · العطاءات والفرص" data-en="1 · Tenders & Opportunities">1 · العطاءات والفرص</span></div>
