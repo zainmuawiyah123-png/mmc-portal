@@ -7,6 +7,7 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
+const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
@@ -215,6 +216,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+  let trialContext = null;
   try {
     const db=getDB();
     const doc=db.prepare(`
@@ -227,6 +229,12 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
+
+    // Public download entitlement only; leave all source fetching and storage logic intact.
+    trialContext = TrialAccess.accessContext(req, res);
+    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
+    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
+
     let fetched;
     if (String(doc.source_key).toLowerCase() === 'ted') {
       const relayUrl = String(process.env.TED_RELAY_URL || '');
@@ -272,7 +280,9 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Length',String(fetched.buffer.length));
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Cache-Control','public, max-age=300');
+    res.setHeader('Cache-Control','no-store');
+    // The free tender is consumed only after the PDF response finishes successfully.
+    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) { next(err); }
 });
