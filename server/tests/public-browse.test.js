@@ -9,14 +9,31 @@ process.env.NODE_ENV='test';
 process.env.DB_PATH=path.join(TMP,'test.db');
 process.env.UPLOAD_DIR=path.join(TMP,'uploads');
 process.env.JWT_SECRET='public-browse-test-secret';
+process.env.DEMO_MODE='true';
 process.env.BCRYPT_ROUNDS='4';
 const {migrate}=require('../src/migrate');
 const {createApp}=require('../src/index');
-const {closeDB}=require('../src/db');
+const {closeDB,getDB}=require('../src/db');
+const {signToken}=require('../src/lib/auth');
+const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
+const crypto=require('node:crypto');
+let relayServer,relayBase;
 let server,base;
 async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
-test.before(async()=>{migrate(process.env.DB_PATH);const app=createApp();await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});});
-test.after(async()=>{await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
+test.before(async()=>{
+ migrate(process.env.DB_PATH);
+ const app=createApp();
+ await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});
+ await new Promise(resolve=>{relayServer=require('node:http').createServer((req,res)=>{
+  if(req.headers.authorization!=='Bearer public-test-relay-token'){res.writeHead(401);return res.end();}
+  const pdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
+  res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':String(pdf.length)});res.end(pdf);
+ }).listen(0,'127.0.0.1',()=>{relayBase='http://127.0.0.1:'+relayServer.address().port;resolve();});});
+ process.env.TED_RELAY_URL=relayBase;
+ process.env.TED_RELAY_TOKEN='public-test-relay-token';
+});
+
+test.after(async()=>{await new Promise(resolve=>server.close(resolve));await new Promise(resolve=>relayServer.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');
  const c=await get('/api/public/contractor/opportunities');
@@ -73,4 +90,50 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  for (const url of ['/api/project-finance/awards','/api/project-finance/purchase-orders','/api/project-finance/invoices','/api/committee/my-assignments','/api/opportunities/feed']) {
   const r=await get(url); assert.equal(r.status,401,'expected authentication for '+url);
  }
+});
+
+test('one free tender covers every attachment, while a second tender is blocked; admin and preview demo stay unrestricted',async()=>{
+ const db=getDB();
+ function seedOpportunity(id,number){
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
+    VALUES(?,'ted',?,?,?,'open')`).run(id,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
+  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+    VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
+ }
+ seedOpportunity('trial-tender-a','111111-2026');
+ seedOpportunity('trial-tender-b','222222-2026');
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
+ const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
+ assert.equal(first.status,200);
+ assert.match(first.headers.get('content-type')||'',/application\/pdf/);
+ const cookie=(first.headers.getSetCookie?.()||[]).find(x=>x.startsWith('mmc_public_tender_trial='));
+ assert.ok(cookie,'guest receives a signed trial identity cookie');
+ const cookiePair=cookie.split(';')[0];
+ const secondAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{headers:{Cookie:cookiePair}});
+ assert.equal(secondAttachment.status,200,'same tender remains downloadable after first attachment');
+ const extraAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download',{headers:{Cookie:cookiePair}});
+ assert.equal(extraAttachment.status,200,'a second attachment from the selected tender is also free');
+ const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{headers:{Cookie:cookiePair}});
+ assert.equal(otherTender.status,402);
+ const blocked=await otherTender.json();
+ assert.equal(blocked.error.code,'PUBLIC_TENDER_TRIAL_USED');
+ assert.match(blocked.error.registrationUrl,/register\.html/);
+
+ const adminId='test-public-download-admin';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Test Admin','admin','JO','free','active')`).run(adminId,'download-admin@example.test');
+ const admin=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
+  headers:{Cookie:'tpkit_session='+signToken({id:adminId,email:'download-admin@example.test'})}
+ });
+ assert.equal(admin.status,200,'administrator is unrestricted');
+
+ const demoHash=crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex');
+ const presenterId='demo_presenter_'+demoHash.slice(0,24);
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','MMC Demo Presenter','contractor','JO','free','active')`).run(presenterId,ALLOWED_EMAIL);
+ const demo=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
+  headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:ALLOWED_EMAIL})}
+ });
+ assert.equal(demo.status,200,'isolated preview demo presenter is unrestricted');
 });

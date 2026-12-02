@@ -8,7 +8,7 @@ const rateLimit = require('express-rate-limit');
 const config = require('../config');
 const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
-const { registerSchema, loginSchema, parse } = require('../lib/validate');
+const { registerSchema, loginSchema, parse, isWorkEmail } = require('../lib/validate');
 const A = require('../lib/auth');
 const O = require('../lib/org');
 const { audit } = require('../lib/audit');
@@ -81,6 +81,12 @@ function publicUser(u) {
 /* ---------------- POST /api/auth/register ---------------- */
 router.post('/register', registerLimiter, wrap(async (req, res) => {
   const body = parse(registerSchema, req.body);
+  if (body.accessPurpose !== 'tenders' && !isWorkEmail(body.email)) {
+    throw E.validation('البريد الشخصي مسموح فقط لمتابعة العطاءات.', [{ field: 'email', message: 'استخدم البريد الرسمي للشركة أو اختر تسجيل متابعة العطاءات.' }]);
+  }
+  if (body.accessPurpose === 'tenders' && body.role !== 'contractor') {
+    throw E.validation('تسجيل متابعة العطاءات متاح لحساب المقاول فقط.', [{ field: 'role', message: 'اختر مقاول.' }]);
+  }
   const db = getDB();
   if (!mailer.enabled()) throw E.server('خدمة البريد الإلكتروني غير مفعّلة على الخادم. لا يمكن إكمال التسجيل قبل تفعيل إرسال البريد.');
 

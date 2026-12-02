@@ -67,10 +67,14 @@ function shapePlan(p) {
 
 /* الباقات المتاحة (عامة) — ?audience=buyer|contractor */
 router.get('/plans', wrap(async (req, res) => {
-  let aud = ['buyer','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
+  let aud = ['buyer','consultant','tenders'].includes(req.query.audience) ? req.query.audience : 'contractor';
   const token = A.extractToken(req);
   if (token) { try { const payload = A.verifyToken(token); const account = A.loadUser(payload.sub); if (isConsultingFirmMember(account)) aud = 'consultant'; } catch (_) {} }
   if (aud === 'buyer') return res.json({ plans: [], buyerCoreFree: true, message: 'بوابة المشتريات الأساسية مجانية بالكامل ولا تتطلب باقة أو تجربة.' });
+  if (aud === 'tenders') {
+    const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'tenders' ORDER BY sort_order").all();
+    return res.json({ plans: rows.map(shapePlan), message: 'اشتراك العطاءات مستقل عن باقات المقاولين.' });
+  }
   if (aud === 'consultant') return res.json({ plans: [], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. الباقة الاحترافية بسعر 20 دولاراً شهرياً، وسيُفتح تفعيلها بعد اكتمال بوابة الفوترة المستقلة.' });
   const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
@@ -115,7 +119,8 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const db = getDB();
   const plan = db.prepare("SELECT * FROM plans WHERE key = ? AND key != 'free'").get(planKey);
   if (!plan) throw E.validation('اختر باقة مدفوعة صالحة.');
-  if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
+  const tenderPlanForContractor = plan.audience === 'tenders' && req.user.role === 'contractor';
+  if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user) && !tenderPlanForContractor) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
   const usd = billingCycle === 'annual' ? plan.price_year : plan.price_month;
   const amount = O.convertUsd(usd, currency);
   const id = uid('inv_');
@@ -218,8 +223,10 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
   const days = row.billing_cycle === 'annual' ? 365 : 30;
   const ends = now + days * 86400;
   const tx = db.transaction(() => {
-    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(row.user_id);
-    db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
+    const plan = db.prepare('SELECT audience FROM plans WHERE key=?').get(row.plan_key);
+    const audience = plan?.audience || 'contractor';
+    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience=?)").run(row.user_id, audience);
+    if (audience === 'contractor') db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run(uid('sub_'), row.user_id, row.plan_key, 'active', 'manual', now, ends);
     db.prepare("UPDATE invoices SET status='paid', paid_at=?, updated_at=unixepoch() WHERE id=?").run(now, row.id);

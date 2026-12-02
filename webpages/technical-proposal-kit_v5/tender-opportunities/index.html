@@ -17,6 +17,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
 <header class="p-top"><div class="brand"><span class="mark">M</span><span><b>MMC</b><small data-ar="دليل العطاءات والفرص" data-en="Tender & Opportunity Directory">دليل العطاءات والفرص</small></span></div><div class="spacer"></div><a class="btn ghost" href="../portal/pt-9f3c7a1e5b2d/index.html" data-ar="العودة للبوابة" data-en="Back to portal">العودة للبوابة</a><button class="btn ghost" id="lang">EN</button></header>
 <main class="wrap">
 <section class="intro"><div class="eyebrow">MMC · TENDER DISCOVERY</div><h1 data-ar="دليل العطاءات والفرص" data-en="Tender & Opportunity Directory">دليل العطاءات والفرص</h1><p data-ar="بوابة موحدة للوصول إلى إعلانات العطاءات الحكومية والخاصة والدولية. افتح المصدر، راجع الإعلان ووثائقه، ثم قدّم من خلال القناة الرسمية التي تحددها الجهة صاحبة العطاء." data-en="A single directory to reach government, private-sector and international tender notices. Open the source, review the notice and documents, then submit through the official channel specified by the issuing entity.">بوابة موحدة للوصول إلى إعلانات العطاءات الحكومية والخاصة والدولية. افتح المصدر، راجع الإعلان ووثائقه، ثم قدّم من خلال القناة الرسمية التي تحددها الجهة صاحبة العطاء.</p></section>
+<div id="tender-subscription-card" class="source" style="margin:18px 0;border-color:#f0b429;background:#fffaf0"><strong data-ar="المشاهدة العامة مفتوحة للجميع" data-en="Public browsing is open to everyone">المشاهدة العامة مفتوحة للجميع</strong><p data-ar="يمكنك مشاهدة العطاءات والاطلاع على أول عطاء وتنزيل مرفقاته مجاناً. بعد ذلك، يتيح اشتراك دليل العطاءات متابعة مشاهدة العطاءات وتنزيل المرفقات مقابل 10 دولارات شهرياً، وهو اشتراك مستقل عن باقات المقاولين." data-en="Browse tenders openly and view one tender with its attachments for free. Then continue viewing tenders and downloading attachments with the Tender Directory subscription for USD 10/month, separate from contractor plans.">يمكنك مشاهدة العطاءات والاطلاع على أول عطاء وتنزيل مرفقاته مجاناً. بعد ذلك، يتيح اشتراك دليل العطاءات متابعة مشاهدة العطاءات وتنزيل المرفقات مقابل 10 دولارات شهرياً، وهو اشتراك مستقل عن باقات المقاولين.</p><a class="btn" href="../portal/pt-9f3c7a1e5b2d/register.html?role=contractor&amp;purpose=tenders" data-ar="التسجيل للاشتراك بالعطاءات" data-en="Register for tender access">التسجيل للاشتراك بالعطاءات</a></div>
 <div class="notice" data-ar="تظهر في السوق الآن إعلانات JPRC وNEPCO التي تستوردها MMC من القوائم الرسمية، مع تحديث دوري كل 6 ساعات عند تفعيل المزامنة. تتوفر لقطة موثقة لعطاء JPMC رقم T2026/35 SH وصورة الإعلان العامة؛ أما كراسة الشروط الكاملة فتتطلب استيفاء الأهلية وسداد الرسوم لدى الشركة. أمانة عمّان وJPMC لهما لقطات موثقة تُحدَّث عند التحقق من إعلان جديد، بينما JPRC وNEPCO مصدران مباشران. تحقق دائماً من التمديدات والحالة والرسوم وقناة التقديم لدى الجهة؛ لا يتجاوز MMC تسجيل المورد أو شراء الوثائق." data-en="The market now imports JPRC and NEPCO notices from their official lists, with a six-hour refresh when enabled. MMC also includes a verified snapshot for JPMC tender T2026/35 SH and its public notice image; the full tender conditions require eligibility review and payment to JPMC. GAM and JPMC are curated snapshots refreshed when a new notice is verified, while JPRC and NEPCO use direct list imports. Confirm amendments, status, fees and submission channels with the issuer; MMC does not bypass vendor registration or document purchases.">تظهر في السوق الآن إعلانات JPRC وNEPCO التي تستوردها MMC من القوائم الرسمية، مع تحديث دوري كل 6 ساعات عند تفعيل المزامنة. تتوفر لقطة موثقة لعطاء JPMC رقم T2026/35 SH وصورة الإعلان العامة؛ أما كراسة الشروط الكاملة فتتطلب استيفاء الأهلية وسداد الرسوم لدى الشركة. أمانة عمّان وJPMC لهما لقطات موثقة تُحدَّث عند التحقق من إعلان جديد، بينما JPRC وNEPCO مصدران مباشران. تحقق دائماً من التمديدات والحالة والرسوم وقناة التقديم لدى الجهة؛ لا يتجاوز MMC تسجيل المورد أو شراء الوثائق.</div>
 <section class="directory-stats" aria-label="إحصاءات دليل العطاءات">
  <div class="directory-stat"><strong id="opp-stat-count">—</strong><span data-ar="فرصة مسجلة" data-en="Listed opportunities">فرصة مسجلة</span></div>
@@ -209,20 +210,42 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     setStatus(en?'Checking the file is a valid PDF...':'جارٍ التحقق من أن الملف PDF صالح...');
     link.setAttribute('aria-busy','true');
     try{
-     const response=await fetch(link.href,{method:'HEAD',credentials:'same-origin',headers:{Accept:'application/pdf'}});
+     const response=await fetch(link.href,{method:'GET',credentials:'same-origin',headers:{Accept:'application/pdf,application/octet-stream'}});
      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-     const disposition=response.headers.get('content-disposition')||'';
-     const isPdfName=/filename\*?=.*\.pdf(?:["']|$)/i.test(disposition);
-     const isPdfType=contentType==='application/pdf'||contentType==='application/octet-stream';
-     if(!response.ok||!isPdfType||!isPdfName){
-      const message=contentType==='application/json'
-       ?(en?'The server returned a JSON error instead of a PDF. Please try again later.':'أعاد الخادم رسالة JSON بدلاً من ملف PDF. يرجى المحاولة لاحقاً.')
-       :(en?'The server response could not be verified as a PDF. Download was stopped.':'تعذّر التحقق من أن استجابة الخادم ملف PDF؛ تم إيقاف التنزيل.');
-      setStatus(message);
+     if(!response.ok||contentType==='application/json'){
+      let payload=null;
+      try{payload=await response.json();}catch(_){}
+      if(response.status===402 && payload?.error?.code==='PUBLIC_TENDER_TRIAL_USED'){
+       setStatus(payload.error.message|| (en?'Your free download has been used. Register to download another tender.':'استخدمت التنزيل المجاني لعطاء واحد. سجّل كمقاول لتنزيل عطاء آخر.'));
+       const registrationUrl=String(payload.error.registrationUrl||'/portal/pt-9f3c7a1e5b2d/register.html');
+       if(registrationUrl.startsWith('/portal/')) window.location.assign(registrationUrl);
+       return;
+      }
+      setStatus((en?'Download failed: ':'فشل التنزيل: ')+(payload?.error?.message||('HTTP '+response.status)));
       return;
      }
-     setStatus(en?'PDF verified. Starting download...':'تم التحقق من PDF. جارٍ بدء التنزيل...');
-     window.location.href=link.href;
+     if(!['application/pdf','application/octet-stream','application/x-pdf'].includes(contentType)){
+      setStatus(en?'The source did not return a PDF file.':'المصدر لم يُرجع ملف PDF.');
+      return;
+     }
+     const buffer=await response.arrayBuffer();
+     if(buffer.byteLength<5||!new TextDecoder().decode(buffer.slice(0,1024)).includes('%PDF-')){
+      setStatus(en?'The downloaded content is not a valid PDF.':'المحتوى المستلم ليس ملف PDF صالحاً.');
+      return;
+     }
+     const disposition=response.headers.get('content-disposition')||'';
+     let filename='tender-document.pdf';
+     const utf8Name=disposition.match(/filename\\*=UTF-8''([^;]+)/i);
+     const plainName=disposition.match(/filename="?([^";]+)"?/i);
+     try{if(utf8Name)filename=decodeURIComponent(utf8Name[1]);else if(plainName)filename=plainName[1];}catch(_){}
+     if(!/\\.pdf$/i.test(filename))filename+='.pdf';
+     const blob=new Blob([buffer],{type:'application/pdf'});
+     const objectUrl=URL.createObjectURL(blob);
+     const downloadLink=document.createElement('a');
+     downloadLink.href=objectUrl;downloadLink.download=filename;
+     document.body.appendChild(downloadLink);downloadLink.click();downloadLink.remove();
+     setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+     setStatus(en?'PDF downloaded and validated.':'تم تنزيل ملف PDF والتحقق من سلامته.');
     }catch(error){
      setStatus(en?'Could not verify the PDF download. Please try again.':'تعذّر التحقق من تنزيل PDF. يرجى المحاولة مجدداً.');
     }finally{link.removeAttribute('aria-busy');}

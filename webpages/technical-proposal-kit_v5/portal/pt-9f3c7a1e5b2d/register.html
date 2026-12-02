@@ -41,7 +41,7 @@
           <div class="field">
             <label for="email"><span data-ar="البريد الإلكتروني" data-en="Email">البريد الإلكتروني</span></label>
             <input type="email" id="email" name="email" autocomplete="username" required
-                   dir="ltr" placeholder="you@company.com">
+                   dir="ltr" placeholder="you@company.com أو بريدك الشخصي لمتابعة العطاءات">
             <div class="err-msg" id="emailErr"></div>
           </div>
 
@@ -152,6 +152,7 @@
   function updateRoleIntro(){
     if(roleSelect.value==='buyer') intro.textContent=T('بوابة المشتريات الأساسية مجانية للجهات الرسمية بعد مراجعة وتوثيق الجهة.','Core procurement access is free for official entities after verification.');
     else if(roleSelect.value==='consultant') intro.textContent=T('يُراجع الحساب والملف القانوني للمكتب قبل تفعيل خدمات السوق. الباقة الاحترافية 20 دولاراً شهرياً عند إتاحتها.','The account and legal firm profile are reviewed before marketplace access. Professional plan: USD 20/month when enabled.');
+    else if(params.get('purpose')==='tenders') intro.textContent=T('لمتابعة العطاءات، يمكنك استخدام بريدك الشخصي. مشاهدة العطاء الأول ومرفقاته مجانية، ثم يتطلب الاستمرار اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','For tender follow-up, you may use a personal email. The first tender and its attachments are free; continued access requires the USD 10/month Tender Directory subscription.');
     else intro.textContent=T('سيُراجع حساب الشركة قبل التفعيل. المقاول يحصل على عطاء أول مجاني، ثم تتطلب العمليات المدفوعة اشتراكاً فعالاً.','Company accounts are reviewed before activation. Contractors receive one free tender, then paid operations require an active subscription.');
   }
   roleSelect.addEventListener('change',updateRoleIntro);
@@ -197,11 +198,11 @@
     btn.disabled=true;
     btn.innerHTML='<span class="spinner"></span>'+T('جارٍ إنشاء الحساب…','Creating account…');
 
-    API.register({name:name, email:email, password:p1, company:company, role:role, country:country}).then(function(res){
+    API.register({name:name, email:email, password:p1, company:company, role:role, country:country, accessPurpose:params.get('purpose')==='tenders'?'tenders':undefined}).then(function(res){
       registeredEmail=res.email||email.toLowerCase();
       form.hidden=true; otpPanel.hidden=false;
       showAlert(res.mailSent
-        ? T('أرسلنا رمز التحقق إلى بريد العمل. أدخله لتأكيد البريد، ثم يخضع الحساب لمراجعة MMC.','A verification code was sent to your work email. Enter it to verify the address; MMC review follows.')
+        ? T('أرسلنا رمز التحقق إلى بريدك الإلكتروني. أدخله لتأكيد البريد، ثم يخضع الحساب لمراجعة MMC.','A verification code was sent to your email. Enter it to verify the address; MMC review follows.')
         : T('تم حفظ طلبك، لكن لم يصل الرمز بعد. اضغط إعادة إرسال الرمز بعد قليل.','Your request was saved, but the code was not sent yet. Use Resend code shortly.'),res.mailSent?'ok':'err');
     }).catch(function(err){
       btn.disabled=false; btn.innerHTML=defaultLabel;
