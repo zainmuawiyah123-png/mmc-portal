@@ -857,7 +857,7 @@ test('67 — دول الخليج: فواتير بالعملات المربوطة
   assert.strictEqual((await amt('AED')).data.invoice.amount, 106.5);
   assert.strictEqual((await amt('QAR')).data.invoice.amount, 105.56);
   assert.strictEqual((await amt('BHD')).data.invoice.amount, 10.904);
-  assert.strictEqual((await amt('OMR')).data.invoice.amount, 11.15);
+  assert.strictEqual((await amt('OMR')).data.invoice.amount, 11.151);
   assert.strictEqual((await amt('JOD')).data.invoice.amount, 20.561);
   assert.strictEqual((await amt('KWD')).status, 422);
 });
