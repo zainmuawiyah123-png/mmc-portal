@@ -279,8 +279,9 @@ function start() {
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
   migrate(config.DB_PATH);              // idempotent
 
-  // The verified GAM snapshot is curated in source control; import it after
-  // migrations so new deployments populate the tender directory automatically.
+  // Curated snapshots are enabled by default for normal deployments, but can be
+  // disabled in isolated document-test services to avoid importing unrelated data.
+  if (config.STARTUP_CURATED_SNAPSHOTS_ENABLED) {
   const gamSyncStartedAt = Date.now();
   try {
     const result = require('./lib/gam-curated-sync').syncGAMCurated();
@@ -299,6 +300,7 @@ function start() {
   } catch (err) {
     try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
     console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+  }
   }
 
   const app = createApp();
@@ -351,6 +353,19 @@ function start() {
       console.log('  ⚠ JWT_SECRET افتراضي — عيّنه قبل أي استخدام حقيقي.');
     }
     console.log('');
+    if (config.APC_SYNC_ON_START) {
+      setTimeout(async () => {
+        const startedAt = Date.now();
+        try {
+          const result = await require('./lib/apc-sync').syncAPC();
+          require('./lib/scheduler').persistOpportunitySync('apc', startedAt, { ok: true, ...result });
+          console.log(`[APC] isolated startup sync complete: received=${result.received}, added=${result.added}, updated=${result.updated}, documents=${result.documentsFound}`);
+        } catch (err) {
+          try { require('./lib/scheduler').persistOpportunitySync('apc', startedAt, { ok: false, error: err.message }); } catch (_) {}
+          console.error('[APC] isolated startup sync failed:', err.message);
+        }
+      }, 1000).unref();
+    }
   });
 
   const shutdown = (sig) => {
