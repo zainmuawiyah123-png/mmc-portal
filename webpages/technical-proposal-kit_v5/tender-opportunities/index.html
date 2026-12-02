@@ -209,18 +209,34 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     setStatus(en?'Preparing secure download...':'جارٍ تجهيز التنزيل الآمن...');
     link.setAttribute('aria-busy','true');
     try{
+     // Metadata-only preflight: HEAD must never fetch the upstream TED PDF.
+     const preflight=await fetch(link.href,{method:'HEAD',credentials:'same-origin',headers:{Accept:'application/pdf'}});
+     if(preflight.status===401){
+      setStatus(en?'Sign in or create an account to download your first tender free.':'سجّل الدخول أو أنشئ حساباً لتنزيل العطاء الأول مجاناً.');
+      window.location.href='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent('/tender-opportunities/');
+      return;
+     }
+     if(preflight.status===402){
+      setStatus(en?'Your free tender download has been used. The download plan is USD 10/month.':'استخدمت تنزيل العطاء المجاني. باقة التنزيل 10 دولارات شهرياً.');
+      const subscribe=document.createElement('a');
+      subscribe.className='btn';subscribe.href='/portal/pt-9f3c7a1e5b2d/billing.html';
+      subscribe.textContent=en?'View subscription options':'الانتقال إلى الاشتراك';
+      if(status)status.insertAdjacentElement('afterend',subscribe);
+      return;
+     }
+     if(!preflight.ok){setStatus(en?'The document is not available for download.':'الوثيقة غير متاحة للتنزيل.');return;}
      const response=await fetch(link.href,{method:'GET',credentials:'same-origin',headers:{Accept:'application/pdf,application/octet-stream'}});
      if(response.status===401){
       setStatus(en?'Sign in or create an account to download your first tender free.':'سجّل الدخول أو أنشئ حساباً لتنزيل العطاء الأول مجاناً.');
-      const next=encodeURIComponent('../../tender-opportunities/index.html');
-      window.location.href='../portal/pt-9f3c7a1e5b2d/login.html?next='+next;
+      const next=encodeURIComponent('/tender-opportunities/');
+      window.location.href='/portal/pt-9f3c7a1e5b2d/login.html?next='+next;
       return;
      }
      if(response.status===402){
       const data=await response.json().catch(()=>({}));
       setStatus(data.error?.message||(en?'Your free tender download has been used. The download plan is USD 10/month.':'استخدمت تنزيل العطاء المجاني. باقة التنزيل 10 دولارات شهرياً.'));
       const subscribe=document.createElement('a');
-      subscribe.className='btn';subscribe.href='../portal/pt-9f3c7a1e5b2d/billing.html';
+      subscribe.className='btn';subscribe.href='/portal/pt-9f3c7a1e5b2d/billing.html';
       subscribe.textContent=en?'View subscription options':'الانتقال إلى الاشتراك';
       if(status)status.insertAdjacentElement('afterend',subscribe);
       return;
