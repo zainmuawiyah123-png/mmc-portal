@@ -54,10 +54,11 @@ function normalizeOcdsRelease(release, sourceKey) {
     datePublished:isoDate(d.datePublished),
     url:clean(d.url,1500)
   })).filter(d=>d.url && isAllowedPublicDocumentUrl(sourceKey,d.url));
+  const cfNoticeId = String(release.id || '').match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$/i)?.[1] || '';
   let sourceUrl = sourceKey === 'findatender'
     ? (/^\d{4,}-\d{4,}$/.test(String(release.id||'')) ? 'https://www.find-tender.service.gov.uk/Notice/'+encodeURIComponent(String(release.id)) : 'https://www.find-tender.service.gov.uk/')
     : sourceKey === 'contractsfinder'
-      ? 'https://www.contractsfinder.service.gov.uk/'
+      ? (cfNoticeId ? 'https://www.contractsfinder.service.gov.uk/Notice/'+encodeURIComponent(cfNoticeId) : 'https://www.contractsfinder.service.gov.uk/')
       : 'https://www.publiccontractsscotland.gov.uk/';
   const summary = [clean(tender.description,2200), categories, cpv].filter(Boolean).join(' · ').slice(0,3000);
   const details = {
