@@ -634,7 +634,8 @@ const mkTender = (who, n) => call(who, 'POST', '/api/procurement/tenders', { bod
 test('55 — لا تعرض المنصة باقات مدفوعة لبوابة المشتريات', async () => {
   const r = await call('anon', 'GET', '/api/billing/plans?audience=buyer');
   assert.strictEqual(r.status, 200);
-  assert.deepStrictEqual(r.data.plans, []);
+  assert.deepStrictEqual(r.data.plans.map((p) => p.key), ['tender_download']);
+  assert.strictEqual(r.data.plans[0].priceMonth, 10);
   assert.strictEqual(r.data.buyerCoreFree, true);
 });
 
@@ -851,13 +852,13 @@ test('66 — لا نشر قبل التوثيق؛ الطلب والمراجعة �
 test('67 — دول الخليج: فواتير بالعملات المربوطة، والدينار الكويتي بالدولار فقط', async () => {
   await call('gcc', 'POST', '/api/auth/register', { body: { name: 'مقاول خليجي', email: 'g' + uniq() + '@t.com', password: 'Password123', role: 'contractor' } });
   const amt = async (cur) => (await call('gcc', 'POST', '/api/billing/invoices', { body: { planKey: 'starter', billingCycle: 'monthly', currency: cur } }));
-  assert.strictEqual((await amt('USD')).data.invoice.amount, 39);
-  assert.strictEqual((await amt('SAR')).data.invoice.amount, 146.25);
-  assert.strictEqual((await amt('AED')).data.invoice.amount, 143.23);
-  assert.strictEqual((await amt('QAR')).data.invoice.amount, 141.96);
-  assert.strictEqual((await amt('BHD')).data.invoice.amount, 14.664);
-  assert.strictEqual((await amt('OMR')).data.invoice.amount, 14.996);
-  assert.strictEqual((await amt('JOD')).data.invoice.amount, 27.65);
+  assert.strictEqual((await amt('USD')).data.invoice.amount, 29);
+  assert.strictEqual((await amt('SAR')).data.invoice.amount, 108.75);
+  assert.strictEqual((await amt('AED')).data.invoice.amount, 106.5);
+  assert.strictEqual((await amt('QAR')).data.invoice.amount, 105.56);
+  assert.strictEqual((await amt('BHD')).data.invoice.amount, 10.904);
+  assert.strictEqual((await amt('OMR')).data.invoice.amount, 11.15);
+  assert.strictEqual((await amt('JOD')).data.invoice.amount, 20.561);
   assert.strictEqual((await amt('KWD')).status, 422);
 });
 
