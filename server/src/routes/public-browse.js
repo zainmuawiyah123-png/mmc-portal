@@ -200,7 +200,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
-    if(String(doc.source_key).toLowerCase()!=='ted') return next();
+    // Non-TED HEAD checks must never fall through to GET (Express treats HEAD as GET when no handler ends the response).
+    if(String(doc.source_key).toLowerCase()!=='ted') return res.status(204).end();
     const filename=safeDocumentFilename(doc.label,doc.document_url,'application/pdf');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
