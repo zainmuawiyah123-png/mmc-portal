@@ -170,7 +170,11 @@ function createApp() {
 
   // Explicit entry route for the MMC tender directory.
   app.get(['/tender-opportunities', '/tender-opportunities/', '/tender-opportunities/index.html'], (req, res, next) => {
-    return sendFromWeb('tender-opportunities/index.html', res, next);
+    const A = require('./lib/auth');
+    return A.requireAuth(req, res, (err) => {
+      if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Ftender-opportunities%2F');
+      return sendFromWeb('tender-opportunities/index.html', res, next);
+    });
   });
 
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
