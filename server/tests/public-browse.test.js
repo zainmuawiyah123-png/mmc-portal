@@ -103,10 +103,10 @@ test('one free tender covers every attachment, while a second tender is blocked;
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
-  VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/pdf','public-source-link')`).run();
+  VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
  const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
  assert.equal(first.status,200);
- assert.match(first.headers.get('content-type')||'',/application\\/pdf/);
+ assert.match(first.headers.get('content-type')||'',/application\/pdf/);
  const cookie=(first.headers.getSetCookie?.()||[]).find(x=>x.startsWith('mmc_public_tender_trial='));
  assert.ok(cookie,'guest receives a signed trial identity cookie');
  const cookiePair=cookie.split(';')[0];
@@ -118,7 +118,7 @@ test('one free tender covers every attachment, while a second tender is blocked;
  assert.equal(otherTender.status,402);
  const blocked=await otherTender.json();
  assert.equal(blocked.error.code,'PUBLIC_TENDER_TRIAL_USED');
- assert.match(blocked.error.registrationUrl,/register\\.html/);
+ assert.match(blocked.error.registrationUrl,/register\.html/);
 
  const adminId='test-public-download-admin';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
