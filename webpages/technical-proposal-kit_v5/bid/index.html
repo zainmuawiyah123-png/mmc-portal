@@ -23,6 +23,18 @@ html[dir="rtl"] .contractor-side{direction:rtl;text-align:right}
 .kit-downloads{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 @media(max-width:1050px){.kit-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.kit-grid{grid-template-columns:1fr}}
+
+.contractor-plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:16px 0}
+.contractor-plan-card{position:relative;border:1px solid #d8e0ea;border-radius:14px;padding:18px;background:#fff;box-shadow:0 4px 14px rgba(20,40,70,.06);display:flex;flex-direction:column;gap:12px;min-width:0}
+.contractor-plan-card.is-current{border:2px solid #c58a22;background:#fffaf0}
+.contractor-plan-card h3{margin:0;color:#17365d;font-size:20px}
+.contractor-plan-prices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.contractor-plan-prices div{background:#f5f7fa;border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:3px}
+.contractor-plan-prices strong{font-size:21px;color:#17365d}
+.contractor-plan-prices span,.contractor-plan-card li{font-size:13px;color:#607086}
+.contractor-plan-card ul{margin:0;padding-inline-start:20px;line-height:2}
+.contractor-plan-current{font-size:12px;font-weight:800;color:#805500}
+.contractor-plan-action{display:block;text-align:center;margin-top:auto;padding:12px!important}
 </style><style>
 /* Unified three-line navigation — contractor portal */
 .contractor-layout{display:block!important;max-width:1560px;margin:0 auto;padding:18px 20px 50px}
@@ -112,16 +124,46 @@ html[dir="ltr"] .contractor-side{right:auto;left:18px}
 function loadDocs(){var box=document.getElementById('tdocs');if(!box||(!current.documentsCount&&!current.fidic))return;API.request('GET','/procurement/tenders/'+current.id+'/documents').then(function(d){var h='<h3>'+T('وثائق العطاء','Tender documents')+'</h3>';
 if(d.fidic){h+='<div class="note">'+T('عقد FIDIC: ','FIDIC contract: ')+'<b>'+esc(T('ar','en')==='en'?d.fidic.bookEn:d.fidic.bookAr)+'</b>'+(d.fidic.edition?' · '+(d.fidic.edition==='other'?T('إصدار آخر','other edition'):d.fidic.edition):'')+(d.fidic.notes?'<br>'+esc(d.fidic.notes):'')+'<br><a href="'+esc(d.fidic.url)+'" target="_blank" rel="noopener">fidic.org</a></div>'}
 h+=d.documents.length?'<ul>'+d.documents.map(function(x){return '<li>'+esc(DK[x.kind]?T(DK[x.kind][0],DK[x.kind][1]):x.kind)+' — <a href="/api/procurement/tenders/'+esc(current.id)+'/documents/'+esc(x.id)+'">'+esc(x.name)+'</a> <span class="mini">'+Math.round(x.size/1024)+' KB</span></li>'}).join('')+'</ul>':'';box.innerHTML=h}).catch(function(){})}
-function money(n){return n===0?T('مجاني','Free'):'$'+n}function lim(n){return n===null||n===undefined?T('غير محدود','Unlimited'):n}function renderPlan(d){var p=d.plan.plan,u=d.plan.usage,s=d.plan.subscription,left=s&&s.endsAt?Math.max(0,Math.ceil((s.endsAt-Date.now()/1000)/86400)):null;document.getElementById('planbar').innerHTML=T('باقتك: <b>','Your plan: <b>')+esc(T('ar','en')==='en'?p.nameEn:p.nameAr)+'</b>'+(left!==null?T(' · ينتهي بعد ',' · ends in ')+left+T(' يوماً',' days'):'')+T(' · التقديمات الإلكترونية: <b>',' · E-submissions: <b>')+u.submissions+' / '+lim(p.maxSubmissions)+T('</b> (آخر 365 يوماً) · عطاءات «ملفاتي»: ','</b> (last 365 days) · “My files” tenders: ')+u.tenders+' / '+lim(p.maxTenders)+' · <a href="../portal/pt-9f3c7a1e5b2d/billing.html">'+(p.key==='free'?T('اشترك','Subscribe'):T('ترقية أو تجديد','Upgrade or renew'))+'</a>';API.request('GET','/billing/plans?audience=contractor').then(function(x){document.getElementById('plans').innerHTML=T('<table class="tbl" style="width:100%;min-width:520px"><tr><th>الباقة</th><th>شهري</th><th>سنوي</th><th>تقديمات إلكترونية</th><th>عطاءات «ملفاتي»</th><th></th></tr>','<table class="tbl" style="width:100%;min-width:520px"><tr><th>Plan</th><th>Monthly</th><th>Yearly</th><th>E-submissions</th><th>“My files” tenders</th><th></th></tr>')+x.plans.map(function(q){return '<tr'+(q.key===p.key?' style="background:#fff7ed;font-weight:700"':'')+'><td>'+esc(T('ar','en')==='en'?q.nameEn:q.nameAr)+'</td><td>'+money(q.priceMonth)+'</td><td>'+money(q.priceYear)+'</td><td>'+lim(q.maxSubmissions)+'</td><td>'+lim(q.maxTenders)+'</td><td>'+(q.key===p.key?T('باقتك الحالية','Your current plan'):q.priceMonth>0?'<a href="../portal/pt-9f3c7a1e5b2d/billing.html?plan='+esc(q.key)+'">'+T('اختر','Choose')+'</a>':'')+'</td></tr>'}).join('')+'</table>'}).catch(function(){document.getElementById('plans').textContent=T('تعذّر تحميل الباقات.','Could not load plans.')})}function publicLoad(){
+function money(n){return n===0?T('مجاني','Free'):'$'+n}
+function lim(n){return n===null||n===undefined?T('غير محدود','Unlimited'):n}
+function renderPlanCards(plans,currentKey){
+ var box=document.getElementById('plans');
+ if(!box)return;
+ if(!Array.isArray(plans)||!plans.length){
+  box.innerHTML='<p class="mini">'+T('لا توجد باقات مقاول منشورة حالياً.','No contractor plans are currently published.')+'</p>';
+  return;
+ }
+ box.innerHTML='<div class="contractor-plan-grid">'+plans.map(function(q){
+  var selected=q.key===currentKey;
+  var login='../portal/pt-9f3c7a1e5b2d/login.html?next=billing.html%3Fplan%3D'+encodeURIComponent(q.key);
+  return '<article class="contractor-plan-card'+(selected?' is-current':'')+'">'+
+   (selected?'<div class="contractor-plan-current">'+T('باقتك الحالية','Your current plan')+'</div>':'')+
+   '<h3>'+esc(T('ar','en')==='en'?(q.nameEn||q.nameAr):(q.nameAr||q.nameEn))+'</h3>'+
+   '<div class="contractor-plan-prices"><div><strong>'+money(q.priceMonth)+'</strong><span>'+T('شهرياً','per month')+'</span></div><div><strong>'+money(q.priceYear)+'</strong><span>'+T('سنوياً','per year')+'</span></div></div>'+
+   '<ul><li>'+T('التقديمات الإلكترونية: ','E-submissions: ')+esc(lim(q.maxSubmissions))+'</li><li>'+T('عطاءات ملفاتي: ','My files tenders: ')+esc(lim(q.maxTenders))+'</li></ul>'+
+   '<a class="btn amber contractor-plan-action" href="'+login+'">'+(selected?T('إدارة الباقة أو تجديدها','Manage or renew plan'):T('اختيار الباقة والاشتراك','Choose plan & subscribe'))+'</a>'+
+  '</article>';
+ }).join('')+'</div>';
+}
+function renderPlan(d){
+ var p=d.plan.plan,u=d.plan.usage,s=d.plan.subscription,left=s&&s.endsAt?Math.max(0,Math.ceil((s.endsAt-Date.now()/1000)/86400)):null;
+ document.getElementById('planbar').innerHTML=T('باقتك: <b>','Your plan: <b>')+esc(T('ar','en')==='en'?p.nameEn:p.nameAr)+'</b>'+(left!==null?T(' · ينتهي بعد ',' · ends in ')+left+T(' يوماً',' days'):'')+T(' · التقديمات الإلكترونية: <b>',' · E-submissions: <b>')+u.submissions+' / '+lim(p.maxSubmissions)+T('</b> (آخر 365 يوماً) · عطاءات «ملفاتي»: ','</b> (last 365 days) · “My files” tenders: ')+u.tenders+' / '+lim(p.maxTenders)+' · <a href="../portal/pt-9f3c7a1e5b2d/billing.html">'+T('إدارة الاشتراك','Manage subscription')+'</a>';
+ API.request('GET','/billing/plans?audience=contractor').then(function(x){renderPlanCards(x.plans,p.key)}).catch(function(){document.getElementById('plans').innerHTML='<p>'+T('تعذّر تحميل الباقات حالياً.','Could not load plans.')+'</p>'});
+}
+function publicLoad(){
  document.querySelector('[data-user-name]').textContent='';
  document.getElementById('logout').style.display='none';
  document.getElementById('planbar').style.display='none';
  var planBox=document.getElementById('plans');
- if(planBox){planBox.closest('.p-card').style.display='block';planBox.innerHTML='<span>'+T('جارٍ تحميل الباقات…','Loading plans…')+'</span>';API.request('GET','/billing/plans?audience=contractor').then(function(x){
-  var plans=x.plans||[];
-  planBox.innerHTML=plans.length?'<table class="tbl" style="width:100%;min-width:520px"><tr><th>'+T('الباقة','Plan')+'</th><th>'+T('شهري','Monthly')+'</th><th>'+T('سنوي','Yearly')+'</th><th>'+T('التقديمات الإلكترونية','E-submissions')+'</th><th>'+T('عطاءات ملفاتي','My files tenders')+'</th><th></th></tr>'+plans.map(function(q){return '<tr><td>'+esc(T('ar','en')==='en'?q.nameEn:q.nameAr)+'</td><td>'+money(q.priceMonth)+'</td><td>'+money(q.priceYear)+'</td><td>'+lim(q.maxSubmissions)+'</td><td>'+lim(q.maxTenders)+'</td><td>'+(Number(q.priceMonth)>0?'<a href="../portal/pt-9f3c7a1e5b2d/login.html?next=../../portal/pt-9f3c7a1e5b2d/billing.html?plan='+encodeURIComponent(q.key)+'">'+T('تسجيل الدخول للاشتراك','Sign in to subscribe')+'</a>':'—')+'</td></tr>'}).join('')+'</table>':'<p>'+T('لا توجد باقات منشورة حالياً.','No plans are currently published.')+'</p>';
- }).catch(function(){planBox.innerHTML='<p>'+T('تعذّر تحميل الباقات حالياً.','Plans could not be loaded right now.')+'</p>'})}
-
+ if(planBox){
+  planBox.closest('.p-card').style.display='block';
+  planBox.innerHTML='<span>'+T('جارٍ تحميل باقات المقاول…','Loading contractor plans…')+'</span>';
+  API.request('GET','/billing/plans?audience=contractor').then(function(x){
+   renderPlanCards(x.plans,null);
+  }).catch(function(error){
+   planBox.innerHTML='<p>'+T('تعذّر تحميل الباقات حالياً: ','Plans could not be loaded: ')+esc(error.message)+'</p>';
+  });
+ }
 }
 publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textContent=d.user.role==='admin'?'':d.user.name;document.getElementById('logout').style.display='';if(d.user.role==='contractor')renderPlan(d);if(!['contractor','admin'].includes(d.user.role))note('هذا المسار مخصص للمقاول.','warn')}).catch(function(){/* remain in public browse mode; never redirect a visitor to sign-in */});document.getElementById('logout').onclick=()=>API.logout().then(()=>location.href='../portal/pt-9f3c7a1e5b2d/login.html');})();</script><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script><script>(function(){var t=document.querySelector('.p-top');if(t&&window.MMC_I18N)MMC_I18N.mountSwitcher(t)})()</script><script>
 (function(){
