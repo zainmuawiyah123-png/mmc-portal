@@ -102,6 +102,8 @@ test('one free tender covers every attachment, while a second tender is blocked;
  }
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/pdf','public-source-link')`).run();
  const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
  assert.equal(first.status,200);
  assert.match(first.headers.get('content-type')||'',/application\\/pdf/);
@@ -110,6 +112,8 @@ test('one free tender covers every attachment, while a second tender is blocked;
  const cookiePair=cookie.split(';')[0];
  const secondAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{headers:{Cookie:cookiePair}});
  assert.equal(secondAttachment.status,200,'same tender remains downloadable after first attachment');
+ const extraAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download',{headers:{Cookie:cookiePair}});
+ assert.equal(extraAttachment.status,200,'a second attachment from the selected tender is also free');
  const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{headers:{Cookie:cookiePair}});
  assert.equal(otherTender.status,402);
  const blocked=await otherTender.json();
