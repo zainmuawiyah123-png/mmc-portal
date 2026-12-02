@@ -158,48 +158,10 @@
     (docRows?'<ul>'+docRows+'</ul>':'<p class="muted">'+(en?'No direct public attachment was found in the source record. Official copies may require vendor registration or purchase.':'لم يتضمن سجل المصدر مرفقاً عاماً مباشراً. قد تتطلب النسخة الرسمية التسجيل كمورد أو شراء الوثائق.')+'</p>')+
     '<p class="muted">'+(en?'MMC saves a publicly downloadable file to the configured platform storage on its first download. It does not bypass vendor registration or document fees.':'يحفظ MMC الملف العام في مساحة تخزين المنصة عند أول تنزيل، ولا يتجاوز تسجيل المورد أو رسوم الوثائق.')+'</p>'+
     '<p><a href="'+esc(op.sourceUrl||o.sourceUrl)+'" target="_blank" rel="noopener">'+(en?'Official source notice ↗':'الإعلان لدى المصدر الرسمي ↗')+'</a></p>';
-   panel.querySelectorAll('[data-doc-download]').forEach(link=>link.addEventListener('click',async event=>{
-    event.preventDefault();
-    const status=document.getElementById(link.getAttribute('data-doc-status'));
-    const setStatus=message=>{if(status)status.textContent=message;};
-    setStatus(en?'Downloading and validating PDF...':'جارٍ تنزيل الملف والتحقق من سلامته...');
-    link.setAttribute('aria-busy','true');
-    try{
-     const response=await fetch(link.href,{method:'GET',credentials:'same-origin',headers:{Accept:'application/pdf,application/octet-stream'}});
-     const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-     if(!response.ok||contentType==='application/json'){
-      let detail='';
-      try{const payload=await response.json();detail=payload?.error?.message||payload?.message||payload?.error?.code||'';}catch(_){}
-      setStatus((en?'Download failed: ':'فشل التنزيل: ')+(detail||('HTTP '+response.status)));
-      return;
-     }
-     if(!['application/pdf','application/octet-stream','application/x-pdf'].includes(contentType)){
-      setStatus(en?'The source did not return a PDF file.':'المصدر لم يُرجع ملف PDF.');
-      return;
-     }
-     const buffer=await response.arrayBuffer();
-     const signature=new TextDecoder().decode(buffer.slice(0,1024));
-     if(buffer.byteLength<5||!signature.includes('%PDF-')){
-      setStatus(en?'The downloaded content is not a valid PDF.':'المحتوى المستلم ليس ملف PDF صالحاً.');
-      return;
-     }
-     const disposition=response.headers.get('content-disposition')||'';
-     let filename='tender-document.pdf';
-     const utf8Name=disposition.match(/filename\\*=UTF-8''([^;]+)/i);
-     const plainName=disposition.match(/filename="?([^";]+)"?/i);
-     try{if(utf8Name)filename=decodeURIComponent(utf8Name[1]);else if(plainName)filename=plainName[1];}catch(_){}
-     if(!/\\.pdf$/i.test(filename))filename+='.pdf';
-     const blob=new Blob([buffer],{type:'application/pdf'});
-     const objectUrl=URL.createObjectURL(blob);
-     const downloadLink=document.createElement('a');
-     downloadLink.href=objectUrl;downloadLink.download=filename;
-     document.body.appendChild(downloadLink);downloadLink.click();downloadLink.remove();
-     setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
-     setStatus(en?'PDF downloaded and validated.':'تم تنزيل ملف PDF والتحقق من سلامته.');
-    }catch(error){
-     setStatus(en?'Download failed. Please try again.':'تعذّر التنزيل. يرجى المحاولة مجدداً.');
-    }finally{link.removeAttribute('aria-busy');}
-   }));
+   // Let the browser perform the same-origin attachment navigation natively.
+   // Avoid async fetch + synthetic Blob click, which can be blocked by iOS Safari
+   // after the original user gesture has expired. The server validates PDF bytes
+   // and responds with Content-Disposition: attachment.
 
   }catch(err){panel.textContent=err.message;}
  }
