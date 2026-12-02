@@ -685,6 +685,21 @@ function upgradeTenderOpportunityDocuments(db) {
 }
 
 
+
+function upgradePublicTenderDownloadTrials(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS public_tender_download_trials (
+      identity_key TEXT PRIMARY KEY,
+      opportunity_id TEXT NOT NULL REFERENCES tender_opportunities(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK(status IN ('pending','consumed')),
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      consumed_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_public_tender_download_trials_opportunity
+      ON public_tender_download_trials(opportunity_id, status);
+  `);
+}
+
 function upgradeBidSubmissionDocuments(db) {
   const cols = new Set(db.prepare('PRAGMA table_info(bid_submissions)').all().map((c) => c.name));
   if (!cols.has('receipt_reference')) db.exec('ALTER TABLE bid_submissions ADD COLUMN receipt_reference TEXT');
@@ -1423,6 +1438,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeProjectFinance(db);
   upgradeTenderOpportunities(db);
   upgradeTenderOpportunityDocuments(db);
+  upgradePublicTenderDownloadTrials(db);
   upgradeMultiCountry(db);
   upgradeOpportunitySyncRuns(db);
   upgradeV5(db);
