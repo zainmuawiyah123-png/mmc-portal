@@ -10,9 +10,11 @@ process.env.DB_PATH=path.join(TMP,'test.db');
 process.env.UPLOAD_DIR=path.join(TMP,'uploads');
 process.env.JWT_SECRET='public-browse-test-secret';
 process.env.BCRYPT_ROUNDS='4';
+process.env.TED_RELAY_URL='http://ted-relay.test/fetch';
+process.env.TED_RELAY_TOKEN='test-relay-token';
 const {migrate}=require('../src/migrate');
 const {createApp}=require('../src/index');
-const {closeDB}=require('../src/db');
+const {getDB,closeDB}=require('../src/db');
 let server,base;
 async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
 test.before(async()=>{migrate(process.env.DB_PATH);const app=createApp();await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});});
@@ -26,7 +28,6 @@ test('public browse feeds are readable without a session and return safe collect
  assert.equal(c.status,200);assert.ok(Array.isArray(c.data.opportunities));assert.equal(typeof c.data.count,'number');
  assert.equal(s.status,200);assert.ok(Array.isArray(s.data.requests));assert.equal(typeof s.data.count,'number');
  assert.equal(sf.status,200);assert.ok(Array.isArray(sf.data.tenders));assert.equal(typeof sf.data.count,'number');
- // The contractor opportunities feed is intentionally not cacheable because it is a live market listing.
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
@@ -44,15 +45,11 @@ test('anonymous portal entry URLs serve the original portal screens without redi
 test('main portal gateways lead to public browse first and the full consultant office portal',async()=>{
  const ar=await get('/index-ar.html'),en=await get('/index.html');
  assert.equal(ar.status,200);assert.equal(en.status,200);
- assert.ok(ar.data.includes('href="/bid/"'),'Arabic contractor gateway must open public contractor portal');
- assert.ok(ar.data.includes('href="/procurement/"'),'Arabic procurement gateway must open public procurement view');
- assert.ok(en.data.includes('href="/bid/"'),'English contractor gateway must open public contractor portal');
- assert.ok(en.data.includes('href="/consulting/"'),'English consultant gateway must open full office portal');
- const legacy=await get('/public-browse/consultant.html');
- assert.equal(legacy.status,302);assert.equal(legacy.headers.get('location'),'/consulting/');
+ assert.ok(ar.data.includes('href="/bid/"'));assert.ok(ar.data.includes('href="/procurement/"'));
+ assert.ok(en.data.includes('href="/bid/"'));assert.ok(en.data.includes('href="/consulting/"'));
+ const legacy=await get('/public-browse/consultant.html');assert.equal(legacy.status,302);assert.equal(legacy.headers.get('location'),'/consulting/');
  const full=await get('/consulting/');assert.equal(full.status,200);assert.match(full.data,/لوحة إدارة المكتب الاستشاري/);
 });
-
 test('write and submission operations remain protected for anonymous visitors',async()=>{
  for(const [url,method] of [['/api/procurement/tenders','POST'],['/api/consulting/requests','POST'],['/api/procurement/tenders/example/submit','POST'],['/api/public/procurement/tenders','POST'],['/api/project-finance/awards','POST'],['/api/project-finance/awards','GET'],['/api/committee/my-assignments','GET'],['/api/opportunities/feed','GET'],['/api/opportunities/admin','GET']]){
   const options={method,headers:{'Content-Type':'application/json'},redirect:'manual'};
@@ -69,8 +66,39 @@ test('original portal screens and contractor market expose their intended public
  assert.match(s.data,/publicLoad/);assert.ok(s.data.includes('/api/public/consulting/requests'));
 });
 
+
+
 test('anonymous users cannot read award, purchase order, invoice, committee or contractor market APIs', async () => {
  for (const url of ['/api/project-finance/awards','/api/project-finance/purchase-orders','/api/project-finance/invoices','/api/committee/my-assignments','/api/opportunities/feed']) {
   const r=await get(url); assert.equal(r.status,401,'expected authentication for '+url);
  }
+});
+
+test('TED public download uses Frankfurt relay once, stores a real PDF, and serves cache on repeat',async()=>{
+ const db=getDB(), token='ted-public-'+Date.now(), opportunityId='ted-opp-'+token, documentId='ted-doc-'+token;
+ const documentUrl='https://ted.europa.eu/en/notice/806685-2026/pdf', bytes=Buffer.from('%PDF-1.7\nTED relay fixture\n');
+ db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language) VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'ted',token,'TED public fixture','TED','INT',documentUrl,'open','en');
+ db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)`).run(documentId,opportunityId,'TED notice PDF',documentUrl,'public-source-link');
+ const originalFetch=global.fetch; let relayRequests=0;
+ global.fetch=async(url,options)=>{if(String(url)===process.env.TED_RELAY_URL){relayRequests++;assert.equal(options.method,'POST');assert.equal(options.headers.Authorization,'Bearer test-relay-token');return new Response(bytes,{status:200,headers:{'content-type':'application/pdf'}});}return originalFetch(url,options);};
+ const downloadPath='/api/public/contractor/opportunities/'+opportunityId+'/documents/'+documentId+'/download';
+ try {
+  const head=await fetch(base+downloadPath,{method:'HEAD',redirect:'manual'});assert.equal(head.status,200);assert.equal(head.headers.get('x-mmc-document-cache'),'stored');assert.equal((await head.arrayBuffer()).byteLength,0);
+  const stored=db.prepare('SELECT storage_key,storage_driver,content_type,file_size,checksum_sha256,downloaded_at FROM tender_opportunity_public_documents WHERE id=?').get(documentId);
+  assert.equal(stored.storage_key,'public-tenders/ted/'+documentId+'.pdf');assert.ok(stored.storage_driver);assert.equal(stored.content_type,'application/pdf');assert.equal(stored.file_size,bytes.length);assert.ok(stored.checksum_sha256);assert.ok(stored.downloaded_at);
+  const first=await fetch(base+downloadPath,{redirect:'manual'});assert.equal(first.status,200);assert.equal(first.headers.get('x-mmc-document-cache'),'hit');const firstBytes=Buffer.from(await first.arrayBuffer());assert.ok(firstBytes.subarray(0,5).equals(Buffer.from('%PDF-')));assert.deepEqual(firstBytes,bytes);
+  const second=await fetch(base+downloadPath,{redirect:'manual'});assert.equal(second.status,200);assert.equal(second.headers.get('x-mmc-document-cache'),'hit');assert.deepEqual(Buffer.from(await second.arrayBuffer()),bytes);assert.equal(relayRequests,1);
+ } finally {global.fetch=originalFetch;db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId);}
+});
+test('TED HEAD does not report success when relay is missing or returns non-PDF',async()=>{
+ const db=getDB(), token='ted-head-'+Date.now(), opportunityId='ted-head-opp-'+token, documentId='ted-head-doc-'+token;
+ const documentUrl='https://ted.europa.eu/en/notice/806685-2026/pdf';
+ db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language) VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'ted',token,'TED HEAD fixture','TED','INT',documentUrl,'open','en');
+ db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)`).run(documentId,opportunityId,'TED HEAD PDF',documentUrl,'public-source-link');
+ const originalFetch=global.fetch, downloadPath='/api/public/contractor/opportunities/'+opportunityId+'/documents/'+documentId+'/download';
+ try {
+  delete process.env.TED_RELAY_URL;delete process.env.TED_RELAY_TOKEN;const missing=await fetch(base+downloadPath,{method:'HEAD',redirect:'manual'});assert.equal(missing.status,503);assert.notEqual(missing.status,200);
+  process.env.TED_RELAY_URL='http://ted-relay.test/fetch';process.env.TED_RELAY_TOKEN='test-relay-token';global.fetch=async(url)=>String(url)===process.env.TED_RELAY_URL?new Response('<html>waf challenge</html>',{status:200,headers:{'content-type':'text/html'}}):originalFetch(url);
+  const invalid=await fetch(base+downloadPath,{method:'HEAD',redirect:'manual'});assert.equal(invalid.status,502);assert.notEqual(invalid.status,200);assert.equal(db.prepare('SELECT storage_key FROM tender_opportunity_public_documents WHERE id=?').get(documentId).storage_key,null);
+ } finally {process.env.TED_RELAY_URL='http://ted-relay.test/fetch';process.env.TED_RELAY_TOKEN='test-relay-token';global.fetch=originalFetch;db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId);}
 });

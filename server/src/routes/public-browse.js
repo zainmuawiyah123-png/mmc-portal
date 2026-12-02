@@ -6,7 +6,9 @@ const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
-const { AppError } = require('../lib/errors');
+const { AppError, E } = require('../lib/errors');
+const storageApi = require('../lib/storage');
+const config = require('../config');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
@@ -187,94 +189,136 @@ router.get('/contractor/opportunities/:id', (req,res) => {
 });
 
 
-// HEAD is a metadata-only preflight. Express otherwise falls back to the GET handler,
-// which would fetch the TED PDF once for HEAD and again for the actual download.
-router.head('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+// TED downloads must use the Frankfurt relay because direct TED requests can receive a WAF challenge.
+// Cache reads are validated as PDFs before they are served; a corrupt/missing cache falls back to relay.
+const TED_CACHE_PREFIX = 'public-tenders/ted/';
+const isPdfBuffer = buffer => Buffer.isBuffer(buffer) && buffer.length > 0 &&
+  buffer.length <= Math.min(config.MAX_FILE_BYTES, 25 * 1024 * 1024) &&
+  buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'));
+
+function tedFilename(doc) {
+  return safeDocumentFilename(doc.label, doc.document_url, 'application/pdf');
+}
+
+async function fetchTedViaRelay(doc) {
+  const relayUrl = String(process.env.TED_RELAY_URL || '');
+  const relayToken = String(process.env.TED_RELAY_TOKEN || '');
+  if (!relayUrl || !relayToken) {
+    throw new AppError(503, 'TED_RELAY_NOT_CONFIGURED', 'خدمة تنزيل TED غير مهيأة حالياً.');
+  }
+  let relayResponse;
   try {
-    const db=getDB();
-    const doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status
+    relayResponse = await fetch(relayUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + relayToken,
+        'Content-Type': 'application/json',
+        'Accept': 'application/pdf'
+      },
+      body: JSON.stringify({ url: doc.document_url }),
+      signal: AbortSignal.timeout(90000)
+    });
+  } catch (err) {
+    console.error('[TED-RELAY] request failed', String(err && err.message || err).slice(0, 180));
+    throw new AppError(502, 'TED_RELAY_UPSTREAM_ERROR', 'تعذّر جلب ملف PDF من خدمة TED.');
+  }
+  const relayMime = String(relayResponse.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const relayBuffer = Buffer.from(await relayResponse.arrayBuffer());
+  if (!relayResponse.ok) {
+    console.error('[TED-RELAY] upstream rejected download', { status: relayResponse.status, contentType: relayMime });
+    throw new AppError(502, 'TED_RELAY_UPSTREAM_ERROR', 'تعذّر جلب ملف PDF من خدمة TED.', { relayStatus: relayResponse.status });
+  }
+  if (relayMime !== 'application/pdf' || !isPdfBuffer(relayBuffer)) {
+    console.error('[TED-RELAY] invalid PDF response', { contentType: relayMime, bytes: relayBuffer.length });
+    throw new AppError(502, 'TED_RELAY_INVALID_PDF', 'استجابة خدمة TED ليست ملف PDF صالحاً.');
+  }
+  return { buffer: relayBuffer, mime: 'application/pdf', finalUrl: doc.document_url };
+}
+
+async function loadTedDocument(db, doc) {
+  if (!/^[A-Za-z0-9_-]+$/.test(String(doc.id))) throw E.badRequest('معرّف ملف العطاء غير صالح.');
+  const storage = storageApi.getStorage();
+  let buffer = null;
+  let cacheState = 'hit';
+  const expectedPrefix = TED_CACHE_PREFIX;
+  if (doc.storage_key && doc.storage_key.startsWith(expectedPrefix) && doc.storage_key.endsWith('.pdf')) {
+    try {
+      const candidate = await storage.get(doc.storage_key);
+      if (isPdfBuffer(candidate)) buffer = candidate;
+    } catch (_) { /* cache miss: fetch from relay below */ }
+  }
+  if (!buffer) {
+    const fetched = await fetchTedViaRelay(doc);
+    buffer = fetched.buffer;
+    cacheState = 'stored';
+    const filename = tedFilename(doc);
+    storageApi.assertAllowed(filename, buffer.length);
+    const storageKey = TED_CACHE_PREFIX + doc.id + '.pdf';
+    const stored = await storage.put(storageKey, buffer, { mime: 'application/pdf', originalName: filename });
+    db.prepare(`UPDATE tender_opportunity_public_documents
+      SET storage_key=?,storage_driver=?,content_type=?,file_size=?,checksum_sha256=?,downloaded_at=unixepoch()
+      WHERE id=? AND document_url=?`).run(stored.key, stored.driver, 'application/pdf', buffer.length, stored.checksum, doc.id, doc.document_url);
+    return { buffer, mime: 'application/pdf', finalUrl: doc.document_url, cacheState };
+  }
+  return { buffer, mime: 'application/pdf', finalUrl: doc.document_url, cacheState };
+}
+
+function setDownloadHeaders(res, filename, mime, length, cacheState) {
+  const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_').slice(0, 140) || 'tender-notice.pdf';
+  const encoded = encodeURIComponent(filename).replace(/[!'()*]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+  res.setHeader('Content-Type', mime || 'application/octet-stream');
+  res.setHeader('Content-Length', String(length));
+  res.setHeader('Content-Disposition', `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-MMC-Document-Cache', cacheState);
+  res.setHeader('Cache-Control', 'public, max-age=300');
+}
+
+// HEAD is a real TED preflight: it validates the cache or performs one relay fetch and caches it.
+// This prevents a false 200 when the Frankfurt relay is missing or returns HTML/WAF content.
+router.head('/contractor/opportunities/:id/documents/:documentId/download', async (req, res, next) => {
+  try {
+    const db = getDB();
+    const doc = db.prepare(`
+      SELECT d.id,d.label,d.availability,d.document_url,d.storage_key,o.source_key,o.status
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
-    `).get(req.params.documentId,req.params.id);
-    if(!doc) return res.status(404).end();
-    if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
+    `).get(req.params.documentId, req.params.id);
+    if (!doc) return res.status(404).end();
+    if (doc.availability !== 'public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key, doc.document_url)) return res.status(403).end();
     if(String(doc.source_key).toLowerCase()!=='ted') return next();
-    const filename=safeDocumentFilename(doc.label,doc.document_url,'application/pdf');
-    const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
-    const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
-    res.setHeader('Content-Type','application/pdf');
-    res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
-    res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Cache-Control','no-store');
+    const result = await loadTedDocument(db, doc);
+    setDownloadHeaders(res, tedFilename(doc), result.mime, result.buffer.length, result.cacheState);
     return res.status(200).end();
-  } catch(err) { next(err); }
+  } catch (err) { next(err); }
 });
 
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
-router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req, res, next) => {
   try {
-    const db=getDB();
-    const doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status
+    const db = getDB();
+    const doc = db.prepare(`
+      SELECT d.id,d.label,d.availability,d.document_url,d.storage_key,o.source_key,o.status
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
-    `).get(req.params.documentId,req.params.id);
-    if(!doc) return res.status(404).json({error:{code:'NOT_FOUND',message:'وثيقة الإعلان غير موجودة أو غير منشورة.'}});
-    if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
-      return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
+    `).get(req.params.documentId, req.params.id);
+    if (!doc) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'وثيقة الإعلان غير موجودة أو غير منشورة.' } });
+    if (doc.availability !== 'public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key, doc.document_url)) {
+      return res.status(403).json({ error: { code: 'DOCUMENT_NOT_PUBLIC', message: 'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.' } });
     }
     let fetched;
     if (String(doc.source_key).toLowerCase() === 'ted') {
-      const relayUrl = String(process.env.TED_RELAY_URL || '');
-      const relayToken = String(process.env.TED_RELAY_TOKEN || '');
-      if (!relayUrl || !relayToken) {
-        throw new AppError(503, 'TED_RELAY_NOT_CONFIGURED', 'خدمة تنزيل TED غير مهيأة حالياً.');
-      }
-      const relayResponse = await fetch(relayUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer ' + relayToken,
-          'Content-Type': 'application/json',
-          'Accept': 'application/pdf'
-        },
-        body: JSON.stringify({ url: doc.document_url }),
-        signal: AbortSignal.timeout(90000)
-      });
-      const relayMime = String(relayResponse.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const relayBuffer = Buffer.from(await relayResponse.arrayBuffer());
-      if (!relayResponse.ok) {
-        console.error('[TED-RELAY] upstream rejected download', {
-          status: relayResponse.status, contentType: relayMime
-        });
-        throw new AppError(502, 'TED_RELAY_UPSTREAM_ERROR',
-          'تعذّر جلب ملف PDF من خدمة TED.', { relayStatus: relayResponse.status });
-      }
-      if (relayMime !== 'application/pdf' || relayBuffer.length === 0 ||
-          relayBuffer.length > 25 * 1024 * 1024 ||
-          !relayBuffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
-        console.error('[TED-RELAY] invalid PDF response', {
-          contentType: relayMime, bytes: relayBuffer.length
-        });
-        throw new AppError(502, 'TED_RELAY_INVALID_PDF', 'استجابة خدمة TED ليست ملف PDF صالحاً.');
-      }
-      fetched = { buffer: relayBuffer, mime: 'application/pdf', finalUrl: doc.document_url };
+      fetched = await loadTedDocument(db, doc);
     } else {
-      fetched = await downloadPublicDocument(doc.source_key,doc.document_url);
+      fetched = await downloadPublicDocument(doc.source_key, doc.document_url);
+      fetched.cacheState = 'uncached';
     }
-    const filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
-    const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice';
-    const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
-    res.setHeader('Content-Type',fetched.mime||'application/octet-stream');
-    res.setHeader('Content-Length',String(fetched.buffer.length));
-    res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
-    res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Cache-Control','public, max-age=300');
+    setDownloadHeaders(res, safeDocumentFilename(doc.label, fetched.finalUrl, fetched.mime), fetched.mime, fetched.buffer.length, fetched.cacheState);
     res.send(fetched.buffer);
-  } catch(err) { next(err); }
+  } catch (err) { next(err); }
 });
 
 module.exports = router;
