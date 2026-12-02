@@ -7,6 +7,8 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
+const TrialAccess = require('../lib/public-tender-download-access');
+const requireAuth = require('../lib/auth').requireAuth;
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
@@ -71,7 +73,7 @@ router.get('/procurement/tenders/:id', (req,res) => {
   }});
 });
 
-router.get('/contractor/opportunities', (req,res) => {
+router.get('/contractor/opportunities', requireAuth, (req,res) => {
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const status=clean(req.query.status,20), source=clean(req.query.source,80), sector=clean(req.query.sector,80);
@@ -148,7 +150,7 @@ router.get('/consulting/firm-tenders', (req,res) => {
 });
 
 
-router.get('/contractor/opportunities/:id', (req,res) => {
+router.get('/contractor/opportunities/:id', requireAuth, (req,res) => {
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
@@ -189,7 +191,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
 
 // HEAD is a metadata-only preflight. Express otherwise falls back to the GET handler,
 // which would fetch the TED PDF once for HEAD and again for the actual download.
-router.head('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+router.head('/contractor/opportunities/:id/documents/:documentId/download', requireAuth, async (req,res,next) => {
   try {
     const db=getDB();
     const doc=db.prepare(`
@@ -200,7 +202,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
-    if(String(doc.source_key).toLowerCase()!=='ted') return next();
+    // Non-TED HEAD checks must never fall through to GET (Express treats HEAD as GET when no handler ends the response).
+    if(String(doc.source_key).toLowerCase()!=='ted') return res.status(204).end();
     const filename=safeDocumentFilename(doc.label,doc.document_url,'application/pdf');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
@@ -214,7 +217,9 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
 
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
-router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+router.get('/contractor/opportunities/:id/documents/:documentId/download', requireAuth, async (req,res,next) => {
+  let trialContext = null;
+  let trialReserved = false;
   try {
     const db=getDB();
     const doc=db.prepare(`
@@ -227,6 +232,17 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
+
+    // Enforce the one-tender trial only on the actual GET download route.
+    // Admin, active contractor subscriptions, and the isolated preview presenter bypass it.
+    trialContext = TrialAccess.accessContext(req, res);
+    if (!trialContext.bypass) res.setHeader('X-MMC-Trial-Mode', 'one-tender');
+    const currentAccess = TrialAccess.checkTrialAccess(trialContext, req.params.id);
+    if (!currentAccess.allowed) return TrialAccess.trialLimitResponse(res);
+    const reservation = TrialAccess.reserveTrial(trialContext, req.params.id);
+    if (!reservation.allowed) return TrialAccess.trialLimitResponse(res);
+    trialReserved = !!reservation.newlyReserved;
+
     let fetched;
     if (String(doc.source_key).toLowerCase() === 'ted') {
       const relayUrl = String(process.env.TED_RELAY_URL || '');
@@ -272,9 +288,15 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Length',String(fetched.buffer.length));
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Cache-Control','public, max-age=300');
+    res.setHeader('Cache-Control','no-store');
+    // Mark the trial as consumed only once the complete response has been handed off.
+    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
-  } catch(err) { next(err); }
+  } catch(err) {
+    // Keep an unconsumed reservation briefly so parallel requests cannot race
+    // into a different free tender. It expires automatically after ten minutes.
+    next(err);
+  }
 });
 
 module.exports = router;

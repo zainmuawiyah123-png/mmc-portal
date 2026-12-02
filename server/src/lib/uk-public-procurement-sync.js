@@ -21,11 +21,21 @@ const pick = (obj, keys) => Object.fromEntries(keys.filter(k=>obj && obj[k]!==un
 function unpackPackages(payload) {
   if (!payload || typeof payload !== 'object') return [];
   if (Array.isArray(payload)) return payload.flatMap(unpackPackages);
-  if (Array.isArray(payload.releases)) return payload.releases;
-  if (Array.isArray(payload.packages)) return payload.packages.flatMap(unpackPackages);
-  if (Array.isArray(payload.records)) return payload.records.flatMap(x => x && Array.isArray(x.releases) ? x.releases : (x && x.compiledRelease ? [x.compiledRelease] : []));
-  if (Array.isArray(payload.results)) return payload.results.flatMap(unpackPackages);
-  if (payload.package && Array.isArray(payload.package.releases)) return payload.package.releases;
+  // Contracts Finder's documented OCDS response uses capitalized "Releases".
+  const releases = payload.releases || payload.Releases;
+  if (Array.isArray(releases)) return releases;
+  const packages = payload.packages || payload.Packages;
+  if (Array.isArray(packages)) return packages.flatMap(unpackPackages);
+  const records = payload.records || payload.Records;
+  if (Array.isArray(records)) return records.flatMap(x => {
+    const recordReleases = x && (x.releases || x.Releases);
+    return Array.isArray(recordReleases) ? recordReleases : (x && (x.compiledRelease || x.CompiledRelease) ? [x.compiledRelease || x.CompiledRelease] : []);
+  });
+  const results = payload.results || payload.Results;
+  if (Array.isArray(results)) return results.flatMap(unpackPackages);
+  const pkg = payload.package || payload.Package;
+  const packageReleases = pkg && (pkg.releases || pkg.Releases);
+  if (Array.isArray(packageReleases)) return packageReleases;
   return [];
 }
 function normalizeOcdsRelease(release, sourceKey) {
@@ -54,10 +64,11 @@ function normalizeOcdsRelease(release, sourceKey) {
     datePublished:isoDate(d.datePublished),
     url:clean(d.url,1500)
   })).filter(d=>d.url && isAllowedPublicDocumentUrl(sourceKey,d.url));
+  const cfNoticeId = String(release.id || '').match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$/i)?.[1] || '';
   let sourceUrl = sourceKey === 'findatender'
     ? (/^\d{4,}-\d{4,}$/.test(String(release.id||'')) ? 'https://www.find-tender.service.gov.uk/Notice/'+encodeURIComponent(String(release.id)) : 'https://www.find-tender.service.gov.uk/')
     : sourceKey === 'contractsfinder'
-      ? 'https://www.contractsfinder.service.gov.uk/'
+      ? (cfNoticeId ? 'https://www.contractsfinder.service.gov.uk/Notice/'+encodeURIComponent(cfNoticeId) : 'https://www.contractsfinder.service.gov.uk/')
       : 'https://www.publiccontractsscotland.gov.uk/';
   const summary = [clean(tender.description,2200), categories, cpv].filter(Boolean).join(' · ').slice(0,3000);
   const details = {
@@ -174,24 +185,36 @@ async function syncFindATender({days=45,maxPages=20}={}) {
 async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
   const now=new Date(),from=new Date(now.getTime()-Math.max(1,days)*86400000);
   const stamp=d=>d.toISOString().slice(0,19)+'Z';
-  let url=new URL(CF_URL);
-  url.searchParams.set('publishedFrom',stamp(from));
-  url.searchParams.set('publishedTo',stamp(now));
-  url.searchParams.set('size','100');
-  url.searchParams.set('orderBy','publishedDate');
-  url.searchParams.set('order','DESC');
+  const baseUrl=new URL(CF_URL);
+  baseUrl.searchParams.set('publishedFrom',stamp(from));
+  baseUrl.searchParams.set('publishedTo',stamp(now));
+  baseUrl.searchParams.set('size','100');
+  baseUrl.searchParams.set('orderBy','publishedDate');
+  baseUrl.searchParams.set('order','DESC');
+  let url=new URL(baseUrl);
+  let page=1;
+  const pageLimit=Math.min(20,Math.max(1,maxPages));
   const releases=[],visited=new Set();
-  for(let page=0;page<Math.min(20,Math.max(1,maxPages))&&url;page++){
+  while(url && visited.size<pageLimit){
     if(visited.has(url.toString()))throw new Error('Contracts Finder pagination loop detected');
     visited.add(url.toString());
-    const payload=await getJson(url);
+    // Keep this source bounded: a stalled public endpoint must not hold the sync worker indefinitely.
+    const payload=await getJson(url,{attempts:2,timeoutMs:20000});
     releases.push(...unpackPackages(payload));
-    const next=payload&&payload.links&&payload.links.next;
-    if(!next){url=null;break;}
-    const nextUrl=new URL(next,CF_URL);
-    if(nextUrl.origin!=='https://www.contractsfinder.service.gov.uk')throw new Error('Contracts Finder returned an unexpected pagination host');
-    url=nextUrl;
-    if(url&&page+1<maxPages)await new Promise(resolve=>setTimeout(resolve,Math.max(1000,Math.min(10000,pageDelayMs))));
+    const next=payload&&(payload.links&&payload.links.next || payload.Links&&payload.Links.next);
+    if(next){
+      const nextUrl=new URL(next,CF_URL);
+      if(nextUrl.origin!=='https://www.contractsfinder.service.gov.uk')throw new Error('Contracts Finder returned an unexpected pagination host');
+      url=nextUrl;
+    } else {
+      const maxPage=Number(payload&&(payload.maxPage ?? payload.MaxPage) || 1);
+      if(Number.isFinite(maxPage) && page<maxPage && visited.size<pageLimit){
+        page++;
+        url=new URL(baseUrl);
+        url.searchParams.set('page',String(page));
+      } else url=null;
+    }
+    if(url && visited.size<pageLimit)await new Promise(resolve=>setTimeout(resolve,Math.max(1000,Math.min(10000,pageDelayMs))));
   }
   const normalized=dedupeLatest(releases,'contractsfinder');
   const counts=saveRows('contractsfinder',normalized);

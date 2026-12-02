@@ -206,25 +206,59 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     event.preventDefault();
     const status=document.getElementById(link.getAttribute('data-doc-status'));
     const setStatus=message=>{if(status)status.textContent=message;};
-    setStatus(en?'Checking the file is a valid PDF...':'جارٍ التحقق من أن الملف PDF صالح...');
+    setStatus(en?'Downloading and validating PDF...':'جارٍ تنزيل الملف والتحقق من سلامته...');
     link.setAttribute('aria-busy','true');
     try{
-     const response=await fetch(link.href,{method:'HEAD',credentials:'same-origin',headers:{Accept:'application/pdf'}});
+     const response=await fetch(link.href,{method:'GET',credentials:'same-origin',headers:{Accept:'application/pdf,application/octet-stream'}});
      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
-     const disposition=response.headers.get('content-disposition')||'';
-     const isPdfName=/filename\*?=.*\.pdf(?:["']|$)/i.test(disposition);
-     const isPdfType=contentType==='application/pdf'||contentType==='application/octet-stream';
-     if(!response.ok||!isPdfType||!isPdfName){
-      const message=contentType==='application/json'
-       ?(en?'The server returned a JSON error instead of a PDF. Please try again later.':'أعاد الخادم رسالة JSON بدلاً من ملف PDF. يرجى المحاولة لاحقاً.')
-       :(en?'The server response could not be verified as a PDF. Download was stopped.':'تعذّر التحقق من أن استجابة الخادم ملف PDF؛ تم إيقاف التنزيل.');
-      setStatus(message);
+     if(!response.ok||contentType==='application/json'){
+      let detail='';
+      let payload=null;
+      try{payload=await response.json();detail=payload?.error?.message||payload?.message||payload?.error?.code||'';}catch(_){}
+      if(response.status===402 && payload?.error?.code==='PUBLIC_TENDER_TRIAL_USED'){
+       setStatus(detail|| (en?'Your free tender download has been used. Registration is required to download another tender.':'استخدمت التنزيل المجاني لعطاء واحد. يلزم تسجيل المقاول لمتابعة تنزيل عطاء آخر.'));
+       const registrationUrl=String(payload?.error?.registrationUrl||'/portal/pt-9f3c7a1e5b2d/register.html');
+       if(registrationUrl.startsWith('/portal/')) window.location.assign(registrationUrl);
+       return;
+      }
+      setStatus((en?'Download failed: ':'فشل التنزيل: ')+(detail||('HTTP '+response.status)));
       return;
      }
-     setStatus(en?'PDF verified. Starting download...':'تم التحقق من PDF. جارٍ بدء التنزيل...');
-     window.location.href=link.href;
+     if(!['application/pdf','application/octet-stream','application/x-pdf'].includes(contentType)){
+      setStatus(en?'The source did not return a PDF file.':'المصدر لم يُرجع ملف PDF.');
+      return;
+     }
+     const buffer=await response.arrayBuffer();
+     const signature=new TextDecoder().decode(buffer.slice(0,1024));
+     if(buffer.byteLength<5||!signature.includes('%PDF-')){
+      setStatus(en?'The downloaded content is not a valid PDF.':'المحتوى المستلم ليس ملف PDF صالحاً.');
+      return;
+     }
+     const disposition=response.headers.get('content-disposition')||'';
+     let filename='tender-document.pdf';
+     const utf8Name=disposition.match(/filename\\*=UTF-8''([^;]+)/i);
+     const plainName=disposition.match(/filename="?([^";]+)"?/i);
+     try{if(utf8Name)filename=decodeURIComponent(utf8Name[1]);else if(plainName)filename=plainName[1];}catch(_){}
+     if(!/\\.pdf$/i.test(filename))filename+='.pdf';
+     const blob=new Blob([buffer],{type:'application/pdf'});
+     const objectUrl=URL.createObjectURL(blob);
+     const downloadLink=document.createElement('a');
+     downloadLink.href=objectUrl;downloadLink.download=filename;
+     document.body.appendChild(downloadLink);downloadLink.click();downloadLink.remove();
+     setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+     setStatus(en?'PDF downloaded and validated.':'تم تنزيل ملف PDF والتحقق من سلامته.');
+      if(response.headers.get('X-MMC-Trial-Mode')==='one-tender'){
+       const downloadable=[...panel.querySelectorAll('[data-doc-download]')];
+       const allDone=downloadable.length>0&&downloadable.every(item=>item.dataset.downloaded==='true');
+       link.dataset.downloaded='true';
+       const completed=downloadable.every(item=>item.dataset.downloaded==='true');
+       if(completed){
+        setStatus(en?'All attachments in this free trial tender were downloaded. Redirecting to contractor registration...':'اكتمل تنزيل جميع مرفقات العطاء التجريبي. جارٍ نقلك إلى التسجيل الرسمي للمقاول...');
+        window.setTimeout(()=>window.location.assign('/portal/pt-9f3c7a1e5b2d/register.html?reason=tender_trial_completed'),1800);
+       }
+      }
     }catch(error){
-     setStatus(en?'Could not verify the PDF download. Please try again.':'تعذّر التحقق من تنزيل PDF. يرجى المحاولة مجدداً.');
+     setStatus(en?'Download failed. Please try again.':'تعذّر التنزيل. يرجى المحاولة مجدداً.');
     }finally{link.removeAttribute('aria-busy');}
    }));
 
