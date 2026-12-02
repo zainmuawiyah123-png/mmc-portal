@@ -9,7 +9,7 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 // Static UI contract checks; API workflow behavior is covered by integration tests.
 
 test('PFUI-01 — صفحة دورة المالية موجودة وتحمّل مكتبات البوابة الحالية', () => {
-  assert.ok(html.includes('<title>الترسيات وأوامر الشراء والفواتير · MMC</title>'));
+  assert.match(html, /<title[^>]*>الترسيات وأوامر الشراء والفواتير · MMC<\/title>/);
   assert.match(html, /assets\/api\.js/);
   assert.match(html, /assets\/i18n\.js/);
 });
@@ -337,13 +337,13 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('data-doc-download'));
   assert.ok(tenderDirectory.includes('Download via MMC (official TED file)'));
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
-  assert.ok(tenderDirectory.includes("method:'HEAD'"));
+  assert.ok(tenderDirectory.includes("method:'HEAD'"), 'perform a metadata-only HEAD preflight');
   assert.ok(tenderDirectory.includes("headers:{Accept:'application/pdf'}"));
-  assert.ok(tenderDirectory.includes("contentType==='application/pdf'||contentType==='application/octet-stream'"));
-  assert.ok(tenderDirectory.includes('The server returned a JSON error instead of a PDF.'));
-  assert.ok(tenderDirectory.includes('window.location.href=link.href'));
-  assert.ok(!tenderDirectory.includes('URL.createObjectURL'));
-  assert.ok(!tenderDirectory.includes('a.href=url'));
+  assert.ok(tenderDirectory.includes("method:'GET'"), 'fetch the document only after preflight');
+  assert.ok(tenderDirectory.includes('response.status===401'), 'route anonymous users to login');
+  assert.ok(tenderDirectory.includes('response.status===402'), 'show subscription after the free tender');
+  assert.ok(tenderDirectory.includes("contentType!=='application/pdf'&&contentType!=='application/octet-stream'"));
+  assert.ok(tenderDirectory.includes('URL.createObjectURL'), 'download the verified PDF blob safely');
   assert.ok(route.includes("router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
   assert.ok(route.includes("'/:id/documents/:documentId/download'"));
   assert.ok(route.includes("'public-tenders/'+doc.source_key+'/'+doc.id"));
