@@ -9,6 +9,9 @@
 :root{--ink:#102a43;--ink-2:#243b53;--muted:#627d98;--line:#d9e2ec;--soft:#f5f8fc;--brand:#0b6e8e;--brand-dark:#075985;--accent:#f59e0b;--success:#087f5b;--danger:#b42318}
 body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px auto;padding:0 20px}.intro{position:relative;overflow:hidden;background:linear-gradient(135deg,#0b4156 0%,#0b6e8e 55%,#159a9c 100%);border:0;border-radius:22px;padding:34px 36px;margin-bottom:18px;color:#fff;box-shadow:0 14px 36px rgba(16,42,67,.14)}.intro:after{content:'';position:absolute;width:260px;height:260px;border:1px solid rgba(255,255,255,.2);border-radius:50%;inset-inline-end:-80px;top:-110px}.intro .eyebrow{color:#c9f4f2;letter-spacing:.12em}.intro h1{position:relative;z-index:1;margin:8px 0 10px;color:#fff;font-size:clamp(26px,4vw,40px)}.intro p{position:relative;z-index:1;color:#e2f4f4;line-height:1.9;margin:0;max-width:780px}.notice{background:#fff9e8;border:1px solid #f4d58b;border-radius:14px;padding:15px 18px;line-height:1.8;color:#7a2e0e;box-shadow:0 3px 10px rgba(16,42,67,.04)}.directory-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}.directory-stat{background:#fff;border:1px solid var(--line);border-radius:15px;padding:16px 18px;box-shadow:0 4px 14px rgba(16,42,67,.05)}.directory-stat strong{display:block;font-size:25px;color:var(--brand-dark);line-height:1.2}.directory-stat span{display:block;margin-top:5px;color:var(--muted);font-size:13px}.group{margin:30px 0}.group h2{font-size:21px;color:var(--ink);border:0;padding:0;margin:0 0 14px}.group h2:after{content:'';display:block;width:46px;height:3px;background:var(--accent);border-radius:99px;margin-top:9px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:15px}.source,.opportunity-card{border:1px solid var(--line);border-radius:16px;padding:18px;background:#fff;display:flex;flex-direction:column;gap:9px;box-shadow:0 4px 14px rgba(16,42,67,.04);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}.source:hover,.opportunity-card:hover{transform:translateY(-2px);border-color:#9bc9d4;box-shadow:0 10px 24px rgba(16,42,67,.09)}.source h3,.opportunity-card h3{font-size:17px;margin:0;color:var(--ink);line-height:1.5}.source p,.opportunity-card p{margin:0;color:var(--muted);line-height:1.65;font-size:14px}.tag{font-size:11px;background:#e8f4f6;color:#075985;border-radius:20px;padding:5px 10px;width:max-content;font-weight:700}.source a,.opportunity-card a{margin-top:0;display:inline-block;color:#086788;font-weight:700;text-decoration:none;padding-top:7px}.source a:first-of-type{margin-top:auto}.source a:hover,.opportunity-card a:hover{text-decoration:underline}.directory-toolbar{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 5px 18px rgba(16,42,67,.06);margin-bottom:14px}.directory-toolbar label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin-bottom:6px}.directory-search{display:flex;gap:10px;align-items:center;margin-bottom:12px}.directory-search input{flex:1;min-width:220px;padding:13px 15px;border:1px solid #b7c7d6;border-radius:11px;font-size:15px;background:#fbfdff}.directory-search input:focus,.directory-toolbar select:focus{outline:3px solid rgba(21,154,156,.18);border-color:#159a9c}.directory-filters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.directory-toolbar select{width:100%;padding:12px;border:1px solid #b7c7d6;border-radius:10px;background:#fff;color:var(--ink-2)}.directory-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}.directory-actions .btn,.directory-search .btn{background:var(--brand);border-color:var(--brand);color:#fff}.directory-actions .btn:hover,.directory-search .btn:hover{background:var(--brand-dark)}.opportunity-card{position:relative;gap:10px}.opportunity-card .opp-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.opportunity-card .opp-source{color:var(--brand);font-size:12px;font-weight:700}.opportunity-card .opp-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}.opportunity-card .opp-meta span{font-size:12px;color:var(--muted);background:#f4f7fa;border-radius:8px;padding:5px 8px}.opportunity-card .opp-deadline{border-inline-start:3px solid var(--accent);padding-inline-start:9px}.opportunity-card [data-opportunity-detail]{margin-top:4px}.opportunity-detail{margin:1rem 0;padding:1rem;background:#f8fbfc;border:1px solid #cde4e7;border-radius:12px;line-height:1.7}.source-admin{border:1px solid var(--line)!important;border-radius:16px!important;padding:18px!important;background:#fff!important}.muted{font-size:12px;color:var(--muted)}.lang{float:left}@media(max-width:760px){.wrap{padding:0 13px;margin-top:16px}.intro{padding:25px 21px;border-radius:17px}.directory-stats{grid-template-columns:repeat(2,1fr)}.directory-filters{grid-template-columns:1fr}.directory-search{align-items:stretch;flex-direction:column}.directory-search input,.directory-search .btn{width:100%}.directory-actions{align-items:stretch;flex-direction:column}.directory-actions>*{width:100%}.group{margin:24px 0}}
  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+.category-panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 5px 18px rgba(16,42,67,.05)}.category-panel h3{margin:0 0 5px;color:var(--ink);font-size:16px}.category-panel>p{margin:0 0 13px;color:var(--muted);font-size:13px}.category-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}.category-card{border:1px solid var(--line);background:#fbfdff;border-radius:12px;padding:12px 10px;text-align:start;cursor:pointer;color:var(--ink-2);transition:all .18s ease;font:inherit}.category-card:hover{border-color:#8fcbd1;background:#f1fbfb;transform:translateY(-1px)}.category-card[aria-pressed=true]{border-color:var(--brand);background:#eaf7f7;box-shadow:inset 0 0 0 1px var(--brand)}.category-card strong{display:block;font-size:13px}.category-card span{display:block;color:var(--muted);font-size:11px;margin-top:4px}.active-category{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding:9px 11px;background:#f1fbfb;border-radius:9px;color:#075985;font-size:13px}.active-category button{border:0;background:transparent;color:#075985;text-decoration:underline;cursor:pointer;font:inherit}@media(max-width:900px){.category-grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:520px){.category-grid{grid-template-columns:repeat(2,1fr)}}
+ .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 	</style></head>
 <body>
 <header class="p-top"><div class="brand"><span class="mark">M</span><span><b>MMC</b><small data-ar="دليل العطاءات والفرص" data-en="Tender & Opportunity Directory">دليل العطاءات والفرص</small></span></div><div class="spacer"></div><a class="btn ghost" href="../portal/pt-9f3c7a1e5b2d/index.html" data-ar="العودة للبوابة" data-en="Back to portal">العودة للبوابة</a><button class="btn ghost" id="lang">EN</button></header>
@@ -23,6 +26,23 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
 </section>
 <section class="group" id="live-opportunities">
 <h2 data-ar="العطاءات المسجلة في MMC" data-en="Opportunities listed in MMC">العطاءات المسجلة في MMC</h2>
+<div class="category-panel" aria-labelledby="category-heading">
+ <h3 id="category-heading" data-ar="تصفح حسب المجال" data-en="Browse by sector">تصفح حسب المجال</h3>
+ <p data-ar="اختر مجالاً لعرض المشاريع والفرص المرتبطة به فقط." data-en="Choose a sector to show only related projects and opportunities.">اختر مجالاً لعرض المشاريع والفرص المرتبطة به فقط.</p>
+ <div class="category-grid" id="opp-categories">
+  <button type="button" class="category-card" data-category="all" aria-pressed="true"><strong data-ar="كل المجالات" data-en="All sectors">كل المجالات</strong><span data-ar="عرض جميع العطاءات" data-en="Show all opportunities">عرض جميع العطاءات</span></button>
+  <button type="button" class="category-card" data-category="buildings" aria-pressed="false"><strong data-ar="الأبنية والإنشاءات" data-en="Buildings & construction">الأبنية والإنشاءات</strong><span data-ar="مشاريع تنفيذ وتأهيل" data-en="Works & construction">مشاريع تنفيذ وتأهيل</span></button>
+  <button type="button" class="category-card" data-category="roads" aria-pressed="false"><strong data-ar="الطرق والبنية التحتية" data-en="Roads & infrastructure">الطرق والبنية التحتية</strong><span data-ar="طرق وشبكات وأعمال مدنية" data-en="Roads, networks & civil works">طرق وشبكات وأعمال مدنية</span></button>
+  <button type="button" class="category-card" data-category="energy" aria-pressed="false"><strong data-ar="الطاقة والكهرباء" data-en="Energy & electricity">الطاقة والكهرباء</strong><span data-ar="كهرباء وطاقة ومشتقات" data-en="Power & utilities">كهرباء وطاقة ومشتقات</span></button>
+  <button type="button" class="category-card" data-category="water" aria-pressed="false"><strong data-ar="المياه والصرف الصحي" data-en="Water & wastewater">المياه والصرف الصحي</strong><span data-ar="مياه وشبكات وصرف" data-en="Water networks & wastewater">مياه وشبكات وصرف</span></button>
+  <button type="button" class="category-card" data-category="mep" aria-pressed="false"><strong data-ar="الميكانيك والتكييف" data-en="MEP & HVAC">الميكانيك والتكييف</strong><span data-ar="أعمال كهروميكانيكية" data-en="Mechanical & electrical works">أعمال كهروميكانيكية</span></button>
+  <button type="button" class="category-card" data-category="supplies" aria-pressed="false"><strong data-ar="المواد والتوريدات" data-en="Supplies & materials">المواد والتوريدات</strong><span data-ar="لوازم ومعدات ومواد" data-en="Goods, equipment & materials">لوازم ومعدات ومواد</span></button>
+  <button type="button" class="category-card" data-category="consulting" aria-pressed="false"><strong data-ar="الاستشارات والتصميم" data-en="Consulting & design">الاستشارات والتصميم</strong><span data-ar="تصميم وإشراف وخدمات مهنية" data-en="Design, supervision & professional services">تصميم وإشراف وخدمات مهنية</span></button>
+  <button type="button" class="category-card" data-category="it" aria-pressed="false"><strong data-ar="تقنية المعلومات" data-en="IT & digital">تقنية المعلومات</strong><span data-ar="برمجيات وأنظمة واتصالات" data-en="Software, systems & telecoms">برمجيات وأنظمة واتصالات</span></button>
+  <button type="button" class="category-card" data-category="maintenance" aria-pressed="false"><strong data-ar="الخدمات والصيانة" data-en="Services & maintenance">الخدمات والصيانة</strong><span data-ar="تشغيل وصيانة وخدمات" data-en="Operations, maintenance & services">تشغيل وصيانة وخدمات</span></button>
+ </div>
+ <div class="active-category" id="opp-active-category" hidden><span></span><button type="button" id="opp-clear-category" data-ar="إلغاء التصنيف" data-en="Clear sector">إلغاء التصنيف</button></div>
+</div>
 <div class="directory-toolbar">
  <div class="directory-search"><label for="opp-q" class="sr-only">البحث في العطاءات</label>
  <input id="opp-q" type="search" placeholder="ابحث باسم العطاء أو الجهة أو الرقم" aria-label="البحث باسم العطاء أو الجهة أو الرقم">
@@ -89,6 +109,10 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
 (function(){
  const results=document.getElementById('opp-results');
  const q=document.getElementById('opp-q'),country=document.getElementById('opp-country'),status=document.getElementById('opp-status'),source=document.getElementById('opp-source');
+ let selectedCategory='all';
+ const categoryRules={buildings:/build|building|construction|civil works|مبان|أبنية|إنشاء|مدني/i,roads:/road|infrastructure|highway|شبك|طرق|بنية تحتية/i,energy:/energy|electric|power|utility|utilities|petroleum|fuel|طاقة|كهرباء|نفط|مشتقات/i,water:/water|wastewater|sewer|sanitation|مياه|صرف صحي/i,mep:/mechanical|electrical|hvac|plumbing|mep|كهروميكانيك|ميكانيك|تكييف/i,supplies:/supply|supplies|goods|equipment|materials|لوازم|توريد|مواد|معدات/i,consulting:/consult|design|supervision|engineering service|استشار|تصميم|إشراف|هندسة/i,it:/software|information technology|digital|telecom|systems|تقنية|برمجيات|أنظمة|اتصالات/i,maintenance:/maintenance|operation|cleaning|security|صيانة|تشغيل|نظافة|حراسة/i};
+ const categoryLabels={all:['كل المجالات','All sectors'],buildings:['الأبنية والإنشاءات','Buildings & construction'],roads:['الطرق والبنية التحتية','Roads & infrastructure'],energy:['الطاقة والكهرباء','Energy & electricity'],water:['المياه والصرف الصحي','Water & wastewater'],mep:['الميكانيك والتكييف','MEP & HVAC'],supplies:['المواد والتوريدات','Supplies & materials'],consulting:['الاستشارات والتصميم','Consulting & design'],it:['تقنية المعلومات','IT & digital'],maintenance:['الخدمات والصيانة','Services & maintenance']};
+ const matchesCategory=o=>selectedCategory==='all'||categoryRules[selectedCategory]?.test(String(o.sector||''));
  const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const isEn=()=>document.documentElement.lang==='en';
  const countryNames={GR:['اليونان','Greece'],NL:['هولندا','Netherlands'],SE:['السويد','Sweden'],DE:['ألمانيا','Germany'],FR:['فرنسا','France'],IT:['إيطاليا','Italy'],ES:['إسبانيا','Spain'],PL:['بولندا','Poland'],BE:['بلجيكا','Belgium'],AT:['النمسا','Austria'],PT:['البرتغال','Portugal'],IE:['أيرلندا','Ireland'],DK:['الدنمارك','Denmark'],FI:['فنلندا','Finland'],RO:['رومانيا','Romania'],BG:['بلغاريا','Bulgaria'],HR:['كرواتيا','Croatia'],CY:['قبرص','Cyprus'],CZ:['التشيك','Czechia'],SK:['سلوفاكيا','Slovakia'],SI:['سلوفينيا','Slovenia'],HU:['المجر','Hungary'],LU:['لوكسمبورغ','Luxembourg'],EE:['إستونيا','Estonia'],LV:['لاتفيا','Latvia'],LT:['ليتوانيا','Lithuania'],MT:['مالطا','Malta'],JO:['الأردن','Jordan'],SA:['السعودية','Saudi Arabia'],AE:['الإمارات','UAE'],QA:['قطر','Qatar'],OM:['عُمان','Oman'],BH:['البحرين','Bahrain'],KW:['الكويت','Kuwait'],EG:['مصر','Egypt'],AU:['أستراليا','Australia'],GB:['المملكة المتحدة (بريطانيا)','United Kingdom (UK)'],INT:['دولي','International']};
@@ -102,9 +126,11 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
    const res=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin'});
    const data=await res.json().catch(()=>({}));
    if(!res.ok){const error=new Error(data.error?.message||(en?'Could not load notices':'تعذر تحميل الإعلانات'));error.status=res.status;throw error;}
+   const allOpportunities=Array.isArray(data.opportunities)?data.opportunities:[];
+   const opportunities=allOpportunities.filter(matchesCategory);
    results.innerHTML='';
-   if(!data.opportunities.length){results.innerHTML='<p class="muted">'+(en?'No registered notices match these filters.':'لا توجد إعلانات مسجلة تطابق البحث حالياً.')+'</p>';}
-   data.opportunities.forEach(o=>{
+   if(!opportunities.length){results.innerHTML='<p class="muted">'+(en?'No registered notices match these filters.':'لا توجد إعلانات مسجلة تطابق هذه الفلاتر والتصنيف حالياً.')+'</p>';}
+   opportunities.forEach(o=>{
     const card=document.createElement('article');card.className='opportunity-card';
     const state=o.status==='open'?(en?'Open':'مفتوح'):(en?'Closed':'مغلق');
     const countryLabel=(countryNames[o.country]||[o.country,o.country])[en?1:0];
@@ -125,11 +151,11 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     results.appendChild(card);
    });
    document.getElementById('opp-count').textContent=(en?'Results: ':'عدد النتائج: ')+data.count;
-   const listed=Array.isArray(data.opportunities)?data.opportunities:[];
+   const listed=opportunities;
    const stat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
-   stat('opp-stat-count',data.count ?? listed.length);
-   stat('opp-stat-open',listed.filter(item=>item.status==='open').length);
-   stat('opp-stat-jo',listed.filter(item=>item.country==='JO').length);
+   stat('opp-stat-count',opportunities.length);
+   stat('opp-stat-open',opportunities.filter(item=>item.status==='open').length);
+   stat('opp-stat-jo',opportunities.filter(item=>item.country==='JO').length);
   }catch(e){showOpportunityLoadError(e.status,e.message);}
  }
  function showOpportunityLoadError(status,message){
@@ -204,6 +230,15 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
 
   }catch(err){panel.textContent=err.message;}
  }
+ document.querySelectorAll('#opp-categories [data-category]').forEach(button=>button.addEventListener('click',()=>{
+  selectedCategory=button.dataset.category||'all';
+  document.querySelectorAll('#opp-categories [data-category]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  const active=document.getElementById('opp-active-category');
+  active.hidden=selectedCategory==='all';
+  if(!active.hidden)active.querySelector('span').textContent=(isEn()?'Sector: ':'التصنيف الحالي: ')+(categoryLabels[selectedCategory]?.[isEn()?1:0]||selectedCategory);
+  load();
+ }));
+ document.getElementById('opp-clear-category').addEventListener('click',()=>document.querySelector('#opp-categories [data-category="all"]').click());
  window.reloadTenderList=load;
  document.getElementById('opp-search').addEventListener('click',load);
  source.addEventListener('change',load);country.addEventListener('change',load);status.addEventListener('change',load);
