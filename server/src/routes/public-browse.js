@@ -242,7 +242,12 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const access=downloadAccess(db,req,req.params.id,false);
     if(!access.ok) return res.status(access.status).end();
-    if(String(doc.source_key).toLowerCase()!=='ted') return next();
+    if(String(doc.source_key).toLowerCase()!=='ted') {
+      res.setHeader('Content-Type','application/octet-stream');
+      res.setHeader('X-Content-Type-Options','nosniff');
+      res.setHeader('Cache-Control','no-store');
+      return res.status(200).end();
+    }
     const filename=safeDocumentFilename(doc.label,doc.document_url,'application/pdf');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
