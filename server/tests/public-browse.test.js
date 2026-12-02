@@ -17,17 +17,15 @@ let server,base;
 async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
 test.before(async()=>{migrate(process.env.DB_PATH);const app=createApp();await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});});
 test.after(async()=>{await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
-test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
+test('public browse feeds remain public where intended; contractor tender market requires sign-in',async()=>{
  const p=await get('/api/public/procurement/tenders');
  const c=await get('/api/public/contractor/opportunities');
  const s=await get('/api/public/consulting/requests');
  const sf=await get('/api/public/consulting/firm-tenders');
  assert.equal(p.status,200);assert.ok(Array.isArray(p.data.tenders));assert.equal(typeof p.data.count,'number');
- assert.equal(c.status,200);assert.ok(Array.isArray(c.data.opportunities));assert.equal(typeof c.data.count,'number');
+ assert.equal(c.status,401,'contractor opportunities must require a signed-in user');
  assert.equal(s.status,200);assert.ok(Array.isArray(s.data.requests));assert.equal(typeof s.data.count,'number');
  assert.equal(sf.status,200);assert.ok(Array.isArray(sf.data.tenders));assert.equal(typeof sf.data.count,'number');
- // The contractor opportunities feed is intentionally not cacheable because it is a live market listing.
- assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
@@ -70,7 +68,7 @@ test('original portal screens and contractor market expose their intended public
 });
 
 test('anonymous users cannot read award, purchase order, invoice, committee or contractor market APIs', async () => {
- for (const url of ['/api/project-finance/awards','/api/project-finance/purchase-orders','/api/project-finance/invoices','/api/committee/my-assignments','/api/opportunities/feed']) {
+ for (const url of ['/api/project-finance/awards','/api/project-finance/purchase-orders','/api/project-finance/invoices','/api/committee/my-assignments','/api/opportunities/feed','/api/public/contractor/opportunities']) {
   const r=await get(url); assert.equal(r.status,401,'expected authentication for '+url);
  }
 });
