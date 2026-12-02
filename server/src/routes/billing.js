@@ -72,7 +72,7 @@ router.get('/plans', wrap(async (req, res) => {
   if (token) { try { const payload = A.verifyToken(token); const account = A.loadUser(payload.sub); if (isConsultingFirmMember(account)) aud = 'consultant'; } catch (_) {} }
   if (aud === 'buyer') { const downloadPlan=getDB().prepare("SELECT * FROM plans WHERE key='tender_download'").get(); return res.json({ plans: downloadPlan?[shapePlan(downloadPlan)]:[], buyerCoreFree: true, message: 'بوابة المشتريات الأساسية مجانية بالكامل، وباقة تنزيل العطاءات اختيارية.' }); }
   if (aud === 'consultant') { const downloadPlan=getDB().prepare("SELECT * FROM plans WHERE key='tender_download'").get(); return res.json({ plans: downloadPlan?[shapePlan(downloadPlan)]:[], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. باقة تنزيل العطاءات اختيارية.' }); }
-  const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
+  const rows = getDB().prepare("SELECT * FROM plans WHERE (audience = 'contractor' OR key = 'tender_download') AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
 }));
 
