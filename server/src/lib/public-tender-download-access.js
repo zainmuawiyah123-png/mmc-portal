@@ -3,6 +3,7 @@
 // Access control for public opportunity attachments only.
 // This module deliberately does not fetch, cache, relay, or store source documents.
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const config = require('../config');
 const A = require('./auth');
 const { getDB } = require('../db');
@@ -21,7 +22,7 @@ function guestIdentity(req, res) {
     } catch (_) {}
   }
   if (!id) {
-    id = require('crypto').randomUUID();
+    id = crypto.randomUUID();
     const signed = jwt.sign({ sub: id, purpose: 'public-tender-trial' }, config.JWT_SECRET, {
       expiresIn: '365d', issuer: 'mmc-public-tender-trial'
     });
@@ -60,10 +61,14 @@ function activeContractorSubscription(user, now) {
 function accessContext(req, res) {
   const user = requestUser(req);
   if (user && user.role === 'admin') return { bypass: 'admin', user };
-  if (user && config.DEMO_MODE &&
-      user.role === 'contractor' &&
-      String(user.email || '').toLowerCase() === String(ALLOWED_EMAIL).toLowerCase()) {
-    return { bypass: 'demo-presenter', user };
+  if (user && config.DEMO_MODE && !config.IS_PROD) {
+    const demoHash = crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex');
+    const demoIds = new Set([
+      'demo_presenter_' + demoHash.slice(0, 24),
+      'demo_procurement_' + demoHash.slice(0, 20),
+      'demo_consultant_' + demoHash.slice(0, 20)
+    ]);
+    if (demoIds.has(user.id)) return { bypass: 'demo-presenter', user };
   }
   const now = Math.floor(Date.now() / 1000);
   if (activeContractorSubscription(user, now)) return { bypass: 'active-subscription', user };
