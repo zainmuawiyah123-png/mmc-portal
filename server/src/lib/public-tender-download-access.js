@@ -8,6 +8,7 @@ const config = require('../config');
 const A = require('./auth');
 const { getDB } = require('../db');
 const { ALLOWED_EMAIL } = require('./demo-sso');
+const { E } = require('./errors');
 
 const GUEST_COOKIE = 'mmc_public_tender_trial';
 const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?reason=tender_trial_used';
@@ -94,30 +95,29 @@ function checkTrialAccess(context, opportunityId) {
 function reserveTrial(context, opportunityId) {
   if (!context || context.bypass) return { allowed: true, limited: false };
   const db = getDB();
+  const reservation = db.transaction(() => {
   const now = Math.floor(Date.now() / 1000);
   db.prepare(`
     DELETE FROM public_tender_download_trials
     WHERE identity_key=? AND status='pending' AND created_at<?
   `).run(context.identityKey, now - 600);
-  const insert = db.prepare(`
-    INSERT OR IGNORE INTO public_tender_download_trials
-      (identity_key, opportunity_id, status, created_at)
-    VALUES (?, ?, 'pending', ?)
-  `).run(context.identityKey, opportunityId, now);
-  const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
-    .get(context.identityKey);
-  if (!row || row.opportunity_id !== opportunityId) return { allowed: false, limited: true };
-  if (insert.changes) return { allowed: true, limited: true, newlyReserved: true };
-  return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
+    const insert = db.prepare(`
+      INSERT OR IGNORE INTO public_tender_download_trials
+        (identity_key, opportunity_id, status, created_at)
+      VALUES (?, ?, 'pending', ?)
+    `).run(context.identityKey, opportunityId, now);
+    const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
+      .get(context.identityKey);
+    if (!row || row.opportunity_id !== opportunityId) return { allowed: false, limited: true };
+    if (insert.changes) return { allowed: true, limited: true, newlyReserved: true };
+    return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
+  }).immediate();
+  if (!reservation.allowed) return reservation;
+  // A different concurrent tender may have fetched a source document while the first
+  // reservation was still pending. Re-check under the database write lock before send.
+  return reservation;
 }
 
-function releasePendingTrial(context, opportunityId) {
-  if (!context || context.bypass) return;
-  getDB().prepare(`
-    DELETE FROM public_tender_download_trials
-    WHERE identity_key=? AND opportunity_id=? AND status='pending'
-  `).run(context.identityKey, opportunityId);
-}
 
 function commitTrialOnResponse(res, context, opportunityId) {
   if (!context || context.bypass) return;
@@ -142,6 +142,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, checkTrialAccess, reserveTrial, releasePendingTrial, commitTrialOnResponse,
+  accessContext, checkTrialAccess, reserveTrial, commitTrialOnResponse,
   trialLimitResponse, REGISTRATION_URL
 };
