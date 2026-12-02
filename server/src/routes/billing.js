@@ -218,9 +218,13 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
   const now = Math.floor(Date.now() / 1000);
   const days = row.billing_cycle === 'annual' ? 365 : 30;
   const ends = now + days * 86400;
+  const isDownloadPlan = row.plan_key === 'tender_download';
   const tx = db.transaction(() => {
-    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(row.user_id);
-    db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
+    // تنزيل العطاءات صلاحية إضافية مستقلة؛ لا تلغي باقة المقاول ولا تستبدل plan_key.
+    if (!isDownloadPlan) {
+      db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(row.user_id);
+      db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
+    }
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run(uid('sub_'), row.user_id, row.plan_key, 'active', 'manual', now, ends);
     db.prepare("UPDATE invoices SET status='paid', paid_at=?, updated_at=unixepoch() WHERE id=?").run(now, row.id);
