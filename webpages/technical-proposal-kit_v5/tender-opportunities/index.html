@@ -169,7 +169,14 @@
      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
      if(!response.ok||contentType==='application/json'){
       let detail='';
-      try{const payload=await response.json();detail=payload?.error?.message||payload?.message||payload?.error?.code||'';}catch(_){}
+      let payload=null;
+      try{payload=await response.json();detail=payload?.error?.message||payload?.message||payload?.error?.code||'';}catch(_){}
+      if(response.status===402 && payload?.error?.code==='PUBLIC_TENDER_TRIAL_USED'){
+       setStatus(detail|| (en?'Your free tender download has been used. Registration is required to download another tender.':'استخدمت التنزيل المجاني لعطاء واحد. يلزم تسجيل المقاول لمتابعة تنزيل عطاء آخر.'));
+       const registrationUrl=String(payload?.error?.registrationUrl||'/portal/pt-9f3c7a1e5b2d/register.html');
+       if(registrationUrl.startsWith('/portal/')) window.location.assign(registrationUrl);
+       return;
+      }
       setStatus((en?'Download failed: ':'فشل التنزيل: ')+(detail||('HTTP '+response.status)));
       return;
      }
