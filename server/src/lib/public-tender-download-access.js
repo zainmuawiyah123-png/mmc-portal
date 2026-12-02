@@ -10,7 +10,7 @@ const { getDB } = require('../db');
 const { ALLOWED_EMAIL } = require('./demo-sso');
 
 const GUEST_COOKIE = 'mmc_public_tender_trial';
-const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?reason=tender_trial_used';
+const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?role=contractor&purpose=tenders&reason=tender_trial_used';
 
 function guestIdentity(req, res) {
   let id = '';
@@ -45,17 +45,17 @@ function requestUser(req) {
   } catch (_) { return null; }
 }
 
-function activeContractorSubscription(user, now) {
-  if (!user || user.role !== 'contractor' || !user.plan_key || user.plan_key === 'free') return false;
+function activeTenderSubscription(user, now) {
+  if (!user || user.role !== 'contractor') return false;
   return !!getDB().prepare(`
     SELECT 1
     FROM subscriptions s
     JOIN plans p ON p.key=s.plan_key
-    WHERE s.user_id=? AND s.plan_key=? AND s.status='active'
-      AND p.audience='contractor'
+    WHERE s.user_id=? AND s.status='active'
+      AND p.audience='tenders'
       AND (s.ends_at IS NULL OR s.ends_at>?)
     LIMIT 1
-  `).get(user.id, user.plan_key, now);
+  `).get(user.id, now);
 }
 
 function accessContext(req, res) {
@@ -71,7 +71,7 @@ function accessContext(req, res) {
     if (demoIds.has(user.id)) return { bypass: 'demo-presenter', user };
   }
   const now = Math.floor(Date.now() / 1000);
-  if (activeContractorSubscription(user, now)) return { bypass: 'active-subscription', user };
+  if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
   return { bypass: null, user, identityKey: user ? 'user:' + user.id : guestIdentity(req, res) };
 }
 

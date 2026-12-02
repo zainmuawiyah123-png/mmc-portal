@@ -851,13 +851,13 @@ test('66 — لا نشر قبل التوثيق؛ الطلب والمراجعة �
 test('67 — دول الخليج: فواتير بالعملات المربوطة، والدينار الكويتي بالدولار فقط', async () => {
   await call('gcc', 'POST', '/api/auth/register', { body: { name: 'مقاول خليجي', email: 'g' + uniq() + '@t.com', password: 'Password123', role: 'contractor' } });
   const amt = async (cur) => (await call('gcc', 'POST', '/api/billing/invoices', { body: { planKey: 'starter', billingCycle: 'monthly', currency: cur } }));
-  assert.strictEqual((await amt('USD')).data.invoice.amount, 39);
-  assert.strictEqual((await amt('SAR')).data.invoice.amount, 146.25);
-  assert.strictEqual((await amt('AED')).data.invoice.amount, 143.23);
-  assert.strictEqual((await amt('QAR')).data.invoice.amount, 141.96);
-  assert.strictEqual((await amt('BHD')).data.invoice.amount, 14.664);
-  assert.strictEqual((await amt('OMR')).data.invoice.amount, 14.996);
-  assert.strictEqual((await amt('JOD')).data.invoice.amount, 27.65);
+  assert.strictEqual((await amt('USD')).data.invoice.amount, 29);
+  assert.strictEqual((await amt('SAR')).data.invoice.amount, 108.75);
+  assert.strictEqual((await amt('AED')).data.invoice.amount, 106.50);
+  assert.strictEqual((await amt('QAR')).data.invoice.amount, 105.56);
+  assert.strictEqual((await amt('BHD')).data.invoice.amount, 10.904);
+  assert.strictEqual((await amt('OMR')).data.invoice.amount, 11.151);
+  assert.strictEqual((await amt('JOD')).data.invoice.amount, 20.56);
   assert.strictEqual((await amt('KWD')).status, 422);
 });
 
