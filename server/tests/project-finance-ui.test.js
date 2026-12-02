@@ -9,7 +9,7 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 // Static UI contract checks; API workflow behavior is covered by integration tests.
 
 test('PFUI-01 — صفحة دورة المالية موجودة وتحمّل مكتبات البوابة الحالية', () => {
-  assert.ok(html.includes('<title>الترسيات وأوامر الشراء والفواتير · MMC</title>'));
+  assert.match(html, /<title\b[^>]*>الترسيات وأوامر الشراء والفواتير · MMC<\/title>/);
   assert.match(html, /assets\/api\.js/);
   assert.match(html, /assets\/i18n\.js/);
 });
