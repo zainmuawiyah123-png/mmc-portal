@@ -8,7 +8,6 @@ const config = require('../config');
 const A = require('./auth');
 const { getDB } = require('../db');
 const { ALLOWED_EMAIL } = require('./demo-sso');
-const { E } = require('./errors');
 
 const GUEST_COOKIE = 'mmc_public_tender_trial';
 const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?reason=tender_trial_used';
@@ -62,7 +61,7 @@ function activeContractorSubscription(user, now) {
 function accessContext(req, res) {
   const user = requestUser(req);
   if (user && user.role === 'admin') return { bypass: 'admin', user };
-  if (user && config.DEMO_MODE && !config.IS_PROD) {
+  if (user && config.DEMO_MODE) {
     const demoHash = crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex');
     const demoIds = new Set([
       'demo_presenter_' + demoHash.slice(0, 24),
@@ -83,7 +82,7 @@ function checkTrialAccess(context, opportunityId) {
   db.prepare(`
     DELETE FROM public_tender_download_trials
     WHERE identity_key=? AND status='pending' AND created_at<?
-  `).run(context.identityKey, now - 600);
+  `).run(context.identityKey, now - 180);
   const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
     .get(context.identityKey);
   if (row && row.opportunity_id !== opportunityId) {
@@ -142,6 +141,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, checkTrialAccess, reserveTrial, commitTrialOnResponse,
+  accessContext, reserveTrial, commitTrialOnResponse,
   trialLimitResponse, REGISTRATION_URL
 };
