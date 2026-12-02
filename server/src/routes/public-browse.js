@@ -7,7 +7,47 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
+const A = require('../lib/auth');
+const config = require('../config');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
+function optionalDownloadUser(req) {
+  const token = A.extractToken(req);
+  if (!token) return null;
+  try {
+    const payload = A.verifyToken(token);
+    const user = A.loadUser(payload.sub);
+    if (!user || (user.account_status || 'active') !== 'active') return null;
+    return user;
+  } catch (_) { return null; }
+}
+
+function downloadAccess(db, req, opportunityId, commitTrial = false) {
+  const user = optionalDownloadUser(req);
+  if (!user) return { ok: false, status: 401, code: 'LOGIN_REQUIRED', message: 'سجّل الدخول أو أنشئ حساباً لتفعيل تنزيل العطاء الأول مجاناً. نقبل البريد الشخصي والرسمي.' };
+  if (user.role === 'admin') return { ok: true, bypass: 'admin' };
+  // Demo bypass is deliberately restricted to a non-production demo environment.
+  if (config.DEMO_MODE && !config.IS_PROD && String(user.email).toLowerCase() === 'samarzaro4@gmail.com') {
+    return { ok: true, bypass: 'demo' };
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const paid = db.prepare(`
+    SELECT 1 FROM subscriptions
+    WHERE user_id=? AND status='active' AND (ends_at IS NULL OR ends_at>?)
+      AND plan_key IN ('tender_download','starter','pro','ent')
+    LIMIT 1
+  `).get(user.id, now);
+  if (paid) return { ok: true, bypass: 'subscription' };
+  const trial = db.prepare('SELECT opportunity_id FROM tender_download_trials WHERE user_id=?').get(user.id);
+  if (trial && trial.opportunity_id === opportunityId) return { ok: true, bypass: 'same-opportunity' };
+  if (trial) return { ok: false, status: 402, code: 'TENDER_DOWNLOAD_SUBSCRIPTION_REQUIRED', message: 'استخدمت تنزيل العطاء المجاني الأول. اشترك بباقة تنزيل العطاءات مقابل 10 دولارات شهرياً لمتابعة تنزيل بقية العطاءات.' };
+  if (!commitTrial) return { ok: true, pendingTrial: true };
+  const result = db.prepare('INSERT OR IGNORE INTO tender_download_trials(user_id,opportunity_id) VALUES(?,?)').run(user.id, opportunityId);
+  if (result.changes) return { ok: true, bypass: 'trial' };
+  const current = db.prepare('SELECT opportunity_id FROM tender_download_trials WHERE user_id=?').get(user.id);
+  if (current && current.opportunity_id === opportunityId) return { ok: true, bypass: 'same-opportunity' };
+  return { ok: false, status: 402, code: 'TENDER_DOWNLOAD_SUBSCRIPTION_REQUIRED', message: 'استخدمت تنزيل العطاء المجاني الأول. اشترك بباقة تنزيل العطاءات مقابل 10 دولارات شهرياً لمتابعة تنزيل بقية العطاءات.' };
+}
+
 
 router.get('/procurement/tenders', (req,res) => {
   const db=getDB();
@@ -200,6 +240,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
+    const access=downloadAccess(db,req,req.params.id,false);
+    if(!access.ok) return res.status(access.status).end();
     if(String(doc.source_key).toLowerCase()!=='ted') return next();
     const filename=safeDocumentFilename(doc.label,doc.document_url,'application/pdf');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -224,6 +266,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).json({error:{code:'NOT_FOUND',message:'وثيقة الإعلان غير موجودة أو غير منشورة.'}});
+    const access=downloadAccess(db,req,req.params.id,false);
+    if(!access.ok) return res.status(access.status).json({error:{code:access.code,message:access.message}});
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
@@ -271,8 +315,11 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Type',fetched.mime||'application/octet-stream');
     res.setHeader('Content-Length',String(fetched.buffer.length));
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
+    // Consume the one-opportunity trial only after a valid document was fetched successfully.
+    const committed=downloadAccess(db,req,req.params.id,true);
+    if(!committed.ok) return res.status(committed.status).json({error:{code:committed.code,message:committed.message}});
     res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Cache-Control','public, max-age=300');
+    res.setHeader('Cache-Control','no-store');
     res.send(fetched.buffer);
   } catch(err) { next(err); }
 });
