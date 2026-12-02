@@ -106,6 +106,14 @@ function reserveTrial(context, opportunityId) {
   return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
 }
 
+function releasePendingTrial(context, opportunityId) {
+  if (!context || context.bypass) return;
+  getDB().prepare(`
+    DELETE FROM public_tender_download_trials
+    WHERE identity_key=? AND opportunity_id=? AND status='pending'
+  `).run(context.identityKey, opportunityId);
+}
+
 function commitTrialOnResponse(res, context, opportunityId) {
   if (!context || context.bypass) return;
   res.once('finish', () => {
@@ -129,6 +137,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, checkTrialAccess, reserveTrial, commitTrialOnResponse,
+  accessContext, checkTrialAccess, reserveTrial, releasePendingTrial, commitTrialOnResponse,
   trialLimitResponse, REGISTRATION_URL
 };
