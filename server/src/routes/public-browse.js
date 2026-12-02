@@ -291,7 +291,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
-    if (trialReserved) TrialAccess.releasePendingTrial(trialContext, req.params.id);
+    // Keep an unconsumed reservation briefly so parallel requests cannot race
+    // into a different free tender. It expires automatically after ten minutes.
     next(err);
   }
 });
