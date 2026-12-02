@@ -1,10 +1,19 @@
 name: International tenders regression
 on:
+  push:
+    branches: [fix/uk-feed-resilience-2026-12-01]
+    paths:
+      - 'server/src/lib/uk-public-procurement-sync.js'
+      - 'server/src/lib/scheduler.js'
+      - 'server/tests/**'
+      - '.github/workflows/international-tenders-regression.yml'
   pull_request:
     branches: [main]
     paths:
       - 'server/src/routes/opportunities.js'
       - 'server/src/lib/uk-public-procurement-sync.js'
+      - 'server/src/lib/scheduler.js'
+      - 'server/tests/scheduler.test.js'
       - 'server/tests/opportunities.test.js'
       - 'server/tests/uk-public-procurement-sync.test.js'
       - 'webpages/technical-proposal-kit_v5/international-tenders/**'
@@ -24,5 +33,101 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      - name: Live probe of official UK feeds (read-only)
+        working-directory: .
+        run: |
+          node <<'NODE'
+          (async () => {
+          const now = new Date();
+          const dateFrom = String(now.getUTCMonth() + 1).padStart(2, '0') + '-' + now.getUTCFullYear();
+          const stamp = d => d.toISOString().slice(0, 19);
+          const from = new Date(now.getTime() - 7 * 86400000);
+          const searchPages = [
+            ['PCS public search', 'https://www.publiccontractsscotland.gov.uk/search/Search_MainPage.aspx'],
+            ['Sell2Wales public search', 'https://www.sell2wales.gov.wales/search/search_mainpage.aspx?results=true']
+          ];
+          for (const [name, url] of searchPages) {
+            try {
+              const response = await fetch(url, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 MMC read-only feed diagnostic' } });
+              const html = await response.text();
+              const ocids = [...html.matchAll(/ocds-[a-z0-9-]+/gi)].map(x => x[0]);
+              const snippets = [...new Set(ocids)].slice(0,3).map(id => { const at = html.indexOf(id); return html.slice(Math.max(0, at - 5200), Math.min(html.length, at + 2600)).replace(/\\s+/g,' ').slice(0,5200); });
+              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), ocidCount: new Set(ocids).size, sampleOcids: [...new Set(ocids)].slice(0,5), containsNoticeRows: /Notice Details|Publication date|Reference no:/i.test(html), snippets, sample: html.slice(0,240).replace(/\\s+/g,' ') }));
+            } catch (error) {
+              console.log(JSON.stringify({ source: name, error: error.message }));
+            }
+          }
+          const downloadPages = [
+            ['PCS official OCDS download', 'https://www.publiccontractsscotland.gov.uk/NoticeDownload/Download.aspx'],
+            ['Sell2Wales official OCDS download', 'https://www.sell2wales.gov.wales/Notice/Download/Download.aspx']
+          ];
+          for (const [name, url] of downloadPages) {
+            try {
+              const response = await fetch(url, { headers: { accept: 'text/html', 'user-agent': 'MMC-UK-feed-readonly-diagnostic/1.0' } });
+              const html = await response.text();
+              const forms = [...html.matchAll(/<form\\b[^>]*>/gi)].map(x => x[0].slice(0, 500));
+              const fields = [...html.matchAll(/<(?:input|select|button)\\b[^>]*>/gi)].map(x => x[0]).filter(x => /name=|id=|value=/i.test(x)).slice(0, 100);
+    const anchors = [...html.matchAll(/<a\b[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi)].map(x => x[0].replace(/\s+/g,' ').slice(0,700)).filter(x => /DEC68335|ocds-|notice/i.test(x)).slice(0,12);
+              console.log(JSON.stringify({ source: name, status: response.status, bytes: Buffer.byteLength(html), forms, fields, anchors }));
+            } catch (error) {
+              console.log(JSON.stringify({ source: name, error: error.message }));
+            }
+          }
+          const probes = [
+            ['Find a Tender', 'https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?updatedFrom=' + encodeURIComponent(stamp(from)) + '&updatedTo=' + encodeURIComponent(stamp(now)) + '&limit=5'],
+            ['Contracts Finder', 'https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?publishedFrom=' + encodeURIComponent(stamp(from) + 'Z') + '&publishedTo=' + encodeURIComponent(stamp(now) + 'Z') + '&size=5&orderBy=publishedDate&order=DESC'],
+            ['PCS noticeType 2', 'https://api.publiccontractsscotland.gov.uk/v1/Notices?dateFrom=' + dateFrom + '&noticeType=2&outputType=0'],
+            ['PCS noticeType 102', 'https://api.publiccontractsscotland.gov.uk/v1/Notices?dateFrom=' + dateFrom + '&noticeType=102&outputType=0'],
+            ['Sell2Wales noticeType 2', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=2&outputType=0&locale=2057'],
+            ['Sell2Wales noticeType 51', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales documented notice family', 'https://api.sell2wales.gov.wales/v1/Notice?id=ocds-kuma6s-0000517932&locale=2057'],
+            ['Sell2Wales documented award notice list', 'https://api.sell2wales.gov.wales/v1/Notices?noticeType=3&outputType=1&locale=2057']
+          ];
+          const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+          const prevMonth = String(prev.getUTCMonth() + 1).padStart(2, '0') + '-' + prev.getUTCFullYear();
+          probes.push(
+            ['Sell2Wales type 51 default date', 'https://api.sell2wales.gov.wales/v1/Notices?noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales type 51 previous month', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + prevMonth + '&noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales type 52 current month', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=52&outputType=0&locale=2057'],
+            ['Sell2Wales type 51 TED output', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=' + dateFrom + '&noticeType=51&outputType=1&locale=2057'],
+            ['Sell2Wales type 51 Sep 2026', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=09-2026&noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales type 2 Nov 2026', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=11-2026&noticeType=2&outputType=0&locale=2057'],
+            ['Sell2Wales documented example type 2 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=2&outputType=0&locale=2057'],
+            ['Sell2Wales type 3 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=3&outputType=0&locale=2057'],
+            ['Sell2Wales type 51 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=51&outputType=0&locale=2057'],
+            ['Sell2Wales type 52 Apr 2019', 'https://api.sell2wales.gov.wales/v1/Notices?dateFrom=04-2019&noticeType=52&outputType=0&locale=2057']
+          );
+                    (async () => {
+            for (const [name, url] of probes) {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 25000);
+              try {
+                const response = await fetch(url, { signal: controller.signal, headers: { accept: 'application/json', 'user-agent': 'MMC-UK-feed-readonly-diagnostic/1.0' } });
+                const body = await response.text();
+                let count = 'unparsed';
+                try {
+                  const data = JSON.parse(body);
+                  const arrays = [data, data && data.releases, data && data.packages, data && data.records, data && data.results];
+                  const arr = arrays.find(Array.isArray);
+                  count = arr ? arr.length : 'JSON without recognized top-level list';
+                  if (!arr) console.log(JSON.stringify({ source: name, responseJson: data }));
+                } catch {}
+                console.log(JSON.stringify({ source: name, status: response.status, ok: response.ok, bytes: Buffer.byteLength(body), records: count, sample: body.slice(0, 180).replace(/\\s+/g, ' ') }));
+                if (!response.ok) console.log('::warning::' + name + ' returned HTTP ' + response.status);
+              } catch (error) {
+                console.log(JSON.stringify({ source: name, error: error.name + ': ' + error.message, cause: error.cause ? { name: error.cause.name, code: error.cause.code, message: error.cause.message } : null }));
+                console.log('::warning::' + name + ' probe failed: ' + error.message);
+              } finally {
+                clearTimeout(timer);
+              }
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+      - name: Diagnose PCS TLS chain without disabling verification
+        working-directory: .
+        run: |
+          echo | openssl s_client -connect api.publiccontractsscotland.gov.uk:443 -servername api.publiccontractsscotland.gov.uk -showcerts -verify_return_error 2>&1 | tail -n 35
+          NODE_USE_SYSTEM_CA=1 node -e "fetch('https://api.publiccontractsscotland.gov.uk/v1/Notices?noticeType=2&outputType=0').then(async r => console.log(JSON.stringify({mode:'system-ca',status:r.status,bytes:(await r.arrayBuffer()).byteLength}))).catch(e => console.log(JSON.stringify({mode:'system-ca',error:e.message,cause:e.cause&&{code:e.cause.code,message:e.cause.message}})))"
       - name: Test opportunity API and source normalization
-        run: node --test tests/opportunities.test.js tests/uk-public-procurement-sync.test.js
+        run: node --test tests/opportunities.test.js tests/uk-public-procurement-sync.test.js tests/scheduler.test.js

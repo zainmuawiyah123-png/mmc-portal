@@ -102,7 +102,11 @@ async function runOpportunitySyncJob() {
   const runSource=async(name,fn)=>{
     const sourceStarted=Date.now();
     console.log('[scheduler] بدء المصدر '+name);
-    try { results[name]={ok:true,...await fn()}; }
+    try {
+      const result=await fn();
+      results[name]={...result,ok:result.partial!==true};
+      if(result.partial) results[name].error=(result.errors||[]).map(x=>x.dateFrom+'/'+x.noticeType+': '+x.error).join(' | ').slice(0,300);
+    }
     catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
@@ -127,24 +131,43 @@ async function runOpportunitySyncJob() {
   return {ok:failed.length===0,partial:failed.length>0,failed,results,ms};
 }
 
+function classifyUKFeedResult(result={}) {
+  const errors=Array.isArray(result.errors)?result.errors:[];
+  const hasErrors=result.partial===true || errors.length>0;
+  const emptyUnexpected=result.empty===true;
+  const hasData=Number(result.received)>0 || Number(result.normalized)>0 ||
+    Number(result.added)>0 || Number(result.updated)>0 || Number(result.queriesSucceeded)>0;
+  const error=errors.map(x=>[x.dateFrom,x.noticeType].filter(Boolean).join('/')+': '+(x.error||'query failed'))
+    .join(' | ').slice(0,300) || (hasErrors?'One or more UK feed queries failed':result.error);
+  const finalError=error || (emptyUnexpected?'Feed returned zero notices for the requested window':null);
+  return {ok:!hasErrors&&!emptyUnexpected,partial:(hasErrors||emptyUnexpected)&&hasData,...(finalError?{error:finalError}: {})};
+}
+
 async function runUKOpportunitySyncJob() {
   const started=Date.now(), results={};
   const runSource=async(name,fn)=>{
     const sourceStarted=Date.now();
     console.log('[scheduler] بدء مصدر بريطانيا '+name);
-    try { results[name]={ok:true,...await fn()}; }
-    catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
+    try {
+      const output=await fn();
+      results[name]={...output,...classifyUKFeedResult(output)};
+    }
+    catch(err) { results[name]={ok:false,partial:false,error:(err.message||String(err)).slice(0,300)}; }
     persistOpportunitySync(name,sourceStarted,results[name]);
-    console.log('[scheduler] نتيجة بريطانيا '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
+    const label=results[name].partial?'PARTIAL':results[name].ok?'OK':'ERROR';
+    console.log('[scheduler] نتيجة بريطانيا '+name+' '+label+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
   await runSource('findatender',()=>require('./uk-public-procurement-sync').syncFindATender({days:45,maxPages:20}));
   await runSource('contractsfinder',()=>require('./uk-public-procurement-sync').syncContractsFinder({days:30,maxPages:5}));
-  await runSource('pcs',()=>require('./uk-public-procurement-sync').syncPublicContractsScotland({months:2}));
-  await runSource('sell2wales',()=>require('./uk-public-procurement-sync').syncSell2Wales({months:2}));
-  const failed=Object.entries(results).filter(([,v])=>!v.ok).map(([k])=>k);
-  const summary=Object.entries(results).map(([k,v])=>k+': '+(v.ok?('+'+v.added+' / ~'+v.updated):('ERROR '+v.error))).join(' | ');
+  // PCS is intentionally deferred until its upstream TLS certificate chain is fixed.
+  results.pcs={ok:false,skipped:true,error:'Deferred by decision: upstream PCS TLS certificate validation failure'};
+  persistOpportunitySync('pcs',Date.now(),results.pcs);
+  console.log('[scheduler] تأجيل PCS حتى إصلاح شهادة TLS لدى المصدر الرسمي');
+  const failed=Object.entries(results).filter(([,v])=>!v.ok&&!v.skipped).map(([k])=>k);
+  const partial=Object.values(results).some(v=>v.partial);
+  const summary=Object.entries(results).map(([k,v])=>k+': '+(v.skipped?'skipped':v.partial?('PARTIAL +'+(v.added||0)+' / ~'+(v.updated||0)+' ('+(v.errors||[]).length+' queries failed)'):v.ok?('+'+(v.added||0)+' / ~'+(v.updated||0)):('ERROR '+v.error))).join(' | ');
   record({at:new Date().toISOString(),job:'uk-opportunity-sync',ok:failed.length===0,ms:Date.now()-started,message:summary});
-  return {ok:failed.length===0,partial:failed.length>0,failed,results,ms:Date.now()-started};
+  return {ok:failed.length===0,partial:partial,failed,results,ms:Date.now()-started};
 }
 
 // Run both tender-source groups as one serialized cycle. This prevents the UK and
@@ -234,4 +257,4 @@ function schedulerStatus() {
     active: _jobs.length > 0, running: _jobs.length, lastRun: _lastRun };
 }
 
-module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, persistOpportunitySync };
+module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, persistOpportunitySync, classifyUKFeedResult };

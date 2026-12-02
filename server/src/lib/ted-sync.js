@@ -35,9 +35,26 @@ function flattenValues(value){
  if(typeof value==='object')return Object.values(value).flatMap(flattenValues);
  return [clean(value,500)];
 }
+function cpvSector(value){
+ const code=flattenValues(value).map(x=>String(x).replace(/\D/g,'').slice(0,2)).find(Boolean);
+ const labels={'03':'الزراعة والأغذية','09':'الطاقة','14':'التعدين والمواد الخام','15':'الأغذية والمشروبات','30':'معدات وتقنية المعلومات','31':'المعدات الكهربائية','32':'معدات الاتصالات','33':'المعدات الطبية','34':'النقل والمركبات','35':'الأمن والسلامة','38':'معدات المختبرات','42':'الآلات الصناعية','43':'معدات البناء والتعدين','44':'مواد ومنشآت البناء','45':'الإنشاءات والأعمال المدنية','48':'البرمجيات وأنظمة المعلومات','50':'الصيانة والإصلاح','55':'الفنادق والضيافة','60':'النقل والخدمات اللوجستية','63':'الخدمات اللوجستية','64':'البريد والاتصالات','66':'الخدمات المالية والتأمين','70':'الخدمات المهنية والعقارية','71':'الهندسة والاستشارات الفنية','72':'تقنية المعلومات','73':'البحث والتطوير','75':'الخدمات العامة','79':'الخدمات الإدارية والتجارية','80':'التعليم والتدريب','85':'الخدمات الصحية','90':'البيئة وإدارة النفايات'};
+ return labels[code]||null;
+}
+function displayNoticeType(value,language){
+ const code=firstText(value).toLowerCase();
+ const labels={'cn-standard':['إعلان مناقصة','Contract notice'],'cn-social':['مناقصة خدمات اجتماعية','Social services contract notice'],'can-standard':['إعلان ترسية عقد','Contract award notice'],'pin-only':['إعلان معلومات مسبقة','Prior information notice'],'pin-cfc-standard':['دعوة للمنافسة','Call for competition'],'corrigendum':['تعديل على إعلان','Notice correction']};
+ const pair=labels[code];
+ return pair?pair[language==='ar'?0:1]:'';
+}
+function displayProcedure(value){
+ const code=firstText(value).toLowerCase();
+ const labels={'open':'إجراء مفتوح','open procedure':'Open procedure','restricted':'إجراء محدود','restricted procedure':'Restricted procedure','competitive dialogue':'حوار تنافسي','negotiated':'إجراء تفاوضي'};
+ return labels[code]||'';
+}
 function isoDate(value){
  const text=firstText(value);
  if(!text)return null;
+ if(/^\d{4}-\d{2}-\d{2}$/.test(text))return text;
  const d=new Date(text);
  return Number.isNaN(d.getTime())?(/^\d{4}-\d{2}-\d{2}/.test(text)?text.slice(0,10):null):d.toISOString();
 }
@@ -97,16 +114,17 @@ function normalizeTEDNotice(row,now=Date.now()){
  const deadlines=[...flattenValues(row['deadline-receipt-tender-date-lot']),...flattenValues(row['deadline-receipt-request-date-lot'])]
   .map(isoDate).filter(Boolean).sort();
  const closing=deadlines[0]||null;
- const cpv=flattenValues(row['classification-cpv']).filter(Boolean).slice(0,12).join(', ');
+ const cpv=cpvSector(row['classification-cpv']);
  const buyer=firstText(row['buyer-name'])||'EU public contracting authority';
  const buyerCountry=countryCode(row['buyer-country']);
- const performance=flattenValues(row['place-of-performance']).filter(Boolean).slice(0,12).join(' · ');
+ const performance=flattenValues(row['place-of-performance']).map(x=>String(x).replace(/^[A-Z]{2,3}\s*[-:]?\s*/,'')).filter(x=>/[A-Za-z\u0600-\u06FF]/.test(x)).slice(0,3).join(' · ');
  const officialLanguage=tedLanguageCode(row['document-official-language-lot']||row['document-official-language-part']);
- const type=firstText(row['notice-type']);
- const procedure=firstText(row['procedure-type']);
+ const type=displayNoticeType(row['notice-type'],officialLanguage);
+ const procedure=displayProcedure(row['procedure-type']);
  const value=firstText(row['estimated-value-proc']);
  const currency=firstText(row['estimated-value-cur-proc']);
- const expired=closing ? new Date(closing).getTime()<now : false;
+ const todayAmman=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date(now));
+ const expired=closing ? (/^\d{4}-\d{2}-\d{2}$/.test(closing) ? closing<todayAmman : new Date(closing).getTime()<=now) : false;
  const docs=noticeLinks(row,publicationNumber,officialLanguage);
  const procurementDocuments=officialPortalLinks(row);
  const submissionUrls=flattenValues(row['submission-url-lot']).map(safeOfficialHttps).filter(Boolean);
@@ -125,7 +143,7 @@ function normalizeTEDNotice(row,now=Date.now()){
  return {
   id:publicationNumber,title,authority:buyer,country:buyerCountry,
   sector:cpv||null,tenderNumber:publicationNumber,
-  summary:[type,procedure,performance].filter(Boolean).join(' · ')||null,
+  summary:[type,procedure,performance,value&&currency?'القيمة التقديرية: '+value+' '+currency:''].filter(Boolean).join(' · ')||null,
   publishedAt:published,closingAt:closing,sourceUrl,applicationUrl:null,
   status:expired?'closed':'open',language:officialLanguage,details,documents:docs
  };
@@ -205,4 +223,4 @@ async function syncTED({days=45,pages=5,rows=100}={}){
  const counts=saveTEDRows(mapped);
  return {...counts,received,normalized:mapped.length,source:'ted',pages:pagesFetched,query};
 }
-module.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,syncTED};
+module.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,cpvSector,displayNoticeType,displayProcedure,syncTED};

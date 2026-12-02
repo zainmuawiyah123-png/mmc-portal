@@ -18,6 +18,13 @@ const isoDate = v => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 const pick = (obj, keys) => Object.fromEntries(keys.filter(k=>obj && obj[k]!==undefined && obj[k]!==null).map(k=>[k,obj[k]]));
+function isOcdsListPayload(payload) {
+  if (Array.isArray(payload)) return true;
+  if (!payload || typeof payload !== 'object') return false;
+  return Array.isArray(payload.releases) || Array.isArray(payload.packages) ||
+    Array.isArray(payload.records) || Array.isArray(payload.results) ||
+    Boolean(payload.package && Array.isArray(payload.package.releases));
+}
 function unpackPackages(payload) {
   if (!payload || typeof payload !== 'object') return [];
   if (Array.isArray(payload)) return payload.flatMap(unpackPackages);
@@ -112,6 +119,10 @@ function saveRows(sourceKey, notices) {
 async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
   let lastError;
   const maxAttempts=Math.max(1,attempts);
+  const parsedUrl = new URL(url);
+  const safeParams = ['dateFrom','noticeType','outputType','locale'];
+  const safeQuery = safeParams.filter(key=>parsedUrl.searchParams.has(key)).map(key=>key+'='+parsedUrl.searchParams.get(key)).join('&');
+  const safeEndpoint = parsedUrl.origin + parsedUrl.pathname + (safeQuery ? '?'+safeQuery : '');
   for(let attempt=1;attempt<=maxAttempts;attempt++){
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
@@ -119,7 +130,7 @@ async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
       const response=await fetch(url,{headers:{Accept:'application/json, application/*+json;q=0.9','User-Agent':'Mozilla/5.0 (compatible; MMC-TenderWise/1.2; +https://mmc-portal-1.onrender.com)'},signal:controller.signal});
       if(!response.ok){
         const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
-        const error=new Error('UK public feed returned HTTP '+response.status);
+        const error=new Error('UK public feed returned HTTP '+response.status+' after attempt '+attempt+'/'+maxAttempts+' ['+safeEndpoint+']');
         if(!retryable||attempt===maxAttempts)throw error;
         const retryHeader=response.headers.get('retry-after');
         const retrySeconds=retryHeader&&/^\d+$/.test(retryHeader)?Number(retryHeader):0;
@@ -132,7 +143,10 @@ async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
     }catch(err){
       lastError=err;
       const retryable=err.name==='AbortError'||/fetch failed|network|socket|timeout/i.test(err.message||'');
-      if(!retryable||attempt===maxAttempts)throw err;
+      if(!retryable||attempt===maxAttempts){
+        const causeCode=err.cause&&err.cause.code?' / '+err.cause.code:'';
+        throw new Error('UK public feed request failed on attempt '+attempt+'/'+maxAttempts+' ['+safeEndpoint+']: '+(err.name||'Error')+' '+(err.message||String(err))+causeCode);
+      }
       await new Promise(resolve=>setTimeout(resolve,Math.min(45000,3000*Math.pow(2,attempt-1))));
     }finally{clearTimeout(timer);}
   }
@@ -171,21 +185,29 @@ async function syncFindATender({days=45,maxPages=20}={}) {
   const counts=saveRows('findatender',normalized);
   return {...counts,received:releases.length,normalized:normalized.length,source:'findatender',pages:visited.size};
 }
-async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
-  const now=new Date(),from=new Date(now.getTime()-Math.max(1,days)*86400000);
+function buildContractsFinderSearchUrl(from,to) {
   const stamp=d=>d.toISOString().slice(0,19)+'Z';
-  let url=new URL(CF_URL);
+  const url=new URL(CF_URL);
   url.searchParams.set('publishedFrom',stamp(from));
-  url.searchParams.set('publishedTo',stamp(now));
-  url.searchParams.set('size','100');
+  url.searchParams.set('publishedTo',stamp(to));
+  // Current Contracts Finder search API uses limit and cursor-based pagination.
+  // Omit stages to retain the full all-stage feed, then normalize tender notices.
+  url.searchParams.set('limit','100');
   url.searchParams.set('orderBy','publishedDate');
   url.searchParams.set('order','DESC');
+  return url;
+}
+async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
+  const now=new Date(),from=new Date(now.getTime()-Math.max(1,days)*86400000);
+  let url=buildContractsFinderSearchUrl(from,now);
   const releases=[],visited=new Set();
   for(let page=0;page<Math.min(20,Math.max(1,maxPages))&&url;page++){
     if(visited.has(url.toString()))throw new Error('Contracts Finder pagination loop detected');
     visited.add(url.toString());
     const payload=await getJson(url);
-    releases.push(...unpackPackages(payload));
+    if (!isOcdsListPayload(payload)) throw new Error('Contracts Finder returned a response without an OCDS notice list');
+    const pageReleases=unpackPackages(payload);
+    releases.push(...pageReleases);
     const next=payload&&payload.links&&payload.links.next;
     if(!next){url=null;break;}
     const nextUrl=new URL(next,CF_URL);
@@ -195,12 +217,14 @@ async function syncContractsFinder({days=30,maxPages=10,pageDelayMs=3200}={}) {
   }
   const normalized=dedupeLatest(releases,'contractsfinder');
   const counts=saveRows('contractsfinder',normalized);
-  return {...counts,received:releases.length,normalized:normalized.length,source:'contractsfinder',pages:visited.size};
+  return {...counts,received:releases.length,normalized:normalized.length,source:'contractsfinder',pages:visited.size,
+    ...(releases.length===0?{empty:true,error:'Contracts Finder returned an empty OCDS result for the requested publication window'}:{})};
 }
 async function syncPublicContractsScotland({months=3}={}) {
-  const releases=[],now=new Date();
-  const types=[2,102];
-  for(let i=0;i<Math.min(6,Math.max(1,months));i++){
+  const releases=[],errors=[],now=new Date();
+  let queriesSucceeded=0;
+  const types=[2,102],monthCount=Math.min(6,Math.max(1,months));
+  for(let i=0;i<monthCount;i++){
     const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1));
     const dateFrom=String(d.getUTCMonth()+1).padStart(2,'0')+'-'+d.getUTCFullYear();
     for(const noticeType of types){
@@ -208,18 +232,25 @@ async function syncPublicContractsScotland({months=3}={}) {
       url.searchParams.set('dateFrom',dateFrom);
       url.searchParams.set('noticeType',String(noticeType));
       url.searchParams.set('outputType','0');
-      const payload=await getJson(url,{attempts:1,timeoutMs:20000});
-      releases.push(...unpackPackages(payload));
+      try {
+        const payload=await getJson(url,{attempts:3,timeoutMs:30000});
+        if (!isOcdsListPayload(payload)) throw new Error('PCS API returned metadata without an OCDS notice list');
+        queriesSucceeded++;
+        releases.push(...unpackPackages(payload));
+      } catch(err) {
+        errors.push({dateFrom,noticeType,error:(err.message||String(err)).slice(0,300)});
+      }
     }
   }
   const normalized=dedupeLatest(releases,'pcs');
   const counts=saveRows('pcs',normalized);
-  return {...counts,received:releases.length,normalized:normalized.length,source:'pcs',months:Math.min(6,Math.max(1,months))};
+  return {...counts,received:releases.length,normalized:normalized.length,source:'pcs',months:monthCount,queriesSucceeded,queriesFailed:errors.length,partial:errors.length>0,errors};
 }
 async function syncSell2Wales({months=3}={}) {
-  const releases=[],now=new Date();
-  const types=[2,51];
-  for(let i=0;i<Math.min(6,Math.max(1,months));i++){
+  const releases=[],errors=[],now=new Date();
+  let queriesSucceeded=0;
+  const types=[2,51],monthCount=Math.min(6,Math.max(1,months));
+  for(let i=0;i<monthCount;i++){
     const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1));
     const dateFrom=String(d.getUTCMonth()+1).padStart(2,'0')+'-'+d.getUTCFullYear();
     for(const noticeType of types){
@@ -228,12 +259,18 @@ async function syncSell2Wales({months=3}={}) {
       url.searchParams.set('noticeType',String(noticeType));
       url.searchParams.set('outputType','0');
       url.searchParams.set('locale','2057');
-      const payload=await getJson(url);
-      releases.push(...unpackPackages(payload));
+      try {
+        const payload=await getJson(url);
+        if (!isOcdsListPayload(payload)) throw new Error('Sell2Wales API returned metadata without an OCDS notice list');
+        queriesSucceeded++;
+        releases.push(...unpackPackages(payload));
+      } catch(err) {
+        errors.push({dateFrom,noticeType,error:(err.message||String(err)).slice(0,300)});
+      }
     }
   }
   const normalized=dedupeLatest(releases,'sell2wales');
   const counts=saveRows('sell2wales',normalized);
-  return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:Math.min(6,Math.max(1,months))};
+  return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:monthCount,queriesSucceeded,queriesFailed:errors.length,partial:errors.length>0,errors};
 }
-module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
+module.exports={normalizeOcdsRelease,isOcdsListPayload,unpackPackages,dedupeLatest,buildContractsFinderSearchUrl,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};

@@ -75,6 +75,43 @@ function createApp() {
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
   app.use('/api/public', publicBrowseRoutes);
+
+  // Authenticated Frankfurt TED relay. Isolated to this service only.
+  // Production calls this endpoint; it must return verified PDF bytes, never HTML.
+  if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
+    app.post('/api/internal/ted-relay', async (req, res) => {
+      const configuredToken = String(process.env.TED_RELAY_TOKEN || '');
+      const suppliedToken = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      const crypto = require('crypto');
+      if (!configuredToken || suppliedToken.length !== configuredToken.length ||
+          !crypto.timingSafeEqual(Buffer.from(suppliedToken), Buffer.from(configuredToken))) {
+        return res.status(401).json({ error: { code: 'TED_RELAY_UNAUTHORIZED' } });
+      }
+      try {
+        const { isAllowedPublicDocumentUrl, downloadPublicDocument } = require('./lib/public-tender-documents');
+        const sourceUrl = String(req.body && req.body.url || '');
+        if (!isAllowedPublicDocumentUrl('ted', sourceUrl)) {
+          return res.status(400).json({ error: { code: 'TED_RELAY_URL_NOT_ALLOWED' } });
+        }
+        const file = await downloadPublicDocument('ted', sourceUrl);
+        if (!file.buffer || file.buffer.length === 0 || file.buffer.length > 25 * 1024 * 1024 ||
+            !file.buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
+          return res.status(502).json({ error: { code: 'TED_RELAY_INVALID_PDF' } });
+        }
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'attachment; filename="TED-notice.pdf"');
+        res.setHeader('Content-Length', String(file.buffer.length));
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        return res.status(200).send(file.buffer);
+      } catch (error) {
+        console.error('[TED-RELAY] ' + JSON.stringify({ code: error.code || 'ERROR', message: error.message }));
+        return res.status(error.status || 502).json({
+          error: { code: error.code || 'TED_RELAY_FAILED', message: error.message }
+        });
+      }
+    });
+  }
   app.get('/api/health', (req, res) => {
     const db = require('./db').getDB();
     const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
@@ -322,6 +359,42 @@ function start() {
       if (!h.ok) console.log('  ⚠ الرفع/التحميل سيفشل حتى تُصلح إعدادات التخزين. راجع /api/health/storage');
     } catch (e) {
       console.log('  صحة التخزين  : ✗ خطأ في التهيئة — ' + e.message);
+    }
+
+
+    // One-shot authenticated relay verification on the Frankfurt service only.
+    if (process.env.RENDER_SERVICE_ID === 'srv-dc1uvr6c6qcc73bumrdg') {
+      setTimeout(async () => {
+        try {
+          const token = String(process.env.TED_RELAY_TOKEN || '');
+          if (!token) throw new Error('TED_RELAY_TOKEN is not configured');
+          const response = await fetch('http://127.0.0.1:' + config.PORT + '/api/internal/ted-relay', {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + token,
+              'Content-Type': 'application/json',
+              'Accept': 'application/pdf'
+            },
+            body: JSON.stringify({ url: 'https://ted.europa.eu/en/notice/800271-2026/pdfs' }),
+            signal: AbortSignal.timeout(35000)
+          });
+          const bytes = Buffer.from(await response.arrayBuffer());
+          const validPdf = response.headers.get('content-type') === 'application/pdf' &&
+            bytes.length > 0 && bytes.length <= 25 * 1024 * 1024 &&
+            bytes.subarray(0, 1024).includes(Buffer.from('%PDF-'));
+          console.log('[TED-RELAY-SELF-TEST] ' + JSON.stringify({
+            ok: response.status === 200 && validPdf,
+            status: response.status,
+            mime: response.headers.get('content-type'),
+            bytes: bytes.length,
+            pdfSignature: validPdf
+          }));
+        } catch (error) {
+          console.error('[TED-RELAY-SELF-TEST] ' + JSON.stringify({
+            ok: false, code: error.code || 'ERROR', message: error.message
+          }));
+        }
+      }, 2500).unref();
     }
 
     require('./lib/scheduler').startScheduler();

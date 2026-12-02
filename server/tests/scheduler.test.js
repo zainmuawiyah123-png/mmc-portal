@@ -34,3 +34,14 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.equal((source.match(/addJob\('opportunity-sync',/g) || []).length, 1);
 });
+
+test('UK feed result classification distinguishes complete, partial and total failure', () => {
+  const { classifyUKFeedResult } = scheduler;
+  assert.deepEqual(classifyUKFeedResult({received:12,normalized:10,added:10,updated:0,errors:[]}), {ok:true,partial:false});
+  assert.deepEqual(classifyUKFeedResult({received:8,normalized:7,added:7,updated:0,partial:true,errors:[{dateFrom:'12-2026',noticeType:2,error:'TLS failed'}]}), {
+    ok:false,partial:true,error:'12-2026/2: TLS failed'
+  });
+  assert.deepEqual(classifyUKFeedResult({received:0,normalized:0,added:0,updated:0,partial:true,errors:[{dateFrom:'12-2026',noticeType:51,error:'HTTP 500'}]}), {
+    ok:false,partial:false,error:'12-2026/51: HTTP 500'
+  });
+});
