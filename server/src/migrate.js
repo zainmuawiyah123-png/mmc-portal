@@ -402,7 +402,6 @@ function upgradePlans(db) {
   if (!cols.has('trial_days')) db.exec('ALTER TABLE plans ADD COLUMN trial_days INTEGER NOT NULL DEFAULT 0');
   db.prepare("UPDATE plans SET audience='buyer', trial_days=0 WHERE key LIKE 'proc\\_%' ESCAPE '\\'").run();
   db.prepare("UPDATE plans SET audience='consultant', trial_days=0 WHERE key='consultant_20'").run();
-  db.prepare("UPDATE plans SET audience='download', trial_days=0, max_users=-1, max_tenders=-1, max_bytes=-1, max_submissions=-1 WHERE key='tender_download'").run();
   // Re-read the live schema after additive migrations; do not rely on the initial PRAGMA snapshot.
   const livePlanCols = new Set(db.prepare('PRAGMA table_info(plans)').all().map((c) => c.name));
   if (!livePlanCols.has('max_submissions')) {
@@ -410,6 +409,7 @@ function upgradePlans(db) {
   }
   const verifiedPlanCols = new Set(db.prepare('PRAGMA table_info(plans)').all().map((c) => c.name));
   if (!verifiedPlanCols.has('max_submissions')) throw new Error('plans.max_submissions migration did not apply');
+  db.prepare("UPDATE plans SET audience='download', trial_days=0, max_users=-1, max_tenders=-1, max_bytes=-1, max_submissions=-1 WHERE key='tender_download'").run();
   const upS = db.prepare('UPDATE plans SET max_submissions=? WHERE key=?');
   Object.entries(PLAN_SUBMISSIONS).forEach(([k, v]) => upS.run(v, k));
   const up = db.prepare('UPDATE plans SET max_users=? WHERE key=?');
