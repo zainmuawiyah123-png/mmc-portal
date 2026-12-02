@@ -1,4 +1,3 @@
-
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -59,6 +58,22 @@ test('write and submission operations remain protected for anonymous visitors',a
   assert.ok([401,403,404].includes(r.status),'unexpected anonymous write response '+method+' '+url+': '+r.status);
  }
 });
+test('original portal screens and contractor market expose their intended public browse feeds',async()=>{
+ const p=await get('/procurement/'),b=await get('/bid/'),s=await get('/consulting/'),market=await get('/bid/market.html');
+ assert.match(p.data,/publicLoad/);assert.ok(p.data.includes('/public/procurement/tenders'));
+ assert.match(b.data,/publicLoad/);assert.ok(b.data.includes('/public/procurement/tenders'));
+ assert.ok(market.data.includes('/public/contractor/opportunities'),'contractor market page must use the public opportunities feed');
+ assert.match(s.data,/publicLoad/);assert.ok(s.data.includes('/api/public/consulting/requests'));
+});
+
+
+
+test('anonymous users cannot read award, purchase order, invoice, committee or contractor market APIs', async () => {
+ for (const url of ['/api/project-finance/awards','/api/project-finance/purchase-orders','/api/project-finance/invoices','/api/committee/my-assignments','/api/opportunities/feed']) {
+  const r=await get(url); assert.equal(r.status,401,'expected authentication for '+url);
+ }
+});
+
 test('TED public download uses Frankfurt relay once, stores a real PDF, and serves cache on repeat',async()=>{
  const db=getDB(), token='ted-public-'+Date.now(), opportunityId='ted-opp-'+token, documentId='ted-doc-'+token;
  const documentUrl='https://ted.europa.eu/en/notice/806685-2026/pdf', bytes=Buffer.from('%PDF-1.7\nTED relay fixture\n');
