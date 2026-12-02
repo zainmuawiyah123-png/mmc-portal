@@ -8,6 +8,7 @@ const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
 const TrialAccess = require('../lib/public-tender-download-access');
+const requireAuth = require('../lib/auth').requireAuth;
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
@@ -72,7 +73,7 @@ router.get('/procurement/tenders/:id', (req,res) => {
   }});
 });
 
-router.get('/contractor/opportunities', (req,res) => {
+router.get('/contractor/opportunities', requireAuth, (req,res) => {
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const status=clean(req.query.status,20), source=clean(req.query.source,80), sector=clean(req.query.sector,80);
@@ -149,7 +150,7 @@ router.get('/consulting/firm-tenders', (req,res) => {
 });
 
 
-router.get('/contractor/opportunities/:id', (req,res) => {
+router.get('/contractor/opportunities/:id', requireAuth, (req,res) => {
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
@@ -190,7 +191,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
 
 // HEAD is a metadata-only preflight. Express otherwise falls back to the GET handler,
 // which would fetch the TED PDF once for HEAD and again for the actual download.
-router.head('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+router.head('/contractor/opportunities/:id/documents/:documentId/download', requireAuth, async (req,res,next) => {
   try {
     const db=getDB();
     const doc=db.prepare(`
@@ -216,7 +217,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
 
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
-router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+router.get('/contractor/opportunities/:id/documents/:documentId/download', requireAuth, async (req,res,next) => {
   let trialContext = null;
   let trialReserved = false;
   try {
@@ -235,6 +236,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     // Enforce the one-tender trial only on the actual GET download route.
     // Admin, active contractor subscriptions, and the isolated preview presenter bypass it.
     trialContext = TrialAccess.accessContext(req, res);
+    if (!trialContext.bypass) res.setHeader('X-MMC-Trial-Mode', 'one-tender');
     const currentAccess = TrialAccess.checkTrialAccess(trialContext, req.params.id);
     if (!currentAccess.allowed) return TrialAccess.trialLimitResponse(res);
     const reservation = TrialAccess.reserveTrial(trialContext, req.params.id);
