@@ -84,10 +84,20 @@ function urlExtension(rawUrl) {
   }
 }
 
-function fileInfo(rawUrl, rawMime = '', sourceKey = '') {
+function dispositionExtension(value = '') {
+  const raw = String(value || '');
+  const match = raw.match(/filename\\*?=(?:UTF-8''|\\\"?)([^;\\\"]+)/i) || raw.match(/filename=\\\"([^\\\"]+)\\\"/i);
+  if (!match) return '';
+  let name = match[1].trim().replace(/^\\\"|\\\"$/g, '');
+  try { name = decodeURIComponent(name); } catch (_) {}
+  const ext = (name.match(/\\.([a-z0-9]{1,8})$/i) || [])[0];
+  return ext && ALLOWED_EXTENSIONS.has(ext.toLowerCase()) ? ext.toLowerCase() : '';
+}
+
+function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentDisposition = '') {
   const mime = String(rawMime || '').split(';')[0].trim().toLowerCase();
   const fromMime = MIME_EXT[mime] || '';
-  const fromUrl = urlExtension(rawUrl);
+  const fromUrl = urlExtension(rawUrl) || dispositionExtension(contentDisposition);
   // For TED's /pdf endpoint, URL format is authoritative only as a candidate;
   // the response body is verified against the PDF signature before returning.
   if (String(sourceKey).toLowerCase() === 'ted' && fromUrl === '.pdf') {
@@ -109,8 +119,8 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '') {
   return { mime: mime && MIME_EXT[mime] ? mime : (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'), ext };
 }
 
-function safeDocumentFilename(label, rawUrl, rawMime = '') {
-  const info = fileInfo(rawUrl, rawMime);
+function safeDocumentFilename(label, rawUrl, rawMime = '', contentDisposition = '') {
+  const info = fileInfo(rawUrl, rawMime, '', contentDisposition);
   let base = String(label || 'وثيقة العطاء').trim();
   base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 100).trim();
   base = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
@@ -224,7 +234,8 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         }
         throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد TED صفحة HTML بدلاً من ملف PDF.');
       }
-      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey);
+      const contentDisposition = response.headers.get('content-disposition') || '';
+      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey, contentDisposition);
       const declaredLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
         await cancelBody(response);
@@ -313,7 +324,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         buffer,
         mime: type.mime,
         extension: type.ext,
-        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime),
+        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime, contentDisposition),
         finalUrl: current.toString()
       };
     }
@@ -332,6 +343,7 @@ module.exports = {
   isAllowedPublicDocumentUrl,
   urlExtension,
   fileInfo,
+  dispositionExtension,
   safeDocumentFilename,
   downloadPublicDocument
 };
