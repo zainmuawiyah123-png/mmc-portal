@@ -14,7 +14,7 @@ const FIELDS=[
  'deadline-receipt-tender-date-lot','deadline-receipt-request-date-lot',
  'notice-type','procedure-type','estimated-value-proc','estimated-value-cur-proc',
  'document-url-lot','document-url-part','document-restricted-url-lot','document-restricted-url-part',
- 'submission-url-lot'
+ 'submission-url-lot','links'
 ];
 const clean=(v,n=3000)=>String(v==null?'':v).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
 function firstText(value){
@@ -94,8 +94,9 @@ function normalizeTEDNotice(row,now=Date.now()){
  const title=firstText(row['notice-title']);
  if(!publicationNumber||!title)return null;
  const published=isoDate(row['publication-date']);
- const deadlines=[...flattenValues(row['deadline-receipt-tender-date-lot']),...flattenValues(row['deadline-receipt-request-date-lot'])]
-  .map(isoDate).filter(Boolean).sort();
+ const tenderDeadlines=flattenValues(row['deadline-receipt-tender-date-lot']).map(isoDate).filter(Boolean).sort();
+ const requestDeadlines=flattenValues(row['deadline-receipt-request-date-lot']).map(isoDate).filter(Boolean).sort();
+ const deadlines=tenderDeadlines.length?tenderDeadlines:requestDeadlines;
  const closing=deadlines[0]||null;
  const cpv=flattenValues(row['classification-cpv']).filter(Boolean).slice(0,12).join(', ');
  const buyer=firstText(row['buyer-name'])||'EU public contracting authority';
