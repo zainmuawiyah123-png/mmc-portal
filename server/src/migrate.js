@@ -649,6 +649,18 @@ function upgradeTenderOpportunities(db) {
 }
 
 
+function upgradeTenderDownloadAccess(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS tender_download_trials (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      opportunity_id TEXT NOT NULL REFERENCES tender_opportunities(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_tender_download_trial_opportunity
+      ON tender_download_trials(opportunity_id);
+  `);
+}
+
 function upgradeTenderOpportunityDocuments(db) {
   const opportunityCols = new Set(db.prepare('PRAGMA table_info(tender_opportunities)').all().map(c => c.name));
   if (!opportunityCols.has('details_json')) db.exec('ALTER TABLE tender_opportunities ADD COLUMN details_json TEXT');
@@ -1425,6 +1437,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeProjectFinance(db);
   upgradeTenderOpportunities(db);
   upgradeTenderOpportunityDocuments(db);
+  upgradeTenderDownloadAccess(db);
   upgradeMultiCountry(db);
   upgradeOpportunitySyncRuns(db);
   upgradeV5(db);
