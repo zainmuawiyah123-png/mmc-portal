@@ -327,25 +327,9 @@ function start() {
     }
 
     require('./lib/scheduler').startScheduler();
-    // Keep startup feed synchronization opt-in. Test deployments can disable
-    // all external tender syncs with OPPORTUNITY_SYNC_ENABLED=false.
-    if (config.OPPORTUNITY_SYNC_ENABLED) {
-      setTimeout(async () => {
-        const scheduler = require('./lib/scheduler');
-        try {
-          const general = await scheduler.runOpportunitySyncJob();
-          console.log('[international-startup] general feeds complete: '+JSON.stringify(general));
-        } catch (err) {
-          console.error('[international-startup] general feeds failed:', err.message);
-        }
-        try {
-          const uk = await scheduler.runUKOpportunitySyncJob();
-          console.log('[international-startup] UK feeds complete: '+JSON.stringify(uk));
-        } catch (err) {
-          console.error('[international-startup] UK feeds failed:', err.message);
-        }
-      }, 5000).unref();
-    }
+    // The scheduler owns the single serialized initial sync cycle (including UK
+    // and APC). Do not launch parallel startup syncs here: Contracts Finder
+    // rate-limits concurrent requests and duplicate runs can return HTTP 429.
 
     console.log('  البوابة      : http://localhost:' + config.PORT + '/portal/pt-9f3c7a1e5b2d/login.html');
     console.log('  الملفات      : ' + (config.WEB_ROOT || path.resolve(config.ROOT, '..', 'webpages', 'technical-proposal-kit_v5')));
@@ -353,19 +337,6 @@ function start() {
       console.log('  ⚠ JWT_SECRET افتراضي — عيّنه قبل أي استخدام حقيقي.');
     }
     console.log('');
-    if (config.APC_SYNC_ON_START) {
-      setTimeout(async () => {
-        const startedAt = Date.now();
-        try {
-          const result = await require('./lib/apc-sync').syncAPC();
-          require('./lib/scheduler').persistOpportunitySync('apc', startedAt, { ok: true, ...result });
-          console.log(`[APC] isolated startup sync complete: received=${result.received}, added=${result.added}, updated=${result.updated}, documents=${result.documentsFound}`);
-        } catch (err) {
-          try { require('./lib/scheduler').persistOpportunitySync('apc', startedAt, { ok: false, error: err.message }); } catch (_) {}
-          console.error('[APC] isolated startup sync failed:', err.message);
-        }
-      }, 1000).unref();
-    }
   });
 
   const shutdown = (sig) => {
