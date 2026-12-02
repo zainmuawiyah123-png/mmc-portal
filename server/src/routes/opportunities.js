@@ -57,12 +57,12 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
  const limit=Math.min(Math.max(parseInt(req.query.limit,10)||24,1),60), offset=Math.max(parseInt(req.query.offset,10)||0,0);
  const today=ymd(0);
  // العطاء مفتوح إذا لم يحن تاريخ إغلاقه، حتى لو لم تُحدَّث حالته بعد في المزامنة
- const OPEN="status IN ('open','closed') AND (closing_at IS NULL OR closing_at>=?)";
+ const OPEN="status IN ('open','closed') AND (closing_at IS NULL OR substr(closing_at,1,10)>=?)";
  const cl=["status IN ('open','closed')"], vals=[];
- if(state==='open'){cl.push('('+OPEN+')');vals.push(today);} else {cl.push("(status='closed' OR closing_at<?)");vals.push(today);}
+ if(state==='open'){cl.push('('+OPEN+')');vals.push(today);} else {cl.push("(status='closed' OR (closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");vals.push(today);}
  if(source){cl.push('source_key=?');vals.push(source);}
  if(country){cl.push('country=?');vals.push(country);}
- if(within){cl.push('closing_at IS NOT NULL AND closing_at<=?');vals.push(ymd(within));}
+ if(within){cl.push('closing_at IS NOT NULL AND substr(closing_at,1,10)<=?');vals.push(ymd(within));}
  if(req.query.saved==='1'){cl.push('id IN (SELECT opportunity_id FROM opportunity_saved WHERE user_id=?)');vals.push(me);}
  if(q){cl.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
  const where=cl.join(' AND ');
@@ -76,7 +76,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
  res.setHeader('Cache-Control','private, max-age=20');
  res.json({
   opportunities:rows.map(r=>({...shape(r),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
-  stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
+  stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND substr(closing_at,1,10)<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
   connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],

@@ -184,7 +184,14 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       closingAt:row.closing_at,sourceUrl:row.source_url,applicationUrl:row.application_url,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
-    details,documents
+    details:row.source_key==='ted'?{
+    ...details,
+    procurementDocuments:Array.isArray(details.procurementDocuments)
+      ? details.procurementDocuments.filter(link=>link && link.access==='public').map(({title,url})=>({title,url,access:'public'}))
+      : [],
+    submissionUrl:undefined
+  }:details,
+  documents
   });
 });
 

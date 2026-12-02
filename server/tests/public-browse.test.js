@@ -74,6 +74,27 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  }
 });
 
+
+test('public TED opportunity details hide restricted document and submission URLs',async()=>{
+ const db=getDB(),id='ted-public-details-'+Date.now(),url='https://ted.europa.eu/en/notice/900003-2026/pdf';
+ const details={source:'TED',officialLinks:[{title:'Official TED notice PDF',url,format:'pdf'}],
+  procurementDocuments:[
+   {title:'Public document',url:'https://ted.europa.eu/en/notice/900003-2026/pdf',access:'public'},
+   {title:'Restricted document',url:'https://ted.europa.eu/restricted/private-file',access:'restricted'}
+  ],submissionUrl:'https://ted.europa.eu/submission/private'};
+ db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language,details_json)
+  VALUES (?,?,?,?,?,?,?,?,?,?)`).run(id,'ted',id,'TED privacy fixture','TED','INT',url,'open','en',JSON.stringify(details));
+ try{
+  const response=await get('/api/public/contractor/opportunities/'+id);
+  assert.equal(response.status,200);
+  const serialized=JSON.stringify(response.data.details);
+  assert.ok(!serialized.includes('restricted/private-file'));
+  assert.ok(!serialized.includes('submission/private'));
+  assert.equal(response.data.details.procurementDocuments.length,1);
+  assert.equal(response.data.details.procurementDocuments[0].access,'public');
+ }finally{db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(id);}
+});
+
 test('TED public download uses Frankfurt relay once, stores a real PDF, and serves cache on repeat',async()=>{
  const db=getDB(), token='ted-public-'+Date.now(), opportunityId='ted-opp-'+token, documentId='ted-doc-'+token;
  const documentUrl='https://ted.europa.eu/en/notice/806685-2026/pdf', bytes=Buffer.from('%PDF-1.7\nTED relay fixture\n');
