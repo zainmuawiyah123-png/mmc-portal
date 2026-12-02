@@ -203,6 +203,16 @@
      document.body.appendChild(downloadLink);downloadLink.click();downloadLink.remove();
      setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
      setStatus(en?'PDF downloaded and validated.':'تم تنزيل ملف PDF والتحقق من سلامته.');
+      if(response.headers.get('X-MMC-Trial-Mode')==='one-tender'){
+       const downloadable=[...panel.querySelectorAll('[data-doc-download]')];
+       const allDone=downloadable.length>0&&downloadable.every(item=>item.dataset.downloaded==='true');
+       link.dataset.downloaded='true';
+       const completed=downloadable.every(item=>item.dataset.downloaded==='true');
+       if(completed){
+        setStatus(en?'All attachments in this free trial tender were downloaded. Redirecting to contractor registration...':'اكتمل تنزيل جميع مرفقات العطاء التجريبي. جارٍ نقلك إلى التسجيل الرسمي للمقاول...');
+        window.setTimeout(()=>window.location.assign('/portal/pt-9f3c7a1e5b2d/register.html?reason=tender_trial_completed'),1800);
+       }
+      }
     }catch(error){
      setStatus(en?'Download failed. Please try again.':'تعذّر التنزيل. يرجى المحاولة مجدداً.');
     }finally{link.removeAttribute('aria-busy');}
