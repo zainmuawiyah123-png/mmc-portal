@@ -168,7 +168,7 @@
      const response=await fetch(link.href,{method:'HEAD',credentials:'same-origin',headers:{Accept:'application/pdf'}});
      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
      const disposition=response.headers.get('content-disposition')||'';
-     const isPdfName=/filename\\*?=.*\\.pdf(?:["']|$)/i.test(disposition);
+     const isPdfName=/filename\*?=.*\.pdf(?:["']|$)/i.test(disposition);
      const isPdfType=contentType==='application/pdf'||contentType==='application/octet-stream';
      if(!response.ok||!isPdfType||!isPdfName){
       const message=contentType==='application/json'
