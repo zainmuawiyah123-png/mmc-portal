@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {normalizeTEDNotice,firstText,tedLanguageCode,noticeLinks}=require('../src/lib/ted-sync');
+const {normalizeTEDNotice,firstText,tedLanguageCode,noticeLinks,FIELDS}=require('../src/lib/ted-sync');
 const {downloadPublicDocument}=require('../src/lib/public-tender-documents');
 
 test('TED notice is normalized with one canonical PDF representation and a separate official notice URL',()=>{
@@ -88,4 +88,28 @@ test('TED downloader rejects an HTML or login page returned from a PDF URL',asyn
    error=>error.code==='UNSUPPORTED_MEDIA_TYPE'
   );
  }finally{global.fetch=originalFetch;}
+});
+
+test('TED search requests the links field used to select the official PDF',()=>{
+ assert.ok(FIELDS.includes('links'));
+});
+
+test('TED tender-submission deadline takes priority over document-request deadline',()=>{
+ const item=normalizeTEDNotice({
+  'publication-number':'900001-2026',
+  'notice-title':{eng:'Road works'},
+  'deadline-receipt-tender-date-lot':['2026-12-20T10:00:00Z'],
+  'deadline-receipt-request-date-lot':['2026-12-10T10:00:00Z']
+ },Date.parse('2026-12-01T00:00:00Z'));
+ assert.equal(item.closingAt,'2026-12-20T10:00:00.000Z');
+ assert.deepEqual(item.details.deadlines,['2026-12-20T10:00:00.000Z']);
+});
+
+test('TED document-request deadline is used only when no tender deadline exists',()=>{
+ const item=normalizeTEDNotice({
+  'publication-number':'900002-2026',
+  'notice-title':{eng:'Supply'},
+  'deadline-receipt-request-date-lot':['2026-12-10']
+ },Date.parse('2026-12-01T00:00:00Z'));
+ assert.equal(item.closingAt,'2026-12-10T00:00:00.000Z');
 });
