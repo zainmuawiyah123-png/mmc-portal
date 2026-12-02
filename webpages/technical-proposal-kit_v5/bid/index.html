@@ -48,6 +48,11 @@ html[dir="ltr"] .contractor-side{right:auto;left:18px}
 .contractor-menu-backdrop.is-open{display:block}
 .contractor-side a{display:block!important}
 @media(max-width:900px){.contractor-layout{display:block!important;padding:10px}.contractor-side{position:fixed!important;display:none!important;grid-template-columns:none!important;top:68px!important;max-height:calc(100vh - 82px)!important}.contractor-side.is-open{display:block!important}.contractor-side-title,.contractor-side-subtitle{grid-column:auto!important}}
+/* Tender opportunity panels belong to the dashboard only */
+body:not(.is-dashboard-view) #international-tenders-entry,
+body:not(.is-dashboard-view) #external{display:none!important}
+body.is-dashboard-view #international-tenders-entry,
+body.is-dashboard-view #external{display:block!important}
 /* Plans are a dedicated account view, not part of every contractor section */
 #plans-section{display:none!important}
 #plans-section.is-account-view{display:block!important}
@@ -242,7 +247,9 @@ publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textCo
  if(!plans)return;
  function syncAccountView(){
    var active=location.hash==='#plans-section';
+   var dashboard=!location.hash||location.hash==='#dashboard';
    plans.classList.toggle('is-account-view',active);
+   document.body.classList.toggle('is-dashboard-view',dashboard);
    if(active){
      requestAnimationFrame(function(){plans.scrollIntoView({behavior:'smooth',block:'start'});});
    }
