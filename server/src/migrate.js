@@ -192,18 +192,19 @@ CREATE INDEX IF NOT EXISTS idx_requests_user   ON requests(user_id);
 
 const PLANS_SEED = [
   ['free',    'تجريبي مجاني', 'Free Trial',    1,  25 * 1024 * 1024,   0,    0, 1],
-  ['starter', 'Starter',      'Starter',       3,  200 * 1024 * 1024,  39,  390, 2],
-  ['pro',     'Professional', 'Professional', 15,  1024 * 1024 * 1024, 89,  890, 3],
-  ['ent',     'Enterprise',   'Enterprise',   -1,  -1,                 199, 1990, 4],
+  ['starter', 'Starter',      'Starter',       3,  200 * 1024 * 1024,  29,  290, 2],
+  ['pro',     'Professional', 'Professional', 15,  1024 * 1024 * 1024, 79,  790, 3],
+  ['ent',     'Enterprise',   'Enterprise',   -1,  -1,                 189, 1890, 4],
+  ['tender_download', 'تنزيل العطاءات', 'Tender Downloads', -1, -1, 10, 100, 9],
   ['proc_basic', 'المشتريات المجانية', 'Free Procurement', -1, -1, 0, 0, 5],
   ['proc_pro',   'المشتريات المجانية', 'Free Procurement', -1, -1, 0, 0, 6],
   ['proc_ent',   'المشتريات المجانية', 'Free Procurement', -1, -1, 0, 0, 7],
   ['consultant_20', 'اشتراك المكتب الاستشاري', 'Consultant subscription', -1, 5 * 1024 * 1024 * 1024, 20, 200, 8]
 ];
 // عدد المستخدمين المسموح (-1 = غير محدود) — للعرض حالياً؛ لا يوجد نموذج منظمة/مقاعد بعد
-const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1 };
+const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tender_download: -1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
-const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1 };
+const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tender_download: -1 };
 const TRIAL_DAYS = 14;
 
 /**
@@ -401,6 +402,7 @@ function upgradePlans(db) {
   if (!cols.has('trial_days')) db.exec('ALTER TABLE plans ADD COLUMN trial_days INTEGER NOT NULL DEFAULT 0');
   db.prepare("UPDATE plans SET audience='buyer', trial_days=0 WHERE key LIKE 'proc\\_%' ESCAPE '\\'").run();
   db.prepare("UPDATE plans SET audience='consultant', trial_days=0 WHERE key='consultant_20'").run();
+  db.prepare("UPDATE plans SET audience='download', trial_days=0, max_users=-1, max_tenders=-1, max_bytes=-1, max_submissions=-1 WHERE key='tender_download'").run();
   if (!cols.has('max_submissions')) db.exec('ALTER TABLE plans ADD COLUMN max_submissions INTEGER NOT NULL DEFAULT -1');
   const upS = db.prepare('UPDATE plans SET max_submissions=? WHERE key=?');
   Object.entries(PLAN_SUBMISSIONS).forEach(([k, v]) => upS.run(v, k));
