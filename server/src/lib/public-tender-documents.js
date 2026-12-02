@@ -86,9 +86,11 @@ function urlExtension(rawUrl) {
 
 function dispositionExtension(value = '') {
   const raw = String(value || '');
-  const match = raw.match(/filename\\*?=(?:UTF-8''|\\\"?)([^;\\\"]+)/i) || raw.match(/filename=\\\"([^\\\"]+)\\\"/i);
+  const match = raw.match(/filename\\*\\s*=\\s*UTF-8''([^;]+)/i) ||
+    raw.match(/filename\\s*=\\s*"([^"]+)"/i) ||
+    raw.match(/filename\\s*=\\s*([^;]+)/i);
   if (!match) return '';
-  let name = match[1].trim().replace(/^\\\"|\\\"$/g, '');
+  let name = match[1].trim().replace(/^["']|["']$/g, '');
   try { name = decodeURIComponent(name); } catch (_) {}
   const ext = (name.match(/\\.([a-z0-9]{1,8})$/i) || [])[0];
   return ext && ALLOWED_EXTENSIONS.has(ext.toLowerCase()) ? ext.toLowerCase() : '';
