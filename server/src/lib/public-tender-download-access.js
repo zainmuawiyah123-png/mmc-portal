@@ -75,22 +75,6 @@ function accessContext(req, res) {
   return { bypass: null, user, identityKey: user ? 'user:' + user.id : guestIdentity(req, res) };
 }
 
-function checkTrialAccess(context, opportunityId) {
-  if (context.bypass) return { allowed: true, limited: false, bypass: context.bypass };
-  const db = getDB();
-  const now = Math.floor(Date.now() / 1000);
-  db.prepare(`
-    DELETE FROM public_tender_download_trials
-    WHERE identity_key=? AND status='pending' AND created_at<?
-  `).run(context.identityKey, now - 180);
-  const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
-    .get(context.identityKey);
-  if (row && row.opportunity_id !== opportunityId) {
-    return { allowed: false, limited: true, reason: 'trial-used' };
-  }
-  return { allowed: true, limited: true, status: row ? row.status : 'unused' };
-}
-
 function reserveTrial(context, opportunityId) {
   if (!context || context.bypass) return { allowed: true, limited: false };
   const db = getDB();
@@ -112,8 +96,6 @@ function reserveTrial(context, opportunityId) {
     return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
   }).immediate();
   if (!reservation.allowed) return reservation;
-  // A different concurrent tender may have fetched a source document while the first
-  // reservation was still pending. Re-check under the database write lock before send.
   return reservation;
 }
 
