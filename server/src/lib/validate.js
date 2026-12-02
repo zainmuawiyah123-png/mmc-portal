@@ -12,9 +12,9 @@ const name = z.string().trim().min(2, 'الاسم قصير جداً.').max(120, 
 
 const registerSchema = z.object({
   name,
-  email: workEmail,
+  email,
   password,
-  company: z.string().trim().min(2, 'اسم الشركة أو المكتب مطلوب.').max(160),
+  company: z.string().trim().max(160).optional().default(''),
   role: z.enum(['contractor', 'buyer', 'consultant']).default('contractor'),
   country: z.enum(['JO', 'SA', 'AE']).default('JO')
 });

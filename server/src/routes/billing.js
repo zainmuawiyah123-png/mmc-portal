@@ -70,9 +70,9 @@ router.get('/plans', wrap(async (req, res) => {
   let aud = ['buyer','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
   const token = A.extractToken(req);
   if (token) { try { const payload = A.verifyToken(token); const account = A.loadUser(payload.sub); if (isConsultingFirmMember(account)) aud = 'consultant'; } catch (_) {} }
-  if (aud === 'buyer') return res.json({ plans: [], buyerCoreFree: true, message: 'بوابة المشتريات الأساسية مجانية بالكامل ولا تتطلب باقة أو تجربة.' });
-  if (aud === 'consultant') return res.json({ plans: [], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. الباقة الاحترافية بسعر 20 دولاراً شهرياً، وسيُفتح تفعيلها بعد اكتمال بوابة الفوترة المستقلة.' });
-  const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
+  if (aud === 'buyer') { const downloadPlan=getDB().prepare("SELECT * FROM plans WHERE key='tender_download'").get(); return res.json({ plans: downloadPlan?[shapePlan(downloadPlan)]:[], buyerCoreFree: true, message: 'بوابة المشتريات الأساسية مجانية بالكامل، وباقة تنزيل العطاءات اختيارية.' }); }
+  if (aud === 'consultant') { const downloadPlan=getDB().prepare("SELECT * FROM plans WHERE key='tender_download'").get(); return res.json({ plans: downloadPlan?[shapePlan(downloadPlan)]:[], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. باقة تنزيل العطاءات اختيارية.' }); }
+  const rows = getDB().prepare("SELECT * FROM plans WHERE (audience = 'contractor' OR key = 'tender_download') AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
 }));
 
@@ -101,10 +101,11 @@ router.post('/trial', auth, wrap(async (req, res) => {
 
 /* Contractor: create and view invoices */
 router.post('/invoices', auth, wrap(async (req, res) => {
-  if (req.user.role === 'buyer') throw E.forbidden('لا تُصدر فواتير اشتراك لبوابة المشتريات؛ خدماتها الأساسية مجانية بالكامل.');
-  if (isConsultingFirmMember(req.user)) throw E.forbidden('فوترة المكاتب الاستشارية المستقلة لم تُفعّل بعد. لا يمكن استخدام باقات أو فواتير المقاولين.');
   const body = req.body || {};
   const planKey = String(body.planKey || '');
+  const isDownloadPlan = planKey === 'tender_download';
+  if (req.user.role === 'buyer' && !isDownloadPlan) throw E.forbidden('لا تُصدر فواتير اشتراك لبوابة المشتريات؛ خدماتها الأساسية مجانية بالكامل.');
+  if (isConsultingFirmMember(req.user) && !isDownloadPlan) throw E.forbidden('فوترة المكاتب الاستشارية المستقلة لم تُفعّل بعد. لا يمكن استخدام باقات أو فواتير المقاولين.');
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
@@ -115,7 +116,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const db = getDB();
   const plan = db.prepare("SELECT * FROM plans WHERE key = ? AND key != 'free'").get(planKey);
   if (!plan) throw E.validation('اختر باقة مدفوعة صالحة.');
-  if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
+  if (req.user.role !== 'admin' && plan.key !== 'tender_download' && plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
   const usd = billingCycle === 'annual' ? plan.price_year : plan.price_month;
   const amount = O.convertUsd(usd, currency);
   const id = uid('inv_');
@@ -211,15 +212,19 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
   const row = db.prepare('SELECT * FROM invoices WHERE id=?').get(req.params.id);
   if (!row) throw E.notFound('الفاتورة غير موجودة.');
   const customer = db.prepare('SELECT role FROM users WHERE id=?').get(row.user_id);
-  if (customer?.role === 'buyer') throw E.conflict('لا يجوز تفعيل اشتراك مدفوع لبوابة المشتريات الأساسية.');
+  if (customer?.role === 'buyer' && row.plan_key !== 'tender_download') throw E.conflict('لا يجوز تفعيل اشتراك مدفوع لبوابة المشتريات الأساسية.');
   if (row.status === 'paid') throw E.conflict('الفاتورة معتمدة مسبقاً.');
   if (!row.receipt_storage_key) throw E.conflict('لا يمكن الاعتماد قبل رفع إيصال التحويل.');
   const now = Math.floor(Date.now() / 1000);
   const days = row.billing_cycle === 'annual' ? 365 : 30;
   const ends = now + days * 86400;
+  const isDownloadPlan = row.plan_key === 'tender_download';
   const tx = db.transaction(() => {
-    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(row.user_id);
-    db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
+    // تنزيل العطاءات صلاحية إضافية مستقلة؛ لا تلغي باقة المقاول ولا تستبدل plan_key.
+    if (!isDownloadPlan) {
+      db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(row.user_id);
+      db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
+    }
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run(uid('sub_'), row.user_id, row.plan_key, 'active', 'manual', now, ends);
     db.prepare("UPDATE invoices SET status='paid', paid_at=?, updated_at=unixepoch() WHERE id=?").run(now, row.id);

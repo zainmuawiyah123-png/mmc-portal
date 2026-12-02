@@ -12,10 +12,10 @@ process.env.JWT_SECRET='public-browse-test-secret';
 process.env.BCRYPT_ROUNDS='4';
 const {migrate}=require('../src/migrate');
 const {createApp}=require('../src/index');
-const {closeDB}=require('../src/db');
+const {getDB,closeDB}=require('../src/db');
 let server,base;
 async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
-test.before(async()=>{migrate(process.env.DB_PATH);const app=createApp();await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});});
+test.before(async()=>{try{migrate(process.env.DB_PATH);}catch(error){console.error('MIGRATION DIAGNOSTIC:',error.stack||error);throw error;}const app=createApp();await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});});
 test.after(async()=>{await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');
@@ -73,4 +73,28 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  for (const url of ['/api/project-finance/awards','/api/project-finance/purchase-orders','/api/project-finance/invoices','/api/committee/my-assignments','/api/opportunities/feed']) {
   const r=await get(url); assert.equal(r.status,401,'expected authentication for '+url);
  }
+});
+
+test('public tender listings stay readable but anonymous document downloads are gated',async()=>{
+ const db=getDB();
+ db.prepare("INSERT INTO tender_opportunities(id,source_key,external_id,title,country,source_url,status) VALUES('trial-opportunity','ted','trial-ext','Trial opportunity','JO','https://ted.europa.eu/en/notice/example','open')").run();
+ db.prepare("INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability) VALUES('trial-document','trial-opportunity','Official notice','https://ted.europa.eu/en/notice/example/pdf','public-source-link')").run();
+ const list=await get('/api/public/contractor/opportunities');
+ const detail=await get('/api/public/contractor/opportunities/trial-opportunity');
+ const download=await get('/api/public/contractor/opportunities/trial-opportunity/documents/trial-document/download');
+ const head=await fetch(base+'/api/public/contractor/opportunities/trial-opportunity/documents/trial-document/download',{method:'HEAD',redirect:'manual'});
+ assert.equal(list.status,200);
+ assert.equal(detail.status,200);
+ assert.equal(download.status,401);
+ assert.equal(download.data.error.code,'LOGIN_REQUIRED');
+ assert.equal(head.status,401);
+});
+test('download trial ledger and standalone download plan are created by migration',()=>{
+ const db=getDB();
+ const plan=db.prepare("SELECT key,price_month,price_year FROM plans WHERE key='tender_download'").get();
+ assert.equal(plan.key,'tender_download');
+ assert.equal(plan.price_month,10);
+ assert.equal(plan.price_year,100);
+ const table=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='tender_download_trials'").get();
+ assert.ok(table);
 });
