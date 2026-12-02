@@ -48,6 +48,9 @@ html[dir="ltr"] .contractor-side{right:auto;left:18px}
 .contractor-menu-backdrop.is-open{display:block}
 .contractor-side a{display:block!important}
 @media(max-width:900px){.contractor-layout{display:block!important;padding:10px}.contractor-side{position:fixed!important;display:none!important;grid-template-columns:none!important;top:68px!important;max-height:calc(100vh - 82px)!important}.contractor-side.is-open{display:block!important}.contractor-side-title,.contractor-side-subtitle{grid-column:auto!important}}
+/* Plans are a dedicated account view, not part of every contractor section */
+#plans-section{display:none!important}
+#plans-section.is-account-view{display:block!important}
 /* Ensure the final Account/Plans item remains reachable in the mobile drawer */
 #contractorMenu.contractor-side{
   box-sizing:border-box;
@@ -186,7 +189,6 @@ function publicLoad(){
  document.getElementById('planbar').style.display='none';
  var planBox=document.getElementById('plans');
  if(planBox){
-  planBox.closest('.p-card').style.display='block';
   planBox.innerHTML='<span>'+T('جارٍ تحميل باقات المقاول…','Loading contractor plans…')+'</span>';
   API.request('GET','/billing/plans?audience=contractor').then(function(x){
    renderPlanCards(x.plans,null);
@@ -232,5 +234,34 @@ publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textCo
  backdrop.addEventListener('click',closeMenu);
  menu.addEventListener('click',function(e){if(e.target.closest('a'))closeMenu();});
  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu();});
+})();
+</script><script>
+(function(){
+ var plans=document.getElementById('plans-section');
+ var menu=document.getElementById('contractorMenu');
+ if(!plans)return;
+ function syncAccountView(){
+   var active=location.hash==='#plans-section';
+   plans.classList.toggle('is-account-view',active);
+   if(active){
+     requestAnimationFrame(function(){plans.scrollIntoView({behavior:'smooth',block:'start'});});
+   }
+ }
+ if(menu){
+   menu.addEventListener('click',function(e){
+     var link=e.target.closest('a');
+     if(!link)return;
+     if(link.getAttribute('href')==='#plans-section'){
+       e.preventDefault();
+       if(location.hash!=='#plans-section') history.pushState(null,'','#plans-section');
+       syncAccountView();
+     }else if(link.getAttribute('href')&&link.getAttribute('href').charAt(0)==='#'){
+       plans.classList.remove('is-account-view');
+     }
+   });
+ }
+ window.addEventListener('hashchange',syncAccountView);
+ window.addEventListener('popstate',syncAccountView);
+ syncAccountView();
 })();
 </script></body></html>
