@@ -331,6 +331,19 @@ function start() {
     // and APC). Do not launch parallel startup syncs here: Contracts Finder
     // rate-limits concurrent requests and duplicate runs can return HTTP 429.
 
+    if (config.APC_SYNC_ON_START) {
+      setTimeout(async () => {
+        const startedAt = Date.now();
+        try {
+          const result = await require('./lib/apc-sync').syncAPC();
+          require('./lib/scheduler').persistOpportunitySync('apc', startedAt, { ok: true, ...result });
+          console.log(`[APC] isolated startup sync complete: received=${result.received}, added=${result.added}, updated=${result.updated}, documents=${result.documentsFound}`);
+        } catch (err) {
+          try { require('./lib/scheduler').persistOpportunitySync('apc', startedAt, { ok: false, error: err.message }); } catch (_) {}
+          console.error('[APC] isolated startup sync failed:', err.message);
+        }
+      }, 1000).unref();
+    }
     console.log('  البوابة      : http://localhost:' + config.PORT + '/portal/pt-9f3c7a1e5b2d/login.html');
     console.log('  الملفات      : ' + (config.WEB_ROOT || path.resolve(config.ROOT, '..', 'webpages', 'technical-proposal-kit_v5')));
     if (config.IS_DEFAULT_SECRET) {
