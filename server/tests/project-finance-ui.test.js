@@ -347,11 +347,11 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
   assert.ok(downloader.includes("method: 'GET'"));
   assert.ok(downloader.includes("Accept: 'application/pdf,application/zip"));
-  assert.ok(tenderDirectory.includes("contentType==='application/pdf'||contentType==='application/octet-stream'"));
-  assert.ok(tenderDirectory.includes('The server returned a JSON error instead of a PDF.'));
-  assert.ok(tenderDirectory.includes('window.location.href=link.href'));
-  assert.ok(!tenderDirectory.includes('URL.createObjectURL'));
-  assert.ok(!tenderDirectory.includes('a.href=url'));
+  assert.ok(tenderDirectory.includes("!['application/pdf','application/octet-stream','application/x-pdf'].includes(contentType)"));
+  assert.ok(tenderDirectory.includes('The source did not return a PDF file.'));
+  assert.ok(tenderDirectory.includes('downloadLink.href=objectUrl'));
+  assert.ok(tenderDirectory.includes('downloadLink.download=filename'));
+  assert.ok(tenderDirectory.includes('URL.createObjectURL(buffer)') || tenderDirectory.includes('URL.createObjectURL(blob)'));
   assert.ok(route.includes("router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
   assert.ok(route.includes("'/:id/documents/:documentId/download'"));
   assert.ok(route.includes("'public-tenders/'+doc.source_key+'/'+doc.id"));
