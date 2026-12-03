@@ -305,7 +305,16 @@ test('OPP-27 — سوق العطاءات يعرض المصادر المتصلة 
   assert.ok(market.includes('https://www.jpmc.com.jo/en/tender'));
   assert.ok(market.includes('https://www.nepco.com.jo/en/Tenders.aspx'));
   assert.ok(market.includes('https://www.jepco.com.jo/ar/Home/'));
-  assert.ok(market.includes('JEPCO — رابط رسمي'));
+  assert.ok(market.includes('Jordan Electric Power Company — JEPCO'));
+  assert.ok(market.includes('Samra Electric Power Company — SEPCO'));
+  assert.ok(market.includes('Jordan Petroleum Products Marketing Company — JPPMC'));
+  assert.ok(market.includes('Jordan Bromine Company'));
+  assert.ok(market.includes('Ministry of Energy and Mineral Resources — MEMR'));
+  assert.ok(market.includes('Ministry of Water and Irrigation — MWI'));
+  assert.ok(market.includes('Energy and Minerals Regulatory Commission — EMRC'));
+  assert.ok(market.includes('source=unicef_jo'));
+  assert.ok(market.includes('source=unhcr_jo'));
+  assert.ok(!/<a class="mk-portal"[^>]*>[\\s\\S]*?<a href="https:\\/\\//.test(market));
 });
 
 test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC مع فحص HEAD قبل التنزيل', () => {
