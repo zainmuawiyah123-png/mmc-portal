@@ -129,7 +129,8 @@ function planAndUsage(userId) {
   // entitlements; technical upload limits remain enforced by middleware/config.
   const plan = (buyerCoreFree || demoPresenter) ? {
     ...storedPlan, key: 'free', max_tenders: -1, max_submissions: -1,
-    max_bytes: -1, max_users: -1, price_month: 0, price_year: 0
+    ...(buyerCoreFree ? { max_bytes: -1, max_users: -1 } : {}),
+    price_month: 0, price_year: 0
   } : storedPlan;
 
   const tenderCount = db.prepare('SELECT COUNT(*) AS n FROM tenders WHERE user_id = ?').get(userId).n;
