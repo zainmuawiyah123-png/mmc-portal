@@ -6,7 +6,7 @@ const { URL } = require('url');
 const { LIST_URL, OFFICIAL_HOSTS, persistEgyptRows } = require('./egypt-eoneps-sync');
 
 const MAX_RECORDS = 100;
-const DEFAULT_MAX_PAGES = 10;
+const DEFAULT_MAX_PAGES = 13;
 const DEFAULT_LOOKBACK_DAYS = 365;
 
 const HEADERS = {
