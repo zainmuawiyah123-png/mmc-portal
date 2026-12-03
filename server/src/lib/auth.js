@@ -109,16 +109,25 @@ function expireIfDue(userId) {
 
 function planAndUsage(userId) {
   const db = getDB();
-  let user = db.prepare('SELECT role, plan_key FROM users WHERE id = ?').get(userId);
-  if (user && user.role !== 'buyer') {
+  let user = db.prepare('SELECT id, email, role, plan_key FROM users WHERE id = ?').get(userId);
+  // Only the explicitly provisioned MMC presenter identity in an isolated DEMO_MODE
+  // environment bypasses tender subscription limits. Never infer demo access from
+  // the free plan or contractor role alone.
+  const demoPresenter = !!(config.DEMO_MODE && user &&
+    user.id === 'demo_presenter_' + require('crypto').createHash('sha256')
+      .update('samarzaro4@gmail.com').digest('hex').slice(0, 24) &&
+    String(user.email || '').toLowerCase() === 'samarzaro4@gmail.com' &&
+    user.role === 'contractor');
+  if (user && user.role !== 'buyer' && !demoPresenter) {
     expireIfDue(userId);
-    user = db.prepare('SELECT role, plan_key FROM users WHERE id = ?').get(userId);
+    user = db.prepare('SELECT id, email, role, plan_key FROM users WHERE id = ?').get(userId);
   }
   const buyerCoreFree = !!user && user.role === 'buyer';
-  const planKey = buyerCoreFree ? 'free' : (user ? user.plan_key : 'free');
+  const planKey = buyerCoreFree || demoPresenter ? 'free' : (user ? user.plan_key : 'free');
   const storedPlan = db.prepare('SELECT * FROM plans WHERE key = ?').get(planKey) || db.prepare("SELECT * FROM plans WHERE key='free'").get();
-  // Buyer core operations are permanently free; retain technical upload limits in middleware/config.
-  const plan = buyerCoreFree ? {
+  // Buyer core operations and the isolated MMC demo presenter have unlimited plan
+  // entitlements; technical upload limits remain enforced by middleware/config.
+  const plan = (buyerCoreFree || demoPresenter) ? {
     ...storedPlan, key: 'free', max_tenders: -1, max_submissions: -1,
     max_bytes: -1, max_users: -1, price_month: 0, price_year: 0
   } : storedPlan;
@@ -139,6 +148,7 @@ function planAndUsage(userId) {
   const sub = db.prepare("SELECT source, ends_at FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=? ORDER BY started_at DESC LIMIT 1").get(userId, plan.key);
   return {
     subscription: sub ? { source: sub.source, endsAt: sub.ends_at } : null,
+    demoPresenter,
     plan: {
       key: plan.key, nameAr: plan.name_ar, nameEn: plan.name_en,
       audience: plan.audience, maxUsers: plan.max_users === -1 ? null : plan.max_users,
