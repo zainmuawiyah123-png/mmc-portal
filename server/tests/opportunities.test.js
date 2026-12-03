@@ -17,6 +17,16 @@ migrate(process.env.DB_PATH);
 const { parseJonepsRows, extractPageUrls, LIST_URL } = require('../src/lib/joneps-sync');
 const { normalizeWorldBankNotice } = require('../src/lib/opportunity-sync');
 const { normalizeUNGMNotice, isDeadlineExpired } = require('../src/lib/ungm-sync');
+const { SOURCES: JORDAN_SOURCES } = require('../src/lib/jordan-public-sources-sync');
+
+test('Jordan public source connectors use the current official tender pages', () => {
+  const urls = Object.fromEntries(JORDAN_SOURCES.map(source => [source.key, source.url]));
+  assert.equal(urls.jepco, 'https://www.jepco.com.jo/ar/Home/Tender-Invitation');
+  assert.equal(urls.sepco, 'https://sepco.com.jo/en/tenders-news');
+  assert.equal(urls.jppmc, 'https://jppmc.jo/bids?lang=en');
+  assert.equal(urls.memr, 'https://www.memr.gov.jo/ar/modules/tenders');
+  assert.equal(urls.emrc, 'https://www.emrc.gov.jo/Ar/Modules/Tenders');
+});
 
 test('JONEPS parser maps an official tender row and keeps its source on the JONEPS domain', () => {
   const html = '<table><tr><td>2026-001</td><td><a href="/ep/invt/viewTender.do?id=2026-001">أعمال طرق</a></td><td>وزارة الأشغال</td><td>أشغال</td><td>01/11/2026</td><td>31/12/2099</td></tr></table>';

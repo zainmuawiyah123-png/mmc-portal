@@ -9,14 +9,14 @@ const SOURCES=[
  {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
- {key:'jepco',name:'شركة الكهرباء الأردنية',url:'https://www.jepco.com.jo/ar/Home/عرض-المناقصات-الحالية',country:'JO',authority:'شركة الكهرباء الأردنية'},
- {key:'sepco',name:'شركة السمرا لتوليد الكهرباء',url:'https://sepco.com.jo/en/tenders/1',country:'JO',authority:'شركة السمرا لتوليد الكهرباء'},
+ {key:'jepco',name:'شركة الكهرباء الأردنية',url:'https://www.jepco.com.jo/ar/Home/Tender-Invitation',country:'JO',authority:'شركة الكهرباء الأردنية'},
+ {key:'sepco',name:'شركة السمرا لتوليد الكهرباء',url:'https://sepco.com.jo/en/tenders-news',country:'JO',authority:'شركة السمرا لتوليد الكهرباء'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
- {key:'jppmc',name:'شركة تسويق المنتجات البترولية الأردنية',url:'https://www.jppmc.jo/en/Bids',country:'JO',authority:'شركة تسويق المنتجات البترولية الأردنية'},
+ {key:'jppmc',name:'شركة تسويق المنتجات البترولية الأردنية',url:'https://jppmc.jo/bids?lang=en',country:'JO',authority:'شركة تسويق المنتجات البترولية الأردنية'},
  {key:'jordan_bromine',name:'شركة البرومين الأردنية',url:'https://www.jordanbromine.com/tenders/',country:'JO',authority:'شركة البرومين الأردنية'},
- {key:'memr',name:'وزارة الطاقة والثروة المعدنية',url:'https://www.memr.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية'},
+ {key:'memr',name:'وزارة الطاقة والثروة المعدنية',url:'https://www.memr.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية'},
  {key:'mwi',name:'وزارة المياه والري',url:'https://mwi.gov.jo/AR/Modules/tenders',country:'JO',authority:'وزارة المياه والري'},
- {key:'emrc',name:'هيئة تنظيم قطاع الطاقة والمعادن',url:'https://emrc.gov.jo/Ar/Modules/Tenders',country:'JO',authority:'هيئة تنظيم قطاع الطاقة والمعادن'},
+ {key:'emrc',name:'هيئة تنظيم قطاع الطاقة والمعادن',url:'https://www.emrc.gov.jo/Ar/Modules/Tenders',country:'JO',authority:'هيئة تنظيم قطاع الطاقة والمعادن'},
  {key:'unicef_jo',name:'UNICEF Jordan',url:'https://www.unicef.org/jordan/supply-and-procurement',country:'JO',authority:'UNICEF Jordan'},
  {key:'unhcr_jo',name:'UNHCR Jordan',url:'https://www.unhcr.org/jo/get-involved/become-supplier',country:'JO',authority:'UNHCR Jordan'}
 ];
@@ -112,10 +112,21 @@ function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
  return items;
 }
 function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
- try{const r=await fetch(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text();}
- finally{clearTimeout(timer);}
+ let lastError;
+ for(let attempt=0;attempt<2;attempt++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+  try{
+   const r=await fetch(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   return await r.text();
+  }catch(error){
+   lastError=error;
+   if(attempt===0)await wait(350);
+  }finally{clearTimeout(timer);}
+ }
+ throw lastError;
 }
 function extractNoticeDetails(html,source,item){
  const raw=String(html||''),plain=decode(raw).slice(0,20000);
