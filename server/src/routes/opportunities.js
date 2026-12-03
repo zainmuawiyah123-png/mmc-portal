@@ -338,6 +338,11 @@ router.post('/admin/sync/iraq-itp', wrap(async(req,res)=>{
  audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'iraq-itp',added:result.added,updated:result.updated,received:result.received}});
  res.json({ok:true,...result});
 }));
+router.post('/admin/sync/egypt-eoneps', wrap(async(req,res)=>{
+ const result=await runAndRecordSync('egypt-eoneps',()=>require('../lib/egypt-eoneps-public').syncEgyptEoneps());
+ audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'egypt-eoneps',added:result.added,updated:result.updated,received:result.received}});
+ res.json({ok:true,...result});
+}));
 router.post('/admin/import/jpmc-curated', wrap(async(req,res)=>{
  const result=await runAndRecordSync('jpmc',()=>require('../lib/jpmc-curated-sync').syncJPMCCurated());
  audit({action:'opportunity_curated_import',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'jpmc',added:result.added,updated:result.updated,received:result.received,verifiedAt:result.verifiedAt}});

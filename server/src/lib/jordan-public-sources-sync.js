@@ -190,15 +190,18 @@ async function syncGAM(){
  if(!source)throw new Error('GAM source is not configured.');
  return syncOne(source);
 }
-async function syncJordanPublicSources(){
+async function syncJordanPublicSources(options={}){
  const results={};
- for(let i=0;i<SOURCES.length;i+=4){
-  const batch=await Promise.all(SOURCES.slice(i,i+4).map(async source=>{
+ const selected=Array.isArray(options.includeKeys)&&options.includeKeys.length
+  ? SOURCES.filter(source=>options.includeKeys.includes(source.key)) : SOURCES;
+ for(let i=0;i<selected.length;i+=4){
+  const batch=await Promise.all(selected.slice(i,i+4).map(async source=>{
    try{return [source.key,{ok:true,...await syncOne(source)}];}
    catch(e){return [source.key,{ok:false,error:(e.message||String(e)).slice(0,240)}];}
   }));
   for(const [key,result] of batch)results[key]=result;
  }
- return results;
+ const values=Object.values(results);
+ return {source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),failed:values.filter(r=>!r.ok).length};
 }
 module.exports={SOURCES,parseGAM,parseSource,syncOne,syncGAM,syncJordanPublicSources};

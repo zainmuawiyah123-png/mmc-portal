@@ -105,6 +105,7 @@ const config = {
   IRAQ_ITP_API_URL: v('IRAQ_ITP_API_URL', 'https://api.itp.iq/api/bus/tenders/get'),
   IRAQ_ITP_PAGE_SIZE: Number(v('IRAQ_ITP_PAGE_SIZE', 50)),
   IRAQ_ITP_MAX_PAGES: Number(v('IRAQ_ITP_MAX_PAGES', 3)),
+  EGYPT_EONEPS_SYNC_ENABLED: v('EGYPT_EONEPS_SYNC_ENABLED', 'false') === 'true',
   OPPORTUNITY_SYNC_CRON: v('OPPORTUNITY_SYNC_CRON', '15 */6 * * *'),
   BACKUP_TZ: v('BACKUP_TZ', 'Asia/Riyadh'),
 
