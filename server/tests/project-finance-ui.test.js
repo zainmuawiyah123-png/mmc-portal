@@ -9,7 +9,7 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 // Static UI contract checks; API workflow behavior is covered by integration tests.
 
 test('PFUI-01 — صفحة دورة المالية موجودة وتحمّل مكتبات البوابة الحالية', () => {
-  assert.ok(html.includes('<title>الترسيات وأوامر الشراء والفواتير · MMC</title>'));
+  assert.ok(html.includes('<title data-ar="الترسيات وأوامر الشراء والفواتير · MMC"'));
   assert.match(html, /assets\/api\.js/);
   assert.match(html, /assets\/i18n\.js/);
 });
@@ -300,12 +300,22 @@ test('OPP-27 — سوق العطاءات يعرض المصادر المتصلة 
   assert.ok(market.includes("jprc:['مصفاة البترول الأردنية','Jordan Petroleum Refinery']"));
   assert.ok(market.includes("jpmc:['مناجم الفوسفات الأردنية','Jordan Phosphate Mines']"));
   assert.ok(market.includes("nepco:['الكهرباء الوطنية','National Electric Power Company']"));
-  assert.ok(route.includes("connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof']"));
+  assert.ok(route.includes("connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof']"));
   assert.ok(market.includes('https://www.jopetrol.com.jo/ar/modules/tenders'));
   assert.ok(market.includes('https://www.jpmc.com.jo/en/tender'));
   assert.ok(market.includes('https://www.nepco.com.jo/en/Tenders.aspx'));
-  assert.ok(market.includes('https://www.jepco.com.jo/ar/Home/'));
-  assert.ok(market.includes('JEPCO — رابط رسمي'));
+  assert.ok(market.includes("https://www.unhcr.org/jo/get-involved/become-supplier"));
+  assert.ok(market.includes("https://www.unicef.org/jordan/supply-and-procurement"));
+  assert.ok(!market.includes("source=unhcr_jo"));
+  assert.ok(!market.includes("source=unicef_jo"));
+  assert.ok(market.includes("Energy and Minerals Regulatory Commission — EMRC"));
+  assert.ok(market.includes("Ministry of Water and Irrigation — MWI"));
+  assert.ok(market.includes("Ministry of Energy and Mineral Resources — MEMR"));
+  assert.ok(market.includes("Jordan Bromine Company"));
+  assert.ok(market.includes("Jordan Petroleum Products Marketing Company — JPPMC"));
+  assert.ok(market.includes("Samra Electric Power Company — SEPCO"));
+  assert.ok(market.includes('https://www.jepco.com.jo/ar/Home/Tender-Invitation'));
+  assert.ok(market.includes('Jordan Electric Power Company — JEPCO'));
 });
 
 test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC مع فحص HEAD قبل التنزيل', () => {
@@ -337,13 +347,13 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('data-doc-download'));
   assert.ok(tenderDirectory.includes('Download via MMC (official TED file)'));
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
-  assert.ok(tenderDirectory.includes("method:'HEAD'"));
-  assert.ok(tenderDirectory.includes("headers:{Accept:'application/pdf'}"));
-  assert.ok(tenderDirectory.includes("contentType==='application/pdf'||contentType==='application/octet-stream'"));
-  assert.ok(tenderDirectory.includes('The server returned a JSON error instead of a PDF.'));
-  assert.ok(tenderDirectory.includes('window.location.href=link.href'));
-  assert.ok(!tenderDirectory.includes('URL.createObjectURL'));
-  assert.ok(!tenderDirectory.includes('a.href=url'));
+  assert.ok(downloader.includes("method: 'GET'"));
+  assert.ok(downloader.includes("Accept: 'application/pdf,application/zip"));
+  assert.ok(tenderDirectory.includes("!['application/pdf','application/octet-stream','application/x-pdf'].includes(contentType)"));
+  assert.ok(tenderDirectory.includes('The source did not return a PDF file.'));
+  assert.ok(tenderDirectory.includes('downloadLink.href=objectUrl'));
+  assert.ok(tenderDirectory.includes('downloadLink.download=filename'));
+  assert.ok(tenderDirectory.includes('URL.createObjectURL(buffer)') || tenderDirectory.includes('URL.createObjectURL(blob)'));
   assert.ok(route.includes("router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
   assert.ok(route.includes("'/:id/documents/:documentId/download'"));
   assert.ok(route.includes("'public-tenders/'+doc.source_key+'/'+doc.id"));
