@@ -9,7 +9,7 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 // Static UI contract checks; API workflow behavior is covered by integration tests.
 
 test('PFUI-01 — صفحة دورة المالية موجودة وتحمّل مكتبات البوابة الحالية', () => {
-  assert.ok(html.includes('<title>الترسيات وأوامر الشراء والفواتير · MMC</title>'));
+  assert.ok(html.includes('<title data-ar="الترسيات وأوامر الشراء والفواتير · MMC"'));
   assert.match(html, /assets\/api\.js/);
   assert.match(html, /assets\/i18n\.js/);
 });
@@ -337,8 +337,8 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('data-doc-download'));
   assert.ok(tenderDirectory.includes('Download via MMC (official TED file)'));
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
-  assert.ok(tenderDirectory.includes("method:'HEAD'"));
-  assert.ok(tenderDirectory.includes("headers:{Accept:'application/pdf'}"));
+  assert.ok(downloader.includes("method: 'GET'"));
+  assert.ok(downloader.includes("Accept: 'application/pdf,application/zip"));
   assert.ok(tenderDirectory.includes("contentType==='application/pdf'||contentType==='application/octet-stream'"));
   assert.ok(tenderDirectory.includes('The server returned a JSON error instead of a PDF.'));
   assert.ok(tenderDirectory.includes('window.location.href=link.href'));
