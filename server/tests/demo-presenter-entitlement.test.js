@@ -28,8 +28,8 @@ const presenterId = 'demo_presenter_' + crypto.createHash('sha256')
 
 function addUser(id, email, role) {
   db.prepare(`INSERT INTO users
-    (id,email,password_hash,name,role,plan_key,account_status)
-    VALUES (?,?,? ,?,?, 'free','active')`)
+    (id,email,password_hash,name,role,plan_key)
+    VALUES (?,?,?,?,?,'free')`)
     .run(id, email, 'not-used-in-this-test', 'Entitlement test', role);
 }
 
