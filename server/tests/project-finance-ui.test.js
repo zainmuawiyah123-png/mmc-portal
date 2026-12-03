@@ -304,8 +304,10 @@ test('OPP-27 — سوق العطاءات يعرض المصادر المتصلة 
   assert.ok(market.includes('https://www.jopetrol.com.jo/ar/modules/tenders'));
   assert.ok(market.includes('https://www.jpmc.com.jo/en/tender'));
   assert.ok(market.includes('https://www.nepco.com.jo/en/Tenders.aspx'));
-  assert.ok(market.includes("source=unhcr_jo"));
-  assert.ok(market.includes("source=unicef_jo"));
+  assert.ok(market.includes("https://www.unhcr.org/jo/get-involved/become-supplier"));
+  assert.ok(market.includes("https://www.unicef.org/jordan/supply-and-procurement"));
+  assert.ok(!market.includes("source=unhcr_jo"));
+  assert.ok(!market.includes("source=unicef_jo"));
   assert.ok(market.includes("Energy and Minerals Regulatory Commission — EMRC"));
   assert.ok(market.includes("Ministry of Water and Irrigation — MWI"));
   assert.ok(market.includes("Ministry of Energy and Mineral Resources — MEMR"));
