@@ -28,7 +28,8 @@ const SOURCE_HOSTS = Object.freeze({
   findatender: ['find-tender.service.gov.uk'],
   contractsfinder: ['contractsfinder.service.gov.uk'],
   sell2wales: ['sell2wales.gov.wales','api.sell2wales.gov.wales'],
-  pcs: ['publiccontractsscotland.gov.uk','api.publiccontractsscotland.gov.uk']
+  pcs: ['publiccontractsscotland.gov.uk','api.publiccontractsscotland.gov.uk'],
+  'iraq-itp': ['itp.iq', 'api.itp.iq']
 });
 
 const MIME_EXT = Object.freeze({

@@ -116,6 +116,8 @@ async function runOpportunitySyncJob() {
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jpmc',()=>require('./jpmc-curated-sync').syncJPMCCurated());
+  if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
+  else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   await runSource('worldbank',()=>require('./opportunity-sync').syncWorldBank({rows:100,offset:0,pages:5}));
   await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
   if(config.UNGM_ACCESS_TOKEN) await runSource('ungm',()=>require('./ungm-sync').syncUNGM({accessToken:config.UNGM_ACCESS_TOKEN,rows:100,pages:5}));

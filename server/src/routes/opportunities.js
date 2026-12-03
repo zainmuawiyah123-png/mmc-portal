@@ -79,7 +79,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
-  connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],
+  connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','iraq-itp','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
@@ -331,6 +331,11 @@ router.post('/admin/sync/jprc', wrap(async(req,res)=>{
 router.post('/admin/sync/nepco', wrap(async(req,res)=>{
  const result=await runAndRecordSync('nepco',()=>require('../lib/nepco-sync').syncNEPCO());
  audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'nepco',added:result.added,updated:result.updated,received:result.received}});
+ res.json({ok:true,...result});
+}));
+router.post('/admin/sync/iraq-itp', wrap(async(req,res)=>{
+ const result=await runAndRecordSync('iraq-itp',()=>require('../lib/iraq-itp-sync').syncIraqITP({pages:req.body?.pages,limit:req.body?.limit}));
+ audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'iraq-itp',added:result.added,updated:result.updated,received:result.received}});
  res.json({ok:true,...result});
 }));
 router.post('/admin/import/jpmc-curated', wrap(async(req,res)=>{

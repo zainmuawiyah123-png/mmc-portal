@@ -101,6 +101,10 @@ const config = {
   SUBSCRIPTION_EXPIRY_CRON: v('SUBSCRIPTION_EXPIRY_CRON', '0 3 * * *'),
   OPPORTUNITY_SYNC_ENABLED: v('OPPORTUNITY_SYNC_ENABLED', 'false') === 'true',
   UNGM_ACCESS_TOKEN: v('UNGM_ACCESS_TOKEN', ''),
+  IRAQ_ITP_SYNC_ENABLED: v('IRAQ_ITP_SYNC_ENABLED', 'false') === 'true',
+  IRAQ_ITP_API_URL: v('IRAQ_ITP_API_URL', 'https://api.itp.iq/api/bus/tenders/get'),
+  IRAQ_ITP_PAGE_SIZE: Number(v('IRAQ_ITP_PAGE_SIZE', 50)),
+  IRAQ_ITP_MAX_PAGES: Number(v('IRAQ_ITP_MAX_PAGES', 3)),
   OPPORTUNITY_SYNC_CRON: v('OPPORTUNITY_SYNC_CRON', '15 */6 * * *'),
   BACKUP_TZ: v('BACKUP_TZ', 'Asia/Riyadh'),
 
