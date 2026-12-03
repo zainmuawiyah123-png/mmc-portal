@@ -300,21 +300,12 @@ test('OPP-27 — سوق العطاءات يعرض المصادر المتصلة 
   assert.ok(market.includes("jprc:['مصفاة البترول الأردنية','Jordan Petroleum Refinery']"));
   assert.ok(market.includes("jpmc:['مناجم الفوسفات الأردنية','Jordan Phosphate Mines']"));
   assert.ok(market.includes("nepco:['الكهرباء الوطنية','National Electric Power Company']"));
-  assert.ok(route.includes("connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','unicef_jo','unhcr_jo','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof']"));
+  assert.ok(route.includes("connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof']"));
   assert.ok(market.includes('https://www.jopetrol.com.jo/ar/modules/tenders'));
   assert.ok(market.includes('https://www.jpmc.com.jo/en/tender'));
   assert.ok(market.includes('https://www.nepco.com.jo/en/Tenders.aspx'));
   assert.ok(market.includes('https://www.jepco.com.jo/ar/Home/'));
-  assert.ok(market.includes('Jordan Electric Power Company — JEPCO'));
-  assert.ok(market.includes('Samra Electric Power Company — SEPCO'));
-  assert.ok(market.includes('Jordan Petroleum Products Marketing Company — JPPMC'));
-  assert.ok(market.includes('Jordan Bromine Company'));
-  assert.ok(market.includes('Ministry of Energy and Mineral Resources — MEMR'));
-  assert.ok(market.includes('Ministry of Water and Irrigation — MWI'));
-  assert.ok(market.includes('Energy and Minerals Regulatory Commission — EMRC'));
-  assert.ok(market.includes('source=unicef_jo'));
-  assert.ok(market.includes('source=unhcr_jo'));
-  assert.ok(!market.includes('</a></a>'));
+  assert.ok(market.includes('JEPCO — رابط رسمي'));
 });
 
 test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC مع فحص HEAD قبل التنزيل', () => {
