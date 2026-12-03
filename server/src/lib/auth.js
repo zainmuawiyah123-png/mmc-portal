@@ -4,6 +4,7 @@
  * وحُرّاس ملكية (ownership guards) لكل مورد.
  */
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 const { getDB } = require('../db');
@@ -109,16 +110,22 @@ function expireIfDue(userId) {
 
 function planAndUsage(userId) {
   const db = getDB();
-  let user = db.prepare('SELECT role, plan_key FROM users WHERE id = ?').get(userId);
-  if (user && user.role !== 'buyer') {
+  let user = db.prepare('SELECT id, role, plan_key, email FROM users WHERE id = ?').get(userId);
+  // Only the dedicated presenter identity in an explicitly enabled DEMO environment
+  // bypasses contractor plan limits. Ordinary contractors remain unchanged.
+  const demoPresenterId = 'demo_presenter_' + crypto.createHash('sha256').update('samarzaro4@gmail.com').digest('hex').slice(0, 24);
+  const isDemoPresenter = !!(config.DEMO_MODE && user && user.id === demoPresenterId &&
+    user.role === 'contractor' && String(user.email || '').toLowerCase() === 'samarzaro4@gmail.com');
+  if (user && user.role !== 'buyer' && !isDemoPresenter) {
     expireIfDue(userId);
-    user = db.prepare('SELECT role, plan_key FROM users WHERE id = ?').get(userId);
+    user = db.prepare('SELECT id, role, plan_key, email FROM users WHERE id = ?').get(userId);
   }
   const buyerCoreFree = !!user && user.role === 'buyer';
-  const planKey = buyerCoreFree ? 'free' : (user ? user.plan_key : 'free');
+  const planKey = (buyerCoreFree || isDemoPresenter) ? 'free' : (user ? user.plan_key : 'free');
   const storedPlan = db.prepare('SELECT * FROM plans WHERE key = ?').get(planKey) || db.prepare("SELECT * FROM plans WHERE key='free'").get();
-  // Buyer core operations are permanently free; retain technical upload limits in middleware/config.
-  const plan = buyerCoreFree ? {
+  // Buyer core operations and the isolated demo presenter have unlimited plan quotas.
+  // This does not alter stored plans, subscriptions, or any ordinary user account.
+  const plan = (buyerCoreFree || isDemoPresenter) ? {
     ...storedPlan, key: 'free', max_tenders: -1, max_submissions: -1,
     max_bytes: -1, max_users: -1, price_month: 0, price_year: 0
   } : storedPlan;
