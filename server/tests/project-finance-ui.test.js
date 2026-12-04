@@ -348,7 +348,7 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('response.status===402'));
   assert.ok(tenderDirectory.includes('response.status===405'));
   assert.ok(tenderDirectory.includes('response.status===504'));
-  assert.ok(tenderDirectory.includes('Starting the secure download') ) || tenderDirectory.includes('Starting secure PDF download'));
+  assert.ok(tenderDirectory.includes('Starting secure PDF download'));
   assert.ok(tenderDirectory.includes('credentials:\'same-origin\''));
   assert.ok(!tenderDirectory.includes('URL.createObjectURL(blob)'));
   assert.ok(!tenderDirectory.includes('response.blob()'));
