@@ -51,9 +51,12 @@ function demoPresenterId() {
 }
 
 function isDemoPresenter(user) {
+  // The exact allowlisted presenter email is the stable identity.
+  // Do not require a generated database ID here: older isolated demo
+  // accounts may retain a legacy ID while still being the same presenter.
+  // requestUser() has already verified the signed session and active account.
   return !!(user && user.role === 'contractor' &&
-    String(user.email || '').toLowerCase() === ALLOWED_EMAIL &&
-    user.id === demoPresenterId());
+    String(user.email || '').trim().toLowerCase() === ALLOWED_EMAIL);
 }
 
 function activeTenderSubscription(user, now) {
