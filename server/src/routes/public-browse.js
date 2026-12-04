@@ -231,9 +231,10 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
   let trialContext = null;
+  let doc = null;
   try {
     const db=getDB();
-    const doc=db.prepare(`
+    doc=db.prepare(`
       SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
@@ -268,7 +269,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     // remains accessible to a normal browser session. Send the user to TED's
     // verified official PDF URL instead of presenting a broken MMC download.
     if (String(doc && doc.source_key || '').toLowerCase() === 'ted' &&
-        err && [409, 502, 504].includes(err.status) &&
+        err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
         isAllowedPublicDocumentUrl('ted', doc.document_url)) {
       res.setHeader('Cache-Control', 'no-store');
       // The guest has used this tender opportunity; the external official source
