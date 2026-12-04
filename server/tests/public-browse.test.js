@@ -15,6 +15,7 @@ const {migrate}=require('../src/migrate');
 const {createApp}=require('../src/index');
 const {closeDB,getDB}=require('../src/db');
 const {signToken}=require('../src/lib/auth');
+const demoConfig=require('../src/config');
 const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
 const crypto=require('node:crypto');
 let relayServer,relayBase;
@@ -136,4 +137,12 @@ test('one free tender covers every attachment, while a second tender is blocked;
   headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:ALLOWED_EMAIL})}
  });
  assert.equal(demo.status,200,'isolated preview demo presenter is unrestricted');
+ const previousDemoMode=demoConfig.DEMO_MODE;
+ demoConfig.DEMO_MODE=false;
+ try {
+  const demoOutsidePreview=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{
+   headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:ALLOWED_EMAIL})}
+  });
+  assert.equal(demoOutsidePreview.status,200,'demo presenter remains exempt when the public directory is opened outside DEMO_MODE');
+ } finally { demoConfig.DEMO_MODE=previousDemoMode; }
 });

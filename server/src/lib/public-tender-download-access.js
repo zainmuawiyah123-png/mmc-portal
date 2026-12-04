@@ -45,6 +45,17 @@ function requestUser(req) {
   } catch (_) { return null; }
 }
 
+function demoPresenterId() {
+  const demoHash = crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex');
+  return 'demo_presenter_' + demoHash.slice(0, 24);
+}
+
+function isDemoPresenter(user) {
+  return !!(user && user.role === 'contractor' &&
+    String(user.email || '').toLowerCase() === ALLOWED_EMAIL &&
+    user.id === demoPresenterId());
+}
+
 function activeTenderSubscription(user, now) {
   if (!user || user.role !== 'contractor') return false;
   return !!getDB().prepare(`
@@ -61,15 +72,10 @@ function activeTenderSubscription(user, now) {
 function accessContext(req, res) {
   const user = requestUser(req);
   if (user && user.role === 'admin') return { bypass: 'admin', user };
-  if (user && config.DEMO_MODE) {
-    const demoHash = crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex');
-    const demoIds = new Set([
-      'demo_presenter_' + demoHash.slice(0, 24),
-      'demo_procurement_' + demoHash.slice(0, 20),
-      'demo_consultant_' + demoHash.slice(0, 20)
-    ]);
-    if (demoIds.has(user.id)) return { bypass: 'demo-presenter', user };
-  }
+  // The isolated presenter identity is a demo entitlement, not a paid tender account.
+  // Do not depend on DEMO_MODE here: the presenter may open the public directory
+  // from a production-facing MMC URL after the SSO handoff.
+  if (isDemoPresenter(user)) return { bypass: 'demo-presenter', user };
   const now = Math.floor(Date.now() / 1000);
   if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
   return { bypass: null, user, identityKey: user ? 'user:' + user.id : guestIdentity(req, res) };
