@@ -220,6 +220,16 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     '<p class="muted">'+(en?'MMC saves a publicly downloadable file to the configured platform storage on its first download. It does not bypass vendor registration or document fees.':'يحفظ MMC الملف العام في مساحة تخزين المنصة عند أول تنزيل، ولا يتجاوز تسجيل المورد أو رسوم الوثائق.')+'</p>'+
     '<p><a href="'+esc(op.sourceUrl||o.sourceUrl)+'" target="_blank" rel="noopener">'+(en?'Official source notice ↗':'الإعلان لدى المصدر الرسمي ↗')+'</a></p>';
    panel.querySelectorAll('[data-doc-download]').forEach(link=>link.addEventListener('click',async event=>{
+    // TED files are served by a same-origin entitlement check followed by a
+    // redirect to TED's public PDF. Do not fetch() that cross-origin PDF:
+    // TED does not grant browser CORS access, so fetch() falsely reports failure.
+    // Let normal browser navigation follow the MMC redirect and open/download the PDF.
+    if(doc.officialUrl){
+     link.removeAttribute('download');
+     link.target='_blank';
+     link.rel='noopener noreferrer';
+     return;
+    }
     event.preventDefault();
     const status=document.getElementById(link.getAttribute('data-doc-status'));
     const setStatus=message=>{if(status)status.textContent=message;};
