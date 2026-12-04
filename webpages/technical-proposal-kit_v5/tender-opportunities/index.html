@@ -238,6 +238,14 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
        return;
       }
       setStatus((en?'Download failed: ':'فشل التنزيل: ')+(payload?.error?.message||('HTTP '+response.status)));
+      if(doc.officialUrl && [502,503,504].includes(response.status)){
+       const fallback=document.createElement('a');
+       fallback.href=doc.officialUrl;fallback.target='_blank';fallback.rel='noopener noreferrer';
+       fallback.className='btn';fallback.style.marginInlineStart='.5rem';
+       fallback.textContent=en?'Open official TED PDF ↗':'فتح ملف PDF الرسمي من TED ↗';
+       fallback.dataset.tedFallback='1';
+       if(status?.parentNode && !status.parentNode.querySelector('[data-ted-fallback]'))status.parentNode.appendChild(fallback);
+      }
       return;
      }
      if(!['application/pdf','application/octet-stream','application/x-pdf'].includes(contentType)){
