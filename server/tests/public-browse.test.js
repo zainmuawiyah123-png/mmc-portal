@@ -129,8 +129,9 @@ test('one free tender covers every attachment, while a second tender is blocked;
  });
  assert.equal(admin.status,200,'administrator is unrestricted');
 
- const demoHash=crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex');
- const presenterId='demo_presenter_'+demoHash.slice(0,24);
+ // A valid allowlisted presenter session must bypass the guest trial even
+ // when the isolated preview account has a legacy/non-generated database ID.
+ const presenterId='legacy_demo_presenter_for_test';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
   VALUES(?,?,'x','MMC Demo Presenter','contractor','JO','free','active')`).run(presenterId,ALLOWED_EMAIL);
  const demo=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
