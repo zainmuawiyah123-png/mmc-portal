@@ -225,8 +225,10 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     const setStatus=message=>{if(status)status.textContent=message;};
     link.setAttribute('aria-busy','true');
     try{
-     // Preflight entitlement and response headers without buffering the PDF in JS.
-     const response=await fetch(link.href,{method:'HEAD',credentials:'same-origin'});
+     // Use the real GET request as the single source of truth. A HEAD preflight
+     // is not supported consistently by upstream document sources and can fail
+     // even when the actual PDF GET is available.
+     const response=await fetch(link.href,{method:'GET',credentials:'same-origin',cache:'no-store'});
      if(response.status===402){
       let payload=null;try{payload=await response.json();}catch(_){}
       setStatus(payload?.error?.message||(en?'Your free tender download has been used.':'استخدمت تنزيل العطاء المجاني.'));
@@ -235,21 +237,47 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
       return;
      }
      if(!response.ok){
-      if(doc.officialUrl && [502,503,504].includes(response.status)){
+      if(doc.officialUrl && [401,403,404,409,415,502,503,504].includes(response.status)){
        const fallback=document.createElement('a');fallback.href=doc.officialUrl;
        fallback.target='_blank';fallback.rel='noopener noreferrer';fallback.className='btn';
-       fallback.textContent=en?'Open official TED PDF ↗':'فتح ملف PDF الرسمي من TED ↗';
+       fallback.textContent=en?'Open official document source ↗':'فتح الوثيقة من المصدر الرسمي ↗';
        if(status?.parentNode && !status.parentNode.querySelector('[data-ted-fallback]')){
         fallback.dataset.tedFallback='1';status.parentNode.appendChild(fallback);
        }
       }
-      setStatus((en?'Download check failed: ':'تعذر التحقق من التنزيل: ')+'HTTP '+response.status);
+      let message='HTTP '+response.status;
+      try{const payload=await response.json();message=payload?.error?.message||message;}catch(_){}
+      setStatus((en?'Download failed: ':'فشل تنزيل المرفق: ')+message);
       return;
      }
-     setStatus(en?'Starting secure PDF download...':'جارٍ بدء تنزيل ملف PDF...');
-     window.location.assign(link.href);
+     const blob=await response.blob();
+     if(!blob.size) throw new Error(en?'The source returned an empty file.':'المصدر أعاد ملفاً فارغاً.');
+     const mime=(response.headers.get('content-type')||blob.type||'').toLowerCase();
+     if((mime.includes('pdf')||/\\.pdf(?:$|[?#])/i.test(link.href)) && !mime.includes('pdf')){
+      const head=new Uint8Array(await blob.slice(0,1024).arrayBuffer());
+      const signature=String.fromCharCode(...head);
+      if(!signature.includes('%PDF-')) throw new Error(en?'The returned file is not a valid PDF.':'الملف المستلم ليس ملف PDF صالحاً.');
+     }
+     const disposition=response.headers.get('content-disposition')||'';
+     const utf8=disposition.match(/filename\\*=UTF-8''([^;]+)/i);
+     const plain=disposition.match(/filename="?([^";]+)"?/i);
+     let filename='MMC-tender-document.pdf';
+     try{filename=utf8?decodeURIComponent(utf8[1]):(plain?plain[1]:filename);}catch(_){}
+     const objectUrl=URL.createObjectURL(blob);
+     const download=document.createElement('a');download.href=objectUrl;download.download=filename;
+     document.body.appendChild(download);download.click();download.remove();
+     setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+     setStatus(en?'Download started.':'بدأ تنزيل المرفق بنجاح.');
     }catch(error){
-     setStatus(en?'Could not start the download. Please try again.':'تعذر بدء التنزيل. حاول مرة أخرى.');
+     if(doc.officialUrl){
+      const fallback=document.createElement('a');fallback.href=doc.officialUrl;
+      fallback.target='_blank';fallback.rel='noopener noreferrer';fallback.className='btn';
+      fallback.textContent=en?'Open official document source ↗':'فتح الوثيقة من المصدر الرسمي ↗';
+      if(status?.parentNode && !status.parentNode.querySelector('[data-ted-fallback]')){
+       fallback.dataset.tedFallback='1';status.parentNode.appendChild(fallback);
+      }
+     }
+     setStatus((en?'Download error: ':'تعذّر تنزيل المرفق: ')+(error.message||''));
     }finally{link.removeAttribute('aria-busy');}
    }));
 
