@@ -51,9 +51,11 @@ function demoPresenterId() {
 }
 
 function isDemoPresenter(user) {
+  // The exact allowlisted email is the stable presenter identity.
+  // requestUser() has already verified the signed session and active account.
+  // Keep the contractor role check; do not rely on a generated database ID.
   return !!(user && user.role === 'contractor' &&
-    String(user.email || '').toLowerCase() === ALLOWED_EMAIL &&
-    user.id === demoPresenterId());
+    String(user.email || '').trim().toLowerCase() === ALLOWED_EMAIL);
 }
 
 function activeTenderSubscription(user, now) {
