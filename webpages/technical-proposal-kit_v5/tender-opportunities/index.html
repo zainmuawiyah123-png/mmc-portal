@@ -119,6 +119,17 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
  const countryNames={GR:['اليونان','Greece'],NL:['هولندا','Netherlands'],SE:['السويد','Sweden'],DE:['ألمانيا','Germany'],FR:['فرنسا','France'],IT:['إيطاليا','Italy'],ES:['إسبانيا','Spain'],PL:['بولندا','Poland'],BE:['بلجيكا','Belgium'],AT:['النمسا','Austria'],PT:['البرتغال','Portugal'],IE:['أيرلندا','Ireland'],DK:['الدنمارك','Denmark'],FI:['فنلندا','Finland'],RO:['رومانيا','Romania'],BG:['بلغاريا','Bulgaria'],HR:['كرواتيا','Croatia'],CY:['قبرص','Cyprus'],CZ:['التشيك','Czechia'],SK:['سلوفاكيا','Slovakia'],SI:['سلوفينيا','Slovenia'],HU:['المجر','Hungary'],LU:['لوكسمبورغ','Luxembourg'],EE:['إستونيا','Estonia'],LV:['لاتفيا','Latvia'],LT:['ليتوانيا','Lithuania'],MT:['مالطا','Malta'],JO:['الأردن','Jordan'],IQ:['العراق','Iraq'],SA:['السعودية','Saudi Arabia'],AE:['الإمارات','UAE'],QA:['قطر','Qatar'],OM:['عُمان','Oman'],BH:['البحرين','Bahrain'],KW:['الكويت','Kuwait'],EG:['مصر','Egypt'],AU:['أستراليا','Australia'],GB:['المملكة المتحدة (بريطانيا)','United Kingdom (UK)'],INT:['دولي','International']};
  const sourceNames={joneps:['JONEPS','JONEPS'],apc:['شركة البوتاس','Arab Potash'],amman:['أمانة عمّان','Greater Amman Municipality'],jpmc:['الفوسفات','JPMC'],nepco:['الكهرباء الوطنية','NEPCO'],jepco:['شركة الكهرباء الأردنية','JEPCO'],sepco:['السمرا','SEPCO'],jprc:['مصفاة البترول','Jordan Petroleum Refinery'],jppmc:['تسويق المشتقات','JPPMC'],jordan_bromine:['البرومين الأردنية','Jordan Bromine'],memr:['وزارة الطاقة','Ministry of Energy'],mwi:['وزارة المياه','Ministry of Water'],emrc:['هيئة تنظيم الطاقة','Energy and Minerals Regulatory Commission'],unicef_jo:['UNICEF الأردن','UNICEF Jordan'],unhcr_jo:['UNHCR الأردن','UNHCR Jordan'],'iraq-itp':['النافذة العراقية الموحدة','Iraq Unified Tender Platform'],'egypt-eoneps':['بوابة التعاقدات الحكومية المصرية','Egypt Public e-Procurement'],ted:['TED — الاتحاد الأوروبي','TED — European Union'],worldbank:['البنك الدولي','World Bank'],austender:['أستراليا — AusTender','Australia — AusTender'],findatender:['بريطانيا — Find a Tender','UK — Find a Tender'],contractsfinder:['بريطانيا — Contracts Finder','UK — Contracts Finder'],pcs:['بريطانيا — Public Contracts Scotland','UK — Public Contracts Scotland'],sell2wales:['بريطانيا — Sell2Wales','UK — Sell2Wales'],ungm:['UNGM','UNGM'],'vendorpanel-australia':['VendorPanel — أستراليا','VendorPanel — Australia'],'etimad-saudi':['اعتماد — السعودية','Etimad — Saudi Arabia'],'uae-mof':['وزارة المالية — الإمارات','UAE Ministry of Finance']};
  const closingLabel=(value,country,en)=>{if(!value)return en?'Not specified':'غير محدد';if(country==='JO'&&String(value).includes('T')){const d=new Date(value);if(!Number.isNaN(d.getTime()))return new Intl.DateTimeFormat(en?'en-GB':'ar-JO',{calendar:'gregory',timeZone:'Asia/Amman',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d)+' (Amman)'}return value};
+ const rebuildFacetSelect=(select,counts,names,allAr,allEn)=>{
+  const selected=select.value;
+  const en=isEn();
+  select.replaceChildren();
+  const all=document.createElement('option');all.value='';all.textContent=en?allEn:allAr;select.appendChild(all);
+  Object.entries(counts||{}).sort((a,b)=>String((names[a[0]]||[a[0],a[0]])[en?1:0]).localeCompare(String((names[b[0]]||[b[0]])[en?1:0]),en?'en':'ar')).forEach(([key,count])=>{
+   const option=document.createElement('option');option.value=key;
+   const label=(names[key]||[key,key])[en?1:0];option.textContent=label+' ('+count+')';select.appendChild(option);
+  });
+  if(selected && Object.prototype.hasOwnProperty.call(counts||{},selected))select.value=selected;
+ };
  async function load(){
   const en=isEn();
   results.textContent=en?'Loading opportunities...':'جارٍ تحميل النتائج...';
@@ -128,6 +139,9 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
    const data=await res.json().catch(()=>({}));
    if(!res.ok){const error=new Error(data.error?.message||(en?'Could not load notices':'تعذر تحميل الإعلانات'));error.status=res.status;throw error;}
    const allOpportunities=Array.isArray(data.opportunities)?data.opportunities:[];
+   const facets=data.facets||{};
+   rebuildFacetSelect(country,facets.countries,countryNames,'كل الدول','All countries');
+   rebuildFacetSelect(source,facets.sources,sourceNames,'كل المصادر','All sources');
    const opportunities=allOpportunities.filter(matchesCategory);
    results.innerHTML='';
    if(!opportunities.length){results.innerHTML='<p class="muted">'+(en?'No registered notices match these filters.':'لا توجد إعلانات مسجلة تطابق هذه الفلاتر والتصنيف حالياً.')+'</p>';}

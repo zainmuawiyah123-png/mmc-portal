@@ -92,6 +92,13 @@ router.get('/contractor/opportunities', (req,res) => {
     ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
     LIMIT 2000
   `).all(...values);
+  const facetRows=(column)=>db.prepare(`
+    SELECT ${column} AS key, COUNT(*) AS count
+    FROM tender_opportunities
+    WHERE status IN ('open','closed') AND ${column} IS NOT NULL AND ${column} != ''
+    GROUP BY ${column}
+    ORDER BY ${column}
+  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
   res.json({opportunities:rows.map(r=>({
@@ -100,7 +107,7 @@ router.get('/contractor/opportunities', (req,res) => {
     closingAt:r.closing_at,sourceUrl:r.source_url,applicationUrl:r.application_url,
     status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length});
+  })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
 });
 
 router.get('/consulting/requests', (req,res) => {
