@@ -6,6 +6,8 @@ const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
+const { AppError } = require('../lib/errors');
+const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
@@ -90,6 +92,13 @@ router.get('/contractor/opportunities', (req,res) => {
     ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
     LIMIT 2000
   `).all(...values);
+  const facetRows=(column)=>db.prepare(`
+    SELECT ${column} AS key, COUNT(*) AS count
+    FROM tender_opportunities
+    WHERE status IN ('open','closed') AND ${column} IS NOT NULL AND ${column} != ''
+    GROUP BY ${column}
+    ORDER BY ${column}
+  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
   res.json({opportunities:rows.map(r=>({
@@ -98,7 +107,7 @@ router.get('/contractor/opportunities', (req,res) => {
     closingAt:r.closing_at,sourceUrl:r.source_url,applicationUrl:r.application_url,
     status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length});
+  })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
 });
 
 router.get('/consulting/requests', (req,res) => {
@@ -214,6 +223,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
+  let trialContext = null;
   try {
     const db=getDB();
     const doc=db.prepare(`
@@ -226,27 +236,20 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
-    // TED requests must use the Frankfurt relay: Virginia's outbound requests
-    // are answered by CloudFront with an empty HTTP 202 HTML response.
-    // The relay accepts only allow-listed TED URLs and returns verified PDF bytes.
+
+    // Public download entitlement only; leave all source fetching and storage logic intact.
+    trialContext = TrialAccess.accessContext(req, res);
+    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
+    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
+
     let fetched;
     if (String(doc.source_key).toLowerCase() === 'ted') {
       const relayUrl = String(process.env.TED_RELAY_URL || '');
       const relayToken = String(process.env.TED_RELAY_TOKEN || '');
       if (!relayUrl || !relayToken) {
-        const error = new Error('خدمة تنزيل وثائق TED غير مهيأة. استخدم الرابط الرسمي مؤقتاً.');
-        error.code = 'TED_RELAY_NOT_CONFIGURED';
-        error.status = 503;
-        throw error;
+        throw new AppError(503, 'TED_RELAY_NOT_CONFIGURED', 'خدمة تنزيل TED غير مهيأة حالياً.');
       }
-      const relay = new URL(relayUrl);
-      if (relay.protocol !== 'https:' || relay.hostname !== 'mmc-international-tenders-preview.onrender.com') {
-        const error = new Error('إعداد خدمة تنزيل TED غير صالح.');
-        error.code = 'TED_RELAY_URL_INVALID';
-        error.status = 503;
-        throw error;
-      }
-      const relayResponse = await fetch(relay.toString(), {
+      const relayResponse = await fetch(relayUrl, {
         method: 'POST',
         headers: {
           'Authorization': 'Bearer ' + relayToken,
@@ -254,25 +257,26 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
           'Accept': 'application/pdf'
         },
         body: JSON.stringify({ url: doc.document_url }),
-        signal: AbortSignal.timeout(60000)
+        signal: AbortSignal.timeout(90000)
       });
-      const relayBytes = Buffer.from(await relayResponse.arrayBuffer());
-      const isPdf = relayResponse.headers.get('content-type')?.toLowerCase().includes('application/pdf') &&
-        relayBytes.subarray(0, 1024).includes(Buffer.from('%PDF-'));
-      if (!relayResponse.ok || !isPdf) {
-        const error = new Error('تعذر جلب ملف PDF من خدمة TED. افتح الإعلان الرسمي للمحاولة.');
-        error.code = 'TED_RELAY_DOWNLOAD_FAILED';
-        error.status = 502;
-        throw error;
+      const relayMime = String(relayResponse.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const relayBuffer = Buffer.from(await relayResponse.arrayBuffer());
+      if (!relayResponse.ok) {
+        console.error('[TED-RELAY] upstream rejected download', {
+          status: relayResponse.status, contentType: relayMime
+        });
+        throw new AppError(502, 'TED_RELAY_UPSTREAM_ERROR',
+          'تعذّر جلب ملف PDF من خدمة TED.', { relayStatus: relayResponse.status });
       }
-      fetched = {
-        buffer: relayBytes,
-        mime: 'application/pdf',
-        finalUrl: doc.document_url
-      };
-      console.info('[public-document] TED relay returned verified PDF ' + JSON.stringify({
-        bytes: relayBytes.length, pdfSignature: true, relayStatus: relayResponse.status
-      }));
+      if (relayMime !== 'application/pdf' || relayBuffer.length === 0 ||
+          relayBuffer.length > 25 * 1024 * 1024 ||
+          !relayBuffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
+        console.error('[TED-RELAY] invalid PDF response', {
+          contentType: relayMime, bytes: relayBuffer.length
+        });
+        throw new AppError(502, 'TED_RELAY_INVALID_PDF', 'استجابة خدمة TED ليست ملف PDF صالحاً.');
+      }
+      fetched = { buffer: relayBuffer, mime: 'application/pdf', finalUrl: doc.document_url };
     } else {
       fetched = await downloadPublicDocument(doc.source_key,doc.document_url);
     }
@@ -283,7 +287,9 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Length',String(fetched.buffer.length));
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Cache-Control','public, max-age=300');
+    res.setHeader('Cache-Control','no-store');
+    // The free tender is consumed only after the PDF response finishes successfully.
+    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) { next(err); }
 });
