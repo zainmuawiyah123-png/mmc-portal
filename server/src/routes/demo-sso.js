@@ -69,6 +69,7 @@ router.get('/presenter-workspace', A.requireAuth, (req, res, next) => {
       <button class="card" data-post="/api/demo-sso/switch-consultant"><span class="tag">03 · CONSULTANT</span><b>Consultant Office</b><span>Open the consultant workspace and its separate marketplace.</span></button>
       <a class="card" href="/api/demo-sso/ai-handoff"><span class="tag">04 · CONSTRUCTION INTELLIGENCE</span><b>MMC AI</b><span>Continue to the isolated MMC AI demonstration workspace.</span></a>
       <a class="card" href="/api/demo-sso/vendor-handoff"><span class="tag">05 · VENDOR REGISTRY</span><b>Vendor &amp; Service Provider Registry</b><span>Explore the vendor registry demonstration environment.</span></a>
+      <a class="card" href="/tender-opportunities/"><span class="tag">06 · TENDER DIRECTORY</span><b>Public Tender Directory</b><span>Browse all public tenders, including Jordan, Iraq and Egypt sources, with the demo presenter’s full tender access.</span></a>
     </section><p id="status" role="status"></p><p class="foot">Private demo access · Do not enter real customer or production information.</p></main>
     <script>
       document.querySelectorAll('button[data-post]').forEach(button=>button.addEventListener('click',async()=>{
