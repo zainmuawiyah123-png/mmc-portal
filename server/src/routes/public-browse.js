@@ -263,7 +263,21 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     // The free tender is consumed only after the PDF response finishes successfully.
     TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
-  } catch(err) { next(err); }
+  } catch(err) {
+    // TED may block server-to-server requests while the same official notice
+    // remains accessible to a normal browser session. Send the user to TED's
+    // verified official PDF URL instead of presenting a broken MMC download.
+    if (String(doc && doc.source_key || '').toLowerCase() === 'ted' &&
+        err && [409, 502, 504].includes(err.status) &&
+        isAllowedPublicDocumentUrl('ted', doc.document_url)) {
+      res.setHeader('Cache-Control', 'no-store');
+      // The guest has used this tender opportunity; the external official source
+      // handles any vendor login or document-purchase requirement itself.
+      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+      return res.redirect(302, doc.document_url);
+    }
+    next(err);
+  }
 });
 
 module.exports = router;
