@@ -18,23 +18,26 @@ const {signToken}=require('../src/lib/auth');
 const demoConfig=require('../src/config');
 const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
 const crypto=require('node:crypto');
-let relayServer,relayBase;
 let server,base;
+const originalFetch=global.fetch;
 async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
 test.before(async()=>{
  migrate(process.env.DB_PATH);
  const app=createApp();
  await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});
- await new Promise(resolve=>{relayServer=require('node:http').createServer((req,res)=>{
-  if(req.headers.authorization!=='Bearer public-test-relay-token'){res.writeHead(401);return res.end();}
-  const pdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
-  res.writeHead(200,{'Content-Type':'application/pdf','Content-Length':String(pdf.length)});res.end(pdf);
- }).listen(0,'127.0.0.1',()=>{relayBase='http://127.0.0.1:'+relayServer.address().port;resolve();});});
- process.env.TED_RELAY_URL=relayBase;
- process.env.TED_RELAY_TOKEN='public-test-relay-token';
+ // Stub only TED's outbound document fetch so this entitlement regression
+ // does not depend on the live TED website or its rate limits/HTML challenge.
+ global.fetch=async (input,options)=>{
+  const url=String(input);
+  if(new URL(url).hostname==='ted.europa.eu'){
+   const pdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
+   return new Response(pdf,{status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(pdf.length)}});
+  }
+  return originalFetch(input,options);
+ };
 });
 
-test.after(async()=>{await new Promise(resolve=>server.close(resolve));await new Promise(resolve=>relayServer.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
+test.after(async()=>{global.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');
  const c=await get('/api/public/contractor/opportunities');
