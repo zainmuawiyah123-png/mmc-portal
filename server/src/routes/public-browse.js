@@ -246,44 +246,17 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     const access = TrialAccess.reserveTrial(trialContext, req.params.id);
     if (!access.allowed) return TrialAccess.trialLimitResponse(res);
 
-    let fetched;
+    // TED's official PDF URL is public, but its relay service rejects the
+    // configured credentials (401). Redirect the browser to the allow-listed
+    // official TED PDF instead of routing the file through the failing relay.
+    // This keeps MMC's public-download entitlement check above in force.
     if (String(doc.source_key).toLowerCase() === 'ted') {
-      const relayUrl = String(process.env.TED_RELAY_URL || '');
-      const relayToken = String(process.env.TED_RELAY_TOKEN || '');
-      if (!relayUrl || !relayToken) {
-        throw new AppError(503, 'TED_RELAY_NOT_CONFIGURED', 'خدمة تنزيل TED غير مهيأة حالياً.');
-      }
-      const relayResponse = await fetch(relayUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer ' + relayToken,
-          'Content-Type': 'application/json',
-          'Accept': 'application/pdf'
-        },
-        body: JSON.stringify({ url: doc.document_url }),
-        signal: AbortSignal.timeout(90000)
-      });
-      const relayMime = String(relayResponse.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const relayBuffer = Buffer.from(await relayResponse.arrayBuffer());
-      if (!relayResponse.ok) {
-        console.error('[TED-RELAY] upstream rejected download', {
-          status: relayResponse.status, contentType: relayMime
-        });
-        throw new AppError(502, 'TED_RELAY_UPSTREAM_ERROR',
-          'تعذّر جلب ملف PDF من خدمة TED.', { relayStatus: relayResponse.status });
-      }
-      if (relayMime !== 'application/pdf' || relayBuffer.length === 0 ||
-          relayBuffer.length > 25 * 1024 * 1024 ||
-          !relayBuffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
-        console.error('[TED-RELAY] invalid PDF response', {
-          contentType: relayMime, bytes: relayBuffer.length
-        });
-        throw new AppError(502, 'TED_RELAY_INVALID_PDF', 'استجابة خدمة TED ليست ملف PDF صالحاً.');
-      }
-      fetched = { buffer: relayBuffer, mime: 'application/pdf', finalUrl: doc.document_url };
-    } else {
-      fetched = await downloadPublicDocument(doc.source_key,doc.document_url);
+      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      return res.redirect(302, doc.document_url);
     }
+    const fetched = await downloadPublicDocument(doc.source_key,doc.document_url);
     const filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
