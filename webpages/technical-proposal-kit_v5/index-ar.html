@@ -37,4 +37,48 @@ h1{font-size:clamp(27px,4vw,38px);margin:10px 0;color:var(--ink)}.lead{color:var
 <a class="card" href="/api/demo-sso/presenter-login" target="_blank" rel="noopener"><span class="k">08 · DEMO PRESENTER</span><span class="ttl">الديمو</span><span class="d">مساحة العرض التقديمي المنفصلة عن بيانات الإنتاج.</span></a>
 </section>
 <div class="footer"><span>MMC Ecosystem</span><span>بوابات المنظومة الرئيسية</span></div>
-</main></body></html>
+</main>
+<section class="page-two" aria-label="الصفحة الثانية: حزمة العروض الفنية">
+  <div class="page-two-heading">
+    <span class="eyebrow">MMC ECOSYSTEM · PAGE 02</span>
+    <h2>الصفحة الثانية — حزمة العروض الفنية</h2>
+    <p>تابع التصفح إلى أسفل الصفحة للوصول إلى محتوى حزمة العروض الفنية مباشرة.</p>
+  </div>
+  <iframe id="proposalKitFrame" title="حزمة العروض الفنية للمقاولات" src="technical-proposal-kit-ar.html" loading="eager"></iframe>
+</section>
+<style>
+.page-two{max-width:940px;margin:0 auto 42px;background:#fff;border-radius:5px;box-shadow:0 6px 28px rgba(13,27,42,.10);overflow:hidden}
+.page-two-heading{padding:28px 42px 18px;border-bottom:1px solid #d9e2ec}
+.page-two-heading h2{font-size:clamp(22px,3vw,30px);margin:8px 0;color:#102a43}
+.page-two-heading p{margin:0;color:#627d98;line-height:1.8;font-size:13px}
+#proposalKitFrame{display:block;width:100%;height:1600px;border:0;background:#e9ecef}
+@media(max-width:650px){.page-two{margin:0 10px 25px}.page-two-heading{padding:22px 18px}}
+</style>
+<script>
+(function(){
+  const frame=document.getElementById('proposalKitFrame');
+  if(!frame)return;
+  function resizeFrame(){
+    try{
+      const doc=frame.contentDocument;
+      if(!doc)return;
+      const height=Math.max(doc.documentElement.scrollHeight,doc.body?doc.body.scrollHeight:0);
+      if(height>0)frame.style.height=height+'px';
+    }catch(_){}
+  }
+  frame.addEventListener('load',function(){
+    resizeFrame();
+    try{
+      const doc=frame.contentDocument;
+      if(doc&&'ResizeObserver'in window){
+        const observer=new ResizeObserver(resizeFrame);
+        observer.observe(doc.documentElement);
+        if(doc.body)observer.observe(doc.body);
+      }
+      if(doc&&doc.fonts&&doc.fonts.ready)doc.fonts.ready.then(resizeFrame);
+    }catch(_){}
+  });
+  window.addEventListener('resize',resizeFrame);
+})();
+</script>
+</body></html>
