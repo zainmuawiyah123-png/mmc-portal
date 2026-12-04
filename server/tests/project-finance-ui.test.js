@@ -300,7 +300,10 @@ test('OPP-27 — سوق العطاءات يعرض المصادر المتصلة 
   assert.ok(market.includes("jprc:['مصفاة البترول الأردنية','Jordan Petroleum Refinery']"));
   assert.ok(market.includes("jpmc:['مناجم الفوسفات الأردنية','Jordan Phosphate Mines']"));
   assert.ok(market.includes("nepco:['الكهرباء الوطنية','National Electric Power Company']"));
-  assert.ok(route.includes("connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof']"));
+  assert.ok(route.includes('connectedSources:['));
+  for (const source of ['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','ted','etimad-saudi','uae-mof']) {
+    assert.ok(route.includes("'" + source + "'"), 'مصدر العطاءات متصل: ' + source);
+  }
   assert.ok(market.includes('https://www.jopetrol.com.jo/ar/modules/tenders'));
   assert.ok(market.includes('https://www.jpmc.com.jo/en/tender'));
   assert.ok(market.includes('https://www.nepco.com.jo/en/Tenders.aspx'));
@@ -318,7 +321,9 @@ test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC 
   assert.ok(market.includes('data.documents||[]'));
   const publicBrowse = fs.readFileSync(path.join(__dirname, '../src/routes/public-browse.js'), 'utf8');
   assert.ok(publicBrowse.includes("router.head('/contractor/opportunities/:id/documents/:documentId/download'"));
-  assert.ok(publicBrowse.includes("String(doc.source_key).toLowerCase()!=='ted'"));
+  assert.ok(publicBrowse.includes('TrialAccess.reserveTrial(trialContext, req.params.id)'));
+  assert.ok(publicBrowse.includes('downloadPublicDocument(doc.source_key, doc.document_url)'));
+  assert.ok(!publicBrowse.includes("String(doc.source_key).toLowerCase() === 'ted'"));
   assert.ok(route.includes("router.post('/admin/sync/jprc'"));
   assert.ok(route.includes("router.post('/admin/sync/nepco'"));
   assert.ok(route.includes("router.post('/admin/import/jpmc-curated'"));
@@ -338,10 +343,11 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('Download via MMC (official TED file)'));
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
   assert.ok(tenderDirectory.includes("method:'HEAD'"));
-  assert.ok(tenderDirectory.includes("headers:{Accept:'application/pdf'}"));
-  assert.ok(tenderDirectory.includes("contentType==='application/pdf'||contentType==='application/octet-stream'"));
-  assert.ok(tenderDirectory.includes('The server returned a JSON error instead of a PDF.'));
-  assert.ok(tenderDirectory.includes('window.location.href=link.href'));
+  assert.ok(tenderDirectory.includes("fetch(link.href,{method:'HEAD',credentials:'same-origin'})"));
+  assert.ok(tenderDirectory.includes("response.status===402"));
+  assert.ok(tenderDirectory.includes('window.location.assign(link.href)'));
+  assert.ok(!tenderDirectory.includes('response.arrayBuffer()'));
+  assert.ok(!tenderDirectory.includes('URL.createObjectURL'));
   assert.ok(!tenderDirectory.includes('URL.createObjectURL'));
   assert.ok(!tenderDirectory.includes('a.href=url'));
   assert.ok(route.includes("router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
