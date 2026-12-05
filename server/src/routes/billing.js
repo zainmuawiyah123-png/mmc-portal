@@ -161,7 +161,11 @@ router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap
 /* Admin: review, download, approve and reject */
 router.get('/admin/invoices', admin, wrap(async (req, res) => {
   const status = String(req.query.status || '').trim();
-  const rows = invoiceQuery(status ? 'WHERE i.status=?' : '', status ? [status] : []);
+  const audience = ['tenders','contractor'].includes(String(req.query.audience || '')) ? String(req.query.audience) : '';
+  const clauses = [], params = [];
+  if (status && ['pending','paid','rejected','cancelled','refunded'].includes(status)) { clauses.push('i.status=?'); params.push(status); }
+  if (audience) { clauses.push('p.audience=?'); params.push(audience); }
+  const rows = invoiceQuery(clauses.length ? 'WHERE ' + clauses.join(' AND ') : '', params);
   const ei = new Map(getDB().prepare('SELECT invoice_id,status,error,einv_number,http_status FROM einvoice_submissions').all().map((r) => [r.invoice_id, r]));
   res.json({ invoices: rows.map((r) => ({ ...shapeInvoice(r), einvoice: ei.get(r.id) ? { status: ei.get(r.id).status, number: ei.get(r.id).einv_number, error: ei.get(r.id).error } : null })), count: rows.length, einvoiceEnabled: require('../lib/jofotara').enabled() });
 }));
