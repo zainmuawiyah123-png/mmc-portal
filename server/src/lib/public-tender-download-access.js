@@ -58,6 +58,19 @@ function isDemoPresenter(user) {
     String(user.email || '').trim().toLowerCase() === ALLOWED_EMAIL);
 }
 
+function bindGuestTrialToUser(req, userId) {
+  const token = req.cookies && req.cookies[GUEST_COOKIE];
+  if (!token || !userId) return;
+  try {
+    const payload = jwt.verify(token, config.JWT_SECRET, { issuer: 'mmc-public-tender-trial' });
+    if (payload.purpose !== 'public-tender-trial' || typeof payload.sub !== 'string') return;
+    getDB().prepare("UPDATE OR IGNORE public_tender_download_trials SET identity_key=? WHERE identity_key=?")
+      .run('user:' + userId, 'guest:' + payload.sub);
+    getDB().prepare("DELETE FROM public_tender_download_trials WHERE identity_key=?")
+      .run('guest:' + payload.sub);
+  } catch (_) {}
+}
+
 function activeTenderSubscription(user, now) {
   if (!user || user.role !== 'contractor') return false;
   return !!getDB().prepare(`
@@ -131,6 +144,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, reserveTrial, commitTrialOnResponse,
+  accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
   trialLimitResponse, REGISTRATION_URL
 };
