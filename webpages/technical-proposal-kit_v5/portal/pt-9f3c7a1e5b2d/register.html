@@ -163,7 +163,12 @@
     verifyBtn.disabled=true;
     API.verifyEmail({email:registeredEmail,code:code}).then(function(){
       otpPanel.hidden=true;
-      showAlert(T('تم تأكيد البريد بنجاح. طلب حسابك الآن قيد مراجعة MMC، وسيُفتح الدخول بعد اعتماد الإدارة.','Email verified. Your account is now pending MMC review; sign-in opens after administrator approval.'),'ok');
+      if(params.get('purpose')==='tenders'){
+        showAlert(T('تم تأكيد البريد بنجاح. سيتم تحويلك الآن إلى اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','Email verified. Redirecting to the USD 10/month Tender Directory subscription.'),'ok');
+        setTimeout(function(){location.replace('billing.html?audience=tenders');},350);
+      } else {
+        showAlert(T('تم تأكيد البريد بنجاح. طلب حسابك الآن قيد مراجعة MMC، وسيُفتح الدخول بعد اعتماد الإدارة.','Email verified. Your account is now pending MMC review; sign-in opens after administrator approval.'),'ok');
+      }
     }).catch(function(err){showAlert(err.message||T('تعذّر التحقق من الرمز.','Could not verify the code.'),'err');})
       .finally(function(){verifyBtn.disabled=false;});
   });
@@ -207,8 +212,17 @@
     }).catch(function(err){
       btn.disabled=false; btn.innerHTML=defaultLabel;
       if(err.code==='CONFLICT'){
-        showAlert(T('هذا البريد مسجّل بالفعل. سجّل الدخول بدلاً من ذلك.','This email is already registered. Sign in instead.'),'err');
-        fieldErr('emailErr',T('البريد مستخدم مسبقاً.','Email already in use.'));
+        // Recovery path for an existing, unverified tender-directory account.
+        // Keep the entered email and let the user request a fresh OTP without registering again.
+        if(params.get('purpose')==='tenders'){
+          registeredEmail=email.toLowerCase();
+          form.hidden=true;
+          otpPanel.hidden=false;
+          showAlert(T('هذا البريد مسجّل بالفعل. يمكنك استكمال تأكيده هنا دون إنشاء حساب جديد. اضغط إعادة إرسال الرمز ثم أدخل الرمز الجديد.','This email is already registered. Continue verification here without creating another account. Tap Resend code, then enter the new code.'),'ok');
+        } else {
+          showAlert(T('هذا البريد مسجّل بالفعل. سجّل الدخول بدلاً من ذلك.','This email is already registered. Sign in instead.'),'err');
+          fieldErr('emailErr',T('البريد مستخدم مسبقاً.','Email already in use.'));
+        }
       } else if(err.code==='VALIDATION' && err.details){
         err.details.forEach(function(d){
           var map={email:'emailErr',password:'passErr',name:'nameErr',company:'companyErr'};

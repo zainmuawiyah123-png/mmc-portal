@@ -96,13 +96,14 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   const id = uid('usr_');
   const hash = await A.hashPassword(body.password);
   const tx = db.transaction(() => {
-    db.prepare(`INSERT INTO users (id, email, password_hash, name, company, role, country, plan_key, account_status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', 'pending')`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country);
+    db.prepare(`INSERT INTO users (id, email, password_hash, name, company, role, country, plan_key, account_status, access_purpose)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', 'pending', ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, body.accessPurpose || null);
     db.prepare(`INSERT INTO subscriptions (id, user_id, plan_key, status, source)
                 VALUES (?, ?, 'free', 'active', ?)`).run(uid('sub_'), id, ['buyer','consultant'].includes(body.role) ? 'system' : 'trial');
   });
   tx();
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (body.accessPurpose === 'tenders') require('../lib/public-tender-download-access').bindGuestTrialToUser(req, id);
 
   // Notify MMC administration once for each successfully created account.
   // The notification is independent of OTP and does not change the pending status.
@@ -162,7 +163,7 @@ router.post('/verify-email', wrap(async (req, res) => {
   const code = String(req.body?.code || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) throw E.validation('أدخل البريد ورمز التحقق المكوّن من 6 أرقام.');
   const db = getDB();
-  const user = db.prepare('SELECT id,email FROM users WHERE email=?').get(email);
+  const user = db.prepare('SELECT * FROM users WHERE email=?').get(email);
   if (!user) throw E.notFound('طلب التسجيل غير موجود.');
   const row = db.prepare('SELECT * FROM email_verifications WHERE user_id=?').get(user.id);
   if (!row || row.verified_at) throw E.conflict('لا يوجد رمز تحقق نشط لهذا البريد.');
@@ -176,7 +177,18 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  res.json({ verified: true, accountStatus: 'pending', message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
+  // Tender-directory registrations are self-service: verified email activates the account
+  // so the user can immediately create the separate tender subscription invoice.
+  if (user.access_purpose === 'tenders') {
+    db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
+    const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
+    A.setSessionCookie(res, A.signToken(fresh));
+    require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
+    return res.json({ verified: true, accountStatus: 'active', accessPurpose: 'tenders',
+      message: 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.' });
+  }
+  res.json({ verified: true, accountStatus: 'pending', accessPurpose: null,
+    message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
 }));
 
 /* ---------------- POST /api/auth/resend-verification ---------------- */

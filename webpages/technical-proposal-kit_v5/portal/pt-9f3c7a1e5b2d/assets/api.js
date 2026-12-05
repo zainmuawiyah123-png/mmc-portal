@@ -134,9 +134,11 @@
     createInvoice: function (body) { return request('POST', '/billing/invoices', body); },
     listInvoices: function () { return request('GET', '/billing/invoices'); },
     getInvoice: function (id) { return request('GET', '/billing/invoices/' + encodeURIComponent(id)); },
-    uploadReceipt: function (id, file) {
+    uploadReceipt: function (id, file, transferReference, transferDate) {
       var fd = new FormData();
       fd.append('receipt', file);
+      fd.append('transferReference', transferReference);
+      fd.append('transferDate', transferDate);
       return request('POST', '/billing/invoices/' + encodeURIComponent(id) + '/receipt', fd);
     }
   };

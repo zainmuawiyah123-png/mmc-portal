@@ -38,7 +38,7 @@ function shapeInvoice(row) {
   return {
     id: row.id, invoiceNumber: row.invoice_number, userId: row.user_id,
     customerName: row.customer_name || null, customerEmail: row.customer_email || null,
-    customerCompany: row.customer_company || null, planKey: row.plan_key,
+    customerCompany: row.customer_company || null, planKey: row.plan_key, audience: row.audience || 'contractor',
     billingCycle: row.billing_cycle, currency: row.currency, amount: row.amount,
     status: row.status, paymentMethod: row.payment_method,
     transferReference: row.transfer_reference, transferDate: row.transfer_date,
@@ -48,8 +48,8 @@ function shapeInvoice(row) {
   };
 }
 function invoiceQuery(where = '', params = []) {
-  return getDB().prepare(`SELECT i.*, u.name customer_name, u.email customer_email, u.company customer_company
-    FROM invoices i JOIN users u ON u.id=i.user_id ${where} ORDER BY i.created_at DESC`).all(...params);
+  return getDB().prepare(`SELECT i.*, p.audience AS audience, u.name customer_name, u.email customer_email, u.company customer_company
+    FROM invoices i JOIN users u ON u.id=i.user_id LEFT JOIN plans p ON p.key=i.plan_key ${where} ORDER BY i.created_at DESC`).all(...params);
 }
 function ownInvoice(req, id) {
   const row = invoiceQuery('WHERE i.id = ? AND i.user_id = ?', [id, req.user.id])[0];
@@ -113,6 +113,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
   const paymentMethod = ['bank_transfer', 'cliq'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+  const requestedAudience = ['tenders','contractor'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');
   if (buyerTax && (buyerTax.length < 8 || buyerTax.length > 12)) throw E.validation('الرقم الضريبي للمشتري يجب أن يكون من 8 إلى 12 رقماً.');
@@ -120,7 +121,9 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const plan = db.prepare("SELECT * FROM plans WHERE key = ? AND key != 'free'").get(planKey);
   if (!plan) throw E.validation('اختر باقة مدفوعة صالحة.');
   const tenderPlanForContractor = plan.audience === 'tenders' && req.user.role === 'contractor';
+  if (requestedAudience !== plan.audience) throw E.forbidden('الباقة المختارة لا تطابق نوع الاشتراك المطلوب.');
   if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user) && !tenderPlanForContractor) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
+  if (plan.audience === 'tenders' && req.user.role !== 'contractor') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
   const usd = billingCycle === 'annual' ? plan.price_year : plan.price_month;
   const amount = O.convertUsd(usd, currency);
   const id = uid('inv_');
@@ -158,7 +161,11 @@ router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap
 /* Admin: review, download, approve and reject */
 router.get('/admin/invoices', admin, wrap(async (req, res) => {
   const status = String(req.query.status || '').trim();
-  const rows = invoiceQuery(status ? 'WHERE i.status=?' : '', status ? [status] : []);
+  const audience = ['tenders','contractor'].includes(String(req.query.audience || '')) ? String(req.query.audience) : '';
+  const clauses = [], params = [];
+  if (status && ['pending','paid','rejected','cancelled','refunded'].includes(status)) { clauses.push('i.status=?'); params.push(status); }
+  if (audience) { clauses.push('p.audience=?'); params.push(audience); }
+  const rows = invoiceQuery(clauses.length ? 'WHERE ' + clauses.join(' AND ') : '', params);
   const ei = new Map(getDB().prepare('SELECT invoice_id,status,error,einv_number,http_status FROM einvoice_submissions').all().map((r) => [r.invoice_id, r]));
   res.json({ invoices: rows.map((r) => ({ ...shapeInvoice(r), einvoice: ei.get(r.id) ? { status: ei.get(r.id).status, number: ei.get(r.id).einv_number, error: ei.get(r.id).error } : null })), count: rows.length, einvoiceEnabled: require('../lib/jofotara').enabled() });
 }));
