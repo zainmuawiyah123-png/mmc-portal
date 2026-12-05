@@ -163,7 +163,12 @@
     verifyBtn.disabled=true;
     API.verifyEmail({email:registeredEmail,code:code}).then(function(){
       otpPanel.hidden=true;
-      showAlert(T('تم تأكيد البريد بنجاح. طلب حسابك الآن قيد مراجعة MMC، وسيُفتح الدخول بعد اعتماد الإدارة.','Email verified. Your account is now pending MMC review; sign-in opens after administrator approval.'),'ok');
+      if(params.get('purpose')==='tenders'){
+        showAlert(T('تم تأكيد البريد بنجاح. سيتم تحويلك الآن إلى اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','Email verified. Redirecting to the USD 10/month Tender Directory subscription.'),'ok');
+        setTimeout(function(){location.replace('billing.html?audience=tenders');},350);
+      } else {
+        showAlert(T('تم تأكيد البريد بنجاح. طلب حسابك الآن قيد مراجعة MMC، وسيُفتح الدخول بعد اعتماد الإدارة.','Email verified. Your account is now pending MMC review; sign-in opens after administrator approval.'),'ok');
+      }
     }).catch(function(err){showAlert(err.message||T('تعذّر التحقق من الرمز.','Could not verify the code.'),'err');})
       .finally(function(){verifyBtn.disabled=false;});
   });

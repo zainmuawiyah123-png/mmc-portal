@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة لوحة الإدارة | MMC</title>
+<style>
+:root{--navy:#14283f;--teal:#087e82;--gold:#d6a84f;--bg:#f3f6f8;--line:#e1e7ec;--muted:#718096}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#203247;font-family:Tahoma,Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:18px 5%;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800}.mark{width:42px;height:42px;border-radius:12px;background:var(--gold);color:var(--navy);display:grid;place-items:center;font-size:23px}
+.brand small{display:block;color:#c7d3df;font-weight:400;margin-top:4px}.pill{border:1px solid #e4bd6d;color:#ffe0a0;padding:7px 12px;border-radius:30px;font-size:12px;font-weight:bold}
+main{max-width:1180px;margin:28px auto;padding:0 18px 50px}.intro{display:flex;justify-content:space-between;align-items:end;gap:15px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:27px;margin:5px 0 8px}.eyebrow{color:var(--teal);font-size:12px;font-weight:bold}.muted{color:var(--muted);font-size:13px;line-height:1.8}
+.warning{background:#fff7e6;border:1px solid #f0d69b;color:#76531a;border-radius:10px;padding:13px 16px;margin:18px 0;font-size:13px;line-height:1.8}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 26px}.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 3px 12px #18324a08}
+.stat{padding:17px}.stat span{font-size:12px;color:var(--muted)}.stat strong{display:block;font-size:27px;margin-top:9px;color:var(--navy)}
+.panel{margin:18px 0;overflow:hidden}.panel-head{padding:17px 19px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.panel-head h2{font-size:17px;margin:0}.tag{font-size:11px;background:#eef5f6;color:#176c70;border-radius:20px;padding:6px 10px}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:right;padding:13px 16px;border-bottom:1px solid #edf0f3;font-size:13px}th{background:#f8fafb;color:#617286;font-size:12px}tr:last-child td{border-bottom:0}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:bold}.pending{background:#fff1d6;color:#95620c}.paid{background:#e4f6eb;color:#247348}.review{background:#eaf1ff;color:#3d5f9c}
+.service{display:inline-block;padding:5px 9px;border-radius:7px;font-size:11px;font-weight:bold;background:#eaf1ff;color:#3d5f9c}.service.tenders{background:#e4f6eb;color:#247348}
+.demo-foot{text-align:center;color:#8996a5;font-size:11px;margin-top:25px}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:22px}.stat strong{font-size:23px}}
+@media(max-width:380px){.stats{grid-template-columns:1fr 1fr}.stat{padding:13px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="mark">M</span><span>MMC · بوابة الإدارة<small>معاينة واجهة الإدارة</small></span></div><span class="pill">PREVIEW · READ ONLY</span></header>
+<main>
+<section class="intro"><div><div class="eyebrow">لوحة التحكم الإدارية</div><h1>إدارة الاشتراكات والفوترة</h1><div class="muted">فصل واضح بين اشتراكات بوابة المقاول واشتراكات بوابة العطاءات.</div></div><div class="muted">نسخة معاينة مستقلة</div></section>
+<div class="warning"><strong>تنبيه — بيانات تجريبية فقط:</strong> هذه الصفحة لا تتصل بقاعدة بيانات MMC ولا تعرض بيانات العملاء الحقيقية. جميع الأرقام والأسماء أدناه أمثلة للعرض. لا توجد فيها إجراءات اعتماد أو رفض أو تفعيل.</div>
+<section class="stats">
+<div class="stat"><span>اشتراكات بوابة المقاول (مثال)</span><strong>12</strong></div>
+<div class="stat"><span>اشتراكات بوابة العطاءات (مثال)</span><strong>6</strong></div>
+<div class="stat"><span>فواتير بانتظار المراجعة</span><strong>3</strong></div>
+<div class="stat"><span>إيصالات بانتظار المطابقة</span><strong>2</strong></div>
+</section>
+<section class="panel"><div class="panel-head"><h2>أولاً: اشتراكات بوابة المقاول</h2><span class="tag">خدمة المقاول</span></div>
+<div class="table-wrap"><table><thead><tr><th>الشركة</th><th>الباقة</th><th>الدورة</th><th>المبلغ</th><th>طريقة الدفع</th><th>تاريخ التجديد</th><th>الحالة</th></tr></thead><tbody>
+<tr><td>شركة المثال للمقاولات</td><td>مقاول — مدفوعة</td><td>شهري</td><td>10 USD</td><td>CliQ</td><td>2027/01/05</td><td><span class="status paid">مفعّل — مثال</span></td></tr>
+<tr><td>شركة البناء الافتراضية</td><td>مقاول — احترافية</td><td>سنوي</td><td>100 USD</td><td>حوالة بنكية</td><td>2027/12/20</td><td><span class="status pending">بانتظار الدفع</span></td></tr>
+</tbody></table></div></section>
+<section class="panel"><div class="panel-head"><h2>ثانياً: اشتراكات بوابة العطاءات</h2><span class="tag">اشتراك مستقل — 10 USD شهرياً</span></div>
+<div class="table-wrap"><table><thead><tr><th>الشركة</th><th>الخدمة</th><th>الدورة</th><th>المبلغ</th><th>طريقة الدفع</th><th>تاريخ التجديد</th><th>الحالة</th></tr></thead><tbody>
+<tr><td>شركة التوريد التجريبية</td><td><span class="service tenders">بوابة العطاءات</span></td><td>شهري</td><td>10 USD</td><td>حوالة بنكية</td><td>2027/01/08</td><td><span class="status paid">مفعّل — مثال</span></td></tr>
+<tr><td>مؤسسة المقاولات الافتراضية</td><td><span class="service tenders">بوابة العطاءات</span></td><td>شهري</td><td>10 USD</td><td>CliQ</td><td>—</td><td><span class="status pending">بانتظار إيصال الدفع</span></td></tr>
+</tbody></table></div></section>
+<section class="panel"><div class="panel-head"><h2>سجل الفواتير والإيصالات — مع تحديد البوابة</h2><span class="tag">بيانات افتراضية</span></div>
+<div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>الشركة</th><th>البوابة / الخدمة</th><th>الباقة</th><th>المبلغ</th><th>طريقة الدفع</th><th>الإيصال</th><th>الحالة</th></tr></thead><tbody>
+<tr><td>MMC-DEMO-101</td><td>شركة المثال للمقاولات</td><td><span class="service">بوابة المقاول</span></td><td>مقاول — شهري</td><td>10 USD</td><td>CliQ</td><td>receipt-101.pdf</td><td><span class="status pending">قيد المراجعة</span></td></tr>
+<tr><td>MMC-DEMO-102</td><td>شركة التوريد التجريبية</td><td><span class="service tenders">بوابة العطاءات</span></td><td>عطاءات — شهري</td><td>10 USD</td><td>حوالة بنكية</td><td>receipt-102.jpg</td><td><span class="status review">بانتظار المطابقة</span></td></tr>
+<tr><td>MMC-DEMO-103</td><td>مؤسسة افتراضية</td><td><span class="service tenders">بوابة العطاءات</span></td><td>عطاءات — شهري</td><td>10 USD</td><td>CliQ</td><td>لم يرفع بعد</td><td><span class="status pending">بانتظار الإيصال</span></td></tr>
+</tbody></table></div></section>
+<div class="demo-foot">MMC Ecosystem · صفحة عرض تجريبية مستقلة · لا تغيّر بيانات المنصة</div>
+</main>
+</body></html>
