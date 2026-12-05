@@ -103,6 +103,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   });
   tx();
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (body.accessPurpose === 'tenders') require('../lib/public-tender-download-access').bindGuestTrialToUser(req, id);
 
   // Notify MMC administration once for each successfully created account.
   // The notification is independent of OTP and does not change the pending status.
@@ -182,6 +183,7 @@ router.post('/verify-email', wrap(async (req, res) => {
     db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
     const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
     A.setSessionCookie(res, A.signToken(fresh));
+    require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
     return res.json({ verified: true, accountStatus: 'active', accessPurpose: 'tenders',
       message: 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.' });
   }
