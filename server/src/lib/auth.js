@@ -27,7 +27,9 @@ function setSessionCookie(res, token) {
   res.cookie(config.COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: config.CORS_ORIGIN ? 'none' : 'lax',
-    secure: config.COOKIE_SECURE,
+    // SameSite=None is rejected by modern browsers unless Secure is also enabled.
+    // Render serves this preview over HTTPS, so cross-origin cookie mode must be Secure.
+    secure: config.COOKIE_SECURE || !!config.CORS_ORIGIN,
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/'
   });
