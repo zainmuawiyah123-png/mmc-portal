@@ -48,7 +48,7 @@ function shapeInvoice(row) {
   };
 }
 function invoiceQuery(where = '', params = []) {
-  return getDB().prepare(`SELECT i.*, u.name customer_name, u.email customer_email, u.company customer_company
+  return getDB().prepare(`SELECT i.*, p.audience AS audience, u.name customer_name, u.email customer_email, u.company customer_company
     FROM invoices i JOIN users u ON u.id=i.user_id LEFT JOIN plans p ON p.key=i.plan_key ${where} ORDER BY i.created_at DESC`).all(...params);
 }
 function ownInvoice(req, id) {
