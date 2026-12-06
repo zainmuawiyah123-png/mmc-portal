@@ -103,7 +103,7 @@ router.get('/contractor/opportunities', (req,res) => {
   res.setHeader('Pragma','no-cache');
   res.json({opportunities:rows.map(r=>{
     const access=TrialAccess.accessContext(req,res);
-    const canAccessDocuments=TrialAccess.hasDocumentAccess(access,r.id).allowed;
+    const canAccessDocuments=TrialAccess.hasDocumentAccess(access);
     return {
       id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
       tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
@@ -169,7 +169,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
   const accessContext=TrialAccess.accessContext(req,res);
   const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
-  const canAccessDocuments=TrialAccess.reserveTrial(accessContext,row.id).allowed;
+  const canAccessDocuments=TrialAccess.hasDocumentAccess(accessContext);
   const hideTedPdf=(value)=>{
     if(Array.isArray(value)) return value.map(hideTedPdf);
     if(typeof value==='string' && !canAccessDocuments && /^https?:\/\//i.test(value.trim())) return null;
@@ -230,8 +230,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!access.allowed) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
+    const allowed = TrialAccess.hasDocumentAccess(trialContext);
+    if (!allowed) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -264,8 +264,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
+    const allowed = TrialAccess.hasDocumentAccess(trialContext);
+    if (!allowed) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
