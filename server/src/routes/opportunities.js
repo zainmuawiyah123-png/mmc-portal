@@ -23,7 +23,7 @@ const shape = r => ({
 });
 const shapeForEntitlement = (row, context) => {
   const result = shape(row);
-  if (!TrialAccess.hasDocumentAccess(context, row.id).allowed) {
+  if (!TrialAccess.hasDocumentAccess(context)) {
     result.sourceUrl = null;
     result.applicationUrl = null;
   }
@@ -104,8 +104,8 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) throw E.forbidden('هذا الملف ليس رابطاً عاماً من المصدر الرسمي.');
  const context=TrialAccess.accessContext(req,res);
  // Every public tender source requires the paid tenders entitlement.
- const access=TrialAccess.reserveTrial(context,req.params.id);
- if(!access.allowed) return TrialAccess.subscriptionRequiredResponse(res,context);
+ const allowed=TrialAccess.hasDocumentAccess(context);
+ if(!allowed) return TrialAccess.subscriptionRequiredResponse(res,context);
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
  let buffer=null,mime=doc.content_type||'',filename='';
@@ -145,7 +145,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
  const entitlement=TrialAccess.accessContext(req,res);
  const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
- const canDownload=TrialAccess.reserveTrial(entitlement,row.id).allowed;
+ const canDownload=TrialAccess.hasDocumentAccess(entitlement);
  const hideTedPdf=(value)=>{
    if(Array.isArray(value)) return value.map(hideTedPdf);
    if(typeof value==='string' && !canDownload) { try { const parsed=new URL(value.trim()); if(parsed.protocol==='http:' || parsed.protocol==='https:') return null; } catch (_) {} }
@@ -177,8 +177,8 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
  const entitlement=TrialAccess.accessContext(req,res);
- if(!TrialAccess.reserveTrial(entitlement,req.params.id).allowed) {
-   return TrialAccess.trialLimitResponse(res,entitlement);
+ if(!TrialAccess.hasDocumentAccess(entitlement)) {
+   return TrialAccess.subscriptionRequiredResponse(res,entitlement);
  }
 
  const storageApi=require('../lib/storage');
