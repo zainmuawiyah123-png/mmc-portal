@@ -105,6 +105,12 @@ test('one free tender covers every attachment, while a second tender is blocked;
  }
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
+ // Public details must not leak the upstream TED PDF URL or direct-link metadata.
+ const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
+ assert.equal(detail.status,200);
+ assert.ok(Array.isArray(detail.data.documents));
+ assert.ok(detail.data.documents.every(doc=>!Object.prototype.hasOwnProperty.call(doc,'officialUrl')));
+ assert.ok(!JSON.stringify(detail.data.details).includes('officialLinks'));
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
   VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
  const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
