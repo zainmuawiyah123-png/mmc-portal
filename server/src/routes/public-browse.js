@@ -186,8 +186,8 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   // The document's downloadUrl above remains available and enforces the
   // one-tender trial / active subscription check before proxying or redirecting
   // to TED when its WAF blocks server-side fetching.
-  if(row.source_key==='ted' && details && typeof details==='object') {
-    delete details.officialLinks;
+  if(row.source_key==='ted' && details && Array.isArray(details.officialLinks)) {
+    details.officialLinks = details.officialLinks.filter(link => !link || link.url !== tedPdfUrl);
   }
   res.setHeader('Cache-Control','public, max-age=30');
   res.json({
