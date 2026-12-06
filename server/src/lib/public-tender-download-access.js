@@ -114,7 +114,7 @@ function isTedSource(sourceKey, documentUrl) {
 }
 
 function reserveTrial(context) {
-  // TED documents are a paid subscription feature; no anonymous or free trial downloads.
+  // All public tender-source documents are a paid subscription feature; no anonymous or free trial downloads.
   return { allowed: !!(context && context.bypass), limited: false };
 }
 
