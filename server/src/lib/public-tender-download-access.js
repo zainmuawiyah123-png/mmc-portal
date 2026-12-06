@@ -104,6 +104,15 @@ function accessContext(req, res) {
   return { bypass: null, user, identityKey: user ? 'user:' + user.id : guestIdentity(req, res) };
 }
 
+function isTedSource(sourceKey, documentUrl) {
+  const key = String(sourceKey || '').trim().toLowerCase().replace(/[_\s]+/g, '-');
+  if (key === 'ted' || key.startsWith('ted-') || key.endsWith('-ted') || key.includes('ted-europa')) return true;
+  try {
+    const host = new URL(String(documentUrl || '')).hostname.toLowerCase();
+    return host === 'ted.europa.eu' || host.endsWith('.ted.europa.eu');
+  } catch (_) { return false; }
+}
+
 function reserveTrial(context) {
   // TED documents are a paid subscription feature; no anonymous or free trial downloads.
   return { allowed: !!(context && context.bypass), limited: false };
@@ -137,6 +146,6 @@ function trialLimitResponse(res, context) {
 }
 
 module.exports = {
-  accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
+  accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser, isTedSource,
   trialLimitResponse, REGISTRATION_URL
 };
