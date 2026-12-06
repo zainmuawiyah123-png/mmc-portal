@@ -107,7 +107,8 @@ router.get('/contractor/opportunities', (req,res) => {
     return {
       id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
       tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
-      closingAt:r.closing_at,sourceUrl:canAccessDocuments?r.source_url:null,
+      closingAt:r.closing_at,canAccessDocuments,
+      sourceUrl:canAccessDocuments?r.source_url:null,
       applicationUrl:canAccessDocuments?r.application_url:null,
       status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
       language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
@@ -219,7 +220,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,sourceUrl:canAccessDocuments?row.source_url:null,applicationUrl:canAccessDocuments?row.application_url:null,
+      closingAt:row.closing_at,canAccessDocuments,sourceUrl:canAccessDocuments?row.source_url:null,applicationUrl:canAccessDocuments?row.application_url:null,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details,documents
@@ -255,8 +256,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
   } catch(err) { next(err); }
 });
 
-// Public-source documents may be downloaded without an MMC account.
-// Only published notices and explicitly public, allow-listed source URLs are eligible.
+// Every public-source document requires the paid Tender Directory entitlement.
+// Published status and source allow-list checks are additional safeguards, not free-access grants.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
   let trialContext = null;
   let doc = null;
@@ -289,7 +290,6 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
-    // The free tender is consumed only after the PDF response finishes successfully.
     
     res.send(fetched.buffer);
   } catch(err) {
@@ -300,9 +300,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
         err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
         isAllowedPublicDocumentUrl('ted', doc.document_url)) {
       res.setHeader('Cache-Control', 'no-store');
-      // The guest has used this tender opportunity; the external official source
-      // handles any vendor login or document-purchase requirement itself.
-      // Never redirect an unpaid guest to a direct TED PDF URL.
+      // Never redirect an unpaid visitor to a direct TED PDF URL.
       return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     }
     next(err);

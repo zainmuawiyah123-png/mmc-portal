@@ -161,8 +161,8 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
      (o.summary?'<p>'+esc(o.summary)+'</p>':''),
      '<button type="button" class="btn" data-opportunity-detail>'+ (en?'View details & public documents':'عرض التفاصيل والوثائق العامة')+'</button>',
      '<div class="opportunity-detail" hidden></div>',
-     '<a href="'+esc(o.sourceUrl)+'" target="_blank" rel="noopener">'+(en?'Original notice ↗':'الإعلان الأصلي ↗')+'</a>',
-     (o.applicationUrl?'<a href="'+esc(o.applicationUrl)+'" target="_blank" rel="noopener">'+(en?'Official submission ↗':'التقديم الرسمي ↗')+'</a>':'')
+     (o.canAccessDocuments && o.sourceUrl ? '<a href="'+esc(o.sourceUrl)+'" target="_blank" rel="noopener">'+(en?'Original notice ↗':'الإعلان الأصلي ↗')+'</a>' : '<p class="muted">'+(en?'🔒 Document and source links require a paid Tender Directory subscription.':'🔒 روابط الوثائق والمصدر تتطلب اشتراك دليل العطاءات المدفوع.')+'</p>'),
+     (o.canAccessDocuments && o.applicationUrl ? '<a href="'+esc(o.applicationUrl)+'" target="_blank" rel="noopener">'+(en?'Official submission ↗':'التقديم الرسمي ↗')+'</a>' : '')
     ].join('');
     card.querySelector('[data-opportunity-detail]').addEventListener('click',()=>showOpportunityDetails(o,card));
     results.appendChild(card);
@@ -210,15 +210,16 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
    const docs=data.documents||[];
    const docRows=docs.map((doc,index)=>'<li style="margin:.5rem 0"><b>'+esc(doc.label)+'</b> '+
     (doc.downloadUrl?'<a class="btn" href="'+esc(doc.downloadUrl)+'" download data-doc-download data-doc-status="doc-status-'+index+'">'+(doc.cached?(en?'Download stored MMC copy':'تنزيل النسخة المحفوظة في MMC'):(en?'Download via MMC (official TED file)':'تنزيل عبر MMC (نسخة الإعلان الرسمية)'))+'</a><span id="doc-status-'+index+'" class="muted" style="margin-inline-start:.5rem"></span>':('<span class="muted">'+(en?'This notice-format file is not currently downloadable.':'نسخة الإعلان هذه غير متاحة للتنزيل حالياً.')+'</span>'))+'</li>').join('');
-   const portalLinks=Array.isArray(d.procurementDocuments)?d.procurementDocuments:[];
+   const canAccessDocuments=op.canAccessDocuments===true;
+   const portalLinks=canAccessDocuments && Array.isArray(d.procurementDocuments)?d.procurementDocuments:[];
    const portalRows=portalLinks.map(item=>'<li style="margin:.5rem 0"><a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title|| (en?'Buyer procurement documents':'وثائق المناقصة لدى الجهة'))+' ↗</a> <span class="muted">'+(item.access==='restricted'?(en?'Registration or buyer access may be required':'قد يتطلب التسجيل أو صلاحية من الجهة'):(en?'Official buyer document portal':'بوابة الوثائق الرسمية للجهة'))+'</span></li>').join('');
-   const submissionRow=d.submissionUrl?'<p><a href="'+esc(d.submissionUrl)+'" target="_blank" rel="noopener noreferrer">'+(en?'Official submission portal ↗':'بوابة التقديم الرسمية ↗')+'</a></p>':'';
+   const submissionRow=canAccessDocuments && d.submissionUrl?'<p><a href="'+esc(d.submissionUrl)+'" target="_blank" rel="noopener noreferrer">'+(en?'Official submission portal ↗':'بوابة التقديم الرسمية ↗')+'</a></p>':'';
    panel.innerHTML='<h4>'+esc(op.title||o.title)+'</h4>'+detailRows+
     (portalRows?'<h4>'+(en?'Tender documents at the contracting authority':'وثائق المناقصة لدى الجهة صاحبة العطاء')+'</h4><ul>'+portalRows+'</ul>':'')+submissionRow+
     '<h4>'+(en?'Official TED notice copies':'نسخ الإعلان الرسمية من TED')+'</h4>'+
-    (docRows?'<ul>'+docRows+'</ul>':'<p class="muted">'+(en?'No direct public attachment was found in the source record. Official copies may require vendor registration or purchase.':'لم يتضمن سجل المصدر مرفقاً عاماً مباشراً. قد تتطلب النسخة الرسمية التسجيل كمورد أو شراء الوثائق.')+'</p>')+
+    (!canAccessDocuments?'<p class="notice">'+(en?'🔒 All tender documents, attachments and official source links are locked until the paid Tender Directory subscription is active. There is no free first tender or first attachment.':'🔒 جميع وثائق العطاءات ومرفقاتها وروابط المصدر مقفلة حتى تفعيل اشتراك دليل العطاءات المدفوع. لا يوجد عطاء أول أو مرفق أول مجاني.')+'</p>':(docRows?'<ul>'+docRows+'</ul>':'<p class="muted">'+(en?'No direct public attachment was found in the source record. Official copies may require vendor registration or purchase.':'لم يتضمن سجل المصدر مرفقاً عاماً مباشراً. قد تتطلب النسخة الرسمية التسجيل كمورد أو شراء الوثائق.')+'</p>'))+
     '<p class="muted">'+(en?'MMC saves a publicly downloadable file to the configured platform storage on its first download. It does not bypass vendor registration or document fees.':'يحفظ MMC الملف العام في مساحة تخزين المنصة عند أول تنزيل، ولا يتجاوز تسجيل المورد أو رسوم الوثائق.')+'</p>'+
-    '<p><a href="'+esc(op.sourceUrl||o.sourceUrl)+'" target="_blank" rel="noopener">'+(en?'Official source notice ↗':'الإعلان لدى المصدر الرسمي ↗')+'</a></p>';
+    (canAccessDocuments && (op.sourceUrl||o.sourceUrl)?'<p><a href="'+esc(op.sourceUrl||o.sourceUrl)+'" target="_blank" rel="noopener">'+(en?'Official source notice ↗':'الإعلان لدى المصدر الرسمي ↗')+'</a></p>':'');
    panel.querySelectorAll('[data-doc-download]').forEach(link=>link.addEventListener('click',async event=>{
     event.preventDefault();
     const status=document.getElementById(link.getAttribute('data-doc-status'));
