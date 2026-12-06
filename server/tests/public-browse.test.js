@@ -142,7 +142,7 @@ test('TED documents require an active paid tender subscription; admin and demo p
  const paid=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{headers:paidHeaders});
  assert.equal(paid.status,200,'paid subscriber can download TED PDF');
  assert.match(paid.headers.get('content-type')||'',/application\/pdf/);
- const paidDetails=await fetch(base+'/api/public/contractor/opportunities/paid-tender-b');
+ const paidDetails=await fetch(base+'/api/public/contractor/opportunities/paid-tender-b',{headers:paidHeaders});
  const paidDetailsJson=await paidDetails.json();
  assert.ok(paidDetailsJson.documents[0].officialUrl,'paid subscriber receives the official fallback URL');
 
