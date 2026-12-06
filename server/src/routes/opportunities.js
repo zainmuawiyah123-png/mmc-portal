@@ -137,10 +137,10 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
  const entitlement=TrialAccess.accessContext(req,res);
  const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
- const canDownload=!isTed || TrialAccess.reserveTrial(entitlement,row.id).allowed;
+ const canDownload=TrialAccess.reserveTrial(entitlement,row.id).allowed;
  const hideTedPdf=(value)=>{
    if(Array.isArray(value)) return value.map(hideTedPdf);
-   if(typeof value==='string' && !canDownload && isTed && isAllowedPublicDocumentUrl('ted',value)) return null;
+   if(typeof value==='string' && !canDownload && isAllowedPublicDocumentUrl(row.source_key,value)) return null;
    if(!value || typeof value!=='object') return value;
    return Object.fromEntries(Object.entries(value)
      .filter(([key])=>canDownload || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
@@ -169,7 +169,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
  const entitlement=TrialAccess.accessContext(req,res);
- if(TrialAccess.isTedSource(doc.source_key,doc.document_url) && !TrialAccess.reserveTrial(entitlement,req.params.id).allowed) {
+ if(!TrialAccess.reserveTrial(entitlement,req.params.id).allowed) {
    return TrialAccess.trialLimitResponse(res,entitlement);
  }
 
