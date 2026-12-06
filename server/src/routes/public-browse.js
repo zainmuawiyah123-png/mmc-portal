@@ -292,7 +292,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       // The guest has used this tender opportunity; the external official source
       // handles any vendor login or document-purchase requirement itself.
       // Never redirect an unpaid guest to a direct TED PDF URL.
-      return TrialAccess.trialLimitResponse(res, trialContext);
+      return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     }
     next(err);
   }
