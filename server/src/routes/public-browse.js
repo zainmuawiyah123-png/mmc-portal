@@ -103,7 +103,7 @@ router.get('/contractor/opportunities', (req,res) => {
   res.setHeader('Pragma','no-cache');
   res.json({opportunities:rows.map(r=>{
     const access=TrialAccess.accessContext(req,res);
-    const canAccessDocuments=TrialAccess.reserveTrial(access,r.id).allowed;
+    const canAccessDocuments=TrialAccess.hasDocumentAccess(access,r.id).allowed;
     return {
       id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
       tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
@@ -231,7 +231,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
     const access = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
+    if (!access.allowed) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
