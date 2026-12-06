@@ -164,10 +164,10 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
   const accessContext=TrialAccess.accessContext(req,res);
   const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
-  const canAccessDocuments=!isTed || TrialAccess.reserveTrial(accessContext,row.id).allowed;
+  const canAccessDocuments=TrialAccess.reserveTrial(accessContext,row.id).allowed;
   const hideTedPdf=(value)=>{
     if(Array.isArray(value)) return value.map(hideTedPdf);
-    if(typeof value==='string' && !canAccessDocuments && isTed && isAllowedPublicDocumentUrl('ted',value)) return null;
+    if(typeof value==='string' && !canAccessDocuments && isAllowedPublicDocumentUrl(row.source_key,value)) return null;
     if(!value || typeof value!=='object') return value;
     return Object.fromEntries(Object.entries(value)
       .filter(([key])=>canAccessDocuments || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
@@ -225,9 +225,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.isTedSource(doc.source_key, doc.document_url)
-      ? TrialAccess.reserveTrial(trialContext, req.params.id)
-      : { allowed: true };
+    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
     if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
@@ -261,9 +259,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
-    const access = String(doc.source_key).toLowerCase()==='ted'
-      ? TrialAccess.reserveTrial(trialContext, req.params.id)
-      : { allowed: true };
+    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
     if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
 
     // Use the shared, source-allow-listed downloader for every public source.
