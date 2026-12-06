@@ -163,7 +163,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
   const accessContext=TrialAccess.accessContext(req,res);
-  const isTed=String(row.source_key).toLowerCase()==='ted';
+  const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
   const canAccessDocuments=!isTed || TrialAccess.reserveTrial(accessContext,row.id).allowed;
   const hideTedPdf=(value)=>{
     if(Array.isArray(value)) return value.map(hideTedPdf);
@@ -198,7 +198,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       ? doc.document_url : null,
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
-  res.setHeader('Cache-Control','public, max-age=30');
+  res.setHeader('Cache-Control','private, no-store');
   res.json({
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
@@ -225,7 +225,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    const access = String(doc.source_key).toLowerCase()==='ted'
+    const access = TrialAccess.isTedSource(doc.source_key, doc.document_url)
       ? TrialAccess.reserveTrial(trialContext, req.params.id)
       : { allowed: true };
     if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
@@ -278,20 +278,20 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
     // The free tender is consumed only after the PDF response finishes successfully.
-    if (String(doc.source_key).toLowerCase()==='ted') TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+    
     res.send(fetched.buffer);
   } catch(err) {
     // TED may block server-to-server requests while the same official notice
     // remains accessible to a normal browser session. Send the user to TED's
     // verified official PDF URL instead of presenting a broken MMC download.
-    if (String(doc && doc.source_key || '').toLowerCase() === 'ted' &&
+    if (doc && TrialAccess.isTedSource(doc.source_key, doc.document_url) &&
         err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
         isAllowedPublicDocumentUrl('ted', doc.document_url)) {
       res.setHeader('Cache-Control', 'no-store');
       // The guest has used this tender opportunity; the external official source
       // handles any vendor login or document-purchase requirement itself.
-      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
-      return res.redirect(302, doc.document_url);
+      // Never redirect an unpaid guest to a direct TED PDF URL.
+      return TrialAccess.trialLimitResponse(res, trialContext);
     }
     next(err);
   }
