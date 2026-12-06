@@ -87,39 +87,16 @@ function activeTenderSubscription(user, now) {
 function accessContext(req, res) {
   const user = requestUser(req);
   if (user && user.role === 'admin') return { bypass: 'admin', user };
-  // The isolated presenter identity is a demo entitlement, not a paid tender account.
-  // Do not depend on DEMO_MODE here: the presenter may open the public directory
-  // from a production-facing MMC URL after the SSO handoff.
   if (isDemoPresenter(user)) return { bypass: 'demo-presenter', user };
   const now = Math.floor(Date.now() / 1000);
-  if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
-  return { bypass: null, user, identityKey: user ? 'user:' + user.id : guestIdentity(req, res) };
+  if (activeTenderSubscription(user, now)) return { bypass: 'active-paid-tender-subscription', user };
+  return { bypass: null, user, authenticated: !!user };
 }
 
-function reserveTrial(context, opportunityId) {
-  if (!context || context.bypass) return { allowed: true, limited: false };
-  const db = getDB();
-  const reservation = db.transaction(() => {
-  const now = Math.floor(Date.now() / 1000);
-  db.prepare(`
-    DELETE FROM public_tender_download_trials
-    WHERE identity_key=? AND status='pending' AND created_at<?
-  `).run(context.identityKey, now - 600);
-    const insert = db.prepare(`
-      INSERT OR IGNORE INTO public_tender_download_trials
-        (identity_key, opportunity_id, status, created_at)
-      VALUES (?, ?, 'pending', ?)
-    `).run(context.identityKey, opportunityId, now);
-    const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
-      .get(context.identityKey);
-    if (!row || row.opportunity_id !== opportunityId) return { allowed: false, limited: true };
-    if (insert.changes) return { allowed: true, limited: true, newlyReserved: true };
-    return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
-  }).immediate();
-  if (!reservation.allowed) return reservation;
-  return reservation;
+function reserveTrial(context) {
+  // No free downloads in the TED subscription directory. Public listing remains readable.
+  return { allowed: !!(context && context.bypass), limited: false };
 }
-
 
 function commitTrialOnResponse(res, context, opportunityId) {
   if (!context || context.bypass) return;
@@ -132,13 +109,17 @@ function commitTrialOnResponse(res, context, opportunityId) {
   });
 }
 
-function trialLimitResponse(res) {
+function trialLimitResponse(res, context) {
   res.setHeader('Cache-Control', 'no-store');
+  const authenticated = !!(context && context.user);
   return res.status(402).json({
     error: {
-      code: 'PUBLIC_TENDER_TRIAL_USED',
-      message: 'استخدمت التنزيل المجاني لعطاء واحد. سجّل المقاول واشترك لمتابعة تنزيل مرفقات العطاءات الأخرى.',
-      registrationUrl: REGISTRATION_URL
+      code: 'TENDER_SUBSCRIPTION_REQUIRED',
+      message: authenticated
+        ? 'فتح وتنزيل وثائق العطاءات يتطلب اشتراك دليل العطاءات المدفوع بقيمة 10 دولارات شهرياً. اعتماد الحساب وحده لا يفعّل الاشتراك.'
+        : 'يمكنك تصفح إعلانات العطاءات العامة. لفتح الوثائق وتنزيلها، سجّل حساب مقاول ثم أكمل اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.',
+      registrationUrl: authenticated ? null : REGISTRATION_URL,
+      subscriptionUrl: authenticated ? '/portal/pt-9f3c7a1e5b2d/billing.html?audience=tenders' : null
     }
   });
 }
