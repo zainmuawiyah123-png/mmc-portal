@@ -1365,6 +1365,37 @@ function upgradeEmailVerification(db) {
 }
 
 /** Persist the registration purpose so tender-only users can continue after OTP. */
+function upgradeTenderSubscriptionInvoiceLink(db) {
+  const cols = new Set(db.prepare('PRAGMA table_info(subscriptions)').all().map((c) => c.name));
+  if (!cols.has('invoice_id')) db.exec('ALTER TABLE subscriptions ADD COLUMN invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL');
+  // Link only an unambiguous paid invoice for the same user and plan whose payment
+  // falls inside this subscription period. Never activate or alter subscription status.
+  db.exec(`
+    UPDATE subscriptions
+    SET invoice_id = (
+      SELECT i.id FROM invoices i
+      WHERE i.user_id=subscriptions.user_id
+        AND i.plan_key=subscriptions.plan_key
+        AND i.status='paid' AND i.paid_at IS NOT NULL
+        AND i.paid_at >= subscriptions.started_at
+        AND (subscriptions.ends_at IS NULL OR i.paid_at <= subscriptions.ends_at)
+      ORDER BY i.paid_at DESC, i.created_at DESC
+      LIMIT 1
+    )
+    WHERE invoice_id IS NULL
+      AND source='manual'
+      AND status='active'
+      AND EXISTS (
+        SELECT 1 FROM invoices i
+        WHERE i.user_id=subscriptions.user_id
+          AND i.plan_key=subscriptions.plan_key
+          AND i.status='paid' AND i.paid_at IS NOT NULL
+          AND i.paid_at >= subscriptions.started_at
+          AND (subscriptions.ends_at IS NULL OR i.paid_at <= subscriptions.ends_at)
+      )
+  `);
+}
+
 function upgradeTenderSubscriptionFlow(db) {
   const cols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
   if (!cols.has('access_purpose')) db.exec("ALTER TABLE users ADD COLUMN access_purpose TEXT");
@@ -1465,6 +1496,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeMmcAiProjects(db);
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
+  upgradeTenderSubscriptionInvoiceLink(db);
   upgradePostAwardForms(db);
 
   return db;
