@@ -162,6 +162,18 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
+  const accessContext=TrialAccess.accessContext(req,res);
+  const isTed=String(row.source_key).toLowerCase()==='ted';
+  const canAccessDocuments=!isTed || TrialAccess.reserveTrial(accessContext,row.id).allowed;
+  const hideTedPdf=(value)=>{
+    if(Array.isArray(value)) return value.map(hideTedPdf);
+    if(typeof value==='string' && !canAccessDocuments && isTed && isAllowedPublicDocumentUrl('ted',value)) return null;
+    if(!value || typeof value!=='object') return value;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key])=>canAccessDocuments || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
+      .map(([key,item])=>[key,hideTedPdf(item)]));
+  };
+  details=hideTedPdf(details);
   // TED notice representations are not separate tender attachments. Use
   // the canonical PDF URL generated in the notice's official language.
   // This filters presentation only; stored historical rows are not deleted.
@@ -178,11 +190,11 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     ORDER BY created_at,id
   `).all(row.id,row.source_key,tedPdfUrl).map(doc=>({
     id:doc.id,label:doc.label,availability:doc.availability,
-    downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
+    downloadUrl:canAccessDocuments && doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
     // TED's WAF may reject server-to-server relay requests while the
     // official notice remains usable from a normal browser session.
-    officialUrl:row.source_key==='ted' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
+    officialUrl:canAccessDocuments && isTed && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
       ? doc.document_url : null,
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
@@ -213,8 +225,10 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
+    const access = String(doc.source_key).toLowerCase()==='ted'
+      ? TrialAccess.reserveTrial(trialContext, req.params.id)
+      : { allowed: true };
+    if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -247,8 +261,10 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
+    const access = String(doc.source_key).toLowerCase()==='ted'
+      ? TrialAccess.reserveTrial(trialContext, req.params.id)
+      : { allowed: true };
+    if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
@@ -262,7 +278,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
     // The free tender is consumed only after the PDF response finishes successfully.
-    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+    if (String(doc.source_key).toLowerCase()==='ted') TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
     // TED may block server-to-server requests while the same official notice
