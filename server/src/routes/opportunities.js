@@ -21,6 +21,14 @@ const shape = r => ({
   closingAt:r.closing_at, sourceUrl:r.source_url, applicationUrl:r.application_url,
   status:r.status, language:r.language, sourceKey:r.source_key, importedAt:r.imported_at
 });
+const shapeForEntitlement = (row, context) => {
+  const result = shape(row);
+  if (!TrialAccess.reserveTrial(context, row.id).allowed) {
+    result.sourceUrl = null;
+    result.applicationUrl = null;
+  }
+  return result;
+};
 function refreshExpiredOpportunities(db=getDB(), now=Date.now()) {
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date(now));
   const nowIso=new Date(now).toISOString();
@@ -41,8 +49,9 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), wrap(async 
   if(status && ['open','closed'].includes(status)){clauses.push('status=?');vals.push(status);}
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
   const rows=db.prepare('SELECT * FROM tender_opportunities WHERE '+clauses.join(' AND ')+' ORDER BY CASE status WHEN \'open\' THEN 0 ELSE 1 END, COALESCE(closing_at,\'9999\') ASC, imported_at DESC LIMIT 250').all(...vals);
-  res.setHeader('Cache-Control','public, max-age=60');
-  res.json({opportunities:rows.map(shape),count:rows.length});
+  const entitlement = TrialAccess.accessContext(req,res);
+  res.setHeader('Cache-Control','private, no-store');
+  res.json({opportunities:rows.map(row=>shapeForEntitlement(row,entitlement)),count:rows.length});
 }));
 
 // Unified feed inside the contractor portal: tenders published on the platform by procurement
@@ -75,8 +84,9 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
  const group=(col)=>Object.fromEntries(db.prepare('SELECT '+col+' k, COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+') GROUP BY '+col).all(today).map(r=>[r.k,r.n]));
  const last=db.prepare("SELECT source_key, MAX(finished_at) t FROM opportunity_sync_runs WHERE status='success' GROUP BY source_key").all();
  res.setHeader('Cache-Control','private, max-age=20');
+ const entitlement=TrialAccess.accessContext(req,res);
  res.json({
-  opportunities:rows.map(r=>({...shape(r),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
+  opportunities:rows.map(r=>({...shapeForEntitlement(r,entitlement),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
@@ -139,7 +149,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  const canDownload=TrialAccess.reserveTrial(entitlement,row.id).allowed;
  const hideTedPdf=(value)=>{
    if(Array.isArray(value)) return value.map(hideTedPdf);
-   if(typeof value==='string' && !canDownload && isAllowedPublicDocumentUrl(row.source_key,value)) return null;
+   if(typeof value==='string' && !canDownload && /^https?:\\/\\//i.test(value.trim())) return null;
    if(!value || typeof value!=='object') return value;
    return Object.fromEntries(Object.entries(value)
      .filter(([key])=>canDownload || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
@@ -155,7 +165,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
    }));
  res.setHeader('Cache-Control','private, no-store');
- res.json({opportunity:shape(row),details,documents});
+ res.json({opportunity:shapeForEntitlement(row,entitlement),details,documents});
 }));
 
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
