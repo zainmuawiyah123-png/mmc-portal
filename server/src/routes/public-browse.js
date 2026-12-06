@@ -163,7 +163,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
   const accessContext=TrialAccess.accessContext(req,res);
-  const canAccessDocuments=TrialAccess.reserveTrial(accessContext,row.id).allowed;
+  const canAccessDocuments=String(row.source_key).toLowerCase()!=='ted' || TrialAccess.reserveTrial(accessContext,row.id).allowed;
   // Never expose source PDF/document URLs to visitors without an active paid entitlement.
   const stripDocumentLinks=(value)=>{
     if(Array.isArray(value)) return value.map(stripDocumentLinks);
@@ -223,7 +223,9 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
+    const access = String(doc.source_key).toLowerCase()==='ted'
+      ? TrialAccess.reserveTrial(trialContext, req.params.id)
+      : { allowed: true };
     if (!access.allowed) return TrialAccess.trialLimitResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
