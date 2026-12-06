@@ -15,7 +15,6 @@ const {migrate}=require('../src/migrate');
 const {createApp}=require('../src/index');
 const {closeDB,getDB}=require('../src/db');
 const {signToken}=require('../src/lib/auth');
-const demoConfig=require('../src/config');
 const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
 let server,base;
 const originalFetch=global.fetch;
@@ -28,7 +27,7 @@ test.before(async()=>{
  // does not depend on TED's live website, WAF, or rate limits.
  global.fetch=async (input,options)=>{
   const url=String(input);
-  if(new URL(url).hostname==='ted.europa.eu'){
+  if(['ted.europa.eu','arabpotash.com','projects.worldbank.org','www.ungm.org'].includes(new URL(url).hostname)){
    const pdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
    return new Response(pdf,{status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(pdf.length)}});
   }
@@ -95,29 +94,44 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  }
 });
 
-test('TED documents require an active paid subscription; public notices stay visible and other sources stay downloadable',async()=>{
+test('all tender sources require paid subscription; notices stay public and paid access remains functional',async()=>{
  const db=getDB();
  function seedOpportunity(id,source,number){
+  const urls={
+   ted:'https://ted.europa.eu/en/notice/'+number+'/pdf',
+   apc:'https://arabpotash.com/files/'+number+'.pdf',
+   worldbank:'https://projects.worldbank.org/en/projects-operations/procurement-detail/'+number,
+   ungm:'https://www.ungm.org/Public/Notice/'+number
+  };
+  const url=urls[source];
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,details_json,tender_number)
-    VALUES(?,?,?,?,?,'open',?,?)`).run(id,source,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf',
-      JSON.stringify({officialLinks:[{url:'https://ted.europa.eu/en/notice/'+number+'/pdf'}]}),number);
+    VALUES(?,?,?,?,?,'open',?,?)`).run(id,source,'test-'+id,'Test tender '+id,url,
+      JSON.stringify({officialLinks:[{url}]}),number);
   db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
-    VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
+    VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,url);
  }
  seedOpportunity('paid-tender-a','ted','111111-2026');
  seedOpportunity('paid-tender-b','ted','222222-2026');
  seedOpportunity('public-source-c','worldbank','333333-2026');
+ seedOpportunity('potash-source-d','apc','444444');
+ seedOpportunity('ungm-source-e','ungm','555555');
 
  const publicDetails=await get('/api/public/contractor/opportunities/paid-tender-a');
  assert.equal(publicDetails.status,200,'public TED notice metadata remains visible');
  assert.equal(publicDetails.data.documents[0].downloadUrl,null,'unpaid visitors do not receive MMC download URLs');
  assert.equal(publicDetails.data.documents[0].officialUrl,null,'unpaid visitors do not receive direct TED PDF URLs');
  assert.ok(!JSON.stringify(publicDetails.data.details).includes('officialLinks'),'raw official PDF links are stripped');
- const anonHead=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{method:'HEAD'});
- assert.equal(anonHead.status,402,'anonymous HEAD preflight is blocked');
- const anon=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download');
- assert.equal(anon.status,402,'anonymous TED download is blocked');
- assert.equal((await anon.json()).error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ for (const id of ['paid-tender-a','public-source-c','potash-source-d','ungm-source-e']) {
+  const head=await fetch(base+'/api/public/contractor/opportunities/'+id+'/documents/doc-'+id+'/download',{method:'HEAD'});
+  assert.equal(head.status,402,'anonymous HEAD blocked for '+id);
+  const download=await fetch(base+'/api/public/contractor/opportunities/'+id+'/documents/doc-'+id+'/download');
+  assert.equal(download.status,402,'anonymous GET blocked for '+id);
+  assert.equal((await download.json()).error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+  const details=await get('/api/public/contractor/opportunities/'+id);
+  assert.equal(details.data.documents[0].downloadUrl,null,'no MMC link for '+id);
+  assert.equal(details.data.opportunity.sourceUrl,null,'no direct source link for '+id);
+  assert.ok(!JSON.stringify(details.data.details).includes('https://'),'no embedded external document URLs for '+id);
+ }
 
  function seedUser(id,email,role='contractor'){
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
@@ -158,6 +172,8 @@ test('TED documents require an active paid subscription; public notices stay vis
  });
  assert.equal(demo.status,200,'isolated preview demo presenter remains unrestricted');
 
- const otherSource=await fetch(base+'/api/public/contractor/opportunities/public-source-c/documents/doc-public-source-c/download');
- assert.equal(otherSource.status,200,'non-TED public sources remain downloadable without a TED subscription');
+ const otherSource=await fetch(base+'/api/public/contractor/opportunities/public-source-c/documents/doc-public-source-c/download',{headers:paidHeaders});
+ assert.equal(otherSource.status,200,'paid subscriber can download World Bank documents');
+ const potashPaid=await fetch(base+'/api/public/contractor/opportunities/potash-source-d/documents/doc-potash-source-d/download',{headers:paidHeaders});
+ assert.equal(potashPaid.status,200,'paid subscriber can download Arab Potash documents');
 });
