@@ -172,7 +172,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   const canAccessDocuments=TrialAccess.reserveTrial(accessContext,row.id).allowed;
   const hideTedPdf=(value)=>{
     if(Array.isArray(value)) return value.map(hideTedPdf);
-    if(typeof value==='string' && !canAccessDocuments && isAllowedPublicDocumentUrl(row.source_key,value)) return null;
+    if(typeof value==='string' && !canAccessDocuments && /^https?:\/\//i.test(value.trim())) return null;
     if(!value || typeof value!=='object') return value;
     return Object.fromEntries(Object.entries(value)
       .filter(([key])=>canAccessDocuments || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
@@ -208,7 +208,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,sourceUrl:row.source_url,applicationUrl:row.application_url,
+      closingAt:row.closing_at,sourceUrl:canAccessDocuments?row.source_url:null,applicationUrl:canAccessDocuments?row.application_url:null,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details,documents
