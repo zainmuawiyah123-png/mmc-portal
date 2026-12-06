@@ -186,6 +186,13 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       ? doc.document_url : null,
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
+  // Do not expose TED's direct PDF URL in the public detail payload.
+  // The document's downloadUrl above remains available and enforces the
+  // one-tender trial / active subscription check before proxying or redirecting
+  // to TED when its WAF blocks server-side fetching.
+  if(row.source_key==='ted' && details && typeof details==='object') {
+    delete details.officialLinks;
+  }
   res.setHeader('Cache-Control','public, max-age=30');
   res.json({
     opportunity:{
