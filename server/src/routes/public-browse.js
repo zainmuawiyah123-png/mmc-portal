@@ -101,13 +101,18 @@ router.get('/contractor/opportunities', (req,res) => {
   `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
-  res.json({opportunities:rows.map(r=>({
-    id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
-    tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
-    closingAt:r.closing_at,sourceUrl:r.source_url,applicationUrl:r.application_url,
-    status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
-    language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
+  res.json({opportunities:rows.map(r=>{
+    const access=TrialAccess.accessContext(req,res);
+    const canAccessDocuments=TrialAccess.reserveTrial(access,r.id).allowed;
+    return {
+      id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
+      tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
+      closingAt:r.closing_at,sourceUrl:canAccessDocuments?r.source_url:null,
+      applicationUrl:canAccessDocuments?r.application_url:null,
+      status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
+      language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
+    };
+  }),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
 });
 
 router.get('/consulting/requests', (req,res) => {
