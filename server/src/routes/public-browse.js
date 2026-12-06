@@ -176,9 +176,13 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   // Strip link-bearing fields recursively instead of relying on TED-specific keys.
   const hideProtectedLinks=(value)=>{
     if(Array.isArray(value)) return value.map(hideProtectedLinks);
+    if(typeof value==='string') {
+      if (!canAccessDocuments && (/^https?:\/\//i.test(value.trim()) || /^(?:\/|\.\/|\.\.\/)/.test(value.trim()))) return null;
+      return value;
+    }
     if(!value || typeof value!=='object') return value;
     return Object.fromEntries(Object.entries(value)
-      .filter(([key])=>canAccessDocuments || !/(^|_)(url|uri|href|link|download|attachment|document|file|pdf)(_|$)|^(officialLinks?|sourceUrl|applicationUrl|submissionUrl|procurementDocuments)$/i.test(key))
+      .filter(([key])=>canAccessDocuments || !/(^|_)(url|uri|href|link|download|attachments?|documents?|files?|pdf)(_|$)|^(officialLinks?|sourceUrl|applicationUrl|submissionUrl|procurementDocuments)$/i.test(key))
       .map(([key,item])=>[key,hideProtectedLinks(item)]));
   };
   if (!canAccessDocuments) {
