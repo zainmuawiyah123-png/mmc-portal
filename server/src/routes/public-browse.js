@@ -180,10 +180,6 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     id:doc.id,label:doc.label,availability:doc.availability,
     downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
-    // TED's WAF may reject server-to-server relay requests while the
-    // official notice remains usable from a normal browser session.
-    officialUrl:row.source_key==='ted' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
-      ? doc.document_url : null,
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
   // Do not expose TED's direct PDF URL in the public detail payload.
