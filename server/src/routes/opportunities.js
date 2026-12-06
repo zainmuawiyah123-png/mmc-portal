@@ -84,7 +84,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
-// Enforce the same one-tender free allowance in the authenticated directory.
+// TED source-document downloads in the authenticated directory require a paid entitlement.
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const context=TrialAccess.accessContext(req,res);
  const access=TrialAccess.reserveTrial(context,req.params.id);
