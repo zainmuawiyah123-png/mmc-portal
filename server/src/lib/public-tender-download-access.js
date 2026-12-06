@@ -80,6 +80,11 @@ function activeTenderSubscription(user, now) {
     WHERE s.user_id=? AND s.status='active'
       AND p.audience='tenders'
       AND (s.ends_at IS NULL OR s.ends_at>?)
+      AND EXISTS (
+        SELECT 1 FROM invoices i
+        WHERE i.user_id=s.user_id AND i.plan_key=s.plan_key
+          AND i.status='paid' AND i.paid_at IS NOT NULL
+      )
     LIMIT 1
   `).get(user.id, now);
 }
