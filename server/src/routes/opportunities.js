@@ -87,13 +87,15 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
 // TED source-document downloads in the authenticated directory require a paid entitlement.
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const context=TrialAccess.accessContext(req,res);
- const access=TrialAccess.reserveTrial(context,req.params.id);
- if(!access.allowed) return TrialAccess.trialLimitResponse(res,context);
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status,o.title AS opportunity_title
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
    WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
+ if(String(doc.source_key).toLowerCase()==='ted') {
+   const access=TrialAccess.reserveTrial(context,req.params.id);
+   if(!access.allowed) return TrialAccess.trialLimitResponse(res,context);
+ }
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
@@ -139,7 +141,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-MMC-Document-Cache',cacheState);
  res.setHeader('Cache-Control','private, no-store');
- TrialAccess.commitTrialOnResponse(res,context,req.params.id);
+ if(String(doc.source_key).toLowerCase()==='ted') TrialAccess.commitTrialOnResponse(res,context,req.params.id);
  res.send(buffer);
 }));
 
@@ -152,7 +154,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
  const entitlement=TrialAccess.accessContext(req,res);
- const canDownload=TrialAccess.reserveTrial(entitlement,row.id).allowed;
+ const canDownload=String(row.source_key).toLowerCase()!=='ted' || TrialAccess.reserveTrial(entitlement,row.id).allowed;
  const hideTedPdf=(value)=>{
    if(Array.isArray(value)) return value.map(hideTedPdf);
    if(typeof value==='string' && !canDownload && String(row.source_key).toLowerCase()==='ted' && isAllowedPublicDocumentUrl('ted',value)) return null;
