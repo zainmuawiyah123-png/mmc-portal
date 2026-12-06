@@ -93,8 +93,10 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) throw E.forbidden('هذا الملف ليس رابطاً عاماً من المصدر الرسمي.');
  const context=TrialAccess.accessContext(req,res);
- const access=TrialAccess.reserveTrial(context,req.params.id);
- if(!access.allowed) return TrialAccess.trialLimitResponse(res);
+ const access=String(doc.source_key).toLowerCase()==='ted'
+   ? TrialAccess.reserveTrial(context,req.params.id)
+   : { allowed: true };
+ if(!access.allowed) return TrialAccess.trialLimitResponse(res,context);
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
  let buffer=null,mime=doc.content_type||'',filename='';
@@ -133,15 +135,27 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
+ const entitlement=TrialAccess.accessContext(req,res);
+ const isTed=String(row.source_key).toLowerCase()==='ted';
+ const canDownload=!isTed || TrialAccess.reserveTrial(entitlement,row.id).allowed;
+ const hideTedPdf=(value)=>{
+   if(Array.isArray(value)) return value.map(hideTedPdf);
+   if(typeof value==='string' && !canDownload && isTed && isAllowedPublicDocumentUrl('ted',value)) return null;
+   if(!value || typeof value!=='object') return value;
+   return Object.fromEntries(Object.entries(value)
+     .filter(([key])=>canDownload || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
+     .map(([key,item])=>[key,hideTedPdf(item)]));
+ };
+ details=hideTedPdf(details);
  const documents=db.prepare(`SELECT id,label,availability,document_url,storage_key,content_type,file_size,downloaded_at
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
      id:doc.id,label:doc.label,availability:doc.availability,
-     downloadUrl:isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
+     downloadUrl:canDownload && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
        ? '/api/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
    }));
- res.setHeader('Cache-Control','private, max-age=30');
+ res.setHeader('Cache-Control','private, no-store');
  res.json({opportunity:shape(row),details,documents});
 }));
 
