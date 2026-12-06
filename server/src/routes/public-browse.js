@@ -167,6 +167,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   // Never expose source PDF/document URLs to visitors without an active paid entitlement.
   const stripDocumentLinks=(value)=>{
     if(Array.isArray(value)) return value.map(stripDocumentLinks);
+    if(typeof value==='string' && !canAccessDocuments &&
+       String(row.source_key).toLowerCase()==='ted' &&
+       isAllowedPublicDocumentUrl('ted',value)) return null;
     if(!value || typeof value!=='object') return value;
     return Object.fromEntries(Object.entries(value)
       .filter(([key])=>canAccessDocuments || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
