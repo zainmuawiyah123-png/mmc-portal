@@ -95,15 +95,15 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  const context=TrialAccess.accessContext(req,res);
  const access=TrialAccess.reserveTrial(context,req.params.id);
  if(!access.allowed) return TrialAccess.trialLimitResponse(res);
- const storageApi=require('../lib/storage');
- const storage=storageApi.getStorage();
- let buffer=null,mime=doc.content_type||'',filename='';
+	 const storageApi=require('../lib/storage');
+	 const storage=storageApi.getStorage();
+	 let buffer=null,mime=doc.content_type||'',filename='',cacheState='hit';
  if(doc.storage_key && doc.storage_key.startsWith('public-tenders/'+doc.source_key+'/')) {
    try { buffer=await storage.get(doc.storage_key); } catch (_) { buffer=null; }
  }
- if(!buffer) {
-   const fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
-   buffer=fetched.buffer; mime=fetched.mime;
+	 if(!buffer) {
+	   const fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
+	   buffer=fetched.buffer; mime=fetched.mime; cacheState='stored';
    filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
    try {
      const key='public-tenders/'+doc.source_key+'/'+doc.id+fetched.extension;
@@ -118,9 +118,10 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
  res.setHeader('Content-Type',mime||'application/octet-stream');
  res.setHeader('Content-Length',String(buffer.length));
- res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
- res.setHeader('X-Content-Type-Options','nosniff');
- res.setHeader('Cache-Control','private, no-store');
+	 res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
+	 res.setHeader('X-Content-Type-Options','nosniff');
+	 res.setHeader('X-MMC-Document-Cache',cacheState);
+	 res.setHeader('Cache-Control','private, no-store');
  TrialAccess.commitTrialOnResponse(res,context,req.params.id);
  res.send(buffer);
 }));

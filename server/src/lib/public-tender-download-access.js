@@ -10,6 +10,7 @@ const { getDB } = require('../db');
 const { ALLOWED_EMAIL } = require('./demo-sso');
 
 const GUEST_COOKIE = 'mmc_public_tender_trial';
+const USED_TRIAL_COOKIE = 'mmc_public_tender_trial_used';
 const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?role=contractor&purpose=tenders&reason=tender_trial_used';
 
 function guestIdentity(req, res) {
@@ -71,6 +72,26 @@ function bindGuestTrialToUser(req, userId) {
   } catch (_) {}
 }
 
+function usedTrialOpportunity(req) {
+  const token = req.cookies && req.cookies[USED_TRIAL_COOKIE];
+  if (!token) return '';
+  try {
+    const payload = jwt.verify(token, config.JWT_SECRET, { issuer: 'mmc-public-tender-trial-used' });
+    return payload.purpose === 'public-tender-trial-used' && typeof payload.opportunityId === 'string'
+      ? payload.opportunityId : '';
+  } catch (_) { return ''; }
+}
+
+function markUsedTrialCookie(res, opportunityId) {
+  const token = jwt.sign({ opportunityId, purpose: 'public-tender-trial-used' }, config.JWT_SECRET, {
+    expiresIn: '365d', issuer: 'mmc-public-tender-trial-used'
+  });
+  res.cookie(USED_TRIAL_COOKIE, token, {
+    httpOnly: true, sameSite: 'lax', secure: config.COOKIE_SECURE,
+    maxAge: 365 * 24 * 60 * 60 * 1000, path: '/'
+  });
+}
+
 function activeTenderSubscription(user, now) {
   if (!user || user.role !== 'contractor') return false;
   return !!getDB().prepare(`
@@ -93,18 +114,22 @@ function accessContext(req, res) {
   if (isDemoPresenter(user)) return { bypass: 'demo-presenter', user };
   const now = Math.floor(Date.now() / 1000);
   if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
-  return { bypass: null, user, identityKey: user ? 'user:' + user.id : guestIdentity(req, res) };
+  const identityKey = user ? 'user:' + user.id : guestIdentity(req, res);
+  return { bypass: null, user, identityKey, trialOpportunityId: user ? '' : usedTrialOpportunity(req) };
 }
 
 function reserveTrial(context, opportunityId) {
   if (!context || context.bypass) return { allowed: true, limited: false };
+  if (context.trialOpportunityId && context.trialOpportunityId !== opportunityId) {
+    return { allowed: false, limited: true };
+  }
   const db = getDB();
   const reservation = db.transaction(() => {
-  const now = Math.floor(Date.now() / 1000);
-  db.prepare(`
-    DELETE FROM public_tender_download_trials
-    WHERE identity_key=? AND status='pending' AND created_at<?
-  `).run(context.identityKey, now - 600);
+    const now = Math.floor(Date.now() / 1000);
+    db.prepare(`
+      DELETE FROM public_tender_download_trials
+      WHERE identity_key=? AND status='pending' AND created_at<?
+    `).run(context.identityKey, now - 600);
     const insert = db.prepare(`
       INSERT OR IGNORE INTO public_tender_download_trials
         (identity_key, opportunity_id, status, created_at)
@@ -120,9 +145,11 @@ function reserveTrial(context, opportunityId) {
   return reservation;
 }
 
-
 function commitTrialOnResponse(res, context, opportunityId) {
   if (!context || context.bypass) return;
+  // A signed browser marker protects the same guest across an ephemeral restart;
+  // the database remains authoritative for registered users and multiple devices.
+  if (context.identityKey && context.identityKey.startsWith('guest:')) markUsedTrialCookie(res, opportunityId);
   res.once('finish', () => {
     getDB().prepare(`
       UPDATE public_tender_download_trials
@@ -145,5 +172,5 @@ function trialLimitResponse(res) {
 
 module.exports = {
   accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
-  trialLimitResponse, REGISTRATION_URL
+  trialLimitResponse, REGISTRATION_URL, USED_TRIAL_COOKIE
 };
