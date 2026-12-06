@@ -95,56 +95,65 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  }
 });
 
-test('one free tender covers every attachment, while a second tender is blocked; admin and preview demo stay unrestricted',async()=>{
+test('TED documents require an active paid tender subscription; admin and demo presenter remain exempt',async()=>{
  const db=getDB();
  function seedOpportunity(id,number){
-  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
-    VALUES(?,'ted',?,?,?,'open')`).run(id,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,details_json,tender_number)
+    VALUES(?,'ted',?,?,?,'open',?,?)`).run(id,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf',JSON.stringify({officialLinks:[{url:'https://ted.europa.eu/en/notice/'+number+'/pdf'}]}),number);
   db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
     VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
  }
- seedOpportunity('trial-tender-a','111111-2026');
- seedOpportunity('trial-tender-b','222222-2026');
- db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
-  VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
- const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
- assert.equal(first.status,200);
- assert.match(first.headers.get('content-type')||'',/application\/pdf/);
- const cookie=(first.headers.getSetCookie?.()||[]).find(x=>x.startsWith('mmc_public_tender_trial='));
- assert.ok(cookie,'guest receives a signed trial identity cookie');
- const cookiePair=cookie.split(';')[0];
- const secondAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{headers:{Cookie:cookiePair}});
- assert.equal(secondAttachment.status,200,'same tender remains downloadable after first attachment');
- const extraAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download',{headers:{Cookie:cookiePair}});
- assert.equal(extraAttachment.status,200,'a second attachment from the selected tender is also free');
- const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{headers:{Cookie:cookiePair}});
- assert.equal(otherTender.status,402);
- const blocked=await otherTender.json();
- assert.equal(blocked.error.code,'PUBLIC_TENDER_TRIAL_USED');
- assert.match(blocked.error.registrationUrl,/register\.html/);
+ seedOpportunity('paid-tender-a','111111-2026');
+ seedOpportunity('paid-tender-b','222222-2026');
+ const details=await get('/api/public/contractor/opportunities/paid-tender-a');
+ assert.equal(details.status,200,'public notice metadata remains visible');
+ assert.equal(details.data.documents[0].downloadUrl,null,'download route is not disclosed to visitors');
+ assert.equal(details.data.documents[0].officialUrl,null,'official TED PDF URL is not leaked');
+ assert.ok(!JSON.stringify(details.data.details).includes('officialLinks'),'raw official PDF links are stripped');
+ const anonHead=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{method:'HEAD'});
+ assert.equal(anonHead.status,402,'anonymous HEAD preflight is blocked');
+ const anonGet=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download');
+ assert.equal(anonGet.status,402,'anonymous download is blocked');
+ const blockedBody=await anonGet.json();
+ assert.equal(blockedBody.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ 
+ function seedUser(id,email,role='contractor'){
+  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+    VALUES(?,?,'x','Test User',?,'JO','free','active')`).run(id,email,role);
+  return {Cookie:'tpkit_session='+signToken({id,email})};
+ }
+ const unpaidHeaders=seedUser('unpaid-tender-user','unpaid-tender@example.test');
+ const unpaid=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{headers:unpaidHeaders});
+ assert.equal(unpaid.status,402,'approved or active account without paid tender subscription is blocked');
+ const pendingHeaders=seedUser('pending-tender-user','pending-tender@example.test');
+ db.prepare(`INSERT INTO invoices(id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,created_at)
+   VALUES('inv-pending','MMC-TEST-PENDING','pending-tender-user','tenders_10','monthly','USD',10,'pending','bank_transfer',unixepoch())`).run();
+ const pending=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{headers:pendingHeaders});
+ assert.equal(pending.status,402,'pending receipt or invoice is not entitlement');
 
- const adminId='test-public-download-admin';
- db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
-  VALUES(?,?,'x','Test Admin','admin','JO','free','active')`).run(adminId,'download-admin@example.test');
- const admin=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
-  headers:{Cookie:'tpkit_session='+signToken({id:adminId,email:'download-admin@example.test'})}
- });
+ const paidHeaders=seedUser('paid-tender-user','paid-tender@example.test');
+ const now=Math.floor(Date.now()/1000);
+ db.prepare(`INSERT INTO invoices(id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,paid_at,created_at)
+   VALUES('inv-paid-tender','MMC-TEST-PAID','paid-tender-user','tenders_10','monthly','USD',10,'paid','bank_transfer',?,?)`).run(now,now);
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at,invoice_id)
+   VALUES('sub-paid-tender','paid-tender-user','tenders_10','active','manual',?,?, 'inv-paid-tender')`).run(now,now+30*86400);
+ const paidHead=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{method:'HEAD',headers:paidHeaders});
+ assert.equal(paidHead.status,200,'paid subscriber HEAD preflight works');
+ const paid=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{headers:paidHeaders});
+ assert.equal(paid.status,200,'paid subscriber can download TED PDF');
+ assert.match(paid.headers.get('content-type')||'',/application\/pdf/);
+ const paidDetails=await fetch(base+'/api/public/contractor/opportunities/paid-tender-b',{headers:paidHeaders});
+ const paidDetailsJson=await paidDetails.json();
+ assert.ok(paidDetailsJson.documents[0].officialUrl,'paid subscriber receives the official fallback URL');
+
+ const adminHeaders=seedUser('test-public-download-admin','download-admin@example.test','admin');
+ const admin=await fetch(base+'/api/public/contractor/opportunities/paid-tender-b/documents/doc-paid-tender-b/download',{headers:adminHeaders});
  assert.equal(admin.status,200,'administrator is unrestricted');
-
- // The allowlisted presenter remains unrestricted even with a legacy stored ID.
  const presenterId='legacy_demo_presenter_for_test';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
   VALUES(?,?,'x','MMC Demo Presenter','contractor','JO','free','active')`).run(presenterId,ALLOWED_EMAIL);
- const demo=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
+ const demo=await fetch(base+'/api/public/contractor/opportunities/paid-tender-b/documents/doc-paid-tender-b/download',{
   headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:ALLOWED_EMAIL})}
  });
  assert.equal(demo.status,200,'isolated preview demo presenter is unrestricted');
- const previousDemoMode=demoConfig.DEMO_MODE;
- demoConfig.DEMO_MODE=false;
- try {
-  const demoOutsidePreview=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{
-   headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:ALLOWED_EMAIL})}
-  });
-  assert.equal(demoOutsidePreview.status,200,'demo presenter remains exempt when the public directory is opened outside DEMO_MODE');
- } finally { demoConfig.DEMO_MODE=previousDemoMode; }
 });
