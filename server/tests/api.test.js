@@ -1615,12 +1615,13 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
   const denied=await call('anon-doc-download','GET',apiPath);
   assert.strictEqual(denied.status,401);
   const contractor='doc-contractor-'+uniq();
-  await call(contractor,'POST','/api/auth/register',{body:{name:'مقاول تنزيل',email:contractor+'@t.com',password:'Password123'}});
+  const registration=await call(contractor,'POST','/api/auth/register',{body:{name:'مقاول تنزيل',email:contractor+'@t.com',password:'Password123'}});
+  const contractorId=registration.data.user.id;
   const paidNow=Math.floor(Date.now()/1000), paidInvoice='inv-'+token, paidSubscription='sub-'+token;
   db.prepare(`INSERT INTO invoices(id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,paid_at,created_at)
-    VALUES(?,?,?,'tenders_10','monthly','USD',10,'paid','bank_transfer',?,?)`).run(paidInvoice,paidInvoice,contractor,paidNow,paidNow);
+    VALUES(?,?,?,'tenders_10','monthly','USD',10,'paid','bank_transfer',?,?)`).run(paidInvoice,paidInvoice,contractorId,paidNow,paidNow);
   db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at,invoice_id)
-    VALUES(?,?,'tenders_10','active','manual',?,?,?)`).run(paidSubscription,contractor,paidNow,paidNow+30*86400,paidInvoice);
+    VALUES(?,?,'tenders_10','active','manual',?,?,?)`).run(paidSubscription,contractorId,paidNow,paidNow+30*86400,paidInvoice);
   const originalFetch=global.fetch;let upstreamRequests=0;
   global.fetch=async(url,options)=>{
     if(String(url)===documentUrl){upstreamRequests++;return new Response(bytes,{status:200,headers:{'content-type':'application/pdf','content-length':String(bytes.length)}});}
@@ -1655,12 +1656,13 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
 
 test('97 — تفاصيل العطاء تعيد رابط تنزيل داخلياً للوثيقة الرسمية', async () => {
   const db=getDB(),token='doc-details-'+uniq(),opportunityId='detail-opp-'+token,documentId='detail-file-'+token,user='detail-contractor-'+uniq();
-  await call(user,'POST','/api/auth/register',{body:{name:'مقاول تفاصيل',email:user+'@t.com',password:'Password123'}});
+  const registration=await call(user,'POST','/api/auth/register',{body:{name:'مقاول تفاصيل',email:user+'@t.com',password:'Password123'}});
+  const userId=registration.data.user.id;
   const paidNow=Math.floor(Date.now()/1000), paidInvoice='inv-'+token, paidSubscription='sub-'+token;
   db.prepare(`INSERT INTO invoices(id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,paid_at,created_at)
-    VALUES(?,?,?,'tenders_10','monthly','USD',10,'paid','bank_transfer',?,?)`).run(paidInvoice,paidInvoice,user,paidNow,paidNow);
+    VALUES(?,?,?,'tenders_10','monthly','USD',10,'paid','bank_transfer',?,?)`).run(paidInvoice,paidInvoice,userId,paidNow,paidNow);
   db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at,invoice_id)
-    VALUES(?,?,'tenders_10','active','manual',?,?,?)`).run(paidSubscription,user,paidNow,paidNow+30*86400,paidInvoice);
+    VALUES(?,?,'tenders_10','active','manual',?,?,?)`).run(paidSubscription,userId,paidNow,paidNow+30*86400,paidInvoice);
   db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language)
     VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'APC notice','Arab Potash','JO','https://arabpotash.com/EN/Modules/Tenders','open','en');
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
