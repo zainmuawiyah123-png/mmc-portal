@@ -113,24 +113,14 @@ function isTedSource(sourceKey, documentUrl) {
   } catch (_) { return false; }
 }
 
-function reserveTrial(context) {
-  // All public tender-source documents are a paid subscription feature; no anonymous or free trial downloads.
-  return { allowed: !!(context && context.bypass), limited: false };
+function hasDocumentAccess(context) {
+  // Tender documents are a paid feature for every source. No guest or free-trial allowance.
+  // Only administrators, the isolated demo presenter, and contractors with a paid
+  // tender-audience subscription receive document access.
+  return !!(context && context.bypass);
 }
 
-
-function commitTrialOnResponse(res, context, opportunityId) {
-  if (!context || context.bypass) return;
-  res.once('finish', () => {
-    getDB().prepare(`
-      UPDATE public_tender_download_trials
-      SET status='consumed', consumed_at=unixepoch()
-      WHERE identity_key=? AND opportunity_id=?
-    `).run(context.identityKey, opportunityId);
-  });
-}
-
-function trialLimitResponse(res, context) {
+function subscriptionRequiredResponse(res, context) {
   res.setHeader('Cache-Control', 'no-store');
   const authenticated = !!(context && context.user);
   return res.status(402).json({
@@ -146,6 +136,6 @@ function trialLimitResponse(res, context) {
 }
 
 module.exports = {
-  accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser, isTedSource,
-  trialLimitResponse, REGISTRATION_URL
+  accessContext, hasDocumentAccess, bindGuestTrialToUser, isTedSource,
+  subscriptionRequiredResponse, REGISTRATION_URL
 };
