@@ -158,7 +158,7 @@ test('all tender sources require paid subscription; notices stay public and paid
  assert.equal(paidHead.status,200,'paid subscriber HEAD preflight works');
  const paid=await fetch(base+'/api/public/contractor/opportunities/paid-tender-a/documents/doc-paid-tender-a/download',{headers:paidHeaders});
  assert.equal(paid.status,200,'paid subscriber can download TED PDF');
- assert.match(paid.headers.get('content-type')||'',/application\\/pdf/);
+ assert.match(paid.headers.get('content-type')||'',/application\/pdf/);
 
  const adminHeaders=seedUser('test-public-download-admin','download-admin@example.test','admin');
  const admin=await fetch(base+'/api/public/contractor/opportunities/paid-tender-b/documents/doc-paid-tender-b/download',{headers:adminHeaders});
