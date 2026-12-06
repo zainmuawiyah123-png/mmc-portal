@@ -149,7 +149,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  const canDownload=TrialAccess.reserveTrial(entitlement,row.id).allowed;
  const hideTedPdf=(value)=>{
    if(Array.isArray(value)) return value.map(hideTedPdf);
-   if(typeof value==='string' && !canDownload && /^https?:\\/\\//i.test(value.trim())) return null;
+   if(typeof value==='string' && !canDownload) { try { const parsed=new URL(value.trim()); if(parsed.protocol==='http:' || parsed.protocol==='https:') return null; } catch (_) {} }
    if(!value || typeof value!=='object') return value;
    return Object.fromEntries(Object.entries(value)
      .filter(([key])=>canDownload || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
