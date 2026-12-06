@@ -688,6 +688,27 @@ function upgradeTenderOpportunityDocuments(db) {
 
 
 
+function upgradeSubscriptionInvoiceLink(db) {
+  const cols = new Set(db.prepare('PRAGMA table_info(subscriptions)').all().map((c) => c.name));
+  if (!cols.has('invoice_id')) db.exec('ALTER TABLE subscriptions ADD COLUMN invoice_id TEXT REFERENCES invoices(id)');
+  // Backfill only invoices paid during the exact active subscription period.
+  // This preserves legitimate existing paid TED subscriptions while rejecting stale invoices.
+  db.exec(`
+    UPDATE subscriptions
+    SET invoice_id = (
+      SELECT i.id FROM invoices i
+      WHERE i.user_id=subscriptions.user_id
+        AND i.plan_key=subscriptions.plan_key
+        AND i.status='paid' AND i.paid_at IS NOT NULL
+        AND i.paid_at >= subscriptions.started_at
+        AND (subscriptions.ends_at IS NULL OR i.paid_at <= subscriptions.ends_at)
+      ORDER BY i.paid_at DESC, i.created_at DESC
+      LIMIT 1
+    )
+    WHERE invoice_id IS NULL AND status='active'
+  `);
+}
+
 function upgradePublicTenderDownloadTrials(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS public_tender_download_trials (
@@ -1465,6 +1486,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeMmcAiProjects(db);
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
+  upgradeSubscriptionInvoiceLink(db);
   upgradePostAwardForms(db);
 
   return db;
