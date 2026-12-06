@@ -23,7 +23,7 @@ const shape = r => ({
 });
 const shapeForEntitlement = (row, context) => {
   const result = shape(row);
-  if (!TrialAccess.reserveTrial(context, row.id).allowed) {
+  if (!TrialAccess.hasDocumentAccess(context, row.id).allowed) {
     result.sourceUrl = null;
     result.applicationUrl = null;
   }
@@ -94,7 +94,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
-// Enforce the same one-tender free allowance in the authenticated directory.
+// Authenticated directory downloads require the same paid tender entitlement as public downloads.
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('contractor','admin'), wrap(async (req,res) => {
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status
@@ -105,7 +105,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  const context=TrialAccess.accessContext(req,res);
  // Every public tender source requires the paid tenders entitlement.
  const access=TrialAccess.reserveTrial(context,req.params.id);
- if(!access.allowed) return TrialAccess.trialLimitResponse(res,context);
+ if(!access.allowed) return TrialAccess.subscriptionRequiredResponse(res,context);
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
  let buffer=null,mime=doc.content_type||'',filename='';
@@ -132,7 +132,6 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Cache-Control','private, no-store');
- TrialAccess.commitTrialOnResponse(res,context,req.params.id);
  res.send(buffer);
 }));
 
