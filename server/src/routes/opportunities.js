@@ -93,7 +93,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) throw E.forbidden('هذا الملف ليس رابطاً عاماً من المصدر الرسمي.');
  const context=TrialAccess.accessContext(req,res);
- const access=String(doc.source_key).toLowerCase()==='ted'
+ const access=TrialAccess.isTedSource(doc.source_key,doc.document_url)
    ? TrialAccess.reserveTrial(context,req.params.id)
    : { allowed: true };
  if(!access.allowed) return TrialAccess.trialLimitResponse(res,context);
@@ -136,7 +136,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
  const entitlement=TrialAccess.accessContext(req,res);
- const isTed=String(row.source_key).toLowerCase()==='ted';
+ const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
  const canDownload=!isTed || TrialAccess.reserveTrial(entitlement,row.id).allowed;
  const hideTedPdf=(value)=>{
    if(Array.isArray(value)) return value.map(hideTedPdf);
@@ -151,7 +151,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
      id:doc.id,label:doc.label,availability:doc.availability,
-     downloadUrl:canDownload && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
+     downloadUrl:canDownload && isAllowedPublicDocumentUrl(row.source_key,doc.document_url) && (!TrialAccess.isTedSource(doc.source_key,doc.document_url) || canDownload)
        ? '/api/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
    }));
@@ -167,6 +167,10 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
+ }
+ const entitlement=TrialAccess.accessContext(req,res);
+ if(TrialAccess.isTedSource(doc.source_key,doc.document_url) && !TrialAccess.reserveTrial(entitlement,req.params.id).allowed) {
+   return TrialAccess.trialLimitResponse(res,entitlement);
  }
 
  const storageApi=require('../lib/storage');
