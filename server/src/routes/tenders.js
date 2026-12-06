@@ -14,6 +14,8 @@ const O = require('../lib/org');
 
 const router = express.Router();
 router.use(A.requireAuth);
+// لا يسمح للمقاول بإدارة ملفاته أو تجهيزاته قبل اعتماد باقته المدفوعة.
+router.use(A.requirePaidAudience('contractor'));
 
 /** يحسب حجم الملفات لكل عطاء دفعة واحدة (بدل استعلام لكل صف) */
 function fileStats(db, userId) {

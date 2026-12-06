@@ -224,6 +224,10 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
   if (!row) throw E.notFound('الفاتورة غير موجودة.');
   const customer = db.prepare('SELECT role FROM users WHERE id=?').get(row.user_id);
   if (customer?.role === 'buyer') throw E.conflict('لا يجوز تفعيل اشتراك مدفوع لبوابة المشتريات الأساسية.');
+  const customerAccount = db.prepare('SELECT account_status FROM users WHERE id=?').get(row.user_id);
+  if (!customerAccount || customerAccount.account_status !== 'active') {
+    throw E.conflict('لا يمكن تفعيل الاشتراك قبل اعتماد حساب العميل من إدارة MMC.');
+  }
   if (row.status === 'paid') throw E.conflict('الفاتورة معتمدة مسبقاً.');
   if (!row.receipt_storage_key) throw E.conflict('لا يمكن الاعتماد قبل رفع إيصال التحويل.');
   const now = Math.floor(Date.now() / 1000);

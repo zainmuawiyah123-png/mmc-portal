@@ -255,8 +255,11 @@ function createApp() {
   app.get(['/bid', '/bid/', '/bid/index.html'], (req, res, next) => {
     const A = require('./lib/auth');
     A.requireAuth(req, res, (err) => {
-      if (err) return sendFromWeb('bid/index.html', res, next);
-      return sendFromWeb('bid/index.html', res, next);
+      if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fbid%2F');
+      return A.requirePaidAudience('contractor')(req, res, (gateErr) => {
+        if (gateErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/upgrade.html?reason=subscription_required&next=%2Fbid%2F');
+        return sendFromWeb('bid/index.html', res, next);
+      });
     });
   });
   app.get(['/admin', '/admin/', '/admin/index.html'], (req, res, next) => sendFromWeb('admin/index.html', res, next));

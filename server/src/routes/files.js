@@ -25,6 +25,7 @@ const router = express.Router();
 // ملاحظة: هذا الراوتر يُركَّب على /api مباشرة، لذا الحماية لكل مسار على حدة
 // وإلا التقط أي مسار /api غير معروف وأرجع 401 بدل 404.
 const auth = A.requireAuth;
+const paidContractor = A.requirePaidAudience('contractor');
 
 /** multer: الذاكرة أولاً ثم نكتب عبر المشغّل بعد التحقق */
 const upload = multer({
@@ -52,7 +53,7 @@ function loadDriver(name) {
 }
 
 /* ---------------- POST /api/tenders/:id/files ---------------- */
-router.post('/tenders/:id/files', auth, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
+router.post('/tenders/:id/files', auth, paidContractor, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
   const db = getDB();
   const files = req.files || [];
@@ -119,7 +120,7 @@ router.post('/tenders/:id/files', auth, upload.array('files', config.MAX_FILES_P
 }));
 
 /* ---------------- GET /api/tenders/:id/files ---------------- */
-router.get('/tenders/:id/files', auth, wrap(async (req, res) => {
+router.get('/tenders/:id/files', auth, paidContractor, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
   const rows = getDB().prepare('SELECT * FROM files WHERE tender_id = ? ORDER BY uploaded_at DESC').all(tender.id);
   res.json({ files: rows.map(shapeFile), count: rows.length, driver: S.getStorage().DRIVER });
@@ -129,7 +130,7 @@ router.get('/tenders/:id/files', auth, wrap(async (req, res) => {
    رابط موقّع مؤقت. الملكية تُتحقَّق هنا قبل إصدار أي رابط —
    لا يمكن لمستخدم الحصول على رابط لملف غيره حتى لو خمّن المعرّف.
 ------------------------------------------------------------ */
-router.get('/files/:id/url', auth, wrap(async (req, res) => {
+router.get('/files/:id/url', auth, paidContractor, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
@@ -160,7 +161,7 @@ router.get('/files/:id/url', auth, wrap(async (req, res) => {
 }));
 
 /* ---------------- GET /api/files/:id/download ---------------- */
-router.get('/files/:id/download', auth, wrap(async (req, res) => {
+router.get('/files/:id/download', auth, paidContractor, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
@@ -245,7 +246,7 @@ router.get('/health/storage', wrap(async (req, res) => {
 }));
 
 /* ---------------- DELETE /api/files/:id ---------------- */
-router.delete('/files/:id', auth, wrap(async (req, res) => {
+router.delete('/files/:id', auth, paidContractor, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
   const db = getDB();
   const key = f.storage_key || f.rel_path;

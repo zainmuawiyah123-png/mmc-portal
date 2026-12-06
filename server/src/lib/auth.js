@@ -98,6 +98,40 @@ function requireRole(...roles) {
   };
 }
 
+/** اشتراك مدفوع وفعّال في جمهور البوابة المطلوبة؛ إنشاء الفاتورة أو رفع الإيصال وحده لا يكفي. */
+function hasActivePaidSubscription(userId, audience, now = Math.floor(Date.now() / 1000)) {
+  return !!getDB().prepare(`
+    SELECT 1 FROM subscriptions s
+    JOIN plans p ON p.key = s.plan_key
+    WHERE s.user_id=? AND s.status='active' AND p.audience=?
+      AND p.key <> 'free' AND (s.ends_at IS NULL OR s.ends_at > ?)
+    LIMIT 1
+  `).get(userId, audience, now);
+}
+
+function hasPendingPaidActivation(userId, audience) {
+  return !!getDB().prepare(`
+    SELECT 1 FROM invoices i
+    JOIN plans p ON p.key = i.plan_key
+    WHERE i.user_id=? AND p.audience=? AND p.key <> 'free'
+      AND i.status IN ('pending','rejected')
+    LIMIT 1
+  `).get(userId, audience);
+}
+
+function requirePaidAudience(audience) {
+  return (req, res, next) => {
+    if (!req.user) return next(E.unauthorized());
+    if (req.user.role === 'admin' || req.user.role !== 'contractor') return next();
+    // الحساب المجاني الذي لم يطلب باقة مدفوعة يبقى قادراً على استخدام المساحة الأساسية.
+    // بمجرد إنشاء طلب اشتراك، تُحجب البوابة حتى اعتماد الدفع والباقة فعلياً.
+    const userRow = getDB().prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id);
+    const requested = (userRow && userRow.plan_key && userRow.plan_key !== 'free') || hasPendingPaidActivation(req.user.id, audience);
+    if (!requested || hasActivePaidSubscription(req.user.id, audience)) return next();
+    return next(E.forbidden('لا يمكن استخدام هذه البوابة قبل سداد الاشتراك واعتماد الباقة من إدارة MMC.'));
+  };
+}
+
 /** يعيد المستخدم للباقة المجانية فوراً إذا انتهى اشتراكه (دون انتظار المهمة المجدولة) */
 function expireIfDue(userId) {
   const db = getDB();
@@ -139,8 +173,11 @@ function planAndUsage(userId) {
   const unlimB = plan.max_bytes === -1;
 
   const sub = db.prepare("SELECT source, ends_at FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=? ORDER BY started_at DESC LIMIT 1").get(userId, plan.key);
+  const pendingInvoice = db.prepare("SELECT id, status, plan_key FROM invoices WHERE user_id=? AND status IN ('pending','rejected') ORDER BY created_at DESC LIMIT 1").get(userId);
   return {
     subscription: sub ? { source: sub.source, endsAt: sub.ends_at } : null,
+    activation: sub && plan.key !== 'free' ? 'active' : pendingInvoice ? 'awaiting_payment_or_approval' : 'not_active',
+    pendingInvoice: pendingInvoice ? { id: pendingInvoice.id, status: pendingInvoice.status, planKey: pendingInvoice.plan_key } : null,
     plan: {
       key: plan.key, nameAr: plan.name_ar, nameEn: plan.name_en,
       audience: plan.audience, maxUsers: plan.max_users === -1 ? null : plan.max_users,
@@ -166,5 +203,6 @@ function planAndUsage(userId) {
 module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
-  requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue
+  requireAuth, requireRole, requirePaidAudience, hasActivePaidSubscription, hasPendingPaidActivation,
+  ownTender, ownFile, loadUser, planAndUsage, expireIfDue
 };
