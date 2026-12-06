@@ -170,15 +170,22 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   const accessContext=TrialAccess.accessContext(req,res);
   const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
   const canAccessDocuments=TrialAccess.hasDocumentAccess(accessContext);
-  const hideTedPdf=(value)=>{
-    if(Array.isArray(value)) return value.map(hideTedPdf);
-    if(typeof value==='string' && !canAccessDocuments && /^https?:\/\//i.test(value.trim())) return null;
+  // Public notice metadata is free, but never expose a document or file URL to
+  // an ineligible visitor. Source payloads are inconsistent: links may be stored
+  // as absolute URLs, root-relative paths, or nested procurement-document objects.
+  // Strip link-bearing fields recursively instead of relying on TED-specific keys.
+  const hideProtectedLinks=(value)=>{
+    if(Array.isArray(value)) return value.map(hideProtectedLinks);
     if(!value || typeof value!=='object') return value;
     return Object.fromEntries(Object.entries(value)
-      .filter(([key])=>canAccessDocuments || !/^(officialLinks?|documentUrl|downloadUrl|pdfUrl|attachmentUrl)$/i.test(key))
-      .map(([key,item])=>[key,hideTedPdf(item)]));
+      .filter(([key])=>canAccessDocuments || !/(^|_)(url|uri|href|link|download|attachment|document|file|pdf)(_|$)|^(officialLinks?|sourceUrl|applicationUrl|submissionUrl|procurementDocuments)$/i.test(key))
+      .map(([key,item])=>[key,hideProtectedLinks(item)]));
   };
-  details=hideTedPdf(details);
+  if (!canAccessDocuments) {
+    delete details.procurementDocuments;
+    delete details.officialLinks;
+  }
+  details=hideProtectedLinks(details);
   // TED notice representations are not separate tender attachments. Use
   // the canonical PDF URL generated in the notice's official language.
   // This filters presentation only; stored historical rows are not deleted.
