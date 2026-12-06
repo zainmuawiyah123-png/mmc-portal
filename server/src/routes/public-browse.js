@@ -162,6 +162,11 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
+  // TED's detail payload can also carry the canonical PDF URL in officialLinks.
+  // Keep non-document notice metadata, but never expose direct PDF links here.
+  if (String(row.source_key).toLowerCase() === 'ted' && details && typeof details === 'object') {
+    delete details.officialLinks;
+  }
   // TED notice representations are not separate tender attachments. Use
   // the canonical PDF URL generated in the notice's official language.
   // This filters presentation only; stored historical rows are not deleted.
