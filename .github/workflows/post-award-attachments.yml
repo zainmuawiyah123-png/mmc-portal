@@ -37,11 +37,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-          MINIO_ROOT_USER: S3RVER
-          MINIO_ROOT_PASSWORD: S3RVER
-        ports:
-          - 9000:9000
-    env:
       S3_TEST_ENDPOINT: http://127.0.0.1:9000
       S3_TEST_BUCKET: tpkit-test
       S3_TEST_KEY: S3RVER
@@ -59,19 +54,7 @@ jobs:
       - run: npm ci
       - name: Start isolated S3-compatible test server
         run: |
-          node <<'NODE' &
-          const S3rver = require('s3rver');
-          const server = new S3rver({
-            port: 9000,
-            address: '127.0.0.1',
-            silent: true,
-            directory: '/tmp/mmc-post-award-s3'
-          });
-          server.run().then(() => console.log('S3rver started on port 9000')).catch(error => {
-            console.error(error);
-            process.exit(1);
-          });
-          NODE
+          nohup node -e "const S3rver=require('s3rver'); new S3rver({port:9000,address:'127.0.0.1',silent:true,directory:'/tmp/mmc-post-award-s3'}).run().catch(e=>{console.error(e);process.exit(1)})" >/tmp/mmc-post-award-s3.log 2>&1 &
           for attempt in $(seq 1 30); do
             if curl -sS -o /dev/null http://127.0.0.1:9000/; then
               echo "S3-compatible test server is responding"
@@ -79,7 +62,7 @@ jobs:
             fi
             sleep 2
           done
-          cat /tmp/mmc-post-award-s3.log 2>/dev/null || true
+          cat /tmp/mmc-post-award-s3.log || true
           echo "S3-compatible test server did not become ready"
           exit 1
       - name: Create isolated S3 test bucket
