@@ -30,6 +30,8 @@ const ALLOWED = {
 
 const upload = multer({
   storage: multer.memoryStorage(),
+  // Multipart filename parameters are UTF-8; avoid Busboy's Latin-1 default corrupting Arabic names.
+  defParamCharset: 'utf8',
   limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES, fields: 2, fieldSize: 1024, parts: MAX_FILES + 2 },
   fileFilter(req, file, cb) {
     const ext = path.extname(file.originalname || '').toLowerCase();
