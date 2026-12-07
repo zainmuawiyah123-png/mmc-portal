@@ -13,6 +13,7 @@ const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
 const O = require('../lib/org');
 const S = require('../lib/storage');
+const config = require('../config');
 
 const router = express.Router();
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -104,7 +105,7 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
 
   const db = getDB();
   const store = S.getStorage();
-  const driver = store.DRIVER || 'local';
+  const driver = String(config.STORAGE_DRIVER || 'local').toLowerCase();
   const stored = [];
 
   try {
@@ -131,7 +132,7 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
     })();
 
   } catch (err) {
-    await Promise.all(stored.map(x => store.delete(x.key).catch(() => {})));
+    await Promise.all(stored.map(x => store.del(x.key).catch(() => {})));
     throw err;
   }
 
@@ -197,7 +198,7 @@ router.delete('/forms/:id/attachments/:attachmentId', A.requireAuth, wrap(async 
 
   // Remove the blob first. If storage deletion fails, retain its DB record so the
   // user can retry instead of leaving an invisible orphan in the bucket.
-  await S.getStorage().delete(row.storage_key);
+  await S.getStorage().del(row.storage_key);
   db.transaction(() => {
     db.prepare('DELETE FROM post_award_form_attachments WHERE id=?').run(row.id);
     recordEvent(db, access.form.id, req.user.id, 'attachment_deleted', 'حذف مرفق: ' + row.original_name);
