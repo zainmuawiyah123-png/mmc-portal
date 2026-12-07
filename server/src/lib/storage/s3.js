@@ -98,7 +98,9 @@ async function stream(key) {
   } else {
     throw new TypeError('S3 GetObject returned an unsupported response body');
   }
-  return { body: readable, contentType: res.ContentType, contentLength: res.ContentLength };
+  readable.contentType = res.ContentType;
+  readable.contentLength = res.ContentLength;
+  return readable;
 }
 
 async function del(key) {
