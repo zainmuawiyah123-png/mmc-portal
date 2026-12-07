@@ -213,9 +213,15 @@ router.post('/:id/transition', buyerOnly, wrap(async (req, res) => {
   res.json({ request: shape(db.prepare('SELECT * FROM project_requests WHERE id = ?').get(r.id), m, req.user, true) });
 }));
 
-router.post('/:id/docs', buyerOnly, upload.array('files', 5), wrap(async (req, res) => {
-  const m = O.ensureOrg(req.user);
-  const r = load(m, req.user, req.params.id);
+router.post('/:id/docs', buyerOnly, (req, res, next) => {
+  try {
+    req.authorizedOrg = O.ensureOrg(req.user);
+    req.authorizedRequest = load(req.authorizedOrg, req.user, req.params.id);
+    next();
+  } catch (err) { next(err); }
+}, upload.array('files', 5), wrap(async (req, res) => {
+  const m = req.authorizedOrg;
+  const r = req.authorizedRequest;
   const kind = clip(req.body?.kind, 30);
   if (!O.DOC_KINDS.includes(kind)) throw E.validation('نوع الوثيقة غير صحيح.');
   if (!canUploadKind(m, req.user, r, kind)) throw E.forbidden('لا يمكنك إضافة هذا النوع من الوثائق في الحالة الحالية.');
