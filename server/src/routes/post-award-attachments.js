@@ -24,8 +24,6 @@ const ALLOWED = {
   '.png': { mime: 'image/png', test: b => b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) },
   '.jpg': { mime: 'image/jpeg', test: b => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   '.jpeg': { mime: 'image/jpeg', test: b => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  '.xlsx': { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', test: b => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04 },
-  '.docx': { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', test: b => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04 }
 };
 
 const upload = multer({
@@ -35,7 +33,7 @@ const upload = multer({
   limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES, fields: 2, fieldSize: 1024, parts: MAX_FILES + 2 },
   fileFilter(req, file, cb) {
     const ext = path.extname(normalizeUploadFilename(file.originalname)).toLowerCase();
-    if (!ALLOWED[ext]) return cb(E.validation('الأنواع المسموحة: PDF وJPG وPNG وXLSX وDOCX.'));
+    if (!ALLOWED[ext]) return cb(E.validation('الأنواع المسموحة حالياً: PDF وJPG وPNG. ملفات Office المضغوطة غير مفعّلة حتى استكمال فحص بنيتها الداخلية.'));
     cb(null, true);
   }
 });
@@ -117,7 +115,7 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
     const ext = path.extname(normalizeUploadFilename(file.originalname)).toLowerCase();
     const rule = ALLOWED[ext];
     if (!rule || file.size < 1 || !rule.test(file.buffer)) {
-      throw E.validation('محتوى أحد الملفات لا يطابق امتداده؛ لم يتم حفظ المرفقات.');
+      throw E.validation('محتوى أحد الملفات لا يطابق نوعه المسموح؛ لم يتم حفظ المرفقات.');
     }
   }
 
