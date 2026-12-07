@@ -12,6 +12,7 @@ on:
       - 'server/package.json'
       - 'server/package-lock.json'
       - 'server/tests/api.test.js'
+      - 'server/tests/s3.test.js'
       - 'webpages/technical-proposal-kit_v5/post-award/**'
       - '.github/workflows/post-award-attachments.yml'
   pull_request:
@@ -26,6 +27,7 @@ on:
       - 'server/package.json'
       - 'server/package-lock.json'
       - 'server/tests/api.test.js'
+      - 'server/tests/s3.test.js'
       - 'webpages/technical-proposal-kit_v5/post-award/**'
       - '.github/workflows/post-award-attachments.yml'
 permissions:
