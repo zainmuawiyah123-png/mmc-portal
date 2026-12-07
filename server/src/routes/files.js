@@ -52,8 +52,14 @@ function loadDriver(name) {
 }
 
 /* ---------------- POST /api/tenders/:id/files ---------------- */
-router.post('/tenders/:id/files', auth, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
-  const tender = A.ownTender(req, req.params.id);
+router.post('/tenders/:id/files', auth, (req, res, next) => {
+  // Verify tender ownership before Multer buffers any attacker-controlled file bytes.
+  try {
+    req.authorizedTender = A.ownTender(req, req.params.id);
+    next();
+  } catch (err) { next(err); }
+}, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
+  const tender = req.authorizedTender;
   const db = getDB();
   const files = req.files || [];
   const store = S.getStorage();
