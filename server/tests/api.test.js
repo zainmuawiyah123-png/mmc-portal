@@ -1202,6 +1202,31 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
   });
   assert.strictEqual(award.status, 201, JSON.stringify(award.data));
 
+  // Post-award attachment lifecycle: create form, upload, download integrity, and delete.
+  const postAwardForm = await call(contractor, 'POST', '/api/post-award/awards/' + award.data.award.id + '/forms', {
+    body: { formType: 'daily_report', title: 'تقرير يومي للاختبار', content: { notes: 'اختبار مرفق ما بعد الإحالة' } }
+  });
+  assert.strictEqual(postAwardForm.status, 201, JSON.stringify(postAwardForm.data));
+  const pdfBytes = Buffer.from('%PDF-1.7\\nMMC post-award attachment test\\n%%EOF', 'ascii');
+  const uploadResult = await call(contractor, 'POST', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments', {
+    form: makeForm([{ name: 'تقرير يومي.pdf', content: pdfBytes, type: 'application/pdf' }])
+  });
+  assert.strictEqual(uploadResult.status, 201, JSON.stringify(uploadResult.data));
+  assert.strictEqual(uploadResult.data.count, 1);
+  assert.strictEqual(uploadResult.data.attachments[0].name, 'تقرير يومي.pdf');
+  const attachmentId = uploadResult.data.attachments[0].id;
+  const downloadResponse = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
+    headers: cookieFor(contractor)
+  });
+  assert.strictEqual(downloadResponse.status, 200);
+  assert.match(downloadResponse.headers.get('content-disposition') || '', /filename\\*=UTF-8''/);
+  assert.deepStrictEqual(Buffer.from(await downloadResponse.arrayBuffer()), pdfBytes, 'يجب أن يطابق الملف المنزّل البايتات الأصلية');
+  const deleteResult = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(deleteResult.status, 200, JSON.stringify(deleteResult.data));
+  const afterDelete = await call(contractor, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
+  assert.strictEqual(afterDelete.status, 200);
+  assert.strictEqual(afterDelete.data.count, 0, 'يجب إزالة المرفق من سجل النموذج بعد الحذف');
+
   // العملة المخالفة للترسية تُرفض، ثم يُنشأ أمر شراء صحيح.
   const wrongCurrency = await call(manager, 'POST', '/api/project-finance/awards/' + award.data.award.id + '/purchase-orders', {
     body: { poNumber: 'PO-FIN-BAD', currency: 'SAR', items: [{ description: 'أعمال مدنية', quantity: 1, unitPrice: 100 }] }
