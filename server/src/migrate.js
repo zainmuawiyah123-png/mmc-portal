@@ -1449,6 +1449,24 @@ function upgradePostAwardForms(db) {
       note TEXT,
       created_at INTEGER NOT NULL DEFAULT (unixepoch())
     );
+    CREATE TABLE IF NOT EXISTS post_award_form_attachments (
+      id TEXT PRIMARY KEY,
+      form_id TEXT NOT NULL REFERENCES post_award_forms(id) ON DELETE CASCADE,
+      award_id TEXT NOT NULL REFERENCES project_awards(id) ON DELETE CASCADE,
+      uploaded_by TEXT NOT NULL REFERENCES users(id),
+      owner_side TEXT NOT NULL DEFAULT 'contractor' CHECK(owner_side IN ('contractor','reviewer')),
+      original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
+      sha256 TEXT NOT NULL,
+      storage_key TEXT NOT NULL UNIQUE,
+      storage_driver TEXT NOT NULL CHECK(storage_driver IN ('local','s3')),
+      uploaded_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_post_award_attachments_form
+      ON post_award_form_attachments(form_id, uploaded_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_post_award_attachments_award
+      ON post_award_form_attachments(award_id, uploaded_at DESC);
   `);
 }
 

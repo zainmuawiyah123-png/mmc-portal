@@ -52,8 +52,14 @@ function loadDriver(name) {
 }
 
 /* ---------------- POST /api/tenders/:id/files ---------------- */
-router.post('/tenders/:id/files', auth, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
-  const tender = A.ownTender(req, req.params.id);
+router.post('/tenders/:id/files', auth, (req, res, next) => {
+  // Verify tender ownership before Multer buffers any attacker-controlled file bytes.
+  try {
+    req.authorizedTender = A.ownTender(req, req.params.id);
+    next();
+  } catch (err) { next(err); }
+}, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
+  const tender = req.authorizedTender;
   const db = getDB();
   const files = req.files || [];
   const store = S.getStorage();
@@ -184,9 +190,9 @@ router.get('/files/:id/download', auth, wrap(async (req, res) => {
   if (fileDriver === 's3') {
     // تدفّق مباشر من السحابة إلى العميل — لا نحمّل الملف في الذاكرة
     const s = await effective.stream(key);
-    s.body.pipe(res);
+    s.pipe(res);
   } else {
-    effective.stream(key).pipe(res);
+    (await effective.stream(key)).pipe(res);
   }
 }));
 
@@ -227,7 +233,7 @@ router.get('/storage/local', wrap(async (req, res) => {
   }
   res.setHeader('Content-Type', 'application/octet-stream');
   res.setHeader('Cache-Control', 'private, no-store');
-  local.stream(key).pipe(res);
+  (await local.stream(key)).pipe(res);
 }));
 
 /* ---------------- GET /api/health/storage ---------------- */

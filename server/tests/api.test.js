@@ -780,11 +780,11 @@ test('65 — قائمة باقات المقاول تُظهر حدّ التقدي
    توثيق الجهات + دول الخليج
    ========================================================== */
 const cfg = require('../src/config');
-function verForm(over = {}, withDoc = true) {
+function verForm(over = {}, withDoc = true, docBytes = '%PDF-1.4 commercial registration', docName = 'registration.pdf', docType = 'application/pdf') {
   const fd = new FormData();
   const f = { orgName: 'شركة الخليج للمشاريع', orgType: 'company', country: 'AE', regNumber: 'CR-123456', officialPhone: '+971 4 123 4567', officialEmail: 'procurement@gulf-projects.example', onBehalfOf: '', website: '', ...over };
   Object.entries(f).forEach(([k, v]) => fd.append(k, v));
-  if (withDoc) fd.append('docs', new Blob(['%PDF-1.4 commercial registration'], { type: 'application/pdf' }), 'registration.pdf');
+  if (withDoc) fd.append('docs', new Blob([docBytes], { type: docType }), docName);
   return fd;
 }
 async function makeAdmin(name) {
@@ -804,6 +804,11 @@ test('66 — لا نشر قبل التوثيق؛ الطلب والمراجعة �
     // تحقق من المدخلات
     assert.strictEqual((await call('vb', 'POST', '/api/verification', { form: verForm({ country: 'XX' }) })).status, 422);
     assert.strictEqual((await call('vb', 'POST', '/api/verification', { form: verForm({}, false) })).status, 422, 'وثيقة واحدة على الأقل');
+    assert.strictEqual(
+      (await call('vb', 'POST', '/api/verification', { form: verForm({}, true, 'not a PDF', 'fake.pdf', 'application/pdf') })).status,
+      422,
+      'يجب رفض الملف الذي لا يطابق توقيع PDF رغم امتداده الصحيح'
+    );
     const sent = await call('vb', 'POST', '/api/verification', { form: verForm() });
     assert.strictEqual(sent.status, 201, JSON.stringify(sent.data));
     assert.strictEqual(sent.data.verification.status, 'pending');
@@ -1201,6 +1206,90 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
     body: { tenderId: tender.id, submissionId: submitted.data.submissionId, awardedAmount: 300, currency: 'JOD', awardReference: 'AWD-FIN-01' }
   });
   assert.strictEqual(award.status, 201, JSON.stringify(award.data));
+
+  // Post-award attachment lifecycle: create form, upload, download integrity, and delete.
+  const postAwardForm = await call(contractor, 'POST', '/api/post-award/awards/' + award.data.award.id + '/forms', {
+    body: { formType: 'daily_report', title: 'تقرير يومي للاختبار', content: { notes: 'اختبار مرفق ما بعد الإحالة' } }
+  });
+  assert.strictEqual(postAwardForm.status, 201, JSON.stringify(postAwardForm.data));
+  const pdfBytes = Buffer.from('%PDF-1.7\\nMMC post-award attachment test\\n%%EOF', 'ascii');
+  const uploadResult = await call(contractor, 'POST', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments', {
+    form: makeForm([{ name: 'تقرير يومي.pdf', content: pdfBytes, type: 'application/pdf' }])
+  });
+  assert.strictEqual(uploadResult.status, 201, JSON.stringify(uploadResult.data));
+  assert.strictEqual(uploadResult.data.count, 1);
+  assert.strictEqual(uploadResult.data.attachments[0].name, 'تقرير يومي.pdf');
+  // ZIP magic alone is not sufficient validation for OOXML documents.
+  // Until bounded central-directory validation is implemented, reject Office archives.
+  for (const [name, bytes, type] of [
+    ['forged.docx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ['forged.xlsx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+  ]) {
+    const rejected = await call(contractor, 'POST', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments', {
+      form: makeForm([{ name, content: bytes, type }])
+    });
+    assert.strictEqual(rejected.status, 422, name + ' must not be accepted based on ZIP magic bytes alone');
+  }
+  const attachmentId = uploadResult.data.attachments[0].id;
+  const downloadResponse = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
+    headers: cookieFor(contractor)
+  });
+  assert.strictEqual(downloadResponse.status, 200);
+  assert.match(downloadResponse.headers.get('content-disposition') || '', /filename\*=UTF-8''/);
+  assert.deepStrictEqual(Buffer.from(await downloadResponse.arrayBuffer()), pdfBytes, 'يجب أن يطابق الملف المنزّل البايتات الأصلية');
+
+  // Authorized buyer-side reviewer may inspect/download, but cannot delete contractor uploads.
+  const reviewerList = await call(procurement, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
+  assert.strictEqual(reviewerList.status, 200);
+  assert.strictEqual(reviewerList.data.count, 1);
+  const reviewerDownload = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
+    headers: cookieFor(procurement)
+  });
+  assert.strictEqual(reviewerDownload.status, 200);
+  assert.deepStrictEqual(Buffer.from(await reviewerDownload.arrayBuffer()), pdfBytes);
+  const reviewerDelete = await call(procurement, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(reviewerDelete.status, 403, 'لا يجوز للجهة المشرفة حذف مرفقات المقاول');
+  const reviewerUpload = await call(procurement, 'POST', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments', {
+    form: makeForm([{ name: 'محاولة غير مصرح بها.pdf', content: pdfBytes, type: 'application/pdf' }])
+  });
+  assert.strictEqual(reviewerUpload.status, 403, 'لا يجوز للجهة المشرفة رفع ملفات باسم المقاول');
+
+  // A different contractor must not discover the form or its attachments.
+  const postAwardOutsider = 'finoutsider' + uniq();
+  await call(postAwardOutsider, 'POST', '/api/auth/register', {
+    body: { name: 'مقاول غير مخول', email: postAwardOutsider + '@t.com', password: 'Password123' }
+  });
+  const outsiderList = await call(postAwardOutsider, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
+  assert.strictEqual(outsiderList.status, 404);
+  const outsiderDownload = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
+    headers: cookieFor(postAwardOutsider)
+  });
+  assert.strictEqual(outsiderDownload.status, 404);
+  const outsiderDelete = await call(postAwardOutsider, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(outsiderDelete.status, 404);
+
+  // Verify the physical local-storage object is removed, not just its DB row.
+  const { getStorage } = require('../src/lib/storage');
+  const attachmentStorage = getStorage();
+  const attachmentRow = getDB().prepare('SELECT storage_key FROM post_award_form_attachments WHERE id=?').get(attachmentId);
+  assert.ok(attachmentRow, 'يجب أن يبقى سجل المرفق قبل الحذف');
+  assert.strictEqual(await attachmentStorage.exists(attachmentRow.storage_key), true, 'يجب أن يكون الملف موجوداً فعلياً قبل الحذف');
+
+  // A storage deletion failure must retain the DB record and allow a retry.
+  const originalStorageDelete = attachmentStorage.delete;
+  attachmentStorage.delete = async () => { throw new Error('simulated storage delete failure'); };
+  const failedDelete = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(failedDelete.status, 500, 'يجب إظهار فشل حذف التخزين');
+  assert.ok(getDB().prepare('SELECT id FROM post_award_form_attachments WHERE id=?').get(attachmentId), 'يجب الاحتفاظ بسجل المرفق عند فشل التخزين');
+  assert.strictEqual(await attachmentStorage.exists(attachmentRow.storage_key), true, 'يجب ألا يُحذف الملف عند محاكاة فشل التخزين');
+  attachmentStorage.delete = originalStorageDelete;
+
+  const deleteResult = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(deleteResult.status, 200, JSON.stringify(deleteResult.data));
+  assert.strictEqual(await attachmentStorage.exists(attachmentRow.storage_key), false, 'يجب حذف الملف فعلياً من التخزين');
+  const afterDelete = await call(contractor, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
+  assert.strictEqual(afterDelete.status, 200);
+  assert.strictEqual(afterDelete.data.count, 0, 'يجب إزالة المرفق من سجل النموذج بعد الحذف');
 
   // العملة المخالفة للترسية تُرفض، ثم يُنشأ أمر شراء صحيح.
   const wrongCurrency = await call(manager, 'POST', '/api/project-finance/awards/' + award.data.award.id + '/purchase-orders', {

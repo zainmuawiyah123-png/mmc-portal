@@ -89,7 +89,6 @@ router.get('/projects/:projectId/images/:imageId/download',wrap(async(req,res)=>
  res.setHeader('Content-Disposition','inline; filename="project-image"');
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Cache-Control','private, no-store');
- if(store.DRIVER==='s3'){const result=await store.stream(img.storage_key);result.body.pipe(res);}
- else store.stream(img.storage_key).pipe(res);
+ (await store.stream(img.storage_key)).pipe(res);
 }));
 module.exports=router;

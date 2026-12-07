@@ -310,10 +310,17 @@ const invoiceUpload = multer({
     catch (err) { cb(err); }
   }
 });
-router.post('/invoices/:id/documents', invoiceUpload.array('files', 5), wrap(async (req,res)=>{
-  if(req.user.role!=='contractor') throw E.forbidden('إرفاق مستندات الفاتورة متاح للمقاول فقط.');
-  const i=invoiceFor(req,req.params.id);
-  if(!['submitted','returned'].includes(i.status)) throw E.conflict('لا يمكن تعديل مستندات فاتورة بعد بدء مراجعتها.');
+router.post('/invoices/:id/documents', (req,res,next)=>{
+  // Check role, invoice ownership, and editable state before Multer buffers files.
+  try {
+    if(req.user.role!=='contractor') throw E.forbidden('إرفاق مستندات الفاتورة متاح للمقاول فقط.');
+    const invoice=invoiceFor(req,req.params.id);
+    if(!['submitted','returned'].includes(invoice.status)) throw E.conflict('لا يمكن تعديل مستندات فاتورة بعد بدء مراجعتها.');
+    req.authorizedInvoice=invoice;
+    next();
+  } catch(err) { next(err); }
+}, invoiceUpload.array('files', 5), wrap(async (req,res)=>{
+  const i=req.authorizedInvoice;
   const files=req.files||[];
   if(!files.length) throw E.validation('أرفق ملفاً واحداً على الأقل.');
   const store=S.getStorage(), inserted=[];
@@ -347,7 +354,7 @@ router.get('/invoice-documents/:id/download',wrap(async(req,res)=>{
   res.setHeader('Content-Type',d.mime||'application/octet-stream');
   res.setHeader('Content-Disposition','attachment; filename*=UTF-8\'\''+encodeURIComponent(d.original_name));
   res.setHeader('Cache-Control','private, no-store');
-  store.stream(d.storage_key).pipe(res);
+  (await store.stream(d.storage_key)).pipe(res);
 }));
 
 module.exports=router;

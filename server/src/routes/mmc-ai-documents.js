@@ -57,8 +57,7 @@ router.get('/projects/:projectId/documents/:documentId/download',wrap(async(req,
  res.setHeader('Content-Length',String(doc.size_bytes));
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Cache-Control','private, no-store');
- if(store.DRIVER==='s3'){const result=await store.stream(doc.storage_key);result.body.pipe(res);}
- else store.stream(doc.storage_key).pipe(res);
+ (await store.stream(doc.storage_key)).pipe(res);
 }));
 router.post('/projects/:projectId/documents/:documentId/preflight/pdf',wrap(async(req,res)=>{
  const m=member(req.params.projectId,req.user.id);

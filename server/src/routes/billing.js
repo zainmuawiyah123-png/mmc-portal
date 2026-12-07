@@ -139,8 +139,14 @@ router.get('/invoices', auth, wrap(async (req, res) => {
 router.get('/invoices/:id', auth, wrap(async (req, res) => {
   res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id)) });
 }));
-router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap(async (req, res) => {
-  const invoice = ownInvoice(req, req.params.id);
+router.post('/invoices/:id/receipt', auth, (req, res, next) => {
+  try {
+    const invoice = ownInvoice(req, req.params.id);
+      req.authorizedInvoice = invoice;
+    next();
+  } catch (err) { next(err); }
+}, receiptUpload.single('receipt'), wrap(async (req, res) => {
+  const invoice = req.authorizedInvoice;
   if (!['pending', 'rejected'].includes(invoice.status)) throw E.conflict('لا يمكن رفع إيصال لفاتورة حالتها الحالية: ' + invoice.status);
   if (!req.file) throw E.badRequest('أرفق ملف الإيصال في الحقل receipt.');
   const transferReference = String(req.body?.transferReference || '').trim().slice(0, 100);
@@ -191,7 +197,7 @@ router.get('/admin/invoices/:id/receipt', admin, wrap(async (req, res) => {
   res.setHeader('Content-Type', row.receipt_mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'inline; filename="' + encodeURIComponent(row.receipt_original_name || 'receipt') + '"');
   res.setHeader('Cache-Control', 'private, no-store');
-  store.stream(row.receipt_storage_key).pipe(res);
+  (await store.stream(row.receipt_storage_key)).pipe(res);
 }));
 /* سعر خاص لكل حالة: يعدّل المدير مبلغ/عملة فاتورة معلّقة قبل الاعتماد */
 router.post('/admin/invoices/:id/amount', admin, wrap(async (req, res) => {
