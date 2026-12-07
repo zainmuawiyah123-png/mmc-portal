@@ -41,12 +41,25 @@ permissions:
 jobs:
   post-award-validation:
     runs-on: ubuntu-latest
+    services:
+      minio:
+        image: minio/minio:latest
+        ports:
+          - 9000:9000
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: mmc-test-secret-2026
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/ready || exit 1"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
     timeout-minutes: 30
     env:
       S3_TEST_ENDPOINT: http://127.0.0.1:9000
       S3_TEST_BUCKET: tpkit-test
-      S3_TEST_KEY: S3RVER
-      S3_TEST_SECRET: S3RVER
+      S3_TEST_KEY: minioadmin
+      S3_TEST_SECRET: mmc-test-secret-2026
     defaults:
       run:
         working-directory: server
@@ -98,18 +111,16 @@ jobs:
             }));
           }
           NODE
-      - name: Start isolated S3-compatible test server
+      - name: Wait for isolated MinIO service
         run: |
-          nohup node -e "const S3rver=require('s3rver'); new S3rver({port:9000,address:'127.0.0.1',silent:true,directory:'/tmp/mmc-post-award-s3'}).run().catch(e=>{console.error(e);process.exit(1)})" >/tmp/mmc-post-award-s3.log 2>&1 &
           for attempt in $(seq 1 30); do
-            if curl -sS -o /dev/null http://127.0.0.1:9000/; then
-              echo "S3-compatible test server is responding"
+            if curl -fsS http://127.0.0.1:9000/minio/health/ready >/dev/null; then
+              echo "Isolated MinIO service is ready"
               exit 0
             fi
             sleep 2
           done
-          cat /tmp/mmc-post-award-s3.log || true
-          echo "S3-compatible test server did not become ready"
+          echo "MinIO service did not become ready"
           exit 1
       - name: Create isolated S3 test bucket
         run: |
