@@ -8,7 +8,6 @@ permissions:
 
 jobs:
   r2-smoke:
-    if: ${{ secrets.R2_TEST_ENDPOINT != '' && secrets.R2_TEST_BUCKET != '' && secrets.R2_TEST_ACCESS_KEY_ID != '' && secrets.R2_TEST_SECRET_ACCESS_KEY != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -27,7 +26,11 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      - name: Report missing isolated R2 secrets
+        if: ${{ env.R2_TEST_ENDPOINT == '' || env.R2_TEST_BUCKET == '' || env.R2_TEST_ACCESS_KEY_ID == '' || env.R2_TEST_SECRET_ACCESS_KEY == '' }}
+        run: echo 'Skipped R2 integration: configure R2_TEST_ENDPOINT, R2_TEST_BUCKET, R2_TEST_ACCESS_KEY_ID and R2_TEST_SECRET_ACCESS_KEY as GitHub Actions secrets.'
       - name: Verify isolated R2 permissions and byte integrity
+        if: ${{ env.R2_TEST_ENDPOINT != '' && env.R2_TEST_BUCKET != '' && env.R2_TEST_ACCESS_KEY_ID != '' && env.R2_TEST_SECRET_ACCESS_KEY != '' }}
         run: |
           node <<'NODE'
           const assert = require('node:assert/strict');
