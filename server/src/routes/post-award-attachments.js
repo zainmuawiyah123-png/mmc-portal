@@ -161,9 +161,9 @@ router.get('/forms/:id/attachments/:attachmentId/download', A.requireAuth, wrap(
 
   const driver = row.storage_driver || 'local';
   const effective = driver === 's3' ? require('../lib/storage/s3') : require('../lib/storage/local');
-  if (!(await effective.exists(row.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
+  if (!(await S.getStorage().exists(row.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
 
-  const bytes = await effective.get(row.storage_key);
+  const bytes = await S.getStorage().get(row.storage_key);
   if (!Buffer.isBuffer(bytes) || bytes.length !== Number(row.size_bytes)) {
     throw E.validation('فشل التحقق من حجم الملف المخزن.');
   }
@@ -201,8 +201,7 @@ router.delete('/forms/:id/attachments/:attachmentId', A.requireAuth, wrap(async 
     recordEvent(db, access.form.id, req.user.id, 'attachment_deleted', 'حذف مرفق: ' + row.original_name);
   })();
 
-  const driver = row.storage_driver === 's3' ? require('../lib/storage/s3') : require('../lib/storage/local');
-  try { await driver.delete(row.storage_key); }
+  try { await S.getStorage().delete(row.storage_key); }
   catch (err) { console.error('[post-award] storage delete failed', row.storage_key, err.message); }
 
   res.json({ ok: true });
