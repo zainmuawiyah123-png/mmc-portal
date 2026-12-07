@@ -165,7 +165,7 @@ if (!ENDPOINT) {
 
   test('S5 — مستخدم آخر لا يحصل على رابط موقّع لملف غيره (404)', async () => {
     await call('u2', 'POST', '/api/auth/register', {
-      body: { name: 'مستخدم ثانٍ', email: 's3b' + uniq() + '@test.com', password: 'Password123' }
+      body: { name: 'مستخدم ثانٍ', email: 's3b' + uniq() + '@test.com', password: 'Password123', company: 'شركة اختبار ثانية' }
     });
     const r = await call('u2', 'GET', '/api/files/' + fileId + '/url');
     assert.strictEqual(r.status, 404, 'كان يجب أن يُرفض بـ 404، جاء ' + r.status);
