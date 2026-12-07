@@ -59,8 +59,8 @@ function getFormAccess(req, formId) {
 
 function safeName(name) {
   return path.basename(String(name || 'attachment'))
-    .replace(/[\\/\\u0000-\\u001f\\u007f]/g, '_')
-    .replace(/[^\\p{L}\\p{N} ._()\\-]/gu, '_')
+    .replace(/[\/\u0000-\u001f\u007f\\]/g, '_')
+    .replace(/[^A-Za-z0-9 ._()\-]/g, '_')
     .trim().slice(0, 160) || 'attachment';
 }
 
@@ -161,8 +161,6 @@ router.get('/forms/:id/attachments/:attachmentId/download', A.requireAuth, wrap(
   ).get(req.params.attachmentId, form.id);
   if (!row) throw E.notFound('المرفق غير موجود.');
 
-  const driver = row.storage_driver || 'local';
-  const effective = driver === 's3' ? require('../lib/storage/s3') : require('../lib/storage/local');
   if (!(await S.getStorage().exists(row.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
 
   const bytes = await S.getStorage().get(row.storage_key);
