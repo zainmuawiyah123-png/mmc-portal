@@ -6,6 +6,9 @@ on:
     paths:
       - 'server/src/routes/post-award-attachments.js'
       - 'server/src/routes/post-award-forms.js'
+      - 'server/src/routes/files.js'
+      - 'server/src/routes/verification.js'
+      - 'server/src/routes/procurement.js'
       - 'server/src/lib/storage/**'
       - 'server/src/migrate.js'
       - 'server/src/index.js'
@@ -21,6 +24,9 @@ on:
     paths:
       - 'server/src/routes/post-award-attachments.js'
       - 'server/src/routes/post-award-forms.js'
+      - 'server/src/routes/files.js'
+      - 'server/src/routes/verification.js'
+      - 'server/src/routes/procurement.js'
       - 'server/src/lib/storage/**'
       - 'server/src/migrate.js'
       - 'server/src/index.js'
