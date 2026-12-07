@@ -44,7 +44,7 @@ function getFormAccess(req, formId) {
     JOIN tenders t ON t.id=a.tender_id WHERE a.id=?`).get(form.award_id);
   if (!award) throw E.notFound('المشروع المحال غير موجود.');
 
-  if (req.user.role === 'contractor' && award.contractor_user_id === req.user.id) {
+  if (req.user.role === 'contractor' && award.contractor_user_id === req.user.id && form.contractor_user_id === req.user.id) {
     return { form, award, side: 'contractor' };
   }
   if (req.user.role === 'buyer') {
@@ -195,13 +195,13 @@ router.delete('/forms/:id/attachments/:attachmentId', A.requireAuth, wrap(async 
   ).get(req.params.attachmentId, access.form.id);
   if (!row) throw E.notFound('المرفق غير موجود.');
 
+  // Remove the blob first. If storage deletion fails, retain its DB record so the
+  // user can retry instead of leaving an invisible orphan in the bucket.
+  await S.getStorage().delete(row.storage_key);
   db.transaction(() => {
     db.prepare('DELETE FROM post_award_form_attachments WHERE id=?').run(row.id);
     recordEvent(db, access.form.id, req.user.id, 'attachment_deleted', 'حذف مرفق: ' + row.original_name);
   })();
-
-  try { await S.getStorage().delete(row.storage_key); }
-  catch (err) { console.error('[post-award] storage delete failed', row.storage_key, err.message); }
 
   res.json({ ok: true });
 }));
