@@ -116,5 +116,13 @@ jobs:
             console.log('S3 smoke test passed: PUT, HEAD, GET byte integrity, DELETE');
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
-      - name: Run post-award API integration suite
+      - name: Run post-award API integration suite against S3-compatible storage
+        env:
+          STORAGE_DRIVER: s3
+          S3_ENDPOINT: http://127.0.0.1:9000
+          S3_REGION: us-east-1
+          S3_BUCKET: tpkit-test
+          S3_ACCESS_KEY_ID: S3RVER
+          S3_SECRET_ACCESS_KEY: S3RVER
+          S3_FORCE_PATH_STYLE: 'true'
         run: node --test tests/api.test.js
