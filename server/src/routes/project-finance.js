@@ -354,7 +354,7 @@ router.get('/invoice-documents/:id/download',wrap(async(req,res)=>{
   res.setHeader('Content-Type',d.mime||'application/octet-stream');
   res.setHeader('Content-Disposition','attachment; filename*=UTF-8\'\''+encodeURIComponent(d.original_name));
   res.setHeader('Cache-Control','private, no-store');
-  store.stream(d.storage_key).pipe(res);
+  (await store.stream(d.storage_key)).pipe(res);
 }));
 
 module.exports=router;
