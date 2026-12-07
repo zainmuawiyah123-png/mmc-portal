@@ -138,6 +138,23 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
     }
 
     db.transaction(() => {
+      // Re-check mutable authorization/state after the potentially slow blob upload.
+      // This closes the race where a form is submitted (or its owner changes)
+      // while Multer/storage is processing the request.
+      const current = db.prepare(`SELECT f.status, f.contractor_user_id, a.contractor_user_id AS award_contractor
+        FROM post_award_forms f JOIN project_awards a ON a.id=f.award_id WHERE f.id=?`).get(access.form.id);
+      if (!current || current.contractor_user_id !== req.user.id || current.award_contractor !== req.user.id) {
+        throw E.notFound('النموذج غير موجود.');
+      }
+      if (!['draft', 'changes_requested'].includes(current.status)) {
+        throw E.conflict('تغيّرت حالة النموذج؛ لا يمكن إضافة مرفقات بعد إرساله للمراجعة.');
+      }
+      const currentCount = db.prepare('SELECT COUNT(*) AS count FROM post_award_form_attachments WHERE form_id=?')
+        .get(access.form.id).count;
+      if (currentCount + stored.length > MAX_ATTACHMENTS_PER_FORM) {
+        throw E.conflict('عدد المرفقات سيتجاوز الحد الأقصى وهو 20 ملفاً لكل نموذج.');
+      }
+
       const insert = db.prepare(`INSERT INTO post_award_form_attachments
         (id,form_id,award_id,uploaded_by,owner_side,original_name,mime_type,size_bytes,sha256,storage_key,storage_driver)
         VALUES(?,?,?,?,?,?,?,?,?,?,?)`);
