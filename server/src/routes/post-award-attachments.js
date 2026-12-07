@@ -133,13 +133,15 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
         'رفع ' + stored.length + ' مرفق/مرفقات');
     })();
 
-    res.status(201).json({ attachments: db.prepare(
-      'SELECT * FROM post_award_form_attachments WHERE form_id=? ORDER BY uploaded_at DESC'
-    ).all(access.form.id).map(shape), count: stored.length });
   } catch (err) {
     await Promise.all(stored.map(x => store.delete(x.key).catch(() => {})));
     throw err;
   }
+
+  const rows = db.prepare(
+    'SELECT * FROM post_award_form_attachments WHERE form_id=? ORDER BY uploaded_at DESC'
+  ).all(access.form.id);
+  res.status(201).json({ attachments: rows.map(shape), count: stored.length });
 }));
 
 router.get('/forms/:id/attachments', A.requireAuth, wrap(async (req, res) => {
