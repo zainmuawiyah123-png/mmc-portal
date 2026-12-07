@@ -157,9 +157,8 @@ const upload = multer({
   fileFilter: (req,file,cb) => { try { S.assertAllowed(file.originalname,0); cb(null,true); } catch(err) { cb(err); } }
 });
 const firmDocKinds=['registration','professional_license','tax_certificate','insurance','portfolio','authorization','other'];
-router.post('/firms/me/documents', upload.array('files',5), wrap(async(req,res)=>{
-  requireConsultant(req);
-  const firm=firmFor(req.user.id); requireOwner(req,firm);
+router.post('/firms/me/documents', (req,res,next)=>{try{requireConsultant(req);req.authorizedFirm=firmFor(req.user.id);requireOwner(req,req.authorizedFirm);next();}catch(err){next(err);}}, upload.array('files',5), wrap(async(req,res)=>{
+  const firm=req.authorizedFirm;
   const kind=clip(req.body?.kind,30);
   if(!firmDocKinds.includes(kind)) throw E.validation('نوع وثيقة المكتب غير صحيح.');
   const files=req.files||[];
@@ -227,9 +226,9 @@ function docOwner(req,ownerType,ownerId) {
   throw E.forbidden('لا تملك صلاحية إدارة وثائق هذا السجل.');
 }
 function shapeDoc(d){return {id:d.id,ownerType:d.owner_type,ownerId:d.owner_id,kind:d.document_kind,name:d.original_name,mime:d.mime,size:d.size,visibility:d.visibility,uploadedAt:d.uploaded_at};}
-router.post('/documents/:ownerType/:ownerId',upload.array('files',5),wrap(async(req,res)=>{
- const ownerType=clip(req.params.ownerType,20);if(!['request','proposal','contract'].includes(ownerType))throw E.validation('نوع السجل غير مدعوم.');
- const owner=docOwner(req,ownerType,req.params.ownerId);if(ownerType==='proposal'&&req.user.role==='buyer'&&owner.uploadAllowed===false)throw E.forbidden('لا يمكن للجهة إضافة وثائق إلى العرض قبل الترسية.');if(ownerType==='request'){if(req.user.role!=='buyer')throw E.forbidden('وثائق طلب الخدمة يرفعها صاحب الطلب فقط.');const requestState=getDB().prepare('SELECT status FROM consulting_service_requests WHERE id=?').get(owner.requestId);if(!requestState||requestState.status!=='open')throw E.forbidden('لا يمكن إضافة وثائق جديدة بعد إغلاق طلب الخدمة.');}const files=req.files||[];if(!files.length)throw E.validation('أرفق ملفاً واحداً على الأقل.');
+router.post('/documents/:ownerType/:ownerId',(req,res,next)=>{try{const ownerType=clip(req.params.ownerType,20);if(!['request','proposal','contract'].includes(ownerType))throw E.validation('نوع السجل غير مدعوم.');const owner=docOwner(req,ownerType,req.params.ownerId);if(ownerType==='proposal'&&req.user.role==='buyer'&&owner.uploadAllowed===false)throw E.forbidden('لا يمكن للجهة إضافة وثائق إلى العرض قبل الترسية.');if(ownerType==='request'){if(req.user.role!=='buyer')throw E.forbidden('وثائق طلب الخدمة يرفعها صاحب الطلب فقط.');const requestState=getDB().prepare('SELECT status FROM consulting_service_requests WHERE id=?').get(owner.requestId);if(!requestState||requestState.status!=='open')throw E.forbidden('لا يمكن إضافة وثائق جديدة بعد إغلاق طلب الخدمة.');}req.authorizedDocOwnerType=ownerType;req.authorizedDocOwner=owner;next();}catch(err){next(err);}},upload.array('files',5),wrap(async(req,res)=>{
+ const ownerType=req.authorizedDocOwnerType;
+ const owner=req.authorizedDocOwner;const files=req.files||[];if(!files.length)throw E.validation('أرفق ملفاً واحداً على الأقل.');
  const kind=clip(req.body?.kind,20);if(!docKinds.includes(kind))throw E.validation('تصنيف الوثيقة غير صحيح.');
  const visibility=ownerType==='request'?'market':'selected_only';const store=S.getStorage(),db=getDB(),created=[];
  for(const f of files){S.assertAllowed(f.originalname,f.size);const id=uid('cdoc_');const key=['consulting',owner.requestId,ownerType,(owner.firmId||owner.requesterId||'shared'),S.makeStoredName(f.originalname)].join('/');const put=await store.put(key,f.buffer,{mime:f.mimetype||'application/octet-stream',originalName:S.displayName(f.originalname)});db.prepare(`INSERT INTO consulting_documents (id,owner_type,owner_id,request_id,firm_id,requester_entity_id,visibility,document_kind,storage_key,storage_driver,original_name,mime,size,checksum,uploaded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,ownerType,req.params.ownerId,owner.requestId,owner.firmId,owner.requesterId,visibility,kind,key,store.DRIVER,S.displayName(f.originalname),f.mimetype||'application/octet-stream',f.size,put.checksum,req.user.id);marketEvent(req.user.id,'document',id,'uploaded',{ownerType,kind,size:f.size});created.push({id,name:S.displayName(f.originalname),size:f.size});}
@@ -416,8 +415,8 @@ router.patch('/firm-subcontracts/:id/status',wrap(async(req,res)=>{
  res.json({ok:true,status:next,message:'تم تحديث حالة التعاقد الفرعي.'});
 }));
 const subcontractDocKinds=['contract','technical','financial','deliverable','report','other'];
-router.post('/firm-subcontracts/:id/documents',upload.array('files',5),wrap(async(req,res)=>{
- const {firm,contract}=subcontractForFirmUser(req,req.params.id),kind=clip(req.body?.kind,20);
+router.post('/firm-subcontracts/:id/documents',(req,res,next)=>{try{req.authorizedSubcontract=subcontractForFirmUser(req,req.params.id);next();}catch(err){next(err);}},upload.array('files',5),wrap(async(req,res)=>{
+ const {firm,contract}=req.authorizedSubcontract,kind=clip(req.body?.kind,20);
  if(!subcontractDocKinds.includes(kind))throw E.validation('نوع الوثيقة غير صحيح.');
  const files=req.files||[];if(!files.length)throw E.validation('أرفق ملفاً واحداً على الأقل.');
  const store=S.getStorage(),db=getDB(),created=[];
@@ -446,9 +445,9 @@ router.get('/firm-subcontracts/:id/documents/:docId/download',wrap(async(req,res
 // Tender and bid attachments for the consultant-to-consultant subcontract market.
 const officeTenderDocKinds=['brief','scope','reference','other'];
 const officeBidDocKinds=['technical','financial','reference','other'];
-router.post('/firm-tenders/:id/documents',upload.array('files',5),wrap(async(req,res)=>{
- const {firm,tender}=firmTenderOwner(req,req.params.id);
- if(tender.status!=='open')throw E.conflict('لا يمكن إضافة وثائق بعد إغلاق العطاء.');
+router.post('/firm-tenders/:id/documents',(req,res,next)=>{try{req.authorizedFirmTender=firmTenderOwner(req,req.params.id);if(req.authorizedFirmTender.tender.status!=='open')throw E.conflict('لا يمكن إضافة وثائق بعد إغلاق العطاء.');next();}catch(err){next(err);}},upload.array('files',5),wrap(async(req,res)=>{
+ const {firm,tender}=req.authorizedFirmTender;
+
  const kind=clip(req.body?.kind,20);if(!officeTenderDocKinds.includes(kind))throw E.validation('تصنيف وثيقة العطاء غير صحيح.');
  const files=req.files||[];if(!files.length)throw E.validation('أرفق ملفاً واحداً على الأقل.');
  const store=S.getStorage(),db=getDB(),created=[];
@@ -481,10 +480,9 @@ function officeBidDocAccess(req,proposalId){
  if(!isBidder&&!isOwner)throw E.notFound('العرض غير موجود.');
  return {firm,proposal:p,isBidder,isOwner,financialOpened:['qualified','selected'].includes(p.status)};
 }
-router.post('/firm-tender-proposals/:id/documents',upload.array('files',5),wrap(async(req,res)=>{
- const access=officeBidDocAccess(req,req.params.id),{firm,proposal}=access;
- if(!access.isBidder)throw E.forbidden('يرفع المكتب مقدم العرض وثائقه فقط.');
- if(proposal.tender_status!=='open')throw E.conflict('لا يمكن تعديل وثائق العرض بعد إغلاق العطاء.');
+router.post('/firm-tender-proposals/:id/documents',(req,res,next)=>{try{const access=officeBidDocAccess(req,req.params.id);if(!access.isBidder)throw E.forbidden('يرفع المكتب مقدم العرض وثائقه فقط.');if(access.proposal.tender_status!=='open')throw E.conflict('لا يمكن تعديل وثائق العرض بعد إغلاق العطاء.');req.authorizedOfficeBidAccess=access;next();}catch(err){next(err);}},upload.array('files',5),wrap(async(req,res)=>{
+ const access=req.authorizedOfficeBidAccess,{firm,proposal}=access;
+
  const kind=clip(req.body?.kind,20);if(!officeBidDocKinds.includes(kind))throw E.validation('تصنيف وثيقة العرض غير صحيح.');
  const files=req.files||[];if(!files.length)throw E.validation('أرفق ملفاً واحداً على الأقل.');
  const store=S.getStorage(),db=getDB(),created=[];
