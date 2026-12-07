@@ -81,6 +81,23 @@ jobs:
             }));
           }
           NODE
+      - name: Report all dependency advisories (including development tools)
+        run: |
+          node <<'NODE'
+          const { spawnSync } = require('node:child_process');
+          const result = spawnSync('npm', ['audit', '--json'], { encoding: 'utf8' });
+          let report;
+          try { report = JSON.parse(result.stdout || '{}'); }
+          catch { console.log('Full npm audit returned non-JSON output'); process.exit(0); }
+          console.log('All dependency audit summary:', JSON.stringify(report.metadata?.vulnerabilities || {}));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            console.log(JSON.stringify({
+              package: name, severity: item.severity, direct: item.isDirect,
+              range: item.range, fixAvailable: item.fixAvailable,
+              via: (item.via || []).filter(v => typeof v === 'object').map(v => v.title)
+            }));
+          }
+          NODE
       - name: Start isolated S3-compatible test server
         run: |
           nohup node -e "const S3rver=require('s3rver'); new S3rver({port:9000,address:'127.0.0.1',silent:true,directory:'/tmp/mmc-post-award-s3'}).run().catch(e=>{console.error(e);process.exit(1)})" >/tmp/mmc-post-award-s3.log 2>&1 &
