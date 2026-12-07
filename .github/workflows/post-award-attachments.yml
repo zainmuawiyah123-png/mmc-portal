@@ -42,23 +42,19 @@ jobs:
   post-award-validation:
     runs-on: ubuntu-latest
     services:
-      minio:
-        image: quay.io/minio/minio:latest
+      seaweedfs:
+        image: chrislusf/seaweedfs:latest
         ports:
-          - 9000:9000
+          - 8333:8333
         env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: mmc-test-secret-2026
-        options: >-
-          --health-cmd "curl -f http://localhost:9000/minio/health/ready || exit 1"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
+          AWS_ACCESS_KEY_ID: admin
+          AWS_SECRET_ACCESS_KEY: mmc-test-secret-2026
+          S3_BUCKET: tpkit-test
     timeout-minutes: 30
     env:
-      S3_TEST_ENDPOINT: http://127.0.0.1:9000
+      S3_TEST_ENDPOINT: http://127.0.0.1:8333
       S3_TEST_BUCKET: tpkit-test
-      S3_TEST_KEY: minioadmin
+      S3_TEST_KEY: admin
       S3_TEST_SECRET: mmc-test-secret-2026
     defaults:
       run:
@@ -111,18 +107,18 @@ jobs:
             }));
           }
           NODE
-      - name: Wait for isolated MinIO service
+      - name: Wait for isolated SeaweedFS S3 service
         run: |
           for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:9000/minio/health/ready >/dev/null; then
-              echo "Isolated MinIO service is ready"
+            if curl -fsS http://127.0.0.1:8333/ >/dev/null; then
+              echo "Isolated SeaweedFS S3 service is ready"
               exit 0
             fi
             sleep 2
           done
-          echo "MinIO service did not become ready"
+          echo "SeaweedFS S3 service did not become ready"
           exit 1
-      - name: Create isolated S3 test bucket
+      - name: Verify isolated S3 test bucket
         run: |
           node <<'NODE'
           const { S3Client, CreateBucketCommand, HeadBucketCommand } = require('@aws-sdk/client-s3');
@@ -133,8 +129,13 @@ jobs:
             credentials: { accessKeyId: process.env.S3_TEST_KEY, secretAccessKey: process.env.S3_TEST_SECRET }
           });
           (async () => {
-            await client.send(new CreateBucketCommand({ Bucket: process.env.S3_TEST_BUCKET }));
-            await client.send(new HeadBucketCommand({ Bucket: process.env.S3_TEST_BUCKET }));
+            try {
+              await client.send(new HeadBucketCommand({ Bucket: process.env.S3_TEST_BUCKET }));
+            } catch (error) {
+              if (error.$metadata?.httpStatusCode !== 404 && error.name !== 'NotFound') throw error;
+              await client.send(new CreateBucketCommand({ Bucket: process.env.S3_TEST_BUCKET }));
+              await client.send(new HeadBucketCommand({ Bucket: process.env.S3_TEST_BUCKET }));
+            }
             console.log('Isolated S3 test bucket ready');
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
@@ -181,21 +182,21 @@ jobs:
       - name: Run post-award workflow integration with isolated S3-compatible storage
         env:
           STORAGE_DRIVER: s3
-          S3_ENDPOINT: http://127.0.0.1:9000
+          S3_ENDPOINT: http://127.0.0.1:8333
           S3_REGION: us-east-1
           S3_BUCKET: tpkit-test
-          S3_ACCESS_KEY_ID: S3RVER
-          S3_SECRET_ACCESS_KEY: S3RVER
+          S3_ACCESS_KEY_ID: admin
+          S3_SECRET_ACCESS_KEY: mmc-test-secret-2026
           S3_FORCE_PATH_STYLE: 'true'
         run: node --test --test-name-pattern='76 — دورة الترسية' tests/api.test.js
       - name: Run full API integration suite with isolated S3-compatible storage (diagnostic)
         continue-on-error: true
         env:
           STORAGE_DRIVER: s3
-          S3_ENDPOINT: http://127.0.0.1:9000
+          S3_ENDPOINT: http://127.0.0.1:8333
           S3_REGION: us-east-1
           S3_BUCKET: tpkit-test
-          S3_ACCESS_KEY_ID: S3RVER
-          S3_SECRET_ACCESS_KEY: S3RVER
+          S3_ACCESS_KEY_ID: admin
+          S3_SECRET_ACCESS_KEY: admin
           S3_FORCE_PATH_STYLE: 'true'
         run: node --test tests/api.test.js
