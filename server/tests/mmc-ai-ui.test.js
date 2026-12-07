@@ -11,9 +11,9 @@ const homeAr=fs.readFileSync(path.join(webRoot,'index-ar.html'),'utf8');
 const homeEn=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
 
 test('MMC AI is linked from both production-language home screens',()=>{
- assert.match(homeAr,/href="mmc-ai\/index\.html"/);
+ assert.match(homeAr,/href="\\/?mmc-ai\\/index\\.html"/);
  assert.match(homeAr,/بوابة الذكاء الهندسي وإدارة المشاريع/);
- assert.match(homeEn,/href="mmc-ai\/index\.html"/);
+ assert.match(homeEn,/href="\\/?mmc-ai\\/index\\.html"/);
  assert.match(homeEn,/MMC AI — Construction Intelligence/);
 });
 
