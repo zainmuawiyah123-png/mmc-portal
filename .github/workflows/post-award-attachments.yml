@@ -1,5 +1,18 @@
 name: Post-award attachments validation
 on:
+  push:
+    branches:
+      - 'feature/post-award-secure-attachments-2026-12-07'
+    paths:
+      - 'server/src/routes/post-award-attachments.js'
+      - 'server/src/routes/post-award-forms.js'
+      - 'server/src/lib/storage/**'
+      - 'server/src/migrate.js'
+      - 'server/src/index.js'
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - 'webpages/technical-proposal-kit_v5/post-award/**'
+      - '.github/workflows/post-award-attachments.yml'
   pull_request:
     branches:
       - main
