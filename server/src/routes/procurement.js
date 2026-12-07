@@ -284,7 +284,7 @@ router.get('/submissions/:id/documents/:docId', A.requireAuth, wrap(async(req,re
   if(!(await store.exists(d.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
   audit({action:'download',entity:'bid_submission_document',entityId:d.id,userId:req.user.id,ip:req.ip,detail:{class:d.doc_class}});
   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type',d.mime||'application/octet-stream');
-  res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));store.stream(d.storage_key).pipe(res);
+  res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));(await store.stream(d.storage_key)).pipe(res);
 }));
 
 /* التقييم/الفتح والترتيب */
@@ -371,7 +371,7 @@ router.get('/tenders/:id/documents/:docId', wrap(async (req, res) => {
   res.setHeader('Content-Type', d.mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(d.original_name));
   res.setHeader('Cache-Control', 'private, no-store');
-  store.stream(d.storage_key).pipe(res);
+  (await store.stream(d.storage_key)).pipe(res);
 }));
 
 router.createTender = createTender;
