@@ -1,0 +1,49 @@
+name: Dependency hardening validation
+
+on:
+  push:
+    branches:
+      - security/dependency-hardening-main-2026-12-07
+    paths:
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - '.github/workflows/dependency-hardening.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - '.github/workflows/dependency-hardening.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-hardening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Verify lockfile is reproducible
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          git diff --exit-code -- package-lock.json
+      - name: Clean reproducible install
+        run: npm ci
+      - name: Block vulnerable production dependencies
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Block all dependency advisories
+        run: npm audit --audit-level=moderate
+      - name: Run API and mailer regression tests
+        run: npm test
+      - name: Run full backend regression suite
+        run: npm run test:all
