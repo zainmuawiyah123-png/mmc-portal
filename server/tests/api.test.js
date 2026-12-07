@@ -1219,7 +1219,7 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
     headers: cookieFor(contractor)
   });
   assert.strictEqual(downloadResponse.status, 200);
-  assert.match(downloadResponse.headers.get('content-disposition') || '', /filename\\*=UTF-8''/);
+  assert.match(downloadResponse.headers.get('content-disposition') || '', /filename\*=UTF-8''/);
   assert.deepStrictEqual(Buffer.from(await downloadResponse.arrayBuffer()), pdfBytes, 'يجب أن يطابق الملف المنزّل البايتات الأصلية');
   const deleteResult = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
   assert.strictEqual(deleteResult.status, 200, JSON.stringify(deleteResult.data));
