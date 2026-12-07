@@ -58,6 +58,29 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      - name: Report production dependency advisories
+        run: |
+          node <<'NODE'
+          const { spawnSync } = require('node:child_process');
+          const result = spawnSync('npm', ['audit', '--omit=dev', '--json'], { encoding: 'utf8' });
+          let report;
+          try { report = JSON.parse(result.stdout || '{}'); }
+          catch { console.log('npm audit returned non-JSON output'); process.exit(0); }
+          const summary = report.metadata?.vulnerabilities || {};
+          console.log('Production dependency audit summary:', JSON.stringify(summary));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            console.log(JSON.stringify({
+              package: name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable,
+              advisories: (item.via || []).filter(v => typeof v === 'object').map(v => ({
+                title: v.title, url: v.url, range: v.range
+              }))
+            }));
+          }
+          NODE
       - name: Start isolated S3-compatible test server
         run: |
           nohup node -e "const S3rver=require('s3rver'); new S3rver({port:9000,address:'127.0.0.1',silent:true,directory:'/tmp/mmc-post-award-s3'}).run().catch(e=>{console.error(e);process.exit(1)})" >/tmp/mmc-post-award-s3.log 2>&1 &
