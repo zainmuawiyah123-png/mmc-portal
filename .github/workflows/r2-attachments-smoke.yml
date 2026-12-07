@@ -1,9 +1,7 @@
 
 name: Cloudflare R2 isolated attachment smoke test
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
 
@@ -11,43 +9,35 @@ jobs:
   r2-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     defaults:
       run:
         working-directory: server
-
     env:
       R2_TEST_ENDPOINT: ${{ secrets.R2_TEST_ENDPOINT }}
       R2_TEST_BUCKET: ${{ secrets.R2_TEST_BUCKET }}
       R2_TEST_ACCESS_KEY_ID: ${{ secrets.R2_TEST_ACCESS_KEY_ID }}
       R2_TEST_SECRET_ACCESS_KEY: ${{ secrets.R2_TEST_SECRET_ACCESS_KEY }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: server/package-lock.json
-
       - name: Install dependencies
         run: npm ci
-
       - name: Report missing isolated R2 secrets
         if: ${{ env.R2_TEST_ENDPOINT == '' || env.R2_TEST_BUCKET == '' || env.R2_TEST_ACCESS_KEY_ID == '' || env.R2_TEST_SECRET_ACCESS_KEY == '' }}
         run: |
           echo 'Skipped R2 integration because one or more R2_TEST secrets are missing.'
-
       - name: Verify isolated R2 permissions and byte integrity
         if: ${{ env.R2_TEST_ENDPOINT != '' && env.R2_TEST_BUCKET != '' && env.R2_TEST_ACCESS_KEY_ID != '' && env.R2_TEST_SECRET_ACCESS_KEY != '' }}
         run: |
           node <<'NODE'
           const assert = require('node:assert/strict');
           const crypto = require('node:crypto');
-
           const {
             S3Client,
             PutObjectCommand,
@@ -55,14 +45,12 @@ jobs:
             GetObjectCommand,
             DeleteObjectCommand
           } = require('@aws-sdk/client-s3');
-
           const required = [
             'R2_TEST_ENDPOINT',
             'R2_TEST_BUCKET',
             'R2_TEST_ACCESS_KEY_ID',
             'R2_TEST_SECRET_ACCESS_KEY'
           ];
-
           for (const name of required) {
             if (!process.env[name]) {
               throw new Error('Missing required GitHub secret: ' + name);
@@ -70,11 +58,9 @@ jobs:
           }
 
           const endpoint = new URL(process.env.R2_TEST_ENDPOINT);
-
           if (endpoint.protocol !== 'https:') {
             throw new Error('R2 endpoint must use HTTPS');
           }
-
           if (process.env.R2_TEST_BUCKET !== 'mmc-security-test') {
             throw new Error('Safety check failed: unexpected R2 test bucket');
           }
@@ -174,4 +160,3 @@ jobs:
             process.exit(1);
           });
           NODE
-ش
