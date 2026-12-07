@@ -1239,17 +1239,17 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
   assert.strictEqual(reviewerUpload.status, 403, 'لا يجوز للجهة المشرفة رفع ملفات باسم المقاول');
 
   // A different contractor must not discover the form or its attachments.
-  const outsider = 'finoutsider' + uniq();
-  await call(outsider, 'POST', '/api/auth/register', {
-    body: { name: 'مقاول غير مخول', email: outsider + '@t.com', password: 'Password123' }
+  const postAwardOutsider = 'finoutsider' + uniq();
+  await call(postAwardOutsider, 'POST', '/api/auth/register', {
+    body: { name: 'مقاول غير مخول', email: postAwardOutsider + '@t.com', password: 'Password123' }
   });
-  const outsiderList = await call(outsider, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
+  const outsiderList = await call(postAwardOutsider, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
   assert.strictEqual(outsiderList.status, 404);
   const outsiderDownload = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
-    headers: cookieFor(outsider)
+    headers: cookieFor(postAwardOutsider)
   });
   assert.strictEqual(outsiderDownload.status, 404);
-  const outsiderDelete = await call(outsider, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  const outsiderDelete = await call(postAwardOutsider, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
   assert.strictEqual(outsiderDelete.status, 404);
 
   const deleteResult = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
