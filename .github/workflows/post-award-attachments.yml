@@ -116,7 +116,9 @@ jobs:
             console.log('S3 smoke test passed: PUT, HEAD, GET byte integrity, DELETE');
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
-      - name: Run post-award API integration suite against S3-compatible storage
+      - name: Run full API integration suite with local storage
+        run: node --test tests/api.test.js
+      - name: Run full API integration suite with isolated S3-compatible storage
         env:
           STORAGE_DRIVER: s3
           S3_ENDPOINT: http://127.0.0.1:9000
