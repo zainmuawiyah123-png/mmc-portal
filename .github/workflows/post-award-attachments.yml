@@ -1,5 +1,6 @@
 name: Post-award attachments validation
 on:
+  workflow_dispatch:
   push:
     branches:
       - 'feature/post-award-secure-attachments-2026-12-07'
