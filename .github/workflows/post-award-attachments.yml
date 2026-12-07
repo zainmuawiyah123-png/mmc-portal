@@ -1,0 +1,36 @@
+name: Post-award attachments validation
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'server/src/routes/post-award-attachments.js'
+      - 'server/src/routes/post-award-forms.js'
+      - 'server/src/lib/storage/**'
+      - 'server/src/migrate.js'
+      - 'server/src/index.js'
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - 'webpages/technical-proposal-kit_v5/post-award/**'
+      - '.github/workflows/post-award-attachments.yml'
+permissions:
+  contents: read
+jobs:
+  post-award-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Syntax-check post-award attachment route
+        run: node --check src/routes/post-award-attachments.js
+      - name: Run server test suite
+        run: npm run test:all
