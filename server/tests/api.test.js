@@ -1233,6 +1233,10 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
   assert.deepStrictEqual(Buffer.from(await reviewerDownload.arrayBuffer()), pdfBytes);
   const reviewerDelete = await call(procurement, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
   assert.strictEqual(reviewerDelete.status, 403, 'لا يجوز للجهة المشرفة حذف مرفقات المقاول');
+  const reviewerUpload = await call(procurement, 'POST', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments', {
+    form: makeForm([{ name: 'محاولة غير مصرح بها.pdf', content: pdfBytes, type: 'application/pdf' }])
+  });
+  assert.strictEqual(reviewerUpload.status, 403, 'لا يجوز للجهة المشرفة رفع ملفات باسم المقاول');
 
   // A different contractor must not discover the form or its attachments.
   const outsider = 'finoutsider' + uniq();
