@@ -1252,8 +1252,25 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
   const outsiderDelete = await call(postAwardOutsider, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
   assert.strictEqual(outsiderDelete.status, 404);
 
+  // Verify the physical local-storage object is removed, not just its DB row.
+  const { getStorage } = require('../src/lib/storage');
+  const attachmentStorage = getStorage();
+  const attachmentRow = getDB().prepare('SELECT storage_key FROM post_award_form_attachments WHERE id=?').get(attachmentId);
+  assert.ok(attachmentRow, 'يجب أن يبقى سجل المرفق قبل الحذف');
+  assert.strictEqual(await attachmentStorage.exists(attachmentRow.storage_key), true, 'يجب أن يكون الملف موجوداً فعلياً قبل الحذف');
+
+  // A storage deletion failure must retain the DB record and allow a retry.
+  const originalStorageDelete = attachmentStorage.delete;
+  attachmentStorage.delete = async () => { throw new Error('simulated storage delete failure'); };
+  const failedDelete = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(failedDelete.status, 500, 'يجب إظهار فشل حذف التخزين');
+  assert.ok(getDB().prepare('SELECT id FROM post_award_form_attachments WHERE id=?').get(attachmentId), 'يجب الاحتفاظ بسجل المرفق عند فشل التخزين');
+  assert.strictEqual(await attachmentStorage.exists(attachmentRow.storage_key), true, 'يجب ألا يُحذف الملف عند محاكاة فشل التخزين');
+  attachmentStorage.delete = originalStorageDelete;
+
   const deleteResult = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
   assert.strictEqual(deleteResult.status, 200, JSON.stringify(deleteResult.data));
+  assert.strictEqual(await attachmentStorage.exists(attachmentRow.storage_key), false, 'يجب حذف الملف فعلياً من التخزين');
   const afterDelete = await call(contractor, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
   assert.strictEqual(afterDelete.status, 200);
   assert.strictEqual(afterDelete.data.count, 0, 'يجب إزالة المرفق من سجل النموذج بعد الحذف');
