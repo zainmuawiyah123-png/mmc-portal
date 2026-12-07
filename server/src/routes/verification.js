@@ -130,7 +130,7 @@ router.get('/admin/:id/docs/:docId', admin, wrap(async (req, res) => {
   res.setHeader('Content-Type', d.mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'inline; filename="' + encodeURIComponent(d.original_name) + '"');
   res.setHeader('Cache-Control', 'private, no-store');
-  store.stream(d.storage_key).pipe(res);
+  (await store.stream(d.storage_key)).pipe(res);
 }));
 function load(id) {
   const v = getDB().prepare('SELECT * FROM org_verifications WHERE id = ?').get(id);
