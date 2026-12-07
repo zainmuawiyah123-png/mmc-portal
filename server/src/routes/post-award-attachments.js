@@ -34,7 +34,7 @@ const upload = multer({
   defParamCharset: 'utf8',
   limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES, fields: 2, fieldSize: 1024, parts: MAX_FILES + 2 },
   fileFilter(req, file, cb) {
-    const ext = path.extname(file.originalname || '').toLowerCase();
+    const ext = path.extname(normalizeUploadFilename(file.originalname)).toLowerCase();
     if (!ALLOWED[ext]) return cb(E.validation('الأنواع المسموحة: PDF وJPG وPNG وXLSX وDOCX.'));
     cb(null, true);
   }
@@ -61,8 +61,19 @@ function getFormAccess(req, formId) {
   throw E.notFound('النموذج غير موجود.');
 }
 
+function normalizeUploadFilename(name) {
+  const value = String(name || '');
+  // Multer 1.x / Busboy may decode RFC 7578 filename bytes as Latin-1.
+  // Recover UTF-8 only when the value has the characteristic mojibake markers.
+  if (/[ÃÂØÙ]/.test(value)) {
+    const decoded = Buffer.from(value, 'latin1').toString('utf8');
+    if (decoded && !decoded.includes('�')) return decoded;
+  }
+  return value;
+}
+
 function safeName(name) {
-  return S.displayName(name).slice(0, 160) || 'attachment';
+  return S.displayName(normalizeUploadFilename(name)).slice(0, 160) || 'attachment';
 }
 
 function shape(row) {
@@ -103,7 +114,7 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
   if (files.length > req.postAwardRemaining) throw E.conflict('عدد المرفقات سيتجاوز الحد الأقصى وهو 20 ملفاً لكل نموذج.');
 
   for (const file of files) {
-    const ext = path.extname(file.originalname || '').toLowerCase();
+    const ext = path.extname(normalizeUploadFilename(file.originalname)).toLowerCase();
     const rule = ALLOWED[ext];
     if (!rule || file.size < 1 || !rule.test(file.buffer)) {
       throw E.validation('محتوى أحد الملفات لا يطابق امتداده؛ لم يتم حفظ المرفقات.');
@@ -117,7 +128,7 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
 
   try {
     for (const file of files) {
-      const ext = path.extname(file.originalname || '').toLowerCase();
+      const ext = path.extname(normalizeUploadFilename(file.originalname)).toLowerCase();
       const name = safeName(file.originalname);
       const id = uid('pafa_');
       const key = ['post-award', access.award.id, access.form.id, crypto.randomBytes(18).toString('hex') + ext].join('/');
