@@ -1,0 +1,94 @@
+name: Cloudflare R2 isolated attachment smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  r2-smoke:
+    if: ${{ secrets.R2_TEST_ENDPOINT != '' && secrets.R2_TEST_BUCKET != '' && secrets.R2_TEST_ACCESS_KEY_ID != '' && secrets.R2_TEST_SECRET_ACCESS_KEY != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      R2_TEST_ENDPOINT: ${{ secrets.R2_TEST_ENDPOINT }}
+      R2_TEST_BUCKET: ${{ secrets.R2_TEST_BUCKET }}
+      R2_TEST_ACCESS_KEY_ID: ${{ secrets.R2_TEST_ACCESS_KEY_ID }}
+      R2_TEST_SECRET_ACCESS_KEY: ${{ secrets.R2_TEST_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Verify isolated R2 permissions and byte integrity
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const crypto = require('node:crypto');
+          const {
+            S3Client, PutObjectCommand, HeadObjectCommand,
+            GetObjectCommand, DeleteObjectCommand
+          } = require('@aws-sdk/client-s3');
+
+          const required = [
+            'R2_TEST_ENDPOINT', 'R2_TEST_BUCKET',
+            'R2_TEST_ACCESS_KEY_ID', 'R2_TEST_SECRET_ACCESS_KEY'
+          ];
+          for (const name of required) {
+            if (!process.env[name]) throw new Error('Missing required GitHub secret: ' + name);
+          }
+          const client = new S3Client({
+            region: 'auto',
+            endpoint: process.env.R2_TEST_ENDPOINT,
+            forcePathStyle: false,
+            credentials: {
+              accessKeyId: process.env.R2_TEST_ACCESS_KEY_ID,
+              secretAccessKey: process.env.R2_TEST_SECRET_ACCESS_KEY
+            }
+          });
+          const key = 'mmc-security-validation/' + process.env.GITHUB_RUN_ID + '/' + crypto.randomUUID() + '.bin';
+          const payload = crypto.randomBytes(4096);
+
+          (async () => {
+            let uploaded = false;
+            try {
+              await client.send(new PutObjectCommand({
+                Bucket: process.env.R2_TEST_BUCKET, Key: key, Body: payload,
+                ContentLength: payload.length, ContentType: 'application/octet-stream'
+              }));
+              uploaded = true;
+              const head = await client.send(new HeadObjectCommand({
+                Bucket: process.env.R2_TEST_BUCKET, Key: key
+              }));
+              assert.equal(head.ContentLength, payload.length);
+              const response = await client.send(new GetObjectCommand({
+                Bucket: process.env.R2_TEST_BUCKET, Key: key
+              }));
+              const chunks = [];
+              for await (const chunk of response.Body) chunks.push(chunk);
+              const downloaded = Buffer.concat(chunks);
+              assert.deepEqual(downloaded, payload, 'R2 GET bytes must exactly match uploaded bytes');
+              await client.send(new DeleteObjectCommand({
+                Bucket: process.env.R2_TEST_BUCKET, Key: key
+              }));
+              uploaded = false;
+              console.log('R2 isolated smoke test passed: PUT, HEAD, GET byte integrity, DELETE');
+            } finally {
+              if (uploaded) {
+                await client.send(new DeleteObjectCommand({
+                  Bucket: process.env.R2_TEST_BUCKET, Key: key
+                })).catch(() => {});
+              }
+            }
+          })().catch(error => {
+            console.error('R2 smoke test failed:', error.name, error.$metadata?.httpStatusCode || '', error.message);
+            process.exit(1);
+          });
+          NODE
