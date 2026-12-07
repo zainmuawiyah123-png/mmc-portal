@@ -73,7 +73,19 @@ router.get('/', buyer, wrap(async (req, res) => {
   res.json({ verification: v ? shape(v) : null, required: config.REQUIRE_ORG_VERIFICATION });
 }));
 
-router.post('/', buyer, docsUpload.array('docs', 3), wrap(async (req, res) => {
+router.post('/', buyer, (req, res, next) => {
+  // Reject unauthorized or duplicate verification submissions before buffering documents.
+  try {
+    const member = O.ensureOrg(req.user);
+    if (!member || member.role !== 'manager') throw E.forbidden('طلب التوثيق من مدير الجهة فقط.');
+    const existing = O.getVerification(req.user.id);
+    if (existing && existing.status === 'pending') throw E.conflict('طلبك قيد المراجعة. انتظر قرار الإدارة.');
+    if (existing && O.isVerifiedRow(existing)) throw E.conflict('جهتك موثّقة وسارية. للتعديل تواصل مع الإدارة.');
+    req.authorizedVerificationMember = member;
+    req.authorizedVerification = existing;
+    next();
+  } catch (err) { next(err); }
+}, docsUpload.array('docs', 3), wrap(async (req, res) => {
   const b = req.body || {};
   const f = {
     orgName: clip(b.orgName, 200), orgType: clip(b.orgType, 30), country: clip(b.country, 2).toUpperCase(),
@@ -89,12 +101,9 @@ router.post('/', buyer, docsUpload.array('docs', 3), wrap(async (req, res) => {
   const files = req.files || [];
   if (!files.length) throw E.validation('أرفق وثيقة واحدة على الأقل (سجل تجاري أو ترخيص أو كتاب تفويض).');
 
-  const member = O.ensureOrg(req.user);
-  if (!member || member.role !== 'manager') throw E.forbidden('طلب التوثيق من مدير الجهة فقط.');
+  const member = req.authorizedVerificationMember;
   const db = getDB();
-  const existing = O.getVerification(req.user.id);
-  if (existing && existing.status === 'pending') throw E.conflict('طلبك قيد المراجعة. انتظر قرار الإدارة.');
-  if (existing && O.isVerifiedRow(existing)) throw E.conflict('جهتك موثّقة وسارية. للتعديل تواصل مع الإدارة.');
+  const existing = req.authorizedVerification;
 
   const verifiedFiles = files.map((file) => {
     const mime = verifiedDocumentMime(file);
