@@ -36,10 +36,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Report missing isolated R2 secrets
-        if: ${{ env.R2_TEST_ENDPOINT == '' || env.R2_TEST_BUCKET == '' || env.R2_TEST_ACCESS_KEY_ID == '' || env.R2_TEST_SECRET_ACCESS_KEY == '' }}
+      - name: Require isolated R2 test credentials
         run: |
-          echo 'Skipped R2 integration because one or more R2_TEST secrets are missing.'
+          node - <<'NODE'
+          const required = [
+            'R2_TEST_ENDPOINT',
+            'R2_TEST_BUCKET',
+            'R2_TEST_ACCESS_KEY_ID',
+            'R2_TEST_SECRET_ACCESS_KEY'
+          ];
+          const missing = required.filter(name => !process.env[name]);
+          if (missing.length) {
+            console.error('Missing isolated R2 test secrets:', missing.join(', '));
+            process.exit(1);
+          }
+          NODE
 
       - name: Verify isolated R2 permissions and byte integrity
         if: ${{ env.R2_TEST_ENDPOINT != '' && env.R2_TEST_BUCKET != '' && env.R2_TEST_ACCESS_KEY_ID != '' && env.R2_TEST_SECRET_ACCESS_KEY != '' }}
@@ -174,4 +185,3 @@ jobs:
             process.exit(1);
           });
           NODE
-ش
