@@ -75,8 +75,7 @@ router.get('/admin/firms/:id/documents/:docId', A.requireRole('admin'), wrap(asy
   res.setHeader('Content-Type',d.mime||'application/octet-stream');
   res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));
   res.setHeader('Cache-Control','private, no-store');
-  const stream=store.stream(d.storage_key);
-  if(d.storage_driver==='s3'){const obj=await stream;obj.body.pipe(res);}else stream.pipe(res);
+  (await store.stream(d.storage_key)).pipe(res);
 }));
 
 router.patch('/admin/firms/:id/verification', A.requireRole('admin'), wrap(async(req,res)=>{
@@ -247,8 +246,7 @@ router.get('/documents/:id/download',wrap(async(req,res)=>{
  res.setHeader('Content-Type',d.mime||'application/octet-stream');
  res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));
  res.setHeader('Cache-Control','private, no-store');
- const stream=store.stream(d.storage_key);
- if(d.storage_driver==='s3'){const obj=await stream;obj.body.pipe(res);}else stream.pipe(res);
+ (await store.stream(d.storage_key)).pipe(res);
 }));
 
 router.get('/documents/:ownerType/:ownerId',wrap(async(req,res)=>{
@@ -438,7 +436,7 @@ router.get('/firm-subcontracts/:id/documents/:docId/download',wrap(async(req,res
  res.setHeader('Content-Type',d.mime||'application/octet-stream');
  res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));
  res.setHeader('Cache-Control','private, no-store');
- const stream=store.stream(d.storage_key);if(d.storage_driver==='s3'){const obj=await stream;obj.body.pipe(res);}else stream.pipe(res);
+ (await store.stream(d.storage_key)).pipe(res);
 }));
 
 
@@ -471,7 +469,7 @@ router.get('/firm-tenders/:id/documents/:docId/download',wrap(async(req,res)=>{
  const store=d.storage_driver==='s3'?require('../lib/storage/s3'):require('../lib/storage/local');
  if(!(await store.exists(d.storage_key)))throw E.notFound('ملف الوثيقة غير موجود في التخزين.');
  res.setHeader('Content-Type',d.mime||'application/octet-stream');res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));res.setHeader('Cache-Control','private, no-store');
- const stream=store.stream(d.storage_key);if(d.storage_driver==='s3'){const obj=await stream;obj.body.pipe(res);}else stream.pipe(res);
+ (await store.stream(d.storage_key)).pipe(res);
 }));
 function officeBidDocAccess(req,proposalId){
  const firm=requireVerifiedFirm(req),p=getDB().prepare(`SELECT p.*,t.firm_id owner_firm_id,t.status tender_status FROM consulting_firm_tender_proposals p JOIN consulting_firm_tenders t ON t.id=p.tender_id WHERE p.id=?`).get(proposalId);
@@ -503,7 +501,7 @@ router.get('/firm-tender-proposals/:id/documents/:docId/download',wrap(async(req
  const store=d.storage_driver==='s3'?require('../lib/storage/s3'):require('../lib/storage/local');
  if(!(await store.exists(d.storage_key)))throw E.notFound('ملف الوثيقة غير موجود في التخزين.');
  res.setHeader('Content-Type',d.mime||'application/octet-stream');res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));res.setHeader('Cache-Control','private, no-store');
- const stream=store.stream(d.storage_key);if(d.storage_driver==='s3'){const obj=await stream;obj.body.pipe(res);}else stream.pipe(res);
+ (await store.stream(d.storage_key)).pipe(res);
 }));
 router.get('/firm-tender-proposals/mine',wrap(async(req,res)=>{
  const firm=requireVerifiedFirm(req);
