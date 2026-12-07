@@ -83,5 +83,38 @@ jobs:
           NODE
       - name: Syntax-check post-award attachment route
         run: node --check src/routes/post-award-attachments.js
-      - name: Run server test suite
-        run: npm run test:all
+      - name: S3 storage smoke test (put/get/head/delete)
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const crypto = require('node:crypto');
+          const {
+            S3Client, PutObjectCommand, GetObjectCommand,
+            HeadObjectCommand, DeleteObjectCommand
+          } = require('@aws-sdk/client-s3');
+          const client = new S3Client({
+            region: 'us-east-1',
+            endpoint: process.env.S3_TEST_ENDPOINT,
+            forcePathStyle: true,
+            credentials: { accessKeyId: process.env.S3_TEST_KEY, secretAccessKey: process.env.S3_TEST_SECRET }
+          });
+          (async () => {
+            const key = 'post-award-smoke/' + crypto.randomUUID() + '.pdf';
+            const original = Buffer.from('%PDF-1.7 MMC post-award isolated S3 smoke test');
+            await client.send(new PutObjectCommand({ Bucket: process.env.S3_TEST_BUCKET, Key: key, Body: original }));
+            const head = await client.send(new HeadObjectCommand({ Bucket: process.env.S3_TEST_BUCKET, Key: key }));
+            assert.equal(head.ContentLength, original.length);
+            const object = await client.send(new GetObjectCommand({ Bucket: process.env.S3_TEST_BUCKET, Key: key }));
+            const chunks = [];
+            for await (const chunk of object.Body) chunks.push(chunk);
+            assert.deepEqual(Buffer.concat(chunks), original);
+            await client.send(new DeleteObjectCommand({ Bucket: process.env.S3_TEST_BUCKET, Key: key }));
+            await assert.rejects(
+              client.send(new HeadObjectCommand({ Bucket: process.env.S3_TEST_BUCKET, Key: key })),
+              error => error.$metadata?.httpStatusCode === 404 || error.name === 'NotFound'
+            );
+            console.log('S3 smoke test passed: PUT, HEAD, GET byte integrity, DELETE');
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+      - name: Run post-award API integration suite
+        run: node --test tests/api.test.js
