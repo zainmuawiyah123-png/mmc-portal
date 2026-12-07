@@ -18,6 +18,7 @@ const config = require('../config');
 const router = express.Router();
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 5;
+const MAX_ATTACHMENTS_PER_FORM = 20;
 const ALLOWED = {
   '.pdf': { mime: 'application/pdf', test: b => b.length >= 5 && b.subarray(0, 5).toString('ascii') === '%PDF-' },
   '.png': { mime: 'image/png', test: b => b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) },
@@ -87,6 +88,9 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
     if (!['draft', 'changes_requested'].includes(access.form.status)) {
       throw E.conflict('لا يمكن إضافة مرفقات بعد إرسال النموذج للمراجعة.');
     }
+    const existing = getDB().prepare('SELECT COUNT(*) AS count FROM post_award_form_attachments WHERE form_id=?').get(access.form.id).count;
+    if (existing >= MAX_ATTACHMENTS_PER_FORM) throw E.conflict('وصل النموذج إلى الحد الأقصى للمرفقات (20 ملفاً).');
+    req.postAwardRemaining = MAX_ATTACHMENTS_PER_FORM - existing;
     req.postAwardAccess = access;
     next();
   } catch (err) { next(err); }
@@ -94,6 +98,7 @@ router.post('/forms/:id/attachments', A.requireAuth, (req, res, next) => {
   const access = req.postAwardAccess;
   const files = req.files || [];
   if (!files.length) throw E.validation('اختر ملفاً واحداً على الأقل.');
+  if (files.length > req.postAwardRemaining) throw E.conflict('عدد المرفقات سيتجاوز الحد الأقصى وهو 20 ملفاً لكل نموذج.');
 
   for (const file of files) {
     const ext = path.extname(file.originalname || '').toLowerCase();
