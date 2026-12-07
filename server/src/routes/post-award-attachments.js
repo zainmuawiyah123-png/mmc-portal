@@ -28,7 +28,7 @@ const ALLOWED = {
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES, fields: 2, fieldSize: 1024 },
+  limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES, fields: 2, fieldSize: 1024, parts: MAX_FILES + 2 },
   fileFilter(req, file, cb) {
     const ext = path.extname(file.originalname || '').toLowerCase();
     if (!ALLOWED[ext]) return cb(E.validation('الأنواع المسموحة: PDF وJPG وPNG وXLSX وDOCX.'));
