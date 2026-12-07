@@ -1221,6 +1221,33 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
   assert.strictEqual(downloadResponse.status, 200);
   assert.match(downloadResponse.headers.get('content-disposition') || '', /filename\*=UTF-8''/);
   assert.deepStrictEqual(Buffer.from(await downloadResponse.arrayBuffer()), pdfBytes, 'يجب أن يطابق الملف المنزّل البايتات الأصلية');
+
+  // Authorized buyer-side reviewer may inspect/download, but cannot delete contractor uploads.
+  const reviewerList = await call(procurement, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
+  assert.strictEqual(reviewerList.status, 200);
+  assert.strictEqual(reviewerList.data.count, 1);
+  const reviewerDownload = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
+    headers: cookieFor(procurement)
+  });
+  assert.strictEqual(reviewerDownload.status, 200);
+  assert.deepStrictEqual(Buffer.from(await reviewerDownload.arrayBuffer()), pdfBytes);
+  const reviewerDelete = await call(procurement, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(reviewerDelete.status, 403, 'لا يجوز للجهة المشرفة حذف مرفقات المقاول');
+
+  // A different contractor must not discover the form or its attachments.
+  const outsider = 'finoutsider' + uniq();
+  await call(outsider, 'POST', '/api/auth/register', {
+    body: { name: 'مقاول غير مخول', email: outsider + '@t.com', password: 'Password123' }
+  });
+  const outsiderList = await call(outsider, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
+  assert.strictEqual(outsiderList.status, 404);
+  const outsiderDownload = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
+    headers: cookieFor(outsider)
+  });
+  assert.strictEqual(outsiderDownload.status, 404);
+  const outsiderDelete = await call(outsider, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
+  assert.strictEqual(outsiderDelete.status, 404);
+
   const deleteResult = await call(contractor, 'DELETE', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId);
   assert.strictEqual(deleteResult.status, 200, JSON.stringify(deleteResult.data));
   const afterDelete = await call(contractor, 'GET', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments');
