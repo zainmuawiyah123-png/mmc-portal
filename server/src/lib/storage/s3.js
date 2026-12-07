@@ -78,10 +78,27 @@ async function get(key) {
   return Buffer.concat(chunks);
 }
 
-/** جسم الاستجابة قابل للتدفّق مباشرة — لا نحمّل الملف كاملاً في الذاكرة */
+/** توحيد جسم S3 إلى Node.js Readable كي تعمل جميع مسارات HTTP مع AWS وMinIO */
+const { Readable } = require('node:stream');
+
 async function stream(key) {
   const res = await client().send(new GetObjectCommand({ Bucket: bucket(), Key: assertSafeKey(key) }));
-  return { body: res.Body, contentType: res.ContentType, contentLength: res.ContentLength };
+  const body = res.Body;
+  let readable;
+  if (body && typeof body.pipe === 'function') {
+    readable = body;
+  } else if (body && typeof body.transformToWebStream === 'function') {
+    readable = Readable.fromWeb(body.transformToWebStream());
+  } else if (body && typeof body[Symbol.asyncIterator] === 'function') {
+    readable = Readable.from(body);
+  } else if (body && typeof body.transformToByteArray === 'function') {
+    readable = Readable.from([Buffer.from(await body.transformToByteArray())]);
+  } else if (Buffer.isBuffer(body) || body instanceof Uint8Array) {
+    readable = Readable.from([Buffer.from(body)]);
+  } else {
+    throw new TypeError('S3 GetObject returned an unsupported response body');
+  }
+  return { body: readable, contentType: res.ContentType, contentLength: res.ContentLength };
 }
 
 async function del(key) {
