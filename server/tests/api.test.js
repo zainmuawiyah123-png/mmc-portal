@@ -780,11 +780,11 @@ test('65 — قائمة باقات المقاول تُظهر حدّ التقدي
    توثيق الجهات + دول الخليج
    ========================================================== */
 const cfg = require('../src/config');
-function verForm(over = {}, withDoc = true) {
+function verForm(over = {}, withDoc = true, docBytes = '%PDF-1.4 commercial registration', docName = 'registration.pdf', docType = 'application/pdf') {
   const fd = new FormData();
   const f = { orgName: 'شركة الخليج للمشاريع', orgType: 'company', country: 'AE', regNumber: 'CR-123456', officialPhone: '+971 4 123 4567', officialEmail: 'procurement@gulf-projects.example', onBehalfOf: '', website: '', ...over };
   Object.entries(f).forEach(([k, v]) => fd.append(k, v));
-  if (withDoc) fd.append('docs', new Blob(['%PDF-1.4 commercial registration'], { type: 'application/pdf' }), 'registration.pdf');
+  if (withDoc) fd.append('docs', new Blob([docBytes], { type: docType }), docName);
   return fd;
 }
 async function makeAdmin(name) {
@@ -804,6 +804,11 @@ test('66 — لا نشر قبل التوثيق؛ الطلب والمراجعة �
     // تحقق من المدخلات
     assert.strictEqual((await call('vb', 'POST', '/api/verification', { form: verForm({ country: 'XX' }) })).status, 422);
     assert.strictEqual((await call('vb', 'POST', '/api/verification', { form: verForm({}, false) })).status, 422, 'وثيقة واحدة على الأقل');
+    assert.strictEqual(
+      (await call('vb', 'POST', '/api/verification', { form: verForm({}, true, 'not a PDF', 'fake.pdf', 'application/pdf') })).status,
+      422,
+      'يجب رفض الملف الذي لا يطابق توقيع PDF رغم امتداده الصحيح'
+    );
     const sent = await call('vb', 'POST', '/api/verification', { form: verForm() });
     assert.strictEqual(sent.status, 201, JSON.stringify(sent.data));
     assert.strictEqual(sent.data.verification.status, 'pending');
