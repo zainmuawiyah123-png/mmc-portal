@@ -197,7 +197,7 @@ router.get('/admin/invoices/:id/receipt', admin, wrap(async (req, res) => {
   res.setHeader('Content-Type', row.receipt_mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'inline; filename="' + encodeURIComponent(row.receipt_original_name || 'receipt') + '"');
   res.setHeader('Cache-Control', 'private, no-store');
-  store.stream(row.receipt_storage_key).pipe(res);
+  (await store.stream(row.receipt_storage_key)).pipe(res);
 }));
 /* سعر خاص لكل حالة: يعدّل المدير مبلغ/عملة فاتورة معلّقة قبل الاعتماد */
 router.post('/admin/invoices/:id/amount', admin, wrap(async (req, res) => {
