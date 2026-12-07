@@ -58,10 +58,7 @@ function getFormAccess(req, formId) {
 }
 
 function safeName(name) {
-  return path.basename(String(name || 'attachment'))
-    .replace(/[\/\u0000-\u001f\u007f\\]/g, '_')
-    .replace(/[^A-Za-z0-9 ._()\-]/g, '_')
-    .trim().slice(0, 160) || 'attachment';
+  return S.displayName(name).slice(0, 160) || 'attachment';
 }
 
 function shape(row) {
@@ -175,7 +172,9 @@ router.get('/forms/:id/attachments/:attachmentId/download', A.requireAuth, wrap(
 
   recordEvent(db, form.id, req.user.id, 'attachment_downloaded', 'تنزيل مرفق: ' + row.original_name);
   res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
-  res.setHeader('Content-Disposition', 'attachment; filename="' + encodeURIComponent(row.original_name) + '"');
+  const asciiName = String(row.original_name || 'attachment').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120) || 'attachment';
+  const utf8Name = encodeURIComponent(String(row.original_name || 'attachment')).replace(/['()]/g, escape).replace(/\*/g, '%2A');
+  res.setHeader('Content-Disposition', "attachment; filename=\"" + asciiName + "\"; filename*=UTF-8''" + utf8Name);
   res.setHeader('Content-Length', String(row.size_bytes));
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, no-store');
