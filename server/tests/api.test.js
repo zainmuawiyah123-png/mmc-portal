@@ -1219,6 +1219,17 @@ test('76 — دورة الترسية وأمر الشراء والفاتورة و
   assert.strictEqual(uploadResult.status, 201, JSON.stringify(uploadResult.data));
   assert.strictEqual(uploadResult.data.count, 1);
   assert.strictEqual(uploadResult.data.attachments[0].name, 'تقرير يومي.pdf');
+  // ZIP magic alone is not sufficient validation for OOXML documents.
+  // Until bounded central-directory validation is implemented, reject Office archives.
+  for (const [name, bytes, type] of [
+    ['forged.docx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ['forged.xlsx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+  ]) {
+    const rejected = await call(contractor, 'POST', '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments', {
+      form: makeForm([{ name, content: bytes, type }])
+    });
+    assert.strictEqual(rejected.status, 422, name + ' must not be accepted based on ZIP magic bytes alone');
+  }
   const attachmentId = uploadResult.data.attachments[0].id;
   const downloadResponse = await fetch(base + '/api/post-award/forms/' + postAwardForm.data.form.id + '/attachments/' + attachmentId + '/download', {
     headers: cookieFor(contractor)
