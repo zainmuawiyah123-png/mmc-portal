@@ -163,10 +163,24 @@ function planAndUsage(userId) {
   };
 }
 
+function hasApprovedContractorSubscription(userId) {
+  const now = Math.floor(Date.now() / 1000);
+  return !!getDB().prepare(`
+    SELECT 1
+    FROM subscriptions s
+    JOIN plans p ON p.key=s.plan_key AND p.audience='contractor'
+    JOIN invoices i ON i.id=s.invoice_id AND i.user_id=s.user_id AND i.plan_key=s.plan_key
+    WHERE s.user_id=? AND s.status='active'
+      AND (s.ends_at IS NULL OR s.ends_at>?)
+      AND i.status='paid' AND i.paid_at IS NOT NULL
+      AND i.paid_at>=s.started_at
+      AND (s.ends_at IS NULL OR i.paid_at<=s.ends_at)
+    LIMIT 1
+  `).get(userId, now);
+}
+
 function assertContractorTenderAccess(user, tenderId) {
-  if (!user || user.role !== 'contractor') return;
-  const current = planAndUsage(user.id);
-  if (current.plan.key !== 'free') return;
+  if (!user || user.role !== 'contractor' || hasApprovedContractorSubscription(user.id)) return;
   const entitlement = getDB().prepare(
     'SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?'
   ).get(user.id);
@@ -181,5 +195,5 @@ module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
   requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue,
-  assertContractorTenderAccess
+  assertContractorTenderAccess, hasApprovedContractorSubscription
 };
