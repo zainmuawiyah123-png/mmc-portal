@@ -1764,3 +1764,39 @@ test('97 — تفاصيل العطاء تعيد رابط تنزيل داخليا
     assert.strictEqual(result.data.documents[0].downloadUrl,'/api/opportunities/'+opportunityId+'/documents/'+documentId+'/download');
   } finally { db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId); }
 });
+
+
+test('99 — استحقاق العطاء الأول دائم: يعمل بكامل وظائفه ولا يعود بعد الحذف', async () => {
+  const who = 'lifetimeFreeTender';
+  const email = 'lifetime' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار الاستحقاق الدائم', email, password: 'Password123' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const trial = await call(who, 'POST', '/api/billing/trial', { body: { planKey: 'starter' } });
+  assert.strictEqual(trial.status, 403, 'لا توجد تجربة زمنية للمقاول');
+
+  const created = await call(who, 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
+  assert.strictEqual(created.status, 201, JSON.stringify(created.data));
+  const tid = created.data.tender.id;
+  const entitlement = getDB().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id);
+  assert.strictEqual(entitlement.first_tender_id, tid);
+
+  const read = await call(who, 'GET', '/api/tenders/' + tid);
+  assert.strictEqual(read.status, 200, 'يجب أن تبقى تفاصيل العطاء الأول متاحة');
+  const updated = await call(who, 'PATCH', '/api/tenders/' + tid, { body: { notes: 'اختبار عمل العطاء الأول' } });
+  assert.strictEqual(updated.status, 200, 'يجب أن يبقى التعديل متاحاً');
+  const upload = await call(who, 'POST', '/api/tenders/' + tid + '/files', {
+    form: makeForm([{ name: 'first-tender.pdf', content: 'first tender attachment', type: 'application/pdf' }])
+  });
+  assert.strictEqual(upload.status, 201, 'يجب أن يبقى رفع المرفقات متاحاً: ' + JSON.stringify(upload.data));
+  const fileId = upload.data.files[0].id;
+  const download = await call(who, 'GET', '/api/files/' + fileId + '/download');
+  assert.strictEqual(download.status, 200, 'يجب أن يبقى تنزيل مرفقات العطاء الأول متاحاً');
+
+  const removed = await call(who, 'DELETE', '/api/tenders/' + tid);
+  assert.strictEqual(removed.status, 200);
+  const second = await call(who, 'POST', '/api/tenders', { body: { name: 'محاولة عطاء مجاني ثانٍ' } });
+  assert.strictEqual(second.status, 402, JSON.stringify(second.data));
+  assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
+  const stillClaimed = getDB().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id);
+  assert.strictEqual(stillClaimed.first_tender_id, tid, 'حذف العطاء لا يحذف سجل الاستحقاق');
+});
