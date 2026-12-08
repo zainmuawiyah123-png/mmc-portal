@@ -205,7 +205,7 @@ const PLANS_SEED = [
 const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
 const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
-const TRIAL_DAYS = 14;
+const TRIAL_DAYS = 0;
 
 /**
  * ترقية المخطط لقواعد بيانات أنشئت في المرحلة الأولى (v4).
@@ -1470,6 +1470,26 @@ function upgradePostAwardForms(db) {
   `);
 }
 
+
+function upgradeContractorTenderEntitlements(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS contractor_tender_entitlements (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      first_tender_id TEXT NOT NULL,
+      claimed_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+  `);
+  // Backfill historical contractor accounts: any prior tender consumes the one-time offer.
+  db.exec(`
+    INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id, claimed_at)
+    SELECT u.id, MIN(t.id), MIN(t.created_at)
+    FROM users u JOIN tenders t ON t.user_id=u.id
+    WHERE u.role='contractor'
+    GROUP BY u.id;
+  `);
+  db.prepare("UPDATE plans SET trial_days=0 WHERE audience='contractor'").run();
+}
+
 function migrate(dbPath = config.DB_PATH) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
@@ -1515,6 +1535,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
   upgradeTenderSubscriptionInvoiceLink(db);
+  upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
 
   return db;
