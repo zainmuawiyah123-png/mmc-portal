@@ -150,7 +150,8 @@
   function populateCountries(){
     var names;
     try { names=new Intl.DisplayNames([lang()],{type:'region'}); } catch(e) { names=null; }
-    var rows=COUNTRY_CODES.map(function(code){
+    var availableCodes=roleSelect.value==='buyer'?['JO','SA','AE']:COUNTRY_CODES;
+    var rows=availableCodes.map(function(code){
       var label=code;
       try { if(names) label=names.of(code)||code; } catch(e) {}
       return {code:code,label:label};
@@ -171,7 +172,7 @@
     else intro.textContent=T('سيُراجع حساب الشركة قبل التفعيل. يمكن للمقاول استخدام البريد الرسمي أو الشخصي، وتخضع خدمات السوق لمراجعة الحساب والاشتراك المعتمد.','The contractor account is reviewed before activation. Company or personal email is accepted; marketplace services require the applicable subscription.');
   }
   populateCountries();
-  roleSelect.addEventListener('change',updateRoleIntro);
+  roleSelect.addEventListener('change',function(){populateCountries();updateRoleIntro();});
   if(params.get('purpose')==='tenders'){roleSelect.value='tenders';}
   else if(params.get('role')==='buyer'){roleSelect.value='buyer';}
   else if(params.get('role')==='consultant'){roleSelect.value='consultant';}
