@@ -45,7 +45,7 @@ router.get('/', wrap(async (req, res) => {
     ? db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id)
     : null;
   const rows = entitlement
-    ? db.prepare('SELECT * FROM tenders WHERE user_id = ? AND id = ? ORDER BY updated_at DESC').all(req.user.id, entitlement.first_tender_id)
+    ? db.prepare('SELECT * FROM tenders WHERE user_id = ? AND id IN (SELECT tender_id FROM contractor_tender_access WHERE user_id=?) ORDER BY updated_at DESC').all(req.user.id, req.user.id)
     : db.prepare('SELECT * FROM tenders WHERE user_id = ? ORDER BY updated_at DESC').all(req.user.id);
   const stats = fileStats(db, req.user.id);
   res.json({ tenders: rows.map((t) => shape(t, stats.get(t.id))), count: rows.length });
@@ -79,9 +79,13 @@ router.post('/', wrap(async (req, res) => {
 
     db.prepare('INSERT INTO tenders (id, user_id, org_id, name, authority, closing, notes, status) VALUES (?,?,?,?,?,?,?,?)')
       .run(id, req.user.id, org ? org.org_id : null, body.name, body.authority, body.closing, body.notes, 'new');
-    if (req.user.role === 'contractor' && !A.hasApprovedContractorSubscription(req.user.id)) {
-      db.prepare('INSERT INTO contractor_tender_entitlements (user_id, first_tender_id) VALUES (?,?)')
+    if (req.user.role === 'contractor') {
+      db.prepare('INSERT INTO contractor_tender_access (user_id, tender_id) VALUES (?,?)')
         .run(req.user.id, id);
+      if (!A.hasApprovedContractorSubscription(req.user.id)) {
+        db.prepare('INSERT INTO contractor_tender_entitlements (user_id, first_tender_id) VALUES (?,?)')
+          .run(req.user.id, id);
+      }
     }
   });
   createTender.immediate();
