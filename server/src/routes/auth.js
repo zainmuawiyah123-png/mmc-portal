@@ -85,10 +85,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   if (body.role === 'buyer' && !isWorkEmail(body.email)) {
     throw E.validation('بوابة المشتريات المجانية تتطلب البريد الرسمي للجهة.', [{ field: 'email', message: 'استخدم البريد الرسمي للجهة المشترية.' }]);
   }
-  // Preserve the procurement portal's existing three-country registration scope.
-  if (body.role === 'buyer' && !['JO', 'SA', 'AE'].includes(body.country)) {
-    throw E.validation('دولة التسجيل غير متاحة لبوابة المشتريات.', [{ field: 'country', message: 'اختر الأردن أو السعودية أو الإمارات.' }]);
-  }
+  // Procurement accepts official organization email worldwide; its dedicated registration flow remains unchanged.
   if (body.accessPurpose === 'tenders' && body.role !== 'contractor') {
     throw E.validation('تسجيل متابعة العطاءات متاح لحساب المقاول فقط.', [{ field: 'role', message: 'اختر مقاول.' }]);
   }
