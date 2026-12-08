@@ -109,6 +109,34 @@ function expireIfDue(userId) {
   if (!live) db.prepare("UPDATE users SET plan_key='free', plan_started_at=? WHERE id=?").run(now, userId);
 }
 
+function hasApprovedContractorSubscription(userId) {
+  const now = Math.floor(Date.now() / 1000);
+  return !!getDB().prepare(`
+    SELECT 1
+    FROM subscriptions s
+    JOIN plans p ON p.key=s.plan_key AND p.audience='contractor'
+    JOIN invoices i ON i.id=s.invoice_id AND i.user_id=s.user_id AND i.plan_key=s.plan_key
+    WHERE s.user_id=? AND s.status='active'
+      AND (s.ends_at IS NULL OR s.ends_at>?)
+      AND i.status='paid' AND i.paid_at IS NOT NULL
+      AND i.paid_at>=s.started_at
+      AND (s.ends_at IS NULL OR i.paid_at<=s.ends_at)
+    LIMIT 1
+  `).get(userId, now);
+}
+
+function assertContractorTenderAccess(user, tenderId) {
+  if (!user || user.role !== 'contractor' || hasApprovedContractorSubscription(user.id)) return;
+  const allowed = getDB().prepare(
+    'SELECT 1 FROM contractor_tender_access WHERE user_id=? AND tender_id=?'
+  ).get(user.id, tenderId);
+  if (!allowed) {
+    throw E.planLimit('استخدمت العطاء المجاني الوحيد. يمكنك متابعة العطاءات المسجلة سابقاً، أما العطاءات الإضافية فتتطلب اشتراكاً مدفوعاً بعد اعتماد الإدارة.', {
+      plan: 'free', limit: 1, upgradeUrl: '../billing.html'
+    });
+  }
+}
+
 function planAndUsage(userId) {
   const db = getDB();
   let user = db.prepare('SELECT role, plan_key FROM users WHERE id = ?').get(userId);
@@ -166,5 +194,6 @@ function planAndUsage(userId) {
 module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
-  requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue
+  requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue,
+  hasApprovedContractorSubscription, assertContractorTenderAccess
 };
