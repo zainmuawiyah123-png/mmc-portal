@@ -34,6 +34,7 @@ router.post('/tenders/:id/requests', auth, wrap(async (req, res) => {
 /* ---------------- GET /api/tenders/:id/requests ---------------- */
 router.get('/tenders/:id/requests', auth, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, tender.id);
   const rows = getDB().prepare('SELECT * FROM requests WHERE tender_id = ? ORDER BY created_at DESC').all(tender.id);
   res.json({ requests: rows.map(shapeReq), count: rows.length });
 }));
