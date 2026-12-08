@@ -553,6 +553,45 @@ test('41B — لا يمكن فتح أو تعديل عطاء آخر بعد است
   }
 });
 
+test('41C — إنشاء عطاءات أثناء الاشتراك المدفوع لا يعيد المجاني بعد انتهاء الاشتراك', async () => {
+  const email = 'paid-first-' + uniq() + '@test.com';
+  const reg = await call('paidFirst', 'POST', '/api/auth/register', {
+    body: { name: 'مقاول مدفوع أولاً', email, password: 'Password123', company: 'Paid First Test' }
+  });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const userId = reg.data.user.id;
+  const now = Math.floor(Date.now() / 1000);
+  const invoiceId = 'inv_paid_first_' + uniq();
+  const subscriptionId = 'sub_paid_first_' + uniq();
+  getDB().prepare(`INSERT INTO invoices
+    (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,paid_at,created_at)
+    VALUES (?,?,?,'starter','monthly','USD',20,'paid','bank_transfer',?,?)`)
+    .run(invoiceId, invoiceId, userId, now, now);
+  getDB().prepare(`INSERT INTO subscriptions
+    (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id)
+    VALUES (?,?,'starter','active','manual',?,?,?)`)
+    .run(subscriptionId, userId, now, now + 30 * 86400, invoiceId);
+  getDB().prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, userId);
+
+  const first = await call('paidFirst', 'POST', '/api/tenders', { body: { name: 'عطاء أثناء الاشتراك - الأول' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const second = await call('paidFirst', 'POST', '/api/tenders', { body: { name: 'عطاء أثناء الاشتراك - الثاني' } });
+  assert.strictEqual(second.status, 201, JSON.stringify(second.data));
+  const entitlement = getDB().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(userId);
+  assert.ok(entitlement, 'يجب تسجيل استهلاك المجاني من أول عطاء حتى لو كان مدفوعاً');
+  assert.strictEqual(entitlement.first_tender_id, first.data.tender.id);
+
+  getDB().prepare("UPDATE subscriptions SET status='expired', ends_at=? WHERE id=?").run(now - 1, subscriptionId);
+  getDB().prepare("UPDATE users SET plan_key='free' WHERE id=?").run(userId);
+  const third = await call('paidFirst', 'POST', '/api/tenders', { body: { name: 'محاولة بعد انتهاء الاشتراك' } });
+  assert.strictEqual(third.status, 402, JSON.stringify(third.data));
+  assert.strictEqual(third.data.error.code, 'PLAN_LIMIT');
+  assert.strictEqual((await call('paidFirst', 'GET', '/api/tenders/' + first.data.tender.id)).status, 200,
+    'يجب أن يبقى العطاء السابق متاحاً بعد انتهاء الاشتراك');
+  assert.strictEqual((await call('paidFirst', 'GET', '/api/tenders/' + second.data.tender.id)).status, 200,
+    'يجب أن تبقى الأعمال المنشأة أثناء الاشتراك متاحة بعد انتهائه');
+});
+
 test('42 — باقة غير معروفة تُرفض 422', async () => {
   const r = await call('userA', 'POST', '/api/plan', { body: { planKey: 'gold' } });
   assert.strictEqual(r.status, 422);
