@@ -1407,6 +1407,22 @@ function upgradeContractorTenderEntitlements(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_contractor_tender_entitlements_tender
       ON contractor_tender_entitlements(first_tender_id);
+    CREATE TABLE IF NOT EXISTS contractor_tender_access (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      tender_id TEXT NOT NULL REFERENCES tenders(id) ON DELETE CASCADE,
+      granted_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      PRIMARY KEY (user_id, tender_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_contractor_tender_access_tender
+      ON contractor_tender_access(tender_id);
+  `);
+  // Existing contractor tenders remain accessible after the policy change; this
+  // does not grant a new free tender, because creation is still gated separately.
+  db.exec(`
+    INSERT OR IGNORE INTO contractor_tender_access (user_id, tender_id, granted_at)
+    SELECT t.user_id, t.id, t.created_at
+    FROM tenders t
+    JOIN users u ON u.id=t.user_id AND u.role='contractor'
   `);
   // Existing contractors who already created a tender have consumed the one-tender allowance.
   db.exec(`
