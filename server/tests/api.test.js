@@ -1799,6 +1799,13 @@ test('99 — استحقاق العطاء الأول دائم: يعمل بكام�
   assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
   const stillClaimed = getDB().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id);
   assert.strictEqual(stillClaimed.first_tender_id, tid, 'حذف العطاء لا يحذف سجل الاستحقاق');
+
+  // MMC AI is a separate product and remains usable after the contractor tender entitlement is consumed.
+  const aiProject = await call(who, 'POST', '/api/mmc-ai/projects', { body: { name: 'مشروع MMC AI مستقل' } });
+  assert.strictEqual(aiProject.status, 201, 'استهلاك العطاء المجاني لا يقفل MMC AI: ' + JSON.stringify(aiProject.data));
+  const aiList = await call(who, 'GET', '/api/mmc-ai/projects');
+  assert.strictEqual(aiList.status, 200);
+  assert.ok(aiList.data.projects.some((p) => p.id === aiProject.data.project.id));
 });
 
 
