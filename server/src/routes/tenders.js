@@ -74,9 +74,9 @@ router.post('/', wrap(async (req, res) => {
       .run(id, req.user.id, org ? org.org_id : null, body.name, body.authority, body.closing, body.notes, 'new');
     if (req.user.role === 'contractor') {
       db.prepare('INSERT INTO contractor_tender_access (user_id,tender_id) VALUES (?,?)').run(req.user.id, id);
-      if (!paidContractor) {
-        db.prepare('INSERT INTO contractor_tender_entitlements (user_id,first_tender_id) VALUES (?,?)').run(req.user.id, id);
-      }
+      // The first tender created consumes the one-time free allowance even if
+      // it was created while a paid contractor subscription was active.
+      db.prepare('INSERT OR IGNORE INTO contractor_tender_entitlements (user_id,first_tender_id) VALUES (?,?)').run(req.user.id, id);
     }
   });
   create.immediate();
