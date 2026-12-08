@@ -76,6 +76,12 @@ router.post('/', wrap(async (req, res) => {
   const org = req.user.role === 'buyer' ? O.ensureOrg(req.user) : null;
   const id = uid('tnd_');
   db.transaction(() => {
+    // Recheck inside the write transaction to prevent two simultaneous requests
+    // from both claiming the one-time free tender.
+    if (req.user.role === 'contractor' && plan.key === 'free') {
+      const claimed = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id);
+      if (claimed) throw E.planLimit('استخدمت العطاء المجاني الأول. يلزم اشتراك مقاول مدفوع ومعتمد لإنشاء عطاء آخر.', { plan: 'free', limit: 1, upgradeUrl: '../upgrade.html' });
+    }
     db.prepare('INSERT INTO tenders (id, user_id, org_id, name, authority, closing, notes, status) VALUES (?,?,?,?,?,?,?,?)')
       .run(id, req.user.id, org ? org.org_id : null, body.name, body.authority, body.closing, body.notes, 'new');
     if (req.user.role === 'contractor') {
