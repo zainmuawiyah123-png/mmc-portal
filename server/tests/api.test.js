@@ -1800,3 +1800,34 @@ test('99 — استحقاق العطاء الأول دائم: يعمل بكام�
   const stillClaimed = getDB().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id);
   assert.strictEqual(stillClaimed.first_tender_id, tid, 'حذف العطاء لا يحذف سجل الاستحقاق');
 });
+
+
+test('100 — العطاء المنشأ أثناء اشتراك مدفوع يستهلك المجاني ولا يستعيده بعد انتهاء الاشتراك', async () => {
+  const who = 'paidThenExpired';
+  const email = 'paid-expired' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار انتهاء الاشتراك', email, password: 'Password123' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
+  const invoiceId = 'inv_test_' + uniq();
+  const subscriptionId = 'sub_test_' + uniq();
+  db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,receipt_storage_key,paid_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(invoiceId, 'TEST-' + uniq(), reg.data.user.id, 'starter', 'monthly', 'USD', 29, 'paid', 'bank_transfer', 'test/approved-receipt.pdf', now);
+  db.prepare(`INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id)
+    VALUES (?,?,?,'active','manual',?,?,?)`).run(subscriptionId, reg.data.user.id, 'starter', now, now + 3600, invoiceId);
+  db.prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, reg.data.user.id);
+
+  const first = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء أثناء الاشتراك المدفوع' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const tid = first.data.tender.id;
+  assert.strictEqual(db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id).first_tender_id, tid);
+  assert.strictEqual((await call(who, 'DELETE', '/api/tenders/' + tid)).status, 200);
+
+  db.prepare('UPDATE subscriptions SET ends_at=? WHERE id=?').run(now - 1, subscriptionId);
+  const usage = await call(who, 'GET', '/api/usage');
+  assert.strictEqual(usage.status, 200);
+  assert.strictEqual(usage.data.plan.key, 'free', 'يجب أن تنتهي الباقة المدفوعة فور انتهاء مدتها');
+  const second = await call(who, 'POST', '/api/tenders', { body: { name: 'محاولة استعادة العطاء المجاني' } });
+  assert.strictEqual(second.status, 402, JSON.stringify(second.data));
+  assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
+});
