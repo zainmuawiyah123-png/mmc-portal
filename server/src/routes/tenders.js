@@ -82,10 +82,11 @@ router.post('/', wrap(async (req, res) => {
     if (req.user.role === 'contractor') {
       db.prepare('INSERT INTO contractor_tender_access (user_id, tender_id) VALUES (?,?)')
         .run(req.user.id, id);
-      if (!A.hasApprovedContractorSubscription(req.user.id)) {
-        db.prepare('INSERT INTO contractor_tender_entitlements (user_id, first_tender_id) VALUES (?,?)')
-          .run(req.user.id, id);
-      }
+      // Record the account's first-ever tender even when it was created under
+      // a paid subscription. This prevents a later downgrade/expiry from
+      // granting a fresh lifetime free tender.
+      db.prepare('INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id) VALUES (?,?)')
+        .run(req.user.id, id);
     }
   });
   createTender.immediate();
