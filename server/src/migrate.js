@@ -1482,10 +1482,11 @@ function upgradeContractorTenderEntitlements(db) {
   // Backfill historical contractor accounts: any prior tender consumes the one-time offer.
   db.exec(`
     INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id, claimed_at)
-    SELECT u.id, MIN(t.id), MIN(t.created_at)
-    FROM users u JOIN tenders t ON t.user_id=u.id
-    WHERE u.role='contractor'
-    GROUP BY u.id;
+    SELECT u.id,
+      (SELECT t2.id FROM tenders t2 WHERE t2.user_id=u.id ORDER BY t2.created_at ASC, t2.id ASC LIMIT 1),
+      (SELECT t3.created_at FROM tenders t3 WHERE t3.user_id=u.id ORDER BY t3.created_at ASC, t3.id ASC LIMIT 1)
+    FROM users u
+    WHERE u.role='contractor' AND EXISTS (SELECT 1 FROM tenders t WHERE t.user_id=u.id);
   `);
   db.prepare("UPDATE plans SET trial_days=0 WHERE audience='contractor'").run();
 }
