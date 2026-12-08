@@ -512,8 +512,10 @@ test('41 — الاشتراك اليدوي غير المرتبط بفاتورة 
   assert.strictEqual(stillBlocked.status, 402);
 });
 
+let entitlementUserEmail;
 test('41A — حذف العطاء الأول لا يعيد حق التجربة المجانية', async () => {
   const email = 'trial-delete-' + uniq() + '@test.com';
+  entitlementUserEmail = email;
   const reg = await call('entitlementUser', 'POST', '/api/auth/register', {
     body: { name: 'اختبار استهلاك التجربة', email, password: 'Password123', company: 'Trial Entitlement Test' }
   });
@@ -528,8 +530,7 @@ test('41A — حذف العطاء الأول لا يعيد حق التجربة �
 });
 
 test('41B — لا يمكن فتح أو تعديل عطاء آخر بعد استهلاك العطاء المجاني', async () => {
-  const user = getDB().prepare('SELECT id FROM users WHERE email=?').get('trial-delete-placeholder');
-  const entitlementUser = getDB().prepare("SELECT id FROM users WHERE email LIKE 'trial-delete-%@test.com' ORDER BY created_at DESC LIMIT 1").get();
+  const entitlementUser = getDB().prepare('SELECT id FROM users WHERE email=?').get(entitlementUserEmail);
   assert.ok(entitlementUser);
   const otherTenderId = 'tnd_guard_' + uniq();
   getDB().prepare("INSERT INTO tenders (id,user_id,name,status) VALUES (?,?,?,'new')")
