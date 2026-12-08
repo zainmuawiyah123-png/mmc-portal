@@ -171,6 +171,7 @@ router.get('/files/:id/url', auth, wrap(async (req, res) => {
 /* ---------------- GET /api/files/:id/download ---------------- */
 router.get('/files/:id/download', auth, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, f.tender_id);
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
   const effective = loadDriver(fileDriver);
