@@ -74,7 +74,7 @@ const registerLimiter = rateLimit({
 function publicUser(u) {
   return {
     id: u.id, email: u.email, name: u.name, company: u.company,
-    role: u.role || 'contractor', accountStatus: u.account_status || 'active', country: u.country || 'JO', planKey: u.role === 'buyer' ? 'free' : u.plan_key, createdAt: u.created_at, lastLoginAt: u.last_login_at
+    role: u.role || 'contractor', accessPurpose: u.access_purpose || null, accountStatus: u.account_status || 'active', country: u.country || 'JO', planKey: u.role === 'buyer' ? 'free' : u.plan_key, createdAt: u.created_at, lastLoginAt: u.last_login_at
   };
 }
 
