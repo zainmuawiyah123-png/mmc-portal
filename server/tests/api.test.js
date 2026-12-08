@@ -497,17 +497,34 @@ test('40 — لا يمكن تفعيل باقة مقاول مدفوعة دون ا
   assert.strictEqual(r.status, 402);
 });
 
-test('41 — الرجوع لباقة أصغر من الاستهلاك يُرفض 409', async () => {
+test('41 — الاشتراك اليدوي غير المرتبط بفاتورة معتمدة لا يفتح عطاءات إضافية', async () => {
   const user = { id: userAId };
   assert.ok(user.id, 'يجب أن يكون حساب الاختبار 02 هو الحساب الذي تُعدّل باقته');
   getDB().prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(user.id);
   getDB().prepare("UPDATE users SET plan_key='starter' WHERE id=?").run(user.id);
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source) VALUES (?,?,?,'active','manual')").run('sub_downgrade_' + uniq(), user.id, 'starter');
-  const extra = await call('userA', 'POST', '/api/tenders', { body: { name: 'عطاء إضافي على باقة Starter' } });
-  assert.strictEqual(extra.status, 201);
+  const extra = await call('userA', 'POST', '/api/tenders', { body: { name: 'عطاء إضافي باشتراك غير مدفوع' } });
+  assert.strictEqual(extra.status, 402, JSON.stringify(extra.data));
+  assert.strictEqual(extra.data.error.code, 'PLAN_LIMIT');
   const r = await call('userA', 'POST', '/api/plan', { body: { planKey: 'free' } });
-  assert.strictEqual(r.status, 409);
-  assert.strictEqual(r.data.error.code, 'CONFLICT');
+  assert.strictEqual(r.status, 200);
+  const stillBlocked = await call('userA', 'POST', '/api/tenders', { body: { name: 'محاولة أخرى' } });
+  assert.strictEqual(stillBlocked.status, 402);
+});
+
+test('41A — حذف العطاء الأول لا يعيد حق التجربة المجانية', async () => {
+  const email = 'trial-delete-' + uniq() + '@test.com';
+  const reg = await call('entitlementUser', 'POST', '/api/auth/register', {
+    body: { name: 'اختبار استهلاك التجربة', email, password: 'Password123', company: 'Trial Entitlement Test' }
+  });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const first = await call('entitlementUser', 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const del = await call('entitlementUser', 'DELETE', '/api/tenders/' + first.data.tender.id);
+  assert.strictEqual(del.status, 200, JSON.stringify(del.data));
+  const second = await call('entitlementUser', 'POST', '/api/tenders', { body: { name: 'محاولة بعد حذف الأول' } });
+  assert.strictEqual(second.status, 402, JSON.stringify(second.data));
+  assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
 });
 
 test('42 — باقة غير معروفة تُرفض 422', async () => {
