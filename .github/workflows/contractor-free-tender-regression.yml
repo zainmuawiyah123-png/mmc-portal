@@ -1,0 +1,36 @@
+name: Contractor first-free-tender regression
+
+on:
+  push:
+    branches:
+      - fix/contractor-free-tender-clean
+    paths:
+      - 'server/**'
+      - '.github/workflows/contractor-free-tender-regression.yml'
+  pull_request:
+    paths:
+      - 'server/**'
+      - '.github/workflows/contractor-free-tender-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contractor-free-tender:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: API and mailer regression tests
+        run: npm test
+      - name: MMC AI independent regression tests
+        run: npm run test:mmc-ai
