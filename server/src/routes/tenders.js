@@ -90,6 +90,7 @@ router.post('/', wrap(async (req, res) => {
 /* ---------------- GET /api/tenders/:id ---------------- */
 router.get('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, row.id);
   const db = getDB();
   const files = db.prepare('SELECT * FROM files WHERE tender_id = ? ORDER BY uploaded_at DESC').all(row.id);
   const requests = db.prepare('SELECT * FROM requests WHERE tender_id = ? ORDER BY created_at DESC').all(row.id);
