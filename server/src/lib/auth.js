@@ -171,6 +171,8 @@ function planAndUsage(userId) {
 function assertContractorTenderAccess(user, tenderId) {
   if (!user || user.role !== 'contractor') return;
   const db = getDB();
+  // Normalize expired paid subscriptions before deciding whether free access applies.
+  expireIfDue(user.id);
   const current = db.prepare('SELECT plan_key FROM users WHERE id=?').get(user.id);
   if (!current || current.plan_key !== 'free') return;
   const entitlement = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(user.id);
