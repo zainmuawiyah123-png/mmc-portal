@@ -182,10 +182,10 @@ function hasApprovedContractorSubscription(userId) {
 
 function assertContractorTenderAccess(user, tenderId) {
   if (!user || user.role !== 'contractor' || hasApprovedContractorSubscription(user.id)) return;
-  const entitlement = getDB().prepare(
-    'SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?'
-  ).get(user.id);
-  if (!entitlement || entitlement.first_tender_id !== tenderId) {
+  const allowed = getDB().prepare(
+    'SELECT 1 FROM contractor_tender_access WHERE user_id=? AND tender_id=?'
+  ).get(user.id, tenderId);
+  if (!allowed) {
     throw E.planLimit('استخدمت العطاء المجاني الوحيد. يمكنك متابعة العطاء الأول، أما العطاءات الإضافية فتتطلب تفعيل باقة مدفوعة بعد اعتماد الإدارة.', {
       plan: 'free', limit: 1, upgradeUrl: '../billing.html'
     });
