@@ -522,6 +522,12 @@ test('41A — حذف العطاء الأول لا يعيد حق التجربة �
   assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
   const first = await call('entitlementUser', 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
   assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const readFirst = await call('entitlementUser', 'GET', '/api/tenders/' + first.data.tender.id);
+  assert.strictEqual(readFirst.status, 200, JSON.stringify(readFirst.data));
+  const editFirst = await call('entitlementUser', 'PATCH', '/api/tenders/' + first.data.tender.id, { body: { notes: 'يجب أن يبقى العطاء الأول قابلاً للاستخدام' } });
+  assert.strictEqual(editFirst.status, 200, JSON.stringify(editFirst.data));
+  const secondBeforeDelete = await call('entitlementUser', 'POST', '/api/tenders', { body: { name: 'محاولة العطاء الثاني' } });
+  assert.strictEqual(secondBeforeDelete.status, 402, JSON.stringify(secondBeforeDelete.data));
   const del = await call('entitlementUser', 'DELETE', '/api/tenders/' + first.data.tender.id);
   assert.strictEqual(del.status, 200, JSON.stringify(del.data));
   const second = await call('entitlementUser', 'POST', '/api/tenders', { body: { name: 'محاولة بعد حذف الأول' } });
