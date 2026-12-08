@@ -21,6 +21,7 @@ const shapeReq = (r) => ({
 /* ---------------- POST /api/tenders/:id/requests ---------------- */
 router.post('/tenders/:id/requests', auth, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, tender.id);
   const body = parse(requestCreateSchema, req.body);
   const db = getDB();
   const id = uid('req_');
