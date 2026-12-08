@@ -56,6 +56,7 @@ router.post('/tenders/:id/files', auth, (req, res, next) => {
   // Verify tender ownership before Multer buffers any attacker-controlled file bytes.
   try {
     req.authorizedTender = A.ownTender(req, req.params.id);
+    A.assertContractorTenderAccess(req.user, req.authorizedTender.id);
     next();
   } catch (err) { next(err); }
 }, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
@@ -127,6 +128,7 @@ router.post('/tenders/:id/files', auth, (req, res, next) => {
 /* ---------------- GET /api/tenders/:id/files ---------------- */
 router.get('/tenders/:id/files', auth, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, tender.id);
   const rows = getDB().prepare('SELECT * FROM files WHERE tender_id = ? ORDER BY uploaded_at DESC').all(tender.id);
   res.json({ files: rows.map(shapeFile), count: rows.length, driver: S.getStorage().DRIVER });
 }));
@@ -137,6 +139,7 @@ router.get('/tenders/:id/files', auth, wrap(async (req, res) => {
 ------------------------------------------------------------ */
 router.get('/files/:id/url', auth, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
   const effective = loadDriver(fileDriver);
@@ -253,6 +256,7 @@ router.get('/health/storage', wrap(async (req, res) => {
 /* ---------------- DELETE /api/files/:id ---------------- */
 router.delete('/files/:id', auth, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   const db = getDB();
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
