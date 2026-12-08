@@ -119,7 +119,8 @@ function planAndUsage(userId) {
   const buyerCoreFree = !!user && user.role === 'buyer';
   const planKey = buyerCoreFree ? 'free' : (user ? user.plan_key : 'free');
   const storedPlan = db.prepare('SELECT * FROM plans WHERE key = ?').get(planKey) || db.prepare("SELECT * FROM plans WHERE key='free'").get();
-  const contractorFirstTenderFree = !!user && user.role === 'contractor' && storedPlan.key === 'free' &&
+  const contractorFirstTenderFree = !!user && user.role === 'contractor' &&
+    !hasApprovedContractorSubscription(userId) &&
     !!db.prepare('SELECT 1 FROM contractor_tender_entitlements WHERE user_id=?').get(userId);
   // Buyer core operations are permanently free. The contractor's single claimed
   // tender has no plan-level aggregate storage quota; per-file/server safety caps remain.
