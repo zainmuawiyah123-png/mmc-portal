@@ -37,7 +37,16 @@ function shape(t, stats) {
 /* ---------------- GET /api/tenders ---------------- */
 router.get('/', wrap(async (req, res) => {
   const db = getDB();
-  const rows = db.prepare('SELECT * FROM tenders WHERE user_id = ? ORDER BY updated_at DESC').all(req.user.id);
+  const { plan } = A.planAndUsage(req.user.id);
+  let rows;
+  if (req.user.role === 'contractor' && plan.key === 'free') {
+    const entitlement = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id);
+    rows = entitlement
+      ? db.prepare('SELECT * FROM tenders WHERE user_id = ? AND id = ? ORDER BY updated_at DESC').all(req.user.id, entitlement.first_tender_id)
+      : [];
+  } else {
+    rows = db.prepare('SELECT * FROM tenders WHERE user_id = ? ORDER BY updated_at DESC').all(req.user.id);
+  }
   const stats = fileStats(db, req.user.id);
   res.json({ tenders: rows.map((t) => shape(t, stats.get(t.id))), count: rows.length });
 }));
