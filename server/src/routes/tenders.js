@@ -14,6 +14,10 @@ const O = require('../lib/org');
 
 const router = express.Router();
 router.use(A.requireAuth);
+// Tender-directory accounts must never use the contractor workspace APIs.
+router.use((req, res, next) => req.user && req.user.access_purpose === 'tenders'
+  ? next(E.forbidden('هذا الحساب مخصص لدليل العطاءات فقط، ولا يملك بوابة رفع العطاءات الفنية.'))
+  : next());
 
 /** يحسب حجم الملفات لكل عطاء دفعة واحدة (بدل استعلام لكل صف) */
 function fileStats(db, userId) {
