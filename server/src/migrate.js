@@ -205,7 +205,7 @@ const PLANS_SEED = [
 const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
 const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
-const TRIAL_DAYS = 14;
+const TRIAL_DAYS = 0;
 
 /**
  * ترقية المخطط لقواعد بيانات أنشئت في المرحلة الأولى (v4).
@@ -1402,6 +1402,37 @@ function upgradeTenderSubscriptionFlow(db) {
   db.exec("UPDATE users SET access_purpose='tenders' WHERE access_purpose IS NULL AND id IN (SELECT user_id FROM subscriptions WHERE plan_key='tenders_10')");
 }
 
+function upgradeContractorTenderEntitlements(db) {
+  db.exec(`
+    UPDATE plans SET trial_days=0 WHERE audience='contractor';
+    CREATE TABLE IF NOT EXISTS contractor_tender_entitlements (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      first_tender_id TEXT NOT NULL,
+      claimed_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE TABLE IF NOT EXISTS contractor_tender_access (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      tender_id TEXT NOT NULL REFERENCES tenders(id) ON DELETE CASCADE,
+      granted_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      PRIMARY KEY (user_id, tender_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_contractor_tender_access_tender
+      ON contractor_tender_access(tender_id);
+    INSERT OR IGNORE INTO contractor_tender_access (user_id, tender_id, granted_at)
+    SELECT t.user_id, t.id, t.created_at
+    FROM tenders t JOIN users u ON u.id=t.user_id AND u.role='contractor';
+    INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id, claimed_at)
+    SELECT t.user_id, t.id, t.created_at
+    FROM tenders t
+    JOIN users u ON u.id=t.user_id AND u.role='contractor'
+    WHERE t.id=(
+      SELECT t2.id FROM tenders t2
+      WHERE t2.user_id=t.user_id
+      ORDER BY t2.created_at ASC, t2.id ASC LIMIT 1
+    );
+  `);
+}
+
 function upgradePostAwardForms(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS post_award_forms (
@@ -1515,6 +1546,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
   upgradeTenderSubscriptionInvoiceLink(db);
+  upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
 
   return db;
