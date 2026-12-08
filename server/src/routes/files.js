@@ -59,6 +59,7 @@ router.post('/tenders/:id/files', auth, contractorWorkspace, (req, res, next) =>
   // Verify tender ownership before Multer buffers any attacker-controlled file bytes.
   try {
     req.authorizedTender = A.ownTender(req, req.params.id);
+    A.assertContractorTenderAccess(req.user, req.authorizedTender.id);
     next();
   } catch (err) { next(err); }
 }, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
