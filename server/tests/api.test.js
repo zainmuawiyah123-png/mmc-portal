@@ -161,11 +161,28 @@ test('02B — التسجيل يحفظ دولة الحساب المختارة', a
   assert.strictEqual(me.data.user.country, 'AE');
 });
 
-test('02C — رمز دولة غير مدعوم مرفوض عند التسجيل', async () => {
-  const r = await call('invalidCountry', 'POST', '/api/auth/register', {
-    body: { name: 'مستخدم غير صحيح', email: 'bad' + uniq() + '@test.com', password: 'Password123', country: 'US' }
+test('02C — يقبل التسجيل دولة مدعومة خارج النطاق السابق ويرفض رمزاً غير صحيح', async () => {
+  const accepted = await call('userUS', 'POST', '/api/auth/register', {
+    body: { name: 'مستخدم الولايات المتحدة', email: 'us' + uniq() + '@test.com', password: 'Password123', country: 'US' }
   });
-  assert.strictEqual(r.status, 422);
+  assert.strictEqual(accepted.status, 201, JSON.stringify(accepted.data));
+  assert.strictEqual(accepted.data.user.country, 'US');
+  const rejected = await call('invalidCountry', 'POST', '/api/auth/register', {
+    body: { name: 'مستخدم غير صحيح', email: 'bad' + uniq() + '@test.com', password: 'Password123', country: 'XX' }
+  });
+  assert.strictEqual(rejected.status, 422);
+});
+
+test('02D — المشتريات تقبل بريداً رسمياً من دولة أخرى وترفض البريد الشخصي', async () => {
+  const official = await call('buyerUS', 'POST', '/api/auth/register', {
+    body: { name: 'جهة أمريكية', email: 'procurement' + uniq() + '@example.org', password: 'Password123', role: 'buyer', country: 'US' }
+  });
+  assert.strictEqual(official.status, 201, JSON.stringify(official.data));
+  assert.strictEqual(official.data.user.country, 'US');
+  const personal = await call('buyerPersonal', 'POST', '/api/auth/register', {
+    body: { name: 'جهة ببريد شخصي', email: 'buyer' + uniq() + '@gmail.com', password: 'Password123', role: 'buyer', country: 'US' }
+  });
+  assert.strictEqual(personal.status, 422);
 });
 
 test('02A — المقاول المسجل يستطيع فتح صفحة دورة المالية', async () => {
