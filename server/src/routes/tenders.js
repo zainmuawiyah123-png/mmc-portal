@@ -132,6 +132,7 @@ router.patch('/:id', wrap(async (req, res) => {
 /* ---------------- DELETE /api/tenders/:id ---------------- */
 router.delete('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, row.id);
   const db = getDB();
   // نجمع مشغّلات التخزين قبل الحذف — CASCADE يحذف صفوف الملفات فور حذف العطاء
   const drivers = new Set(
