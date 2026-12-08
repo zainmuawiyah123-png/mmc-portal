@@ -527,6 +527,25 @@ test('41A — حذف العطاء الأول لا يعيد حق التجربة �
   assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
 });
 
+test('41B — لا يمكن فتح أو تعديل عطاء آخر بعد استهلاك العطاء المجاني', async () => {
+  const user = getDB().prepare('SELECT id FROM users WHERE email=?').get('trial-delete-placeholder');
+  const entitlementUser = getDB().prepare("SELECT id FROM users WHERE email LIKE 'trial-delete-%@test.com' ORDER BY created_at DESC LIMIT 1").get();
+  assert.ok(entitlementUser);
+  const otherTenderId = 'tnd_guard_' + uniq();
+  getDB().prepare("INSERT INTO tenders (id,user_id,name,status) VALUES (?,?,?,'new')")
+    .run(otherTenderId, entitlementUser.id, 'عطاء إضافي اصطناعي للاختبار');
+  for (const [method, path, body] of [
+    ['GET', '/api/tenders/' + otherTenderId],
+    ['GET', '/api/tenders/' + otherTenderId + '/files'],
+    ['GET', '/api/tenders/' + otherTenderId + '/requests'],
+    ['PATCH', '/api/tenders/' + otherTenderId, { notes: 'محاولة تعديل' }]
+  ]) {
+    const denied = await call('entitlementUser', method, path, body ? { body } : {});
+    assert.strictEqual(denied.status, 402, method + ' ' + path + ': ' + JSON.stringify(denied.data));
+    assert.strictEqual(denied.data.error.code, 'PLAN_LIMIT');
+  }
+});
+
 test('42 — باقة غير معروفة تُرفض 422', async () => {
   const r = await call('userA', 'POST', '/api/plan', { body: { planKey: 'gold' } });
   assert.strictEqual(r.status, 422);
