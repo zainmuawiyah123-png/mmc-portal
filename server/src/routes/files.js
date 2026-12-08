@@ -171,6 +171,7 @@ router.get('/files/:id/url', auth, wrap(async (req, res) => {
 /* ---------------- GET /api/files/:id/download ---------------- */
 router.get('/files/:id/download', auth, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
   const effective = loadDriver(fileDriver);
@@ -223,12 +224,13 @@ router.get('/storage/local', wrap(async (req, res) => {
   if (token) {
     try { sessionUser = A.verifyToken(token).sub; } catch (_) { sessionUser = null; }
   }
-  if (!sessionUser || sessionUser !== owner) {
-    const db = getDB();
-    const rec = db.prepare('SELECT * FROM files WHERE storage_key = ? OR rel_path = ?').get(key, key);
-    if (!rec || rec.user_id !== sessionUser) {
-      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'الملف غير موجود.' } });
-    }
+  const rec = getDB().prepare('SELECT * FROM files WHERE storage_key = ? OR rel_path = ?').get(key, key);
+  if (!sessionUser || sessionUser !== owner || !rec || rec.user_id !== sessionUser) {
+    return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'الملف غير موجود.' } });
+  }
+  if (rec.tender_id) {
+    try { A.assertContractorTenderAccess({ id: sessionUser, role: 'contractor' }, rec.tender_id); }
+    catch (err) { return res.status(err.status || 402).json({ error: { code: err.code || 'PLAN_LIMIT', message: err.message } }); }
   }
 
   if (!(await local.exists(key))) {
@@ -256,6 +258,7 @@ router.get('/health/storage', wrap(async (req, res) => {
 /* ---------------- DELETE /api/files/:id ---------------- */
 router.delete('/files/:id', auth, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   const db = getDB();
   const key = f.storage_key || f.rel_path;
