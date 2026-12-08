@@ -31,10 +31,7 @@ function awardAccess(req, awardId) {
   const a = db().prepare(`SELECT a.*, t.name tender_name FROM project_awards a
     JOIN tenders t ON t.id=a.tender_id WHERE a.id=?`).get(awardId);
   if (!a) throw E.notFound('المشروع المحال غير موجود.');
-  if (req.user.role === 'contractor' && a.contractor_user_id === req.user.id) {
-    A.assertContractorTenderAccess(req.user, a.tender_id);
-    return { award:a, side:'contractor' };
-  }
+  if (req.user.role === 'contractor' && a.contractor_user_id === req.user.id) return { award:a, side:'contractor' };
   if (req.user.role === 'buyer') {
     const m = O.membership(req.user.id);
     if (m && m.org_id === a.org_id && ['manager','projects','procurement','requester'].includes(m.role)) return { award:a, side:'reviewer', member:m };
@@ -67,20 +64,9 @@ function shape(f) {
 }
 router.get('/awards', wrap(async (req,res) => {
   if (req.user.role === 'contractor') {
-    const { plan } = A.planAndUsage(req.user.id);
-    const entitlement = plan.key === 'free'
-      ? db().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id)
-      : null;
-    const awards = plan.key === 'free' && entitlement
-      ? db().prepare(`SELECT a.id,a.award_reference,a.contract_reference,a.awarded_at,a.awarded_amount,a.currency,
-          t.name tender_name FROM project_awards a JOIN tenders t ON t.id=a.tender_id
-          WHERE a.contractor_user_id=? AND a.tender_id=? AND a.status='approved' ORDER BY a.awarded_at DESC`).all(req.user.id, entitlement.first_tender_id)
-      : (plan.key === 'free'
-          ? []
-          : db().prepare(`SELECT a.id,a.award_reference,a.contract_reference,a.awarded_at,a.awarded_amount,a.currency,
-              t.name tender_name FROM project_awards a JOIN tenders t ON t.id=a.tender_id
-              WHERE a.contractor_user_id=? AND a.status='approved' ORDER BY a.awarded_at DESC`).all(req.user.id));
-    return res.json({ side:'contractor', awards });
+    return res.json({ side:'contractor', awards:db().prepare(`SELECT a.id,a.award_reference,a.contract_reference,a.awarded_at,a.awarded_amount,a.currency,
+      t.name tender_name FROM project_awards a JOIN tenders t ON t.id=a.tender_id
+      WHERE a.contractor_user_id=? AND a.status='approved' ORDER BY a.awarded_at DESC`).all(req.user.id) });
   }
   if (req.user.role === 'buyer') {
     const m=O.membership(req.user.id); if(!m) return res.json({awards:[]});
