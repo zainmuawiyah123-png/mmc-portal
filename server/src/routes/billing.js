@@ -84,6 +84,7 @@ router.get('/plans', wrap(async (req, res) => {
 router.post('/trial', auth, wrap(async (req, res) => {
   if (String(req.body?.planKey || '').startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   if (req.user.role === 'buyer') throw E.forbidden('بوابة المشتريات الأساسية مجانية دائماً ولا تحتاج إلى تجربة أو تفعيل باقة.');
+  if (req.user.role === 'contractor') throw E.forbidden('لا توجد تجربة زمنية للمقاولين؛ يشمل الحساب عطاءً أولاً مجانياً واحداً فقط.');
   if (isConsultingFirmMember(req.user)) throw E.forbidden('لا توجد تجربة احترافية مجانية للمكاتب الاستشارية. الباقة الأساسية مجانية، والاحترافية بسعر 20 USD شهرياً عند إتاحة الفوترة المستقلة.');
   const db = getDB();
   const plan = db.prepare('SELECT * FROM plans WHERE key = ?').get(String(req.body?.planKey || ''));
