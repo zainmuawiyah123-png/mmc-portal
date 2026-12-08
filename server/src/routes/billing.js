@@ -82,6 +82,8 @@ router.get('/plans', wrap(async (req, res) => {
 
 /* تجربة مجانية لمرة واحدة لكل مستخدم على باقة مشتريات */
 router.post('/trial', auth, wrap(async (req, res) => {
+  // Contractor access is granted by one complete tender, not by a timed trial.
+  if (req.user.role === 'contractor') throw E.forbidden('لا توجد تجربة زمنية للمقاول. التجربة المجانية تشمل عطاءً واحداً كاملاً فقط.');
   if (String(req.body?.planKey || '').startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   if (req.user.role === 'buyer') throw E.forbidden('بوابة المشتريات الأساسية مجانية دائماً ولا تحتاج إلى تجربة أو تفعيل باقة.');
   if (isConsultingFirmMember(req.user)) throw E.forbidden('لا توجد تجربة احترافية مجانية للمكاتب الاستشارية. الباقة الأساسية مجانية، والاحترافية بسعر 20 USD شهرياً عند إتاحة الفوترة المستقلة.');
