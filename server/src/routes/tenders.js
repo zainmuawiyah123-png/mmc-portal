@@ -54,7 +54,7 @@ router.post('/', wrap(async (req, res) => {
 
   // A contractor's first tender is a lifetime allowance, not a rolling count.
   // Keep the entitlement even if the tender is later deleted.
-  if (req.user.role === 'contractor' && plan.key === 'free' &&
+  if (req.user.role === 'contractor' && !A.hasApprovedContractorSubscription(req.user.id) &&
       db.prepare('SELECT 1 FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id)) {
     throw E.planLimit('استخدمت العطاء المجاني الوحيد. أنشئ فاتورة للباقة المدفوعة، ثم ارفع إثبات التحويل وانتظر اعتماد الإدارة.', {
       limit: 1, used: 1, plan: 'free', upgradeUrl: '../billing.html'
