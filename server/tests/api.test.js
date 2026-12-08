@@ -483,9 +483,15 @@ test('40 — لا يمكن تفعيل باقة مقاول مدفوعة دون ا
 test('41 — الرجوع لباقة أصغر من الاستهلاك يُرفض 409', async () => {
   const user = { id: userAId };
   assert.ok(user.id, 'يجب أن يكون حساب الاختبار 02 هو الحساب الذي تُعدّل باقته');
-  getDB().prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(user.id);
-  getDB().prepare("UPDATE users SET plan_key='starter' WHERE id=?").run(user.id);
-  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source) VALUES (?,?,?,'active','manual')").run('sub_downgrade_' + uniq(), user.id, 'starter');
+  const db = getDB();
+  db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(user.id);
+  const now = Math.floor(Date.now() / 1000), token = uniq();
+  const invoiceId = 'inv_downgrade_' + token;
+  db.prepare(`INSERT INTO invoices(id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,paid_at,created_at)
+    VALUES(?,?,?,'starter','monthly','USD',29,'paid','bank_transfer',?,?)`).run(invoiceId, invoiceId, user.id, now, now);
+  db.prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, user.id);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id) VALUES (?,?,?,'active','manual',?,?,?)")
+    .run('sub_downgrade_' + token, user.id, 'starter', now, now + 30 * 86400, invoiceId);
   const extra = await call('userA', 'POST', '/api/tenders', { body: { name: 'عطاء إضافي على باقة Starter' } });
   assert.strictEqual(extra.status, 201);
   const r = await call('userA', 'POST', '/api/plan', { body: { planKey: 'free' } });
@@ -1763,4 +1769,55 @@ test('97 — تفاصيل العطاء تعيد رابط تنزيل داخليا
     assert.strictEqual(result.data.documents.length,1);
     assert.strictEqual(result.data.documents[0].downloadUrl,'/api/opportunities/'+opportunityId+'/documents/'+documentId+'/download');
   } finally { db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId); }
+});
+
+
+test('98 — استحقاق العطاء المجاني مرة واحدة مع بقاء العطاء الأول كاملاً', async () => {
+  const user = 'onefree-' + uniq();
+  const reg = await call(user, 'POST', '/api/auth/register', {
+    body: { name: 'مقاول تجربة العطاء الواحد', email: user + '@t.com', password: 'Password123', role: 'contractor' }
+  });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const first = await call(user, 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const tenderId = first.data.tender.id;
+  const read = await call(user, 'GET', '/api/tenders/' + tenderId);
+  assert.strictEqual(read.status, 200, JSON.stringify(read.data));
+  const edit = await call(user, 'PATCH', '/api/tenders/' + tenderId, { body: { notes: 'يبقى العطاء الأول قابلاً للاستخدام' } });
+  assert.strictEqual(edit.status, 200, JSON.stringify(edit.data));
+  const form = makeForm([{ name: 'first-tender.pdf', content: '%PDF-1.4 first tender', type: 'application/pdf' }]);
+  const upload = await call(user, 'POST', '/api/tenders/' + tenderId + '/files', { form });
+  assert.strictEqual(upload.status, 201, JSON.stringify(upload.data));
+  const fileId = upload.data.files[0].id;
+  const download = await fetch(base + '/api/files/' + fileId + '/download', { headers: cookieFor(user) });
+  assert.strictEqual(download.status, 200);
+  assert.ok((await download.arrayBuffer()).byteLength > 0);
+  const second = await call(user, 'POST', '/api/tenders', { body: { name: 'العطاء الثاني' } });
+  assert.strictEqual(second.status, 402, JSON.stringify(second.data));
+  assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
+  const removeFirst = await call(user, 'DELETE', '/api/tenders/' + tenderId);
+  assert.strictEqual(removeFirst.status, 200, JSON.stringify(removeFirst.data));
+  const afterDelete = await call(user, 'POST', '/api/tenders', { body: { name: 'محاولة بعد حذف العطاء الأول' } });
+  assert.strictEqual(afterDelete.status, 402, JSON.stringify(afterDelete.data));
+  const trial = await call(user, 'POST', '/api/billing/trial', { body: { planKey: 'starter' } });
+  assert.strictEqual(trial.status, 403, JSON.stringify(trial.data));
+});
+
+test('99 — اشتراك دليل العطاءات لا يفتح إنشاء عطاءات المقاول الإضافية', async () => {
+  const user = 'directory-only-' + uniq();
+  const reg = await call(user, 'POST', '/api/auth/register', {
+    body: { name: 'مقاول دليل العطاءات فقط', email: user + '@t.com', password: 'Password123', role: 'contractor' }
+  });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const id = reg.data.user.id;
+  const now = Math.floor(Date.now() / 1000), token = uniq(), invoiceId = 'inv_directory_' + token;
+  const db = getDB();
+  db.prepare(`INSERT INTO invoices(id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,paid_at,created_at)
+    VALUES(?,?,?,'tenders_10','monthly','USD',10,'paid','bank_transfer',?,?)`).run(invoiceId, invoiceId, id, now, now);
+  db.prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at,invoice_id) VALUES(?,?,'tenders_10','active','manual',?,?,?)")
+    .run('sub_directory_' + token, id, now, now + 30 * 86400, invoiceId);
+  const first = await call(user, 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const second = await call(user, 'POST', '/api/tenders', { body: { name: 'العطاء الثاني' } });
+  assert.strictEqual(second.status, 402, JSON.stringify(second.data));
 });
