@@ -163,8 +163,26 @@ function planAndUsage(userId) {
   };
 }
 
+
+/**
+ * A contractor on the free plan may continue using only the first tender
+ * recorded for the account. Paid access is handled by the normal plan gates.
+ */
+function assertContractorTenderAccess(user, tenderId) {
+  if (!user || user.role !== 'contractor') return;
+  const db = getDB();
+  const current = db.prepare('SELECT plan_key FROM users WHERE id=?').get(user.id);
+  if (!current || current.plan_key !== 'free') return;
+  const entitlement = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(user.id);
+  if (!entitlement || entitlement.first_tender_id !== tenderId) {
+    throw E.planLimit('استخدمت العطاء المجاني الأول. يلزم اشتراك مقاول مدفوع ومعتمد للمتابعة.', {
+      plan: 'free', limit: 1, upgradeUrl: '../upgrade.html'
+    });
+  }
+}
+
 module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
-  requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue
+  requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue, assertContractorTenderAccess
 };
