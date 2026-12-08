@@ -21,6 +21,7 @@ const shapeReq = (r) => ({
 /* ---------------- POST /api/tenders/:id/requests ---------------- */
 router.post('/tenders/:id/requests', auth, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, tender.id);
   const body = parse(requestCreateSchema, req.body);
   const db = getDB();
   const id = uid('req_');
@@ -33,6 +34,7 @@ router.post('/tenders/:id/requests', auth, wrap(async (req, res) => {
 /* ---------------- GET /api/tenders/:id/requests ---------------- */
 router.get('/tenders/:id/requests', auth, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, tender.id);
   const rows = getDB().prepare('SELECT * FROM requests WHERE tender_id = ? ORDER BY created_at DESC').all(tender.id);
   res.json({ requests: rows.map(shapeReq), count: rows.length });
 }));
@@ -42,6 +44,7 @@ router.delete('/requests/:id', auth, wrap(async (req, res) => {
   const db = getDB();
   const row = db.prepare('SELECT * FROM requests WHERE id = ?').get(req.params.id);
   if (!row || row.user_id !== req.user.id) throw E.notFound('الطلب غير موجود.');
+  A.assertContractorTenderAccess(req.user, row.tender_id);
   db.prepare('DELETE FROM requests WHERE id = ?').run(row.id);
   res.json({ ok: true, message: 'تم حذف الطلب.' });
 }));
