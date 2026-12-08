@@ -182,7 +182,7 @@
     verifyBtn.disabled=true;
     API.verifyEmail({email:registeredEmail,code:code}).then(function(){
       otpPanel.hidden=true;
-      if(params.get('purpose')==='tenders'){
+      if(roleSelect.value==='tenders' || params.get('purpose')==='tenders'){
         showAlert(T('تم تأكيد البريد بنجاح. سيتم تحويلك الآن إلى اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','Email verified. Redirecting to the USD 10/month Tender Directory subscription.'),'ok');
         setTimeout(function(){location.replace('billing.html?audience=tenders');},350);
       } else {
@@ -234,7 +234,7 @@
       if(err.code==='CONFLICT'){
         // Recovery path for an existing, unverified tender-directory account.
         // Keep the entered email and let the user request a fresh OTP without registering again.
-        if(params.get('purpose')==='tenders'){
+        if(roleSelect.value==='tenders' || params.get('purpose')==='tenders'){
           registeredEmail=email.toLowerCase();
           form.hidden=true;
           otpPanel.hidden=false;
