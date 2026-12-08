@@ -52,6 +52,15 @@ router.post('/', wrap(async (req, res) => {
   const db = getDB();
   const { plan, usage } = A.planAndUsage(req.user.id);
 
+  // A contractor's first tender is a lifetime allowance, not a rolling count.
+  // Keep the entitlement even if the tender is later deleted.
+  if (req.user.role === 'contractor' && plan.key === 'free' &&
+      db.prepare('SELECT 1 FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id)) {
+    throw E.planLimit('استخدمت العطاء المجاني الوحيد. أنشئ فاتورة للباقة المدفوعة، ثم ارفع إثبات التحويل وانتظر اعتماد الإدارة.', {
+      limit: 1, used: 1, plan: 'free', upgradeUrl: '../billing.html'
+    });
+  }
+
   // حد الباقة
   if (plan.maxTenders !== null && usage.tenders >= plan.maxTenders) {
     throw E.planLimit(
@@ -64,8 +73,15 @@ router.post('/', wrap(async (req, res) => {
   // This preserves tenant scoping for newly created tenders instead of relying on a later migration.
   const org = req.user.role === 'buyer' ? O.ensureOrg(req.user) : null;
   const id = uid('tnd_');
-  db.prepare('INSERT INTO tenders (id, user_id, org_id, name, authority, closing, notes, status) VALUES (?,?,?,?,?,?,?,?)')
-    .run(id, req.user.id, org ? org.org_id : null, body.name, body.authority, body.closing, body.notes, 'new');
+  const createTender = db.transaction(() => {
+    db.prepare('INSERT INTO tenders (id, user_id, org_id, name, authority, closing, notes, status) VALUES (?,?,?,?,?,?,?,?)')
+      .run(id, req.user.id, org ? org.org_id : null, body.name, body.authority, body.closing, body.notes, 'new');
+    if (req.user.role === 'contractor') {
+      db.prepare('INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id) VALUES (?,?)')
+        .run(req.user.id, id);
+    }
+  });
+  createTender();
 
   const row = db.prepare('SELECT * FROM tenders WHERE id = ?').get(id);
   res.status(201).json({ tender: shape(row), message: 'تم إنشاء العطاء.' });
@@ -93,6 +109,7 @@ router.get('/:id', wrap(async (req, res) => {
 /* ---------------- PATCH /api/tenders/:id ---------------- */
 router.patch('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, row.id);
   const body = parse(tenderUpdateSchema, req.body);
   const db = getDB();
 
