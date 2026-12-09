@@ -13,8 +13,8 @@
 <div class="frow"><label for="tin">الرقم الضريبي (اختياري)</label><input id="tin" inputmode="numeric" maxlength="12" placeholder="8–12 digits"></div>
 <div class="frow"><label for="method">طريقة الدفع</label><select id="method"><option value="cliq">CliQ</option><option value="bank_transfer">حوالة بنكية</option></select></div>
 <button class="btn amber" type="submit">إنشاء الفاتورة</button></form>
-<div class="note teal" id="box-cliq" style="margin-top:16px">CliQ: <strong><span data-pay="cliq">…</span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
-<div class="note teal" id="box-bank_transfer" style="margin-top:16px" hidden><span data-pay="bank">…</span> · IBAN: <strong dir="ltr"><span data-pay="iban">…</span><span data-pay="extra"></span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
+<div class="note teal" id="box-cliq" data-pay-method="cliq" style="margin-top:16px">CliQ: <strong><span data-pay="cliq">…</span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
+<div class="note teal" id="box-bank_transfer" data-pay-method="bank_transfer" style="margin-top:16px" hidden><span data-pay="bank">…</span> · IBAN: <strong dir="ltr"><span data-pay="iban">…</span><span data-pay="extra"></span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
 </div>
 <div class="p-card" id="invoiceListCard"><h2>فواتيري</h2><div id="invoiceList">جارٍ تحميل الفواتير…</div></div>
 <div class="p-card" id="publicPlansCard" hidden><h2>الباقات المتاحة</h2><p id="loginPrompt"></p><div id="publicPlans">جارٍ تحميل الباقات…</div></div>
