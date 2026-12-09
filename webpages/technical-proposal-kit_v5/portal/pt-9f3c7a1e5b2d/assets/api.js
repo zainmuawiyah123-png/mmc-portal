@@ -132,14 +132,15 @@
 
     /* ---- billing / invoices ---- */
     createInvoice: function (body) { return request('POST', '/billing/invoices', body); },
-    listInvoices: function () { return request('GET', '/billing/invoices'); },
-    getInvoice: function (id) { return request('GET', '/billing/invoices/' + encodeURIComponent(id)); },
+    tendersBillingStatus: function () { return request('GET', '/billing/tenders/status'); },
+    listInvoices: function (audience) { return request('GET', '/billing/invoices', null, { query: { audience: audience || 'contractor' } }); },
+    getInvoice: function (id, audience) { return request('GET', '/billing/invoices/' + encodeURIComponent(id), null, { query: { audience: audience || 'contractor' } }); },
     uploadReceipt: function (id, file, transferReference, transferDate) {
       var fd = new FormData();
       fd.append('receipt', file);
       fd.append('transferReference', transferReference);
       fd.append('transferDate', transferDate);
-      return request('POST', '/billing/invoices/' + encodeURIComponent(id) + '/receipt', fd);
+      return request('POST', '/billing/invoices/' + encodeURIComponent(id) + '/receipt', fd, { query: { audience: arguments[4] || 'contractor' } });
     }
   };
 })();
