@@ -127,7 +127,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
 }));
 
 // Tender details and public document links are served inside MMC to signed-in contractors/admins.
-router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res,next) => {
+router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
@@ -146,7 +146,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
  res.json({opportunity:shape(row),details,documents});
 }));
 
-router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
+router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status,o.title AS opportunity_title
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
