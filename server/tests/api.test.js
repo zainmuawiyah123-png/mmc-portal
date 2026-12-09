@@ -1729,3 +1729,47 @@ test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقا
     db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?)').run(firstOpportunity, secondOpportunity);
   }
 });
+
+
+test('73 — فواتير العطاءات منفصلة عن فواتير المقاول وحالة الاشتراك مستقلة', async () => {
+  const session = 'billing-isolation-' + uniq();
+  const email = session + '@t.com';
+  const registered = await call(session, 'POST', '/api/auth/register', {
+    body: { name: 'اختبار فصل الفوترة', email, password: 'Password123', role: 'contractor' }
+  });
+  assert.strictEqual(registered.status, 201, JSON.stringify(registered.data));
+  const userId = registered.data.user.id;
+
+  const contractorInvoice = await call(session, 'POST', '/api/billing/invoices', {
+    body: { planKey: 'starter', audience: 'contractor', billingCycle: 'monthly', currency: 'USD' }
+  });
+  assert.strictEqual(contractorInvoice.status, 201, JSON.stringify(contractorInvoice.data));
+  const tenderInvoice = await call(session, 'POST', '/api/billing/invoices', {
+    body: { planKey: 'tenders_10', audience: 'tenders', billingCycle: 'monthly', currency: 'USD' }
+  });
+  assert.strictEqual(tenderInvoice.status, 201, JSON.stringify(tenderInvoice.data));
+
+  const contractorList = await call(session, 'GET', '/api/billing/invoices?audience=contractor');
+  const tenderList = await call(session, 'GET', '/api/billing/invoices?audience=tenders');
+  assert.deepStrictEqual(contractorList.data.invoices.map((i) => i.id), [contractorInvoice.data.invoice.id]);
+  assert.deepStrictEqual(tenderList.data.invoices.map((i) => i.id), [tenderInvoice.data.invoice.id]);
+  assert.strictEqual((await call(session, 'GET', '/api/billing/invoices')).data.invoices.some((i) => i.id === tenderInvoice.data.invoice.id), false);
+  assert.strictEqual((await call(session, 'GET', '/api/billing/invoices/' + tenderInvoice.data.invoice.id)).status, 404);
+  assert.strictEqual((await call(session, 'GET', '/api/billing/invoices/' + contractorInvoice.data.invoice.id + '?audience=tenders')).status, 404);
+
+  const before = await call(session, 'GET', '/api/billing/tenders/status');
+  assert.strictEqual(before.status, 200);
+  assert.strictEqual(before.data.audience, 'tenders');
+  assert.strictEqual(before.data.activation, 'awaiting_payment_or_approval');
+  const primaryPlan = getDB().prepare('SELECT plan_key FROM users WHERE id=?').get(userId).plan_key;
+  assert.strictEqual(primaryPlan, 'free', 'طلب اشتراك العطاءات لا يغيّر باقة المقاول');
+
+  const now = Math.floor(Date.now() / 1000);
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('sub_test_' + uniq(), userId, 'tenders_10', 'active', 'manual', now, now + 30 * 86400);
+  const after = await call(session, 'GET', '/api/billing/tenders/status');
+  assert.strictEqual(after.data.activation, 'active');
+  assert.strictEqual(after.data.plan.key, 'tenders_10');
+  assert.strictEqual((await call(session, 'GET', '/api/auth/me')).data.plan.plan.key, 'free',
+    'تفعيل اشتراك العطاءات لا يبدّل الباقة الأساسية للمقاول');
+});
