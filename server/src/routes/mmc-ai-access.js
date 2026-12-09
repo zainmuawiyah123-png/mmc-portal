@@ -118,36 +118,55 @@ function accessGate(req, res, next) {
     user = A.loadUser(payload.sub);
   } catch (_) { return next(E.unauthorized()); }
   if (!user) return next(E.unauthorized());
+
   // Admin and the explicitly provisioned Demo Presenter keep their existing full access.
   if (isPrivileged(user)) return next();
-  if ((user.account_status || 'active') !== 'active') return next(E.forbidden('حساب MMC AI بانتظار اعتماد الإدارة أو غير مفعّل.'));
-
-  // Re-evaluate expiry on every request; do not rely only on the background scheduler.
-  A.expireIfDue(user.id);
-  user = A.loadUser(user.id);
-  if (!user) return next(E.unauthorized());
+  if ((user.account_status || 'active') !== 'active') {
+    return next(E.forbidden('حساب MMC AI بانتظار اعتماد الإدارة أو غير مفعّل.'));
+  }
 
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
-  const paidAiSubscription = ['mmc_ai_standard', 'mmc_ai_professional'].includes(user.plan_key) &&
-    !!db.prepare(`SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key
+
+  // Non-AI portal users never inherit their contractor/consultant/buyer plan.
+  // A specifically provisioned legacy MMC AI subscription is the only exception.
+  if (user.role !== 'ai_user') {
+    const legacyAi = db.prepare(`SELECT s.plan_key FROM subscriptions s
+      JOIN plans p ON p.key=s.plan_key
+      WHERE s.user_id=? AND s.status='active' AND p.audience='mmc_ai'
+      AND s.plan_key IN ('mmc_ai_standard','mmc_ai_professional')
+      AND (s.ends_at IS NULL OR s.ends_at>?)
+      ORDER BY s.started_at DESC LIMIT 1`).get(user.id, now);
+    if (!legacyAi) return next(E.forbidden('هذه الخدمة تتطلب حساب MMC AI واشتراكاً مستقلاً.'));
+    user = { ...user, role: 'ai_user', plan_key: legacyAi.plan_key };
+  } else {
+    // Re-evaluate AI subscription expiry on every request; do not rely only on scheduler.
+    A.expireIfDue(user.id);
+    user = A.loadUser(user.id);
+    if (!user) return next(E.unauthorized());
+  }
+
+  if (user.plan_key !== 'free') {
+    const activeAiSubscription = !!db.prepare(`SELECT 1 FROM subscriptions s
+      JOIN plans p ON p.key=s.plan_key
       WHERE s.user_id=? AND s.plan_key=? AND s.status='active' AND p.audience='mmc_ai'
       AND (s.ends_at IS NULL OR s.ends_at>?) LIMIT 1`).get(user.id, user.plan_key, now);
-
-  // Only dedicated MMC AI accounts or a valid legacy MMC AI subscription may enter.
-  // Contractor, consultant and buyer subscriptions are never treated as MMC AI access.
-  if (user.role !== 'ai_user' && !paidAiSubscription) {
-    return next(E.forbidden('هذه الخدمة تتطلب حساب MMC AI واشتراكاً مستقلاً.'));
-  }
-  if (user.role === 'ai_user' && user.plan_key !== 'free' && !paidAiSubscription) {
-    return next(E.forbidden('اشتراك MMC AI غير فعّال أو انتهت صلاحيته. راجع الفواتير أو جدّد الاشتراك.'));
+    if (!activeAiSubscription) {
+      return next(E.forbidden('اشتراك MMC AI غير فعّال أو انتهت صلاحيته. راجع الفواتير أو جدّد الاشتراك.'));
+    }
   }
 
-  const access = accessFor(user.role === 'ai_user' ? user : { ...user, role: 'ai_user' });
-  if (!access.canUseWorkspace) return next(E.forbidden('الباقة المجانية مخصصة لمشاهدة الخدمات فقط. اختر باقة مدفوعة لاستخدام مساحة العمل.'));
+  const access = accessFor(user);
+  if (!access.canUseWorkspace) {
+    return next(E.forbidden('الباقة المجانية مخصصة لمشاهدة الخدمات فقط. اختر باقة مدفوعة لاستخدام مساحة العمل.'));
+  }
   if (user.plan_key === 'mmc_ai_standard') {
-    const restricted = /(?:takeoff|\\bbim\\b|drawing|extract|preflight|ocr|\\bifc\\b|\\bdxf\\b|cad)/i.test(req.path);
-    if (restricted) return next(E.forbidden('هذه الخدمة متاحة ضمن الباقة الشاملة MMC AI Professional فقط.'));
+    // Standard may manage project records, but cannot invoke any drawing interpretation,
+    // extraction, preflight, takeoff, CAD or BIM operation (including aliases/routes).
+    const restricted = /(?:takeoff|\bbim\b|drawing|extract|preflight|ocr|\bifc\b|\bdxf\b|cad|analy[sz]e)/i.test(req.path);
+    if (restricted) {
+      return next(E.forbidden('هذه الخدمة متاحة ضمن الباقة الشاملة MMC AI Professional فقط.'));
+    }
   }
   return next();
 }
