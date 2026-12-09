@@ -63,6 +63,7 @@
  }
  function showPublicFallback(){
   $('#statusCard').hidden=true;$('#invoiceCreateCard').hidden=true;$('#invoiceListCard').hidden=true;$('#publicPlansCard').hidden=false;
+  var login=document.createElement('p');login.innerHTML='لإصدار فاتورة أو متابعة اشتراكك، <a href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fportal%2Fpt-9f3c7a1e5b2d%2Fbilling.html%3Faudience%3D'+encodeURIComponent(audience)+'">سجّل الدخول أولاً</a>.';$('#publicPlansCard').insertBefore(login,$('#publicPlans'));
   API.request('GET','/billing/plans?audience='+audience).then(function(x){
    var ps=x.plans||[];$('#publicPlans').innerHTML=ps.length?'<table class="tbl" style="width:100%"><tr><th>الباقة</th><th>شهري</th><th>سنوي</th></tr>'+ps.map(function(p){return '<tr><td>'+esc(p.nameAr||p.nameEn)+'</td><td>$'+esc(p.priceMonth)+'</td><td>$'+esc(p.priceYear)+'</td></tr>'}).join('')+'</table>':'لا توجد باقات عامة متاحة.';
   }).catch(function(){message($('#publicPlans'),'تعذر تحميل الباقات حالياً.')});
