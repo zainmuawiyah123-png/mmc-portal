@@ -119,13 +119,13 @@ router.post('/trial', auth, wrap(async (req, res) => {
   if (!plan || plan.trial_days <= 0) throw E.validation('هذه الباقة لا تدعم التجربة المجانية.');
   if (plan.audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('لا يتوفر اشتراك دليل العطاءات لحساب المشتريات الأساسي.');
   if (plan.audience !== 'tenders' && plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
-  const used = db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND source='trial' AND plan_key LIKE 'proc\\_%' ESCAPE '\\'").get(req.user.id);
+  const used = db.prepare("SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key WHERE s.user_id=? AND s.source='trial' AND p.audience=?").get(req.user.id, plan.audience);
   if (used) throw E.conflict('استخدمت التجربة المجانية سابقاً. أنشئ فاتورة لتفعيل الباقة.');
   const now = Math.floor(Date.now() / 1000);
   const ends = now + plan.trial_days * 86400;
   db.transaction(() => {
     db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience=?)").run(req.user.id, plan.audience);
-    db.prepare('UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?').run(plan.key, now, req.user.id);
+    if (plan.audience === 'contractor') db.prepare('UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?').run(plan.key, now, req.user.id);
     db.prepare('INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)')
       .run(uid('sub_'), req.user.id, plan.key, 'active', 'trial', now, ends);
   })();
