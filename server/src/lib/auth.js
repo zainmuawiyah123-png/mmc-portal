@@ -125,8 +125,21 @@ function requirePaidAudience(audience) {
     if (req.user.role === 'admin' || req.user.role !== 'contractor') return next();
     // الحساب المجاني الذي لم يطلب باقة مدفوعة يبقى قادراً على استخدام المساحة الأساسية.
     // بمجرد إنشاء طلب اشتراك، تُحجب البوابة حتى اعتماد الدفع والباقة فعلياً.
-    const userRow = getDB().prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id);
-    const requested = (userRow && userRow.plan_key && userRow.plan_key !== 'free') || hasPendingPaidActivation(req.user.id, audience);
+    const db = getDB();
+    const userRow = db.prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id);
+    // Keep audience subscriptions independent from users.plan_key (the contractor's
+    // primary package). Historical paid requests must continue to gate this audience
+    // after expiry/cancellation, otherwise a tender-only PayPal account could fall
+    // back to the free path when its access ends.
+    const hasAudienceSubscription = !!db.prepare(`
+      SELECT 1 FROM subscriptions s
+      JOIN plans p ON p.key=s.plan_key
+      WHERE s.user_id=? AND p.audience=? AND p.key <> 'free'
+      LIMIT 1
+    `).get(req.user.id, audience);
+    const requested = (userRow && userRow.plan_key && userRow.plan_key !== 'free')
+      || hasPendingPaidActivation(req.user.id, audience)
+      || hasAudienceSubscription;
     if (!requested || hasActivePaidSubscription(req.user.id, audience)) return next();
     return next(E.forbidden('لا يمكن استخدام هذه البوابة قبل سداد الاشتراك واعتماد الباقة من إدارة MMC.'));
   };
