@@ -1817,8 +1817,8 @@ test('100 — العطاء المنشأ أثناء اشتراك مدفوع يس�
   const now = Math.floor(Date.now() / 1000);
   const invoiceId = 'inv_test_' + uniq();
   const subscriptionId = 'sub_test_' + uniq();
-  db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,receipt_storage_key,paid_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(invoiceId, 'TEST-' + uniq(), reg.data.user.id, 'starter', 'monthly', 'USD', 29, 'paid', 'bank_transfer', 'test/approved-receipt.pdf', now);
+  db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,receipt_storage_key,receipt_uploaded_at,paid_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(invoiceId, 'TEST-' + uniq(), reg.data.user.id, 'starter', 'monthly', 'USD', 29, 'paid', 'bank_transfer', 'test/approved-receipt.pdf', now, now);
   db.prepare(`INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id)
     VALUES (?,?,?,'active','manual',?,?,?)`).run(subscriptionId, reg.data.user.id, 'starter', now, now + 3600, invoiceId);
   db.prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, reg.data.user.id);
@@ -1869,4 +1869,23 @@ test('101 — الفاتورة والإيصال المعلّق لا يفتحان
   const unlocked = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد اعتماد الإدارة' } });
   assert.strictEqual(unlocked.status, 201, 'يجب فتح الإنشاء بعد اعتماد الفاتورة والإيصال');
   assert.strictEqual(getDB().prepare('SELECT status FROM invoices WHERE id=?').get(invoice.data.invoice.id).status, 'paid');
+});
+
+
+test('102 — الاشتراك التجريبي القديم أو الخطة غير المرتبطة بفاتورة معتمدة لا تفتح خدمات المقاول', async () => {
+  const who = 'legacyTrialContractor';
+  const email = 'legacy-trial' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار تجربة قديمة', email, password: 'Password123', role: 'contractor' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const db = getDB(), now = Math.floor(Date.now() / 1000);
+  db.prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, reg.data.user.id);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','trial',?,?)")
+    .run('sub_trial_' + uniq(), reg.data.user.id, 'starter', now, now + 86400);
+  const usage = await call(who, 'GET', '/api/usage');
+  assert.strictEqual(usage.status, 200);
+  assert.strictEqual(usage.data.plan.key, 'free', 'الاشتراك التجريبي القديم لا يمنح باقة مدفوعة');
+  const create = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد تجربة قديمة' } });
+  assert.strictEqual(create.status, 201, 'يبقى الاستحقاق المجاني الأول متاحاً');
+  const second = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء ثانٍ بعد تجربة قديمة' } });
+  assert.strictEqual(second.status, 402, 'لا تمنح التجربة القديمة حق عطاء ثانٍ');
 });
