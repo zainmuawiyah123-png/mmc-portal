@@ -231,7 +231,7 @@ router.get('/storage/local', wrap(async (req, res) => {
       return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'الملف غير موجود.' } });
     }
   }
-  const rec = getDB().prepare('SELECT f.tender_id, u.role AS owner_role FROM files f JOIN users u ON u.id=f.user_id WHERE f.storage_key = ? OR f.rel_path = ? AND f.user_id = ?').get(key, key, sessionUser);
+  const rec = getDB().prepare('SELECT f.tender_id, u.role AS owner_role FROM files f JOIN users u ON u.id=f.user_id WHERE (f.storage_key = ? OR f.rel_path = ?) AND f.user_id = ?').get(key, key, sessionUser);
   if (rec && rec.tender_id) {
     try { A.assertContractorTenderAccess({ id: sessionUser, role: rec.owner_role }, rec.tender_id); }
     catch (err) { return res.status(err.status || 402).json({ error: { code: err.code || 'PLAN_LIMIT', message: err.message } }); }
