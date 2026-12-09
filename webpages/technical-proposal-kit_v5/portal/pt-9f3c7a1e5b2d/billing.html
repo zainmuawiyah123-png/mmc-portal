@@ -58,9 +58,108 @@
   API.uploadReceipt(form.dataset.id,file,ref,date,audience).then(loadInvoices).then(function(){alert('تم رفع الإيصال، والفاتورة بانتظار مراجعة الإدارة.')}).catch(function(err){alert(err.message);btn.disabled=false});
  });
  function showPlans(plans){
-  $('#plan').innerHTML=(plans||[]).map(function(p){return '<option value="'+esc(p.key)+'">'+esc(p.nameAr||p.nameEn||p.key)+' — $'+esc(p.priceMonth)+' / شهر · $'+esc(p.priceYear)+' / سنة</option>'}).join('');
+  $('#plan').innerHTML=(plans||[]).map(function(p){return '<option value="'+esc(p.key)+'">'+esc(p.nameAr||p.nameEn||p.key)+' —  function showPublicFallback(){
+  $('#statusCard').hidden=true;$('#invoiceCreateCard').hidden=true;$('#invoiceListCard').hidden=true;$('#publicPlansCard').hidden=false;
+  var login=document.createElement('p');login.innerHTML='لإصدار فاتورة أو متابعة اشتراكك، <a href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fportal%2Fpt-9f3c7a1e5b2d%2Fbilling.html%3Faudience%3D'+encodeURIComponent(audience)+'">سجّل الدخول أولاً</a>.';$('#publicPlansCard').insertBefore(login,$('#publicPlans'));
+  API.request('GET','/billing/plans?audience='+audience).then(function(x){
+   var ps=x.plans||[];$('#publicPlans').innerHTML=ps.length?'<table class="tbl" style="width:100%"><tr><th>الباقة</th><th>شهري</th><th>سنوي</th></tr>'+ps.map(function(p){return '<tr><td>'+esc(p.nameAr||p.nameEn)+'</td><td>$'+esc(p.priceMonth)+'</td><td>$'+esc(p.priceYear)+'</td></tr>'}).join('')+'</table>':'لا توجد باقات عامة متاحة.';
+  }).catch(function(){message($('#publicPlans'),'تعذر تحميل الباقات حالياً.')});
+ }
+ $('#create').addEventListener('submit',function(ev){
+  ev.preventDefault();var method=$('#method').value;
+  if(method==='paypal'){
+   var btn=$('#create button[type=submit]');btn.disabled=true;
+   fetch('/api/billing/paypal/create-subscription',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({audience:'tenders'})})
+    .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error&&d.error.message||d.message||'تعذر بدء اشتراك PayPal');return d})})
+    .then(function(d){if(!d.approvalUrl)throw new Error('لم يصل رابط الموافقة من PayPal');location.href=d.approvalUrl})
+    .catch(function(err){alert(err.message);btn.disabled=false});return;
+  }
+  API.createInvoice({planKey:$('#plan').value,audience:audience,billingCycle:$('#cycle').value,currency:$('#currency').value,paymentMethod:method,buyerTaxNumber:$('#tin').value})
+   .then(function(){return loadInvoices()}).then(function(){alert('تم إنشاء الفاتورة. نفّذ التحويل ثم ارفع الإيصال.')}).catch(function(err){alert(err.message)});
+ });
+ $('#method').addEventListener('change',function(){
+  $('#box-cliq').hidden=this.value!=='cliq';$('#box-bank_transfer').hidden=this.value!=='bank_transfer';
+ });
+ $('#logout').addEventListener('click',function(){API.logout().finally(function(){location.href=isTenders?'/login.html':'login.html'})});
+ verifyPaypalReturn();
+ API.me().then(function(me){
+  if(isTenders){
+   return API.tendersBillingStatus().then(function(status){
+    var s=status.subscription,active=!!s;
+    $('#currentStatus').textContent=active?'اشتراك دليل العطاءات فعال'+(s.endsAt?' حتى '+new Date(s.endsAt*1000).toLocaleDateString('ar-JO'):''):'لا يوجد اشتراك فعّال في دليل العطاءات.';
+    return API.request('GET','/billing/plans?audience=tenders').then(function(data){showPlans(data.plans);return loadInvoices()});
+   });
+  }
+  var p=me.plan&&me.plan.plan;
+  $('#currentStatus').textContent=p?(p.nameAr||p.key)+' — '+(me.plan.subscription?'اشتراك فعّال':'لا يوجد اشتراك مدفوع فعّال'):'تم تسجيل الدخول.';
+  return API.request('GET','/billing/plans?audience=contractor').then(function(data){showPlans(data.plans);return loadInvoices()});
+ }).catch(function(err){
+  if(err.status===401||err.status===403){showPublicFallback();return}
+  message($('#currentStatus'),err.message);showPublicFallback();
+ });
+ if(window.MMC_I18N)MMC_I18N.mountSwitcher(document.querySelector('.p-top'));
+})();
+</script>
+<script src="../../assets/payment.js"></script>
+</body></html>+esc(p.priceMonth)+' / شهر ·  function showPublicFallback(){
+  $('#statusCard').hidden=true;$('#invoiceCreateCard').hidden=true;$('#invoiceListCard').hidden=true;$('#publicPlansCard').hidden=false;
+  var login=document.createElement('p');login.innerHTML='لإصدار فاتورة أو متابعة اشتراكك، <a href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fportal%2Fpt-9f3c7a1e5b2d%2Fbilling.html%3Faudience%3D'+encodeURIComponent(audience)+'">سجّل الدخول أولاً</a>.';$('#publicPlansCard').insertBefore(login,$('#publicPlans'));
+  API.request('GET','/billing/plans?audience='+audience).then(function(x){
+   var ps=x.plans||[];$('#publicPlans').innerHTML=ps.length?'<table class="tbl" style="width:100%"><tr><th>الباقة</th><th>شهري</th><th>سنوي</th></tr>'+ps.map(function(p){return '<tr><td>'+esc(p.nameAr||p.nameEn)+'</td><td>$'+esc(p.priceMonth)+'</td><td>$'+esc(p.priceYear)+'</td></tr>'}).join('')+'</table>':'لا توجد باقات عامة متاحة.';
+  }).catch(function(){message($('#publicPlans'),'تعذر تحميل الباقات حالياً.')});
+ }
+ $('#create').addEventListener('submit',function(ev){
+  ev.preventDefault();var method=$('#method').value;
+  if(method==='paypal'){
+   var btn=$('#create button[type=submit]');btn.disabled=true;
+   fetch('/api/billing/paypal/create-subscription',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({audience:'tenders'})})
+    .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error&&d.error.message||d.message||'تعذر بدء اشتراك PayPal');return d})})
+    .then(function(d){if(!d.approvalUrl)throw new Error('لم يصل رابط الموافقة من PayPal');location.href=d.approvalUrl})
+    .catch(function(err){alert(err.message);btn.disabled=false});return;
+  }
+  API.createInvoice({planKey:$('#plan').value,audience:audience,billingCycle:$('#cycle').value,currency:$('#currency').value,paymentMethod:method,buyerTaxNumber:$('#tin').value})
+   .then(function(){return loadInvoices()}).then(function(){alert('تم إنشاء الفاتورة. نفّذ التحويل ثم ارفع الإيصال.')}).catch(function(err){alert(err.message)});
+ });
+ $('#method').addEventListener('change',function(){
+  $('#box-cliq').hidden=this.value!=='cliq';$('#box-bank_transfer').hidden=this.value!=='bank_transfer';
+ });
+ $('#logout').addEventListener('click',function(){API.logout().finally(function(){location.href=isTenders?'/login.html':'login.html'})});
+ API.me().then(function(me){
+  if(isTenders){
+   return API.tendersBillingStatus().then(function(status){
+    var s=status.subscription,active=!!s;
+    $('#currentStatus').textContent=active?'اشتراك دليل العطاءات فعال'+(s.endsAt?' حتى '+new Date(s.endsAt*1000).toLocaleDateString('ar-JO'):''):'لا يوجد اشتراك فعّال في دليل العطاءات.';
+    return API.request('GET','/billing/plans?audience=tenders').then(function(data){showPlans(data.plans);return loadInvoices()});
+   });
+  }
+  var p=me.plan&&me.plan.plan;
+  $('#currentStatus').textContent=p?(p.nameAr||p.key)+' — '+(me.plan.subscription?'اشتراك فعّال':'لا يوجد اشتراك مدفوع فعّال'):'تم تسجيل الدخول.';
+  return API.request('GET','/billing/plans?audience=contractor').then(function(data){showPlans(data.plans);return loadInvoices()});
+ }).catch(function(err){
+  if(err.status===401||err.status===403){showPublicFallback();return}
+  message($('#currentStatus'),err.message);showPublicFallback();
+ });
+ if(window.MMC_I18N)MMC_I18N.mountSwitcher(document.querySelector('.p-top'));
+})();
+</script>
+<script src="../../assets/payment.js"></script>
+</body></html>+esc(p.priceYear)+' / سنة</option>'}).join('');
   if(!$('#plan').options.length)throw new Error('لا توجد باقات متاحة لهذه البوابة حالياً.');
  }
+ function verifyPaypalReturn(){
+  if(!isTenders||params.get('paypal')!=='return')return;
+  var card=document.createElement('div');card.className='p-card';card.innerHTML='<h2>التحقق من اشتراك PayPal</h2><p id="paypalStatus">عاد المتصفح من PayPal. ننتظر التأكيد الموثّق قبل فتح التنزيلات.</p>';$('.p-wrap').prepend(card);
+  var tries=0;
+  function poll(){
+   fetch('/api/billing/paypal/subscription-status',{credentials:'include',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()}).then(function(d){
+    if(d.active){message($('#paypalStatus'),'تم تأكيد الدفع وتفعيل اشتراك العطاءات. جارٍ فتح السوق…');location.replace('/tender-opportunities/');return;}
+    tries++;if(tries<12){message($('#paypalStatus'),'لم يصل تأكيد الدفع بعد ('+tries+'/12). لن نفتح التنزيلات قبل التأكيد.');setTimeout(poll,5000);}
+    else message($('#paypalStatus'),'لم يصل تأكيد الدفع. لم يتم تفعيل الوصول؛ لا تعاود الدفع قبل مراجعة حالة الاشتراك.');
+   }).catch(function(){tries++;if(tries<12)setTimeout(poll,5000);else message($('#paypalStatus'),'تعذر التحقق من حالة PayPal. لم يتم تفعيل الوصول.');});
+  }
+  poll();
+ }
+ if(isTenders&&params.get('paypal')==='cancel')alert('تم إلغاء عملية الدفع. لم يتم تفعيل اشتراك العطاءات.');
  function showPublicFallback(){
   $('#statusCard').hidden=true;$('#invoiceCreateCard').hidden=true;$('#invoiceListCard').hidden=true;$('#publicPlansCard').hidden=false;
   var login=document.createElement('p');login.innerHTML='لإصدار فاتورة أو متابعة اشتراكك، <a href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fportal%2Fpt-9f3c7a1e5b2d%2Fbilling.html%3Faudience%3D'+encodeURIComponent(audience)+'">سجّل الدخول أولاً</a>.';$('#publicPlansCard').insertBefore(login,$('#publicPlans'));
