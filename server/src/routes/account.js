@@ -44,6 +44,8 @@ router.delete('/requests/:id', auth, wrap(async (req, res) => {
   const db = getDB();
   const row = db.prepare('SELECT * FROM requests WHERE id = ?').get(req.params.id);
   if (!row || row.user_id !== req.user.id) throw E.notFound('الطلب غير موجود.');
+  const tender = db.prepare('SELECT id FROM tenders WHERE id=?').get(row.tender_id);
+  if (tender) A.assertContractorTenderAccess(req.user, tender.id);
   db.prepare('DELETE FROM requests WHERE id = ?').run(row.id);
   res.json({ ok: true, message: 'تم حذف الطلب.' });
 }));
