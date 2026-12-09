@@ -1774,19 +1774,55 @@ test('73 — فواتير العطاءات منفصلة عن فواتير الم
     'تفعيل اشتراك العطاءات لا يبدّل الباقة الأساسية للمقاول');
 });
 
-test('99 — صلاحية سوق العطاءات تعتمد على اشتراك العطاءات وحده ولا تفتحها باقة المقاول', async () => {
+test('99 — تصفح سوق العطاءات متاح دون اشتراك ولا يغيّر باقة مساحة المقاول', async () => {
   const session='audience-entitlement-'+uniq();
-  const registered=await call(session,'POST','/api/auth/register',{body:{name:'اختبار صلاحية السوق',email:session+'@t.com',password:'Password123',role:'contractor'}});
+  const registered=await call(session,'POST','/api/auth/register',{body:{name:'اختبار استقلال السوق',email:session+'@t.com',password:'Password123',role:'contractor'}});
   assert.strictEqual(registered.status,201,JSON.stringify(registered.data));
   const userId=registered.data.user.id, now=Math.floor(Date.now()/1000);
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
+    'يمكن تصفح الفرص المنشورة قبل الاشتراك');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_contractor_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
-    'اشتراك مساحة المقاول لا يمنح صلاحية سوق العطاءات');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200);
+  assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
+    'باقة مساحة المقاول تبقى ضمن نطاقها فقط');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_tenders_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
-    'اشتراك دليل العطاءات يفتح السوق حتى لو كانت باقة مساحة المقاول مستقلة');
-  assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'free',
-    'اشتراك دليل العطاءات لا يغيّر باقة مساحة المقاول');
+  assert.strictEqual((await call(session,'GET','/api/billing/tenders/status')).data.activation,'active');
+  assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
+    'اشتراك دليل العطاءات لا يبدّل باقة مساحة المقاول');
+});
+
+test('100 — تنزيل المرفقات يتطلب اشتراك العطاءات بعد التنزيل المجاني ولا تكفي باقة المقاول', async () => {
+  const db=getDB(),session='download-audience-'+uniq(),token='download-isolation-'+uniq();
+  const reg=await call(session,'POST','/api/auth/register',{body:{name:'اختبار تنزيل مستقل',email:session+'@t.com',password:'Password123',role:'contractor'}});
+  assert.strictEqual(reg.status,201);
+  const userId=reg.data.user.id,now=Math.floor(Date.now()/1000);
+  const opp1='di-1-'+token,opp2='di-2-'+token,doc1='dd-1-'+token,doc2='dd-2-'+token;
+  const url1='https://ted.europa.eu/docs/'+token+'-1.pdf',url2='https://ted.europa.eu/docs/'+token+'-2.pdf';
+  const bytes=Buffer.from('%PDF-1.7\\nMMC tender entitlement test\\n');
+  const insertOpp=db.prepare("INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language) VALUES (?,?,?,?,?,?,?,?,?)");
+  insertOpp.run(opp1,'ted',token+'-1','Tender one','TED','INT','https://ted.europa.eu/notice/'+token+'-1','open','en');
+  insertOpp.run(opp2,'ted',token+'-2','Tender two','TED','INT','https://ted.europa.eu/notice/'+token+'-2','open','en');
+  const insertDoc=db.prepare("INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)");
+  insertDoc.run(doc1,opp1,'PDF one',url1,'public-source-link');insertDoc.run(doc2,opp2,'PDF two',url2,'public-source-link');
+  const originalFetch=global.fetch;
+  global.fetch=async(url,options)=>[url1,url2].includes(String(url))
+    ?new Response(bytes,{status:200,headers:{'content-type':'application/pdf','content-length':String(bytes.length)}})
+    :originalFetch(url,options);
+  try{
+    db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+      .run('sub_workspace_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
+    const first=await call(session,'GET','/api/opportunities/'+opp1+'/documents/'+doc1+'/download');
+    assert.strictEqual(first.status,200,'التنزيل المجاني الأول متاح');
+    const blocked=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
+    assert.strictEqual(blocked.status,402,'باقة المقاول وحدها لا تفتح تنزيل عطاء آخر');
+    db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+      .run('sub_directory_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
+    const paid=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
+    assert.strictEqual(paid.status,200,'اشتراك العطاءات يفتح التنزيل دون تغيير باقة المقاول');
+  }finally{
+    global.fetch=originalFetch;
+    db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?)').run(opp1,opp2);
+  }
 });
