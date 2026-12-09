@@ -21,6 +21,7 @@ const fileRoutes = require('./routes/files');
 const accountRoutes = require('./routes/account');
 const procurementRoutes = require('./routes/procurement');
 const billingRoutes = require('./routes/billing');
+const paypalBillingRoutes = require('./routes/paypal-billing');
 const verificationRoutes = require('./routes/verification');
 const orgRoutes = require('./routes/org');
 const requestRoutes = require('./routes/requests');
@@ -109,6 +110,7 @@ function createApp() {
   app.use('/api', fileRoutes);
   app.use('/api', accountRoutes);
   app.use('/api/billing', billingRoutes);
+  app.use('/api/billing/paypal', paypalBillingRoutes);
   app.use('/api/verification', verificationRoutes);
   app.use('/api/org', orgRoutes);
   app.use('/api/requests', requestRoutes);
