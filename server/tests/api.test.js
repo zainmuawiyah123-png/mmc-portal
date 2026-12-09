@@ -161,9 +161,9 @@ test('02B — التسجيل يحفظ دولة الحساب المختارة', a
   assert.strictEqual(me.data.user.country, 'AE');
 });
 
-test('02C — رمز دولة غير مدعوم مرفوض عند التسجيل', async () => {
+test('02C — رمز دولة بصيغة غير صحيحة مرفوض عند التسجيل', async () => {
   const r = await call('invalidCountry', 'POST', '/api/auth/register', {
-    body: { name: 'مستخدم غير صحيح', email: 'bad' + uniq() + '@test.com', password: 'Password123', country: 'US' }
+    body: { name: 'مستخدم غير صحيح', email: 'bad' + uniq() + '@test.com', password: 'Password123', country: 'USA' }
   });
   assert.strictEqual(r.status, 422);
 });
