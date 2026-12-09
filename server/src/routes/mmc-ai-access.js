@@ -9,6 +9,7 @@ const config = require('../config');
 const mailer = require('../lib/mailer');
 const authRoutes = require('./auth');
 const { audit } = require('../lib/audit');
+const { ALLOWED_EMAIL: DEMO_EMAIL } = require('../lib/demo-sso');
 
 const router = express.Router();
 const PUBLIC_EMAIL_DOMAINS = new Set([
@@ -32,7 +33,7 @@ const catalog = () => ({
 function isPrivileged(user) {
   return !!user && (user.role === 'admin' ||
     (String(user.id || '').startsWith('demo_ai_presenter_') &&
-     String(user.email || '').toLowerCase() === 'i.mmc-jo@outlook.com'));
+     String(user.email || '').toLowerCase() === DEMO_EMAIL));
 }
 function accessFor(user) {
   if (isPrivileged(user)) return {
