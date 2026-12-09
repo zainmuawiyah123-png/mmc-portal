@@ -119,11 +119,11 @@ function accessGate(req, res, next) {
   } catch (_) { return next(E.unauthorized()); }
   if (!user) return next(E.unauthorized());
 
-  // Admin and the explicitly provisioned Demo Presenter keep their existing full access.
-  if (isPrivileged(user)) return next();
   if ((user.account_status || 'active') !== 'active') {
     return next(E.forbidden('حساب MMC AI بانتظار اعتماد الإدارة أو غير مفعّل.'));
   }
+  // Active admin and the explicitly provisioned Demo Presenter keep full access.
+  if (isPrivileged(user)) return next();
 
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
