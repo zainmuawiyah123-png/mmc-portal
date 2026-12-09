@@ -51,8 +51,8 @@ function invoiceQuery(where = '', params = []) {
   return getDB().prepare(`SELECT i.*, p.audience AS audience, u.name customer_name, u.email customer_email, u.company customer_company
     FROM invoices i JOIN users u ON u.id=i.user_id LEFT JOIN plans p ON p.key=i.plan_key ${where} ORDER BY i.created_at DESC`).all(...params);
 }
-function ownInvoice(req, id) {
-  const row = invoiceQuery('WHERE i.id = ? AND i.user_id = ?', [id, req.user.id])[0];
+function ownInvoice(req, id, audience = 'contractor') {
+  const row = invoiceQuery('WHERE i.id = ? AND i.user_id = ? AND COALESCE(p.audience, \'contractor\') = ?', [id, req.user.id, audience])[0];
   if (!row) throw E.notFound('الفاتورة غير موجودة.');
   return row;
 }
@@ -78,6 +78,35 @@ router.get('/plans', wrap(async (req, res) => {
   if (aud === 'consultant') return res.json({ plans: [], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. الباقة الاحترافية بسعر 20 دولاراً شهرياً، وسيُفتح تفعيلها بعد اكتمال بوابة الفوترة المستقلة.' });
   const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
+}));
+
+/* حالة اشتراك دليل العطاءات: مستقلة تماماً عن users.plan_key وباقات المقاولين. */
+router.get('/tenders/status', auth, wrap(async (req, res) => {
+  if (req.user.role !== 'contractor' && req.user.role !== 'admin') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
+  const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
+  const active = db.prepare(`
+    SELECT s.plan_key, s.source, s.ends_at, p.name_ar, p.name_en
+    FROM subscriptions s JOIN plans p ON p.key=s.plan_key
+    WHERE s.user_id=? AND p.audience='tenders' AND p.key <> 'free'
+      AND s.status='active' AND (s.ends_at IS NULL OR s.ends_at>?)
+    ORDER BY s.started_at DESC LIMIT 1
+  `).get(req.user.id, now);
+  const pending = db.prepare(`
+    SELECT i.id, i.status, i.plan_key, i.created_at
+    FROM invoices i JOIN plans p ON p.key=i.plan_key
+    WHERE i.user_id=? AND p.audience='tenders' AND i.status IN ('pending','rejected')
+    ORDER BY i.created_at DESC LIMIT 1
+  `).get(req.user.id);
+  const latestPlan = active || (pending && db.prepare("SELECT key, name_ar, name_en FROM plans WHERE key=?").get(pending.plan_key));
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    audience: 'tenders',
+    plan: { key: latestPlan?.plan_key || latestPlan?.key || 'tenders_free', nameAr: latestPlan?.name_ar || 'اشتراك دليل العطاءات', nameEn: latestPlan?.name_en || 'Tender Directory' },
+    subscription: active ? { source: active.source, endsAt: active.ends_at } : null,
+    activation: active ? 'active' : pending ? 'awaiting_payment_or_approval' : 'not_active',
+    pendingInvoice: pending ? { id: pending.id, status: pending.status, planKey: pending.plan_key } : null
+  });
 }));
 
 /* تجربة مجانية لمرة واحدة لكل مستخدم على باقة مشتريات */
@@ -133,14 +162,18 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   res.status(201).json({ invoice: shapeInvoice(invoiceQuery('WHERE i.id=?', [id])[0]), message: 'تم إنشاء الفاتورة. ارفع إيصال التحويل لإكمال الطلب.' });
 }));
 router.get('/invoices', auth, wrap(async (req, res) => {
-  const rows = invoiceQuery('WHERE i.user_id=?', [req.user.id]);
+  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  if (audience === 'tenders' && req.user.role !== 'contractor' && req.user.role !== 'admin') throw E.forbidden('فواتير العطاءات متاحة لحساب المقاول فقط.');
+  const rows = invoiceQuery('WHERE i.user_id=? AND COALESCE(p.audience, \'contractor\')=?', [req.user.id, audience]);
   res.json({ invoices: rows.map(shapeInvoice), count: rows.length });
 }));
 router.get('/invoices/:id', auth, wrap(async (req, res) => {
-  res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id)) });
+  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id, audience)) });
 }));
 router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap(async (req, res) => {
-  const invoice = ownInvoice(req, req.params.id);
+  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  const invoice = ownInvoice(req, req.params.id, audience);
   if (!['pending', 'rejected'].includes(invoice.status)) throw E.conflict('لا يمكن رفع إيصال لفاتورة حالتها الحالية: ' + invoice.status);
   if (!req.file) throw E.badRequest('أرفق ملف الإيصال في الحقل receipt.');
   const transferReference = String(req.body?.transferReference || '').trim().slice(0, 100);
