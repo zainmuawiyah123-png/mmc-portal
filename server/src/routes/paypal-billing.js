@@ -162,11 +162,13 @@ router.post('/webhook', wrap(async (req, res) => {
       db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
     })();
     audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { eventId } });
-  } else if (['BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED'].includes(type)) {
-    const status = type.endsWith('CANCELLED') ? 'cancelled' : type.endsWith('SUSPENDED') ? 'suspended' : 'expired';
+  } else if (['BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.PAYMENT.FAILED','PAYMENT.SALE.REFUNDED','PAYMENT.SALE.REVERSED'].includes(type)) {
+    const status = type.endsWith('CANCELLED') ? 'cancelled' : type.endsWith('SUSPENDED') ? 'suspended' : type.endsWith('PAYMENT.FAILED') ? 'past_due' : type.endsWith('REFUNDED') ? 'refunded' : 'expired';
     db.transaction(() => {
       db.prepare('UPDATE paypal_tender_subscriptions SET status=?, updated_at=unixepoch() WHERE paypal_subscription_id=?').run(status, linked.paypal_subscription_id);
-      db.prepare("UPDATE subscriptions SET status=? WHERE user_id=? AND plan_key='tenders_10' AND source='paypal' AND status='active'").run(status === 'cancelled' ? 'cancelled' : 'expired', linked.user_id);
+      if (['cancelled','suspended','expired','refunded'].includes(status)) {
+        db.prepare("UPDATE subscriptions SET status=? WHERE user_id=? AND plan_key='tenders_10' AND source='paypal' AND status='active'").run(status === 'cancelled' ? 'cancelled' : 'expired', linked.user_id);
+      }
       db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
     })();
   } else {
