@@ -102,10 +102,36 @@ function requireRole(...roles) {
 function expireIfDue(userId) {
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
-  const u = db.prepare('SELECT plan_key FROM users WHERE id = ?').get(userId);
-  if (!u || u.plan_key === 'free') return;
+  const u = db.prepare('SELECT role, plan_key FROM users WHERE id = ?').get(userId);
+  if (!u) return;
+
+  if (u.role === 'contractor') {
+    // Contractor paid access must be backed by an admin-approved invoice and an uploaded receipt.
+    // Old trial subscriptions and orphan/manual plan flags are not paid entitlements.
+    db.prepare(`UPDATE subscriptions SET status='expired'
+      WHERE user_id=? AND status='active'
+        AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
+        AND (source='trial' OR invoice_id IS NULL OR NOT EXISTS (
+          SELECT 1 FROM invoices i
+          WHERE i.id=subscriptions.invoice_id
+            AND i.user_id=subscriptions.user_id
+            AND i.plan_key=subscriptions.plan_key
+            AND i.status='paid'
+            AND i.paid_at IS NOT NULL
+            AND i.receipt_storage_key IS NOT NULL
+            AND i.receipt_uploaded_at IS NOT NULL
+        ))`).run(userId);
+  }
+
+  if (u.plan_key === 'free') return;
   db.prepare("UPDATE subscriptions SET status='expired' WHERE user_id=? AND status='active' AND ends_at IS NOT NULL AND ends_at <= ?").run(userId, now);
-  const live = db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=?").get(userId, u.plan_key);
+  const live = u.role === 'contractor'
+    ? db.prepare(`SELECT 1 FROM subscriptions s JOIN invoices i ON i.id=s.invoice_id
+        WHERE s.user_id=? AND s.status='active' AND s.plan_key=?
+          AND i.user_id=s.user_id AND i.plan_key=s.plan_key AND i.status='paid'
+          AND i.paid_at IS NOT NULL AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
+        LIMIT 1`).get(userId, u.plan_key)
+    : db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=?").get(userId, u.plan_key);
   if (!live) db.prepare("UPDATE users SET plan_key='free', plan_started_at=? WHERE id=?").run(now, userId);
 }
 
