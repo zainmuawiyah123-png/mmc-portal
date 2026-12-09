@@ -42,19 +42,20 @@ function accessFor(user) {
   };
   const isAi = !!user && user.role === 'ai_user';
   const approved = isAi && user.account_status === 'active';
-  const plan = isAi ? (user.plan_key || 'free') : 'legacy';
+  const plan = isAi ? (user.plan_key || 'free') : 'none';
   const standard = approved && plan === 'mmc_ai_standard';
   const professional = approved && plan === 'mmc_ai_professional';
   return {
-    tier: !user ? 'guest' : isAi ? (professional ? 'professional' : standard ? 'standard' : 'free') : 'legacy',
-    approved: isAi ? approved : !!user && user.account_status === 'active',
+    tier: !user ? 'guest' : isAi ? (professional ? 'professional' : standard ? 'standard' : 'free') : 'unentitled',
+    approved,
     canViewServices: true,
-    canUseWorkspace: !isAi || standard || professional,
-    canReadDrawings: !isAi || professional,
-    canTakeoff: !isAi || professional,
-    canUseBim: !isAi || professional
+    canUseWorkspace: standard || professional,
+    canReadDrawings: professional,
+    canTakeoff: professional,
+    canUseBim: professional
   };
 }
+
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false,
   skip: () => config.NODE_ENV === 'test',
@@ -103,7 +104,9 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
 }));
 router.get('/me', A.requireAuth, wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ access: accessFor(req.user), plan: catalog().plans.find(p => p.key === req.user.plan_key) || catalog().plans[0] });
+  A.expireIfDue(req.user.id);
+  const user = A.loadUser(req.user.id);
+  res.json({ access: accessFor(user), plan: catalog().plans.find(p => p.key === user.plan_key) || catalog().plans[0] });
 }));
 
 function accessGate(req, res, next) {
@@ -115,12 +118,35 @@ function accessGate(req, res, next) {
     user = A.loadUser(payload.sub);
   } catch (_) { return next(E.unauthorized()); }
   if (!user) return next(E.unauthorized());
+  // Admin and the explicitly provisioned Demo Presenter keep their existing full access.
+  if (isPrivileged(user)) return next();
   if ((user.account_status || 'active') !== 'active') return next(E.forbidden('حساب MMC AI بانتظار اعتماد الإدارة أو غير مفعّل.'));
-  if (isPrivileged(user) || user.role !== 'ai_user') return next();
-  const access = accessFor(user);
+
+  // Re-evaluate expiry on every request; do not rely only on the background scheduler.
+  A.expireIfDue(user.id);
+  user = A.loadUser(user.id);
+  if (!user) return next(E.unauthorized());
+
+  const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
+  const paidAiSubscription = ['mmc_ai_standard', 'mmc_ai_professional'].includes(user.plan_key) &&
+    !!db.prepare(`SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key
+      WHERE s.user_id=? AND s.plan_key=? AND s.status='active' AND p.audience='mmc_ai'
+      AND (s.ends_at IS NULL OR s.ends_at>?) LIMIT 1`).get(user.id, user.plan_key, now);
+
+  // Only dedicated MMC AI accounts or a valid legacy MMC AI subscription may enter.
+  // Contractor, consultant and buyer subscriptions are never treated as MMC AI access.
+  if (user.role !== 'ai_user' && !paidAiSubscription) {
+    return next(E.forbidden('هذه الخدمة تتطلب حساب MMC AI واشتراكاً مستقلاً.'));
+  }
+  if (user.role === 'ai_user' && user.plan_key !== 'free' && !paidAiSubscription) {
+    return next(E.forbidden('اشتراك MMC AI غير فعّال أو انتهت صلاحيته. راجع الفواتير أو جدّد الاشتراك.'));
+  }
+
+  const access = accessFor(user.role === 'ai_user' ? user : { ...user, role: 'ai_user' });
   if (!access.canUseWorkspace) return next(E.forbidden('الباقة المجانية مخصصة لمشاهدة الخدمات فقط. اختر باقة مدفوعة لاستخدام مساحة العمل.'));
   if (user.plan_key === 'mmc_ai_standard') {
-    const restricted = /(?:takeoff|\bbim\b|drawing-text|extract\/(?:text|vector-geometry)|preflight\/pdf|\/bim(?:\/|$))/i.test(req.path);
+    const restricted = /(?:takeoff|\\bbim\\b|drawing|extract|preflight|ocr|\\bifc\\b|\\bdxf\\b|cad)/i.test(req.path);
     if (restricted) return next(E.forbidden('هذه الخدمة متاحة ضمن الباقة الشاملة MMC AI Professional فقط.'));
   }
   return next();
