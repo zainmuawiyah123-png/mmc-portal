@@ -1783,6 +1783,7 @@ test('99 — تصفح سوق العطاءات متاح دون اشتراك ول�
     'يمكن تصفح الفرص المنشورة قبل الاشتراك');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_contractor_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
+  getDB().prepare("UPDATE users SET plan_key='starter',plan_started_at=? WHERE id=?").run(now,userId);
   assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200);
   assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
     'باقة مساحة المقاول تبقى ضمن نطاقها فقط');
