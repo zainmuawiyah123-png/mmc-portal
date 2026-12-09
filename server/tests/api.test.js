@@ -1837,3 +1837,36 @@ test('100 — العطاء المنشأ أثناء اشتراك مدفوع يس�
   assert.strictEqual(second.status, 402, JSON.stringify(second.data));
   assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
 });
+
+
+test('101 — الفاتورة والإيصال المعلّق لا يفتحان العطاءات قبل اعتماد الإدارة', async () => {
+  const who = 'approvedBillingUnlock';
+  const email = 'billing-unlock' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار اعتماد الاشتراك', email, password: 'Password123', role: 'contractor' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const first = await call(who, 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const deniedBeforeInvoice = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء قبل الفاتورة' } });
+  assert.strictEqual(deniedBeforeInvoice.status, 402);
+
+  const invoice = await call(who, 'POST', '/api/billing/invoices', { body: { planKey: 'starter', billingCycle: 'monthly', currency: 'USD' } });
+  assert.strictEqual(invoice.status, 201, JSON.stringify(invoice.data));
+  const deniedPending = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد إصدار الفاتورة' } });
+  assert.strictEqual(deniedPending.status, 402, 'الفاتورة المعلّقة لا تفتح الباقة');
+
+  const fd = new FormData();
+  fd.append('receipt', new Blob(['%PDF-1.4 receipt proof'], { type: 'application/pdf' }), 'transfer.pdf');
+  fd.append('transferReference', 'REF-' + uniq());
+  fd.append('transferDate', '2026-12-09');
+  const uploaded = await call(who, 'POST', '/api/billing/invoices/' + invoice.data.invoice.id + '/receipt', { form: fd });
+  assert.strictEqual(uploaded.status, 201, JSON.stringify(uploaded.data));
+  const deniedReceiptOnly = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد رفع الإيصال فقط' } });
+  assert.strictEqual(deniedReceiptOnly.status, 402, 'رفع الإيصال وحده لا يفتح الباقة');
+
+  await makeAdmin('approveBillingUnlock');
+  const approved = await call('approveBillingUnlock', 'POST', '/api/billing/admin/invoices/' + invoice.data.invoice.id + '/approve', { body: {} });
+  assert.strictEqual(approved.status, 200, JSON.stringify(approved.data));
+  const unlocked = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد اعتماد الإدارة' } });
+  assert.strictEqual(unlocked.status, 201, 'يجب فتح الإنشاء بعد اعتماد الفاتورة والإيصال');
+  assert.strictEqual(getDB().prepare('SELECT status FROM invoices WHERE id=?').get(invoice.data.invoice.id).status, 'paid');
+});
