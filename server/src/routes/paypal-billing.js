@@ -1,0 +1,176 @@
+'use strict';
+/**
+ * PayPal subscription checkout for the contractor tender directory only.
+ * Entitlements are granted exclusively after a verified PAYMENT.SALE.COMPLETED webhook.
+ */
+const express = require('express');
+const config = require('../config');
+const { getDB, uid } = require('../db');
+const A = require('../lib/auth');
+const { wrap, E } = require('../lib/errors');
+const { audit } = require('../lib/audit');
+
+const router = express.Router();
+const auth = A.requireAuth;
+
+function paypalBase() {
+  return config.PAYPAL.mode === 'live'
+    ? 'https://api-m.paypal.com'
+    : 'https://api-m.sandbox.paypal.com';
+}
+function configured() {
+  return !!(config.PAYPAL.clientId && config.PAYPAL.clientSecret &&
+    config.PAYPAL.planTenders10 && config.PAYPAL.webhookId);
+}
+async function accessToken() {
+  if (!config.PAYPAL.clientId || !config.PAYPAL.clientSecret) throw new Error('PayPal credentials are not configured.');
+  const basic = Buffer.from(config.PAYPAL.clientId + ':' + config.PAYPAL.clientSecret).toString('base64');
+  const response = await fetch(paypalBase() + '/v1/oauth2/token', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials'
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw new Error('PayPal OAuth failed (' + response.status + ').');
+  return data.access_token;
+}
+async function paypalRequest(path, options = {}) {
+  const token = await accessToken();
+  const response = await fetch(paypalBase() + path, {
+    ...options,
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const err = new Error('PayPal API request failed (' + response.status + ').');
+    err.status = response.status;
+    err.details = data;
+    throw err;
+  }
+  return data;
+}
+function publicBase(req) {
+  const configuredBase = String(config.PAYPAL.publicUrl || '').replace(/\/+$/, '');
+  if (configuredBase) return configuredBase;
+  return req.protocol + '://' + req.get('host');
+}
+function subscriptionIdFromEvent(event) {
+  const r = event && event.resource || {};
+  return r.billing_agreement_id || r.id || r.subscription_id || null;
+}
+async function verifyWebhook(req) {
+  const h = req.headers;
+  const transmissionId = h['paypal-transmission-id'];
+  const transmissionTime = h['paypal-transmission-time'];
+  const certUrl = h['paypal-cert-url'];
+  const authAlgo = h['paypal-auth-algo'];
+  const transmissionSig = h['paypal-transmission-sig'];
+  if (!transmissionId || !transmissionTime || !certUrl || !authAlgo || !transmissionSig || !config.PAYPAL.webhookId) return false;
+  const result = await paypalRequest('/v1/notifications/verify-webhook-signature', {
+    method: 'POST',
+    body: JSON.stringify({
+      auth_algo: authAlgo,
+      cert_url: certUrl,
+      transmission_id: transmissionId,
+      transmission_sig: transmissionSig,
+      transmission_time: transmissionTime,
+      webhook_id: config.PAYPAL.webhookId,
+      webhook_event: req.body
+    })
+  });
+  return result.verification_status === 'SUCCESS';
+}
+
+router.post('/create-subscription', auth, wrap(async (req, res) => {
+  if (!configured()) throw E.conflict('PayPal غير مكتمل الإعداد في بيئة الاختبار.');
+  if (req.user.role !== 'contractor') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
+  const db = getDB();
+  const plan = db.prepare("SELECT key, audience, price_month FROM plans WHERE key='tenders_10'").get();
+  if (!plan || plan.audience !== 'tenders' || Number(plan.price_month) !== 10) throw E.conflict('تعذر التحقق من باقة العطاءات الشهرية.');
+  const existing = db.prepare("SELECT paypal_subscription_id, approval_url FROM paypal_tender_subscriptions WHERE user_id=? AND status='pending' ORDER BY created_at DESC LIMIT 1").get(req.user.id);
+  if (existing && existing.approval_url) return res.json({ subscriptionId: existing.paypal_subscription_id, approvalUrl: existing.approval_url, reused: true });
+
+  const base = publicBase(req);
+  const created = await paypalRequest('/v1/billing/subscriptions', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      plan_id: config.PAYPAL.planTenders10,
+      custom_id: req.user.id,
+      application_context: {
+        brand_name: 'MMC Ecosystem',
+        user_action: 'SUBSCRIBE_NOW',
+        shipping_preference: 'NO_SHIPPING',
+        return_url: base + '/portal/pt-9f3c7a1e5b2d/billing.html?audience=tenders&paypal=return',
+        cancel_url: base + '/portal/pt-9f3c7a1e5b2d/billing.html?audience=tenders&paypal=cancel'
+      }
+    })
+  });
+  const approval = (created.links || []).find((link) => link.rel === 'approve');
+  if (!created.id || !approval || !approval.href) throw E.conflict('لم يُرجع PayPal رابط الموافقة على الاشتراك.');
+  db.prepare(`INSERT INTO paypal_tender_subscriptions
+    (id,user_id,paypal_subscription_id,paypal_plan_id,status,approval_url,created_at,updated_at)
+    VALUES (?,?,?,?, 'pending', ?, unixepoch(), unixepoch())`)
+    .run(uid('ppsub_'), req.user.id, created.id, config.PAYPAL.planTenders10, approval.href);
+  audit({ action: 'paypal_subscription_created', entity: 'paypal_subscription', entityId: created.id, userId: req.user.id, ip: req.ip, detail: { mode: config.PAYPAL.mode, plan: 'tenders_10' } });
+  res.status(201).json({ subscriptionId: created.id, approvalUrl: approval.href, status: 'pending' });
+}));
+
+router.get('/subscription-status', auth, wrap(async (req, res) => {
+  if (req.user.role !== 'contractor') throw E.forbidden('هذه الخدمة متاحة لحساب المقاول فقط.');
+  const row = getDB().prepare('SELECT status, paypal_subscription_id FROM paypal_tender_subscriptions WHERE user_id=? ORDER BY created_at DESC LIMIT 1').get(req.user.id);
+  res.json({ status: row ? row.status : 'none', subscriptionId: row ? row.paypal_subscription_id : null,
+    active: A.hasActivePaidSubscription(req.user.id, 'tenders') });
+}));
+
+router.post('/webhook', wrap(async (req, res) => {
+  if (!configured()) return res.status(503).json({ error: 'PayPal webhook is not configured.' });
+  let verified = false;
+  try { verified = await verifyWebhook(req); } catch (err) {
+    console.error('[paypal] webhook verification error:', err.message);
+    return res.status(503).json({ error: 'Webhook verification unavailable.' });
+  }
+  if (!verified) return res.status(400).json({ error: 'Invalid PayPal webhook signature.' });
+
+  const event = req.body || {};
+  const eventId = String(event.id || '');
+  if (!eventId) return res.status(400).json({ error: 'Missing event id.' });
+  const db = getDB();
+  if (db.prepare('SELECT 1 FROM paypal_webhook_events WHERE event_id=?').get(eventId)) return res.json({ received: true, duplicate: true });
+
+  const type = String(event.event_type || '');
+  const paypalId = subscriptionIdFromEvent(event);
+  const linked = paypalId ? db.prepare('SELECT * FROM paypal_tender_subscriptions WHERE paypal_subscription_id=?').get(paypalId) : null;
+  if (!linked) {
+    db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+    return res.json({ received: true, ignored: true });
+  }
+
+  if (type === 'PAYMENT.SALE.COMPLETED') {
+    const details = await paypalRequest('/v1/billing/subscriptions/' + encodeURIComponent(linked.paypal_subscription_id), { method: 'GET' });
+    if (details.status !== 'ACTIVE' || details.plan_id !== config.PAYPAL.planTenders10 || details.custom_id !== linked.user_id) {
+      return res.status(409).json({ error: 'PayPal subscription details do not match the expected active tender plan.' });
+    }
+    const now = Math.floor(Date.now() / 1000);
+    db.transaction(() => {
+      db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key='tenders_10'").run(linked.user_id);
+      db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','paypal',?,NULL)")
+        .run(uid('sub_'), linked.user_id, 'tenders_10', now);
+      db.prepare("UPDATE paypal_tender_subscriptions SET status='active', updated_at=unixepoch() WHERE paypal_subscription_id=?").run(linked.paypal_subscription_id);
+      db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+    })();
+    audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { eventId } });
+  } else if (['BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED'].includes(type)) {
+    const status = type.endsWith('CANCELLED') ? 'cancelled' : type.endsWith('SUSPENDED') ? 'suspended' : 'expired';
+    db.transaction(() => {
+      db.prepare('UPDATE paypal_tender_subscriptions SET status=?, updated_at=unixepoch() WHERE paypal_subscription_id=?').run(status, linked.paypal_subscription_id);
+      db.prepare("UPDATE subscriptions SET status=? WHERE user_id=? AND plan_key='tenders_10' AND source='paypal' AND status='active'").run(status === 'cancelled' ? 'cancelled' : 'expired', linked.user_id);
+      db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+    })();
+  } else {
+    db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+  }
+  res.json({ received: true });
+}));
+
+module.exports = router;
