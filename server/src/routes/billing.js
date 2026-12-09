@@ -142,7 +142,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
-  const paymentMethod = ['bank_transfer', 'cliq'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+  const paymentMethod = ['bank_transfer', 'cliq', 'paypal'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
   const requestedAudience = ['tenders','contractor'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');

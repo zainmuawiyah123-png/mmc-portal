@@ -132,6 +132,7 @@ config.PAYMENT = {
   iban: v('PAYMENT_IBAN', '').replace(/\s+/g, '').toUpperCase(),
   swift: v('PAYMENT_SWIFT', '').replace(/\s+/g, '').toUpperCase(),
   cliqAlias: v('PAYMENT_CLIQ_ALIAS', ''),
+  paypalEmail: v('PAYMENT_PAYPAL_EMAIL', ''),
   contactEmail: v('PAYMENT_CONTACT_EMAIL', '')
 };
 /* البريد الإلكتروني (SMTP). بلا MAIL_HOST تُسجَّل الرسائل في email_outbox بحالة skipped ولا تُرسل. MAIL_HOST=json للاختبار فقط. */

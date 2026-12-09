@@ -11,7 +11,7 @@ const { ALLOWED_EMAIL } = require('./demo-sso');
 
 const GUEST_COOKIE = 'mmc_public_tender_trial';
 const USED_TRIAL_COOKIE = 'mmc_public_tender_trial_used';
-const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?role=contractor&purpose=tenders&reason=tender_trial_used';
+const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders&reason=tender_trial_used';
 
 function guestIdentity(req, res) {
   let id = '';
