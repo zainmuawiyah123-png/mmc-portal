@@ -1773,3 +1773,20 @@ test('73 — فواتير العطاءات منفصلة عن فواتير الم
   assert.strictEqual((await call(session, 'GET', '/api/auth/me')).data.plan.plan.key, 'free',
     'تفعيل اشتراك العطاءات لا يبدّل الباقة الأساسية للمقاول');
 });
+
+test('99 — صلاحية سوق العطاءات تعتمد على اشتراك العطاءات وحده ولا تفتحها باقة المقاول', async () => {
+  const session='audience-entitlement-'+uniq();
+  const registered=await call(session,'POST','/api/auth/register',{body:{name:'اختبار صلاحية السوق',email:session+'@t.com',password:'Password123',role:'contractor'}});
+  assert.strictEqual(registered.status,201,JSON.stringify(registered.data));
+  const userId=registered.data.user.id, now=Math.floor(Date.now()/1000);
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('sub_contractor_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
+    'اشتراك مساحة المقاول لا يمنح صلاحية سوق العطاءات');
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('sub_tenders_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
+    'اشتراك دليل العطاءات يفتح السوق حتى لو كانت باقة مساحة المقاول مستقلة');
+  assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'free',
+    'اشتراك دليل العطاءات لا يغيّر باقة مساحة المقاول');
+});
