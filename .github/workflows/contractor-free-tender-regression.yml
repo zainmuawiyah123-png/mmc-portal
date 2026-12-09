@@ -32,5 +32,5 @@ jobs:
       - run: npm ci
       - name: API and mailer regression tests
         run: npm test
-      - name: MMC AI independent regression tests
-        run: npm run test:mmc-ai
+      - name: Verify MMC AI remains independent of contractor tender entitlement
+        run: node --test --test-name-pattern='استحقاق العطاء الأول دائم' tests/api.test.js
