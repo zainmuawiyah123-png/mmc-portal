@@ -116,7 +116,7 @@ test('MMC AI plans expose view-only Free, $30 Standard and $50 Professional tier
  assert.match(html,/id="openPlans"/);
  assert.match(html,/id="plansDialog"/);
  assert.match(html,/id="languageToggle"/);
- assert.match(html,/Free · VIEW ONLY/);
+ assert.match(html,/FREE · VIEW ONLY/);
  assert.match(html,/Standard/);
  assert.match(html,/Professional/);
  assert.match(html,/\$30/);
