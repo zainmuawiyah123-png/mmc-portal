@@ -194,7 +194,7 @@ test('Free view-only mode keeps the service catalogue visible and hides the oper
  const end=html.indexOf('</style>',start);
  const css=html.slice(start,end);
  assert.match(css,/body\.mmc-ai-view-only \.content>\s*\*:not\(#plans\):not\(\.view-only-notice\):not\(\.activity-illustrations\):not\(\.construction-visual\):not\(\.footer\)/);
- assert.match(css,/body\.mmc-ai-view-only #plans\{display:block!important\}/);
+ assert.ok(css.includes('body.mmc-ai-view-only #plans{display:block!important;margin-top:20px}'));
  const mode=html.slice(html.indexOf('<script id="mmc-ai-view-only-mode">'),html.indexOf('</script>',html.indexOf('<script id="mmc-ai-view-only-mode">')));
  assert.match(mode,/d\.access\?\.tier==='free'/);
  assert.match(mode,/mmc-ai-view-only/);
