@@ -112,15 +112,28 @@ test('complete project data register supports search, audit sections and JSON ex
  assert.match(html,/document\.createElement\('pre'\)/);
 });
 
-test('plans modal is beside the language switch and preserves approved subscription choices',()=>{
+test('MMC AI plans expose view-only Free, $30 Standard and $50 Professional tiers',()=>{
  assert.match(html,/id="openPlans"/);
  assert.match(html,/id="plansDialog"/);
  assert.match(html,/id="languageToggle"/);
- assert.match(html,/id="selectFreePlan"/);
- assert.match(html,/Choose exactly two activities/);
- assert.match(html,/id="selectProPlan"/);
+ assert.match(html,/Free · VIEW ONLY/);
+ assert.match(html,/Standard/);
+ assert.match(html,/Professional/);
  assert.match(html,/\$30/);
- assert.match(html,/payment collection, account entitlement enforcement and automatic activation are not connected yet/i);
+ assert.match(html,/\$50/);
+ assert.match(html,/data-ai-plan="mmc_ai_standard"/);
+ assert.match(html,/data-ai-plan="mmc_ai_professional"/);
+ assert.doesNotMatch(html,/Choose exactly two activities/);
+ assert.match(html,/\/api\/billing\/invoices/);
+ assert.match(html,/mmcAiReceiptForm/);
+ assert.match(html,/No subscription is activated by uploading a receipt/);
+});
+test('MMC AI registration requires official email and shared OTP verification',()=>{
+ const registration=fs.readFileSync(path.join(webRoot,'mmc-ai/register.html'),'utf8');
+ assert.match(registration,/\/api\/mmc-ai\/access\/register/);
+ assert.match(registration,/\/api\/auth\/verify-email/);
+ assert.match(registration,/official company email/i);
+ assert.match(registration,/account remains view-only until MMC administration approves it/i);
 });
 
 test('DXF discipline proposals are shown with source evidence and gated BOQ transfer',()=>{
