@@ -8,6 +8,28 @@ const { audit } = require('../lib/audit');
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 
 const router = express.Router();
+
+// Public opportunity browsing may use an optional session. Invalid/expired
+// sessions are treated as guests for read-only endpoints; download entitlements
+// are still enforced separately by TrialAccess.
+function optionalAuth(req, res, next) {
+  const token = A.extractToken(req);
+  if (!token) { req.user = null; return next(); }
+  try {
+    const payload = A.verifyToken(token);
+    const user = A.loadUser(payload.sub);
+    if (!user || (user.account_status || 'active') !== 'active') {
+      req.user = null;
+      return next();
+    }
+    req.user = user;
+    req.token = token;
+    return next();
+  } catch (_) {
+    req.user = null;
+    return next();
+  }
+}
 const clean = (v, n=500) => String(v == null ? '' : v).trim().slice(0,n);
 const validUrl = (v) => {
   if (!v) return null;
@@ -30,7 +52,7 @@ function refreshExpiredOpportunities(db=getDB(), now=Date.now()) {
 }
 
 // Authenticated directory: only published records; no account or internal tender fields.
-router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), wrap(async (req,res) => {
+router.get('/', optionalAuth, wrap(async (req,res) => {
   const db=getDB(); refreshExpiredOpportunities(db);
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), status=clean(req.query.status,20), source=clean(req.query.source,80);
@@ -49,9 +71,9 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), wrap(async 
 // offices + external notices (JONEPS, Arab Potash, World Bank, UNGM). Requires a signed-in user.
 const ymd = (days=0) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date(Date.now()+days*86400000));
 const MARKET_ROLES = ['contractor','admin'];
-router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
+router.get('/feed', optionalAuth, wrap(async (req,res) => {
  const db=getDB(); refreshExpiredOpportunities(db);
- const me=req.user.id;
+ const me=req.user ? req.user.id : null;
  const q=clean(req.query.q,120), source=clean(req.query.source,80), country=clean(req.query.country,3).toUpperCase();
  const state=req.query.status==='closed'?'closed':'open', sort=req.query.sort==='new'?'new':'closing';
  const within=[7,14,30].includes(Number(req.query.closing))?Number(req.query.closing):0;
@@ -64,13 +86,13 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
  if(source){cl.push('source_key=?');vals.push(source);}
  if(country){cl.push('country=?');vals.push(country);}
  if(within){cl.push('closing_at IS NOT NULL AND closing_at<=?');vals.push(ymd(within));}
- if(req.query.saved==='1'){cl.push('id IN (SELECT opportunity_id FROM opportunity_saved WHERE user_id=?)');vals.push(me);}
+ if(req.query.saved==='1'){if(me){cl.push('id IN (SELECT opportunity_id FROM opportunity_saved WHERE user_id=?)');vals.push(me);}else{cl.push('1=0');}}
  if(q){cl.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
  const where=cl.join(' AND ');
  const total=db.prepare('SELECT COUNT(*) n FROM tender_opportunities WHERE '+where).get(...vals).n;
  const order=sort==='new'?'imported_at DESC, COALESCE(closing_at,\'9999-12-31\') ASC':'COALESCE(closing_at,\'9999-12-31\') ASC, imported_at DESC';
  const rows=db.prepare('WITH filtered AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY '+order+') AS source_rank FROM tender_opportunities WHERE '+where+') SELECT * FROM filtered ORDER BY source_rank ASC, COALESCE(closing_at,\'9999-12-31\') ASC, imported_at DESC LIMIT ? OFFSET ?').all(...vals,limit,offset);
- const savedSet=new Set(rows.length?db.prepare('SELECT opportunity_id FROM opportunity_saved WHERE user_id=? AND opportunity_id IN ('+rows.map(()=>'?').join(',')+')').all(me,...rows.map(r=>r.id)).map(r=>r.opportunity_id):[]);
+ const savedSet=new Set(me && rows.length?db.prepare('SELECT opportunity_id FROM opportunity_saved WHERE user_id=? AND opportunity_id IN ('+rows.map(()=>'?').join(',')+')').all(me,...rows.map(r=>r.id)).map(r=>r.opportunity_id):[]);
  const openN=(extra,...v)=>db.prepare('SELECT COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+')'+(extra?' AND '+extra:'')).get(today,...v).n;
  const group=(col)=>Object.fromEntries(db.prepare('SELECT '+col+' k, COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+') GROUP BY '+col).all(today).map(r=>[r.k,r.n]));
  const last=db.prepare("SELECT source_key, MAX(finished_at) t FROM opportunity_sync_runs WHERE status='success' GROUP BY source_key").all();
@@ -78,14 +100,15 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
  res.json({
   opportunities:rows.map(r=>({...shape(r),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
-   saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
+   saved:me?db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n:0},
   openBySource:group('source_key'), openByCountry:group('country'),
   connectedSources:['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','unicef_jo','unhcr_jo','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
 // Enforce the same one-tender free allowance in the authenticated directory.
-router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('contractor','admin'), wrap(async (req,res) => {
+router.get('/:id/documents/:documentId/download', optionalAuth, wrap(async (req,res) => {
+ if(req.user && !['contractor','admin'].includes(req.user.role)) throw E.forbidden('تنزيل مرفقات العطاءات متاح لحساب المقاول فقط.');
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
@@ -127,7 +150,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
 }));
 
 // Tender details and public document links are served inside MMC to signed-in contractors/admins.
-router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res,next) => {
+router.get('/:id', optionalAuth, wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
