@@ -73,23 +73,9 @@ function bindGuestTrialToUser(req, userId) {
 
 function activeTenderSubscription(user, now) {
   if (!user || user.role !== 'contractor') return false;
-  return !!getDB().prepare(`
-    SELECT 1
-    FROM subscriptions s
-    JOIN plans p ON p.key=s.plan_key
-    WHERE s.user_id=? AND s.status='active'
-      AND p.audience='tenders'
-      AND (s.ends_at IS NULL OR s.ends_at>?)
-      AND s.invoice_id IS NOT NULL
-      AND EXISTS (
-        SELECT 1 FROM invoices i
-        WHERE i.id=s.invoice_id AND i.user_id=s.user_id AND i.plan_key=s.plan_key
-          AND i.status='paid' AND i.paid_at IS NOT NULL
-          AND i.paid_at >= s.started_at
-          AND (s.ends_at IS NULL OR i.paid_at <= s.ends_at)
-      )
-    LIMIT 1
-  `).get(user.id, now);
+  // Entitlements are audience-scoped. PayPal subscriptions are activated only
+  // after a verified webhook; bank/CliQ subscriptions only after admin approval.
+  return A.hasActivePaidSubscription(user.id, 'tenders', now);
 }
 
 function accessContext(req, res) {
