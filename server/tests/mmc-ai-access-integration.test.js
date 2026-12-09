@@ -102,3 +102,45 @@ test('MMC AI official email registration, OTP, account approval and paid plan ap
  const fullBim=await call('ai','GET','/api/mmc-ai/projects/'+pid+'/bim/models');
  assert.equal(fullBim.status,200,JSON.stringify(fullBim.data));
 });
+
+
+test('MMC AI gate isolates portal roles, enforces Free view-only and expires paid access immediately',async()=>{
+ const hash=await Auth.hashPassword('Password1234');
+ const db=getDB();
+ for(const role of ['contractor','consultant','buyer']){
+  const id='gate_'+role;
+  db.prepare("INSERT INTO users(id,email,password_hash,name,company,role,country,plan_key,account_status) VALUES(?,?,?,?,?,?,?,'pro','active')")
+   .run(id,id+'@gate-test.example',hash,'Gate '+role,'Gate Test Co',role,'JO');
+  db.prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source) VALUES(?,?,?,'active','manual')")
+   .run('sub_'+id,id,'pro');
+  const login=await call(id,'POST','/api/auth/login',{email:id+'@gate-test.example',password:'Password1234'});
+  assert.equal(login.status,200,role+' login should remain unaffected');
+  const blocked=await call(id,'GET','/api/mmc-ai/projects');
+  assert.equal(blocked.status,403,role+' must not inherit portal subscription access');
+ }
+ const freeId='gate_ai_free';
+ db.prepare("INSERT INTO users(id,email,password_hash,name,company,role,country,plan_key,account_status) VALUES(?,?,?,?,?,'ai_user','JO','free','active')")
+  .run(freeId,'free@gate-test.example',hash,'Free AI','Gate Test Co');
+ db.prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source) VALUES(?,?,'free','active','system')")
+  .run('sub_'+freeId,freeId);
+ const freeLogin=await call(freeId,'POST','/api/auth/login',{email:'free@gate-test.example',password:'Password1234'});
+ assert.equal(freeLogin.status,200);
+ const freeRead=await call(freeId,'GET','/api/mmc-ai/projects');
+ assert.equal(freeRead.status,200,'Free account may view its empty project list');
+ const freeWrite=await call(freeId,'POST','/api/mmc-ai/projects',{name:'Not allowed'});
+ assert.equal(freeWrite.status,403,'Free account cannot create projects');
+
+ const expiredId='gate_ai_expired',now=Math.floor(Date.now()/1000);
+ db.prepare("INSERT INTO users(id,email,password_hash,name,company,role,country,plan_key,account_status) VALUES(?,?,?,?,?,'ai_user','JO','mmc_ai_standard','active')")
+  .run(expiredId,'expired@gate-test.example',hash,'Expired AI','Gate Test Co');
+ db.prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at) VALUES(?,?, 'mmc_ai_standard','active','manual',?,?)")
+  .run('sub_'+expiredId,expiredId,now-40*86400,now-10);
+ const expiredLogin=await call(expiredId,'POST','/api/auth/login',{email:'expired@gate-test.example',password:'Password1234'});
+ assert.equal(expiredLogin.status,200);
+ const expiredAccess=await call(expiredId,'POST','/api/mmc-ai/projects',{name:'Expired access'});
+ assert.equal(expiredAccess.status,403,'Expired subscription is blocked in an existing valid session');
+ assert.equal(db.prepare('SELECT plan_key FROM users WHERE id=?').get(expiredId).plan_key,'free');
+
+ const adminAccess=await call('admin','GET','/api/mmc-ai/projects');
+ assert.equal(adminAccess.status,200,'Admin retains MMC AI full access');
+});
