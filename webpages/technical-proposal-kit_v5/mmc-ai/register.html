@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MMC AI Registration</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#eef2f6;color:#142b43;font:15px Arial,Tahoma,sans-serif;display:grid;place-items:center;padding:20px}.card{width:min(620px,100%);background:#fff;border:1px solid #dce4ec;border-radius:16px;padding:26px;box-shadow:0 16px 40px #17365318}.brand{font-weight:800;letter-spacing:.6px;color:#1e4d7b}.muted{color:#617286;line-height:1.7;font-size:13px}h1{font-size:25px;margin:10px 0}label{display:block;font-size:12px;font-weight:700;margin:14px 0 6px}input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:8px;background:#1e4d7b;color:#fff;font-weight:700;font-size:14px;cursor:pointer}button:disabled{opacity:.5}.hidden{display:none!important}.msg{margin-top:14px;padding:12px;border-radius:8px;background:#edf4fa;color:#244968;line-height:1.7;font-size:13px}.error{background:#fff1f0;color:#9f2d25}.ok{background:#eaf7f1;color:#176548}a{color:#1e4d7b}
+</style></head><body><main class="card">
+<div class="brand">MMC · CONSTRUCTION INTELLIGENCE</div><h1>MMC AI Account Registration</h1>
+<p class="muted">Registration requires an official company or engineering-office email. Your account starts with view-only access. After email verification, MMC administration reviews the account. Paid services require a separate invoice, receipt verification and approval.</p>
+<form id="registerForm">
+<label for="name">Full name</label><input id="name" required minlength="2" maxlength="120" autocomplete="name">
+<label for="company">Company / Engineering office</label><input id="company" required minlength="2" maxlength="160" autocomplete="organization">
+<label for="email">Official company email</label><input id="email" type="email" required autocomplete="email">
+<label for="country">Country code (e.g. JO, SA, AE)</label><input id="country" required minlength="2" maxlength="2" value="JO">
+<label for="password">Password (at least 10 characters)</label><input id="password" type="password" required minlength="10" maxlength="200" autocomplete="new-password">
+<button id="registerButton">Create MMC AI account</button>
+</form>
+<form id="verifyForm" class="hidden">
+<label for="otpEmail">Email</label><input id="otpEmail" type="email" required>
+<label for="otp">6-digit verification code</label><input id="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+<button id="verifyButton">Verify email</button>
+<button id="resendButton" type="button" style="background:#526b82">Resend verification code</button>
+</form>
+<div id="message" class="msg" role="status">Your registration details are used only to create and review your MMC AI account.</div>
+<p class="muted"><a href="/mmc-ai/">Return to MMC AI</a></p>
+</main>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id),message=$('message'),register=$('registerForm'),verify=$('verifyForm');
+ const show=(text,kind='')=>{message.textContent=text;message.className='msg '+kind};
+ const json=async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error?.message||d.message||'Request failed');return d};
+ register.addEventListener('submit',async e=>{
+  e.preventDefault();$('registerButton').disabled=true;
+  try{
+   const data=await json(await fetch('/api/mmc-ai/access/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('name').value,company:$('company').value,email:$('email').value,country:$('country').value.toUpperCase(),password:$('password').value})}));
+   $('otpEmail').value=data.email;register.classList.add('hidden');verify.classList.remove('hidden');
+   show(data.message,data.mailSent?'ok':'');
+  }catch(err){show(err.message,'error')}finally{$('registerButton').disabled=false}
+ });
+ verify.addEventListener('submit',async e=>{
+  e.preventDefault();$('verifyButton').disabled=true;
+  try{
+   const data=await json(await fetch('/api/auth/verify-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('otpEmail').value,code:$('otp').value})}));
+   verify.classList.add('hidden');show(data.message+' Your account remains view-only until MMC administration approves it.','ok');
+  }catch(err){show(err.message,'error')}finally{$('verifyButton').disabled=false}
+ });
+ $('resendButton').addEventListener('click',async()=>{
+  $('resendButton').disabled=true;
+  try{const data=await json(await fetch('/api/auth/resend-verification',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('otpEmail').value})}));show(data.message,'ok')}
+  catch(err){show(err.message,'error')}finally{$('resendButton').disabled=false}
+ });
+})();
+</script></body></html>
