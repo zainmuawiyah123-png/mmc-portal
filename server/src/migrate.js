@@ -1489,6 +1489,29 @@ function upgradeContractorTenderEntitlements(db) {
     WHERE u.role='contractor' AND EXISTS (SELECT 1 FROM tenders t WHERE t.user_id=u.id);
   `);
   db.prepare("UPDATE plans SET trial_days=0 WHERE audience='contractor'").run();
+  // Remove the former 14-day contractor trial and any active contractor subscription
+  // that was never linked to an admin-approved, receipt-backed paid invoice.
+  db.exec(`
+    UPDATE subscriptions SET status='expired'
+    WHERE status='active'
+      AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
+      AND (source='trial' OR invoice_id IS NULL OR NOT EXISTS (
+        SELECT 1 FROM invoices i
+        WHERE i.id=subscriptions.invoice_id
+          AND i.user_id=subscriptions.user_id
+          AND i.plan_key=subscriptions.plan_key
+          AND i.status='paid' AND i.paid_at IS NOT NULL
+          AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
+      ));
+    UPDATE users SET plan_key='free', plan_started_at=unixepoch()
+    WHERE role='contractor' AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
+      AND NOT EXISTS (
+        SELECT 1 FROM subscriptions s JOIN invoices i ON i.id=s.invoice_id
+        WHERE s.user_id=users.id AND s.plan_key=users.plan_key AND s.status='active'
+          AND i.user_id=s.user_id AND i.plan_key=s.plan_key AND i.status='paid'
+          AND i.paid_at IS NOT NULL AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
+      );
+  `);
 }
 
 function migrate(dbPath = config.DB_PATH) {
