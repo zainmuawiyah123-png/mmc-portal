@@ -82,7 +82,7 @@ router.get('/plans', wrap(async (req, res) => {
 
 /* حالة اشتراك دليل العطاءات: مستقلة تماماً عن users.plan_key وباقات المقاولين. */
 router.get('/tenders/status', auth, wrap(async (req, res) => {
-  if (req.user.role !== 'contractor' && req.user.role !== 'admin') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
+  if (req.user.role === 'buyer') throw E.forbidden('لا يتوفر اشتراك دليل العطاءات لحساب المشتريات الأساسي.');
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
   const active = db.prepare(`
@@ -117,13 +117,14 @@ router.post('/trial', auth, wrap(async (req, res) => {
   const db = getDB();
   const plan = db.prepare('SELECT * FROM plans WHERE key = ?').get(String(req.body?.planKey || ''));
   if (!plan || plan.trial_days <= 0) throw E.validation('هذه الباقة لا تدعم التجربة المجانية.');
-  if (plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
+  if (plan.audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('لا يتوفر اشتراك دليل العطاءات لحساب المشتريات الأساسي.');
+  if (plan.audience !== 'tenders' && plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
   const used = db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND source='trial' AND plan_key LIKE 'proc\\_%' ESCAPE '\\'").get(req.user.id);
   if (used) throw E.conflict('استخدمت التجربة المجانية سابقاً. أنشئ فاتورة لتفعيل الباقة.');
   const now = Math.floor(Date.now() / 1000);
   const ends = now + plan.trial_days * 86400;
   db.transaction(() => {
-    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(req.user.id);
+    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience=?)").run(req.user.id, plan.audience);
     db.prepare('UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?').run(plan.key, now, req.user.id);
     db.prepare('INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)')
       .run(uid('sub_'), req.user.id, plan.key, 'active', 'trial', now, ends);
@@ -152,7 +153,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const tenderPlanForContractor = plan.audience === 'tenders' && req.user.role === 'contractor';
   if (requestedAudience !== plan.audience) throw E.forbidden('الباقة المختارة لا تطابق نوع الاشتراك المطلوب.');
   if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user) && !tenderPlanForContractor) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
-  if (plan.audience === 'tenders' && req.user.role !== 'contractor') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
+  if (plan.audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('اشتراك دليل العطاءات غير متاح لحساب المشتريات الأساسي.');
   const usd = billingCycle === 'annual' ? plan.price_year : plan.price_month;
   const amount = O.convertUsd(usd, currency);
   const id = uid('inv_');
@@ -163,7 +164,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
 }));
 router.get('/invoices', auth, wrap(async (req, res) => {
   const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
-  if (audience === 'tenders' && req.user.role !== 'contractor' && req.user.role !== 'admin') throw E.forbidden('فواتير العطاءات متاحة لحساب المقاول فقط.');
+  if (audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('فواتير العطاءات غير متاحة لحساب المشتريات الأساسي.');
   const rows = invoiceQuery('WHERE i.user_id=? AND COALESCE(p.audience, \'contractor\')=?', [req.user.id, audience]);
   res.json({ invoices: rows.map(shapeInvoice), count: rows.length });
 }));
