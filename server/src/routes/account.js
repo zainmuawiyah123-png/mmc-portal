@@ -97,8 +97,8 @@ router.post('/plan', auth, wrap(async (req, res) => {
   }
 
   const tx = db.transaction(() => {
-    db.prepare('UPDATE subscriptions SET status = ? WHERE user_id = ? AND status = ?')
-      .run('cancelled', req.user.id, 'active');
+    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')")
+      .run(req.user.id);
     db.prepare('UPDATE users SET plan_key = ?, plan_started_at = unixepoch() WHERE id = ?')
       .run(body.planKey, req.user.id);
     db.prepare('INSERT INTO subscriptions (id, user_id, plan_key, status, source) VALUES (?,?,?,?,?)')
