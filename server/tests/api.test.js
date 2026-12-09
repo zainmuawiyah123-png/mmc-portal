@@ -1805,7 +1805,7 @@ test('99 — استحقاق العطاء الأول دائم: يعمل بكام�
   assert.strictEqual(aiProject.status, 201, 'استهلاك العطاء المجاني لا يقفل MMC AI: ' + JSON.stringify(aiProject.data));
   const aiList = await call(who, 'GET', '/api/mmc-ai/projects');
   assert.strictEqual(aiList.status, 200);
-  assert.ok(aiList.data.projects.some((p) => p.id === aiProject.data.project.id));
+  assert.ok(aiList.data.projects.some((p) => p.project_id === aiProject.data.project.project_id));
 });
 
 
