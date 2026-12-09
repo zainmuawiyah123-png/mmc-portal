@@ -1885,6 +1885,9 @@ test('103 — PayPal Webhook موثّق يفعّل اشتراك العطاءات
     .run('ppsub_test_' + uniq(), userId, paypalSubscriptionId, planId, 'https://sandbox.paypal.test/approve', now, now);
   global.fetch = async (url, options = {}) => {
     const target = String(url);
+    if (target.endsWith('/v1/oauth2/token')) {
+      return new Response(JSON.stringify({ access_token: 'test-access-token', token_type: 'Bearer', expires_in: 3600 }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     if (target.endsWith('/v1/notifications/verify-webhook-signature')) {
       return new Response(JSON.stringify({ verification_status: 'SUCCESS' }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
@@ -1947,6 +1950,9 @@ test('104 — توقيع PayPal غير الصحيح لا يفعّل اشتراك
     VALUES (?,?,?,?, 'pending', ?, ?)`)
     .run('ppsub_invalid_' + uniq(), userId, paypalSubscriptionId, planId, now, now);
   global.fetch = async (url, options = {}) => {
+    if (String(url).endsWith('/v1/oauth2/token')) {
+      return new Response(JSON.stringify({ access_token: 'test-access-token', token_type: 'Bearer', expires_in: 3600 }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     if (String(url).endsWith('/v1/notifications/verify-webhook-signature')) {
       return new Response(JSON.stringify({ verification_status: 'FAILURE' }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
