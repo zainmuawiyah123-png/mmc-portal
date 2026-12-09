@@ -509,6 +509,29 @@ table td{background:#fff!important;color:#1b2f45!important;border-color:var(--li
    <section class="panel"><div class="panelhead"><h2>Project Documents & Drawings</h2><span>SECURE PROJECT DOCUMENTS</span></div><div class="uploadbox"><label class="drop" for="drawingFile"><div class="cloud">⇧</div><strong>Upload a drawing or document to the current project</strong><small>PDF · DXF · PNG · JPG<br>Up to 25 MB · Private project storage</small><input id="drawingFile" type="file" accept=".pdf,.dxf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" hidden></label><div class="filemsg" id="filemsg"></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn primary" id="openBimStudio">Open BIM Studio</button><span class="note" style="margin:0">Opens a separate drawing reading and BIM workspace.</span></div><div id="projectDocuments" style="margin-top:14px"><p class="note">Select a project to view its documents.</p></div><p class="note">Secure upload and storage are available. Uploaded documents are marked “Received”; automated analysis is not claimed until PDF/DXF processing and measurement calibration are complete.</p></div></section>
   </div>
 
+<style id="mmc-ai-view-only-style">
+body.mmc-ai-view-only .sidebar{display:none!important}
+body.mmc-ai-view-only .app{display:block!important;grid-template-columns:1fr!important}
+body.mmc-ai-view-only .content> *:not(#plans):not(.construction-visual):not(.footer){display:none!important}
+body.mmc-ai-view-only #plans{display:block!important;margin-top:20px}
+body.mmc-ai-view-only .view-only-notice{display:block!important}
+.view-only-notice{display:none;margin:0 0 16px;padding:18px;border:1px solid #c9d9e7;border-radius:12px;background:#f4f8fc;color:#244968;line-height:1.7}
+</style>
+<script id="mmc-ai-view-only-mode">
+(async()=>{
+ try{
+  const r=await fetch('/api/mmc-ai/access/me',{credentials:'same-origin',headers:{Accept:'application/json'}});
+  if(!r.ok)return;
+  const d=await r.json();
+  if(d.access?.tier==='free'){
+   document.body.classList.add('mmc-ai-view-only');
+   const n=document.createElement('div');n.className='view-only-notice';
+   n.innerHTML='<strong>Free · View only</strong><br>يمكنك الاطلاع على خدمات MMC AI فقط. إنشاء المشاريع ورفع الملفات والمعالجة والتنزيل تتطلب اشتراكاً مدفوعاً واعتماد الحساب.';
+   const plans=document.getElementById('plans');if(plans)plans.parentNode.insertBefore(n,plans);
+  }
+ }catch(_){}
+})();
+</script>
 <section id="plans" aria-labelledby="plansTitle">
  <div class="plan-heading"><div><div class="eyebrow">MMC AI SUBSCRIPTIONS</div><h2 id="plansTitle">MMC AI Plans</h2><p>Separate subscription for MMC AI. Official company or engineering-office email is required for registration. Service starts only after email verification and MMC approval.</p></div></div>
  <div class="plan-cards mmc-ai-plan-cards">
