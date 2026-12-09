@@ -120,7 +120,7 @@ function accessGate(req, res, next) {
   const access = accessFor(user);
   if (!access.canUseWorkspace) return next(E.forbidden('الباقة المجانية مخصصة لمشاهدة الخدمات فقط. اختر باقة مدفوعة لاستخدام مساحة العمل.'));
   if (user.plan_key === 'mmc_ai_standard') {
-    const restricted = /(?:takeoff|\\bbim\\b|drawing-text|extract\\/(?:text|vector-geometry)|preflight\\/pdf|\\/bim(?:\\/|$))/i.test(req.path);
+    const restricted = /(?:takeoff|\bbim\b|drawing-text|extract\/(?:text|vector-geometry)|preflight\/pdf|\/bim(?:\/|$))/i.test(req.path);
     if (restricted) return next(E.forbidden('هذه الخدمة متاحة ضمن الباقة الشاملة MMC AI Professional فقط.'));
   }
   return next();
