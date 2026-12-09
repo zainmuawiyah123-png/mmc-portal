@@ -53,6 +53,16 @@ function loadUser(id) {
   ).get(id);
 }
 
+function hasActivePaidSubscription(userId, audience, now = Math.floor(Date.now() / 1000)) {
+  return !!getDB().prepare(`
+    SELECT 1 FROM subscriptions s
+    JOIN plans p ON p.key = s.plan_key
+    WHERE s.user_id=? AND s.status='active' AND p.audience=?
+      AND p.key <> 'free' AND (s.ends_at IS NULL OR s.ends_at > ?)
+    LIMIT 1
+  `).get(userId, audience, now);
+}
+
 /** middleware: يفرض وجود جلسة صالحة */
 function requireAuth(req, res, next) {
   const token = extractToken(req);
@@ -212,5 +222,5 @@ function assertContractorTenderAccess(user, tenderId) {
 module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
-  requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue, assertContractorTenderAccess
+  requireAuth, requireRole, hasActivePaidSubscription, ownTender, ownFile, loadUser, planAndUsage, expireIfDue, assertContractorTenderAccess
 };
