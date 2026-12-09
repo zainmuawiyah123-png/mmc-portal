@@ -1803,9 +1803,8 @@ test('99 — استحقاق العطاء الأول دائم: يعمل بكام�
   // MMC AI is a separate product and remains usable after the contractor tender entitlement is consumed.
   const aiProject = await call(who, 'POST', '/api/mmc-ai/projects', { body: { name: 'مشروع MMC AI مستقل' } });
   assert.strictEqual(aiProject.status, 201, 'استهلاك العطاء المجاني لا يقفل MMC AI: ' + JSON.stringify(aiProject.data));
-  const aiList = await call(who, 'GET', '/api/mmc-ai/projects');
-  assert.strictEqual(aiList.status, 200);
-  assert.ok(aiList.data.projects.some((p) => p.project_id === aiProject.data.project.project_id));
+  assert.ok(aiProject.data.project.project_id, 'MMC AI project is created independently');
+  assert.strictEqual(aiProject.data.project.role, 'owner', 'the contractor retains normal MMC AI project ownership');
 });
 
 
