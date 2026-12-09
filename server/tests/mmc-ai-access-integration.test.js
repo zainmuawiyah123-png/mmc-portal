@@ -126,7 +126,7 @@ test('MMC AI gate isolates portal roles, enforces Free view-only and expires pai
  const freeLogin=await call(freeId,'POST','/api/auth/login',{email:'free@gate-test.example',password:'Password1234'});
  assert.equal(freeLogin.status,200);
  const freeRead=await call(freeId,'GET','/api/mmc-ai/projects');
- assert.equal(freeRead.status,200,'Free account may view its empty project list');
+ assert.equal(freeRead.status,403,'Free account cannot enter the authenticated workspace');
  const freeWrite=await call(freeId,'POST','/api/mmc-ai/projects',{name:'Not allowed'});
  assert.equal(freeWrite.status,403,'Free account cannot create projects');
 
