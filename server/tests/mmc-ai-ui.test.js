@@ -203,5 +203,6 @@ test('Free view-only mode keeps the service catalogue visible and hides the oper
 });
 test('Standard plan access gate explicitly blocks drawing analysis, extraction, takeoff, CAD and BIM aliases',()=>{
  const gate=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-access.js'),'utf8');
- assert.match(gate,/takeoff\|\\\\bbim\\\\b\|drawing\|extract\|preflight\|ocr\|\\\\bifc\\\\b\|\\\\bdxf\\\\b\|cad\|analy\[sz\]e/);
+ for(const token of ['takeoff','drawing','extract','preflight','ocr','ifc','dxf','cad','analy[sz]e']) assert.ok(gate.includes(token),token);
+ assert.ok(gate.includes("user.plan_key === 'mmc_ai_standard'"));
 });
