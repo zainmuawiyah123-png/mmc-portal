@@ -235,3 +235,5 @@ router.patch('/admin/accounts/:id/status', A.requireAuth, A.requireRole('admin')
 }));
 
 module.exports = router;
+// Reuse the exact same OTP delivery and verification storage for independent MMC AI registration.
+module.exports.issueOtp = issueOtp;
