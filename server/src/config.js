@@ -122,7 +122,7 @@ config.PAYPAL = {
   clientSecret: v('PAYPAL_CLIENT_SECRET', ''),
   planTenders10: v('PAYPAL_PLAN_TENDERS_10', ''),
   webhookId: v('PAYPAL_WEBHOOK_ID', ''),
-  publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\\/+$/, '')
+  publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\/+$/, '')
 };
 
 /* بيانات الدفع (تُقرأ من .env وتظهر في كل الصفحات عبر GET /api/payment-info) */
