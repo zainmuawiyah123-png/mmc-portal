@@ -540,6 +540,19 @@ body.mmc-ai-view-only .view-only-notice{display:block!important}
   <article class="plan-card pro"><span class="plan-recommended">ALL SERVICES</span><span class="plan-pill">PROFESSIONAL</span><h3>Professional</h3><p class="plan-sub">Complete MMC AI engineering and project workspace.</p><div class="plan-price"><strong>$50</strong><span>/ month</span></div><ul class="plan-features"><li>All MMC AI services</li><li>Drawing reading and analysis</li><li>Quantity Takeoff and BIM</li><li>Supported reports and exports</li></ul><button type="button" class="plan-action" data-ai-plan="mmc_ai_professional">Request $50 invoice</button></article>
  </div>
  <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Paid access requires an approved MMC AI account, an invoice, a transfer receipt and final administration approval. No plan is activated automatically.</div>
+ <section class="panel" id="mmcAiBillingPanel" style="margin-top:16px;padding:18px">
+  <div class="panelhead"><h2>MMC AI invoices & payment receipts</h2><span>USD · Manual bank transfer review</span></div>
+  <p class="note">Create an invoice using Standard or Professional above. Upload the transfer receipt here. MMC administration verifies the payment before activating the subscription.</p>
+  <div id="mmcAiInvoices" class="note">Sign in to view MMC AI invoices.</div>
+  <form id="mmcAiReceiptForm" style="display:grid;gap:9px;margin-top:14px">
+   <label for="mmcAiInvoiceSelect">Invoice awaiting payment</label><select id="mmcAiInvoiceSelect" required style="padding:10px;border:1px solid var(--line);border-radius:8px"><option value="">Select invoice</option></select>
+   <label for="mmcAiTransferReference">Transfer reference</label><input id="mmcAiTransferReference" required maxlength="100" style="padding:10px;border:1px solid var(--line);border-radius:8px">
+   <label for="mmcAiTransferDate">Transfer date</label><input id="mmcAiTransferDate" type="date" required style="padding:10px;border:1px solid var(--line);border-radius:8px">
+   <label for="mmcAiReceiptFile">Transfer receipt (PDF, JPG or PNG)</label><input id="mmcAiReceiptFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
+   <button type="submit" class="plan-action">Upload payment receipt for review</button>
+  </form>
+  <div id="mmcAiReceiptFeedback" class="plan-feedback" role="status" aria-live="polite">No subscription is activated by uploading a receipt.</div>
+ </section>
 </section>
 <style id="mmc-ai-plan-layout">.mmc-ai-plan-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.mmc-ai-plan-cards .plan-action{display:block;text-align:center;text-decoration:none;box-sizing:border-box}@media(max-width:850px){.mmc-ai-plan-cards{grid-template-columns:1fr}}</style>
 
@@ -1385,13 +1398,47 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
    if(profile.user?.accountStatus!=='active')throw new Error('Your MMC AI account is awaiting MMC administration approval.');
    const response=await fetch('/api/billing/invoices',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({planKey,billingCycle:'monthly',currency:'USD',paymentMethod:'bank_transfer'})});
    const data=await response.json();if(!response.ok)throw new Error(data.error?.message||data.message||'Could not create invoice.');
-   feedback.textContent='Invoice '+data.invoice.invoiceNumber+' created for USD '+data.invoice.amount+'. Upload your bank-transfer receipt from Billing. Access remains inactive until MMC verifies and approves the payment.';
+   feedback.textContent='Invoice '+data.invoice.invoiceNumber+' created for USD '+data.invoice.amount+'. Upload your transfer receipt below. Access remains inactive until MMC verifies and approves the payment.';
+   await loadMmcAiInvoices();
   }catch(error){feedback.textContent=error.message||'Unable to create invoice.';}
   finally{button.disabled=false;}
  }));
 })();
 </script>
 
+<script id="mmc-ai-receipt-workflow">
+(()=>{
+ const list=document.getElementById('mmcAiInvoices'),select=document.getElementById('mmcAiInvoiceSelect'),form=document.getElementById('mmcAiReceiptForm'),feedback=document.getElementById('mmcAiReceiptFeedback');
+ if(!list||!select||!form||!feedback)return;
+ let invoices=[];
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ window.loadMmcAiInvoices=async()=>{
+  try{
+   const r=await fetch('/api/billing/invoices',{credentials:'same-origin',headers:{Accept:'application/json'}});
+   if(!r.ok)throw new Error(r.status===401?'Sign in to view invoices.':'Unable to load invoices.');
+   const d=await r.json();invoices=(d.invoices||[]).filter(x=>String(x.planKey||'').startsWith('mmc_ai_'));
+   list.innerHTML=invoices.length?invoices.map(x=>'<div style="padding:10px;border-bottom:1px solid var(--line)"><strong>'+esc(x.invoiceNumber)+'</strong> · '+esc(x.planKey)+' · '+esc(x.currency)+' '+esc(x.amount)+' · '+esc(x.status)+'</div>').join(''):'No MMC AI invoices yet.';
+   const pending=invoices.filter(x=>['pending','rejected'].includes(x.status)&&!x.receiptUploadedAt);
+   select.innerHTML='<option value="">Select invoice</option>'+pending.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.invoiceNumber)+' · '+esc(x.currency)+' '+esc(x.amount)+' · '+esc(x.status)+'</option>').join('');
+   form.querySelector('button[type=submit]').disabled=!pending.length;
+  }catch(e){list.textContent=e.message;select.innerHTML='<option value="">Invoices unavailable</option>';}
+ };
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const id=select.value,file=document.getElementById('mmcAiReceiptFile').files[0];
+  if(!id||!file)return;
+  const body=new FormData();body.append('receipt',file);body.append('transferReference',document.getElementById('mmcAiTransferReference').value);body.append('transferDate',document.getElementById('mmcAiTransferDate').value);
+  const button=form.querySelector('button[type=submit]');button.disabled=true;
+  try{
+   const r=await fetch('/api/billing/invoices/'+encodeURIComponent(id)+'/receipt',{method:'POST',credentials:'same-origin',body});
+   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.message||d.message||'Receipt upload failed.');
+   feedback.textContent='Receipt uploaded. Invoice is pending MMC administration review; paid access is not active yet.';
+   form.reset();await window.loadMmcAiInvoices();
+  }catch(err){feedback.textContent=err.message||'Receipt upload failed.';}
+  finally{button.disabled=false;}
+ });
+ window.loadMmcAiInvoices();
+})();
+</script>
 <div id="plansDialog" role="dialog" aria-modal="true" aria-labelledby="plansDialogTitle">
  <div class="plans-dialog-shell">
   <div class="plans-dialog-head"><strong id="plansDialogTitle">Plans & Pricing</strong><button type="button" class="plans-close" id="closePlans" aria-label="Close plans">✕ Close</button></div>
