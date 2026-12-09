@@ -1418,7 +1418,7 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
    if(!r.ok)throw new Error(r.status===401?'Sign in to view invoices.':'Unable to load invoices.');
    const d=await r.json();invoices=(d.invoices||[]).filter(x=>String(x.planKey||'').startsWith('mmc_ai_'));
    list.innerHTML=invoices.length?invoices.map(x=>'<div style="padding:10px;border-bottom:1px solid var(--line)"><strong>'+esc(x.invoiceNumber)+'</strong> · '+esc(x.planKey)+' · '+esc(x.currency)+' '+esc(x.amount)+' · '+esc(x.status)+'</div>').join(''):'No MMC AI invoices yet.';
-   const pending=invoices.filter(x=>['pending','rejected'].includes(x.status)&&!x.receiptUploadedAt);
+   const pending=invoices.filter(x=>x.status==='pending'&&!x.receiptUploadedAt||x.status==='rejected');
    select.innerHTML='<option value="">Select invoice</option>'+pending.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.invoiceNumber)+' · '+esc(x.currency)+' '+esc(x.amount)+' · '+esc(x.status)+'</option>').join('');
    form.querySelector('button[type=submit]').disabled=!pending.length;
   }catch(e){list.textContent=e.message;select.innerHTML='<option value="">Invoices unavailable</option>';}
