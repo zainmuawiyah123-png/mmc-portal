@@ -162,6 +162,7 @@ router.post('/webhook', wrap(async (req, res) => {
       db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','paypal',?,NULL)")
         .run(uid('sub_'), linked.user_id, 'tenders_10', now);
       db.prepare("UPDATE paypal_tender_subscriptions SET status='active', updated_at=unixepoch() WHERE paypal_subscription_id=?").run(linked.paypal_subscription_id);
+      return true;
     })();
     if (!applied) return res.json({ received: true, duplicate: true });
     audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { eventId } });
