@@ -1826,3 +1826,34 @@ test('100 — تنزيل المرفقات يتطلب اشتراك العطاءا
     db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?)').run(opp1,opp2);
   }
 });
+
+test('101 — تغيير باقة المقاول لا يلغي اشتراك دليل العطاءات المستقل', async () => {
+  const session='cancel-isolation-'+uniq();
+  const reg=await call(session,'POST','/api/auth/register',{body:{name:'اختبار الإلغاء المنفصل',email:session+'@t.com',password:'Password123',role:'contractor'}});
+  assert.strictEqual(reg.status,201);
+  const id=reg.data.user.id,now=Math.floor(Date.now()/1000);
+  getDB().prepare("UPDATE users SET plan_key='starter' WHERE id=?").run(id);
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('cancel-con-'+uniq(),id,'starter','active','manual',now,now+30*86400);
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('cancel-dir-'+uniq(),id,'tenders_10','active','manual',now,now+30*86400);
+  const changed=await call(session,'POST','/api/plan',{body:{planKey:'free'}});
+  assert.strictEqual(changed.status,200,JSON.stringify(changed.data));
+  assert.strictEqual(getDB().prepare("SELECT status FROM subscriptions WHERE user_id=? AND plan_key='starter' ORDER BY started_at DESC LIMIT 1").get(id).status,'cancelled');
+  assert.strictEqual(getDB().prepare("SELECT status FROM subscriptions WHERE user_id=? AND plan_key='tenders_10' ORDER BY started_at DESC LIMIT 1").get(id).status,'active');
+  assert.strictEqual((await call(session,'GET','/api/billing/tenders/status')).data.activation,'active');
+});
+
+test('102 — لا يمكن رفع إيصال فاتورة العطاءات من سياق فواتير المقاول أو العكس', async () => {
+  const session='receipt-audience-'+uniq();
+  const reg=await call(session,'POST','/api/auth/register',{body:{name:'اختبار إيصالات الجمهور',email:session+'@t.com',password:'Password123',role:'contractor'}});
+  assert.strictEqual(reg.status,201);
+  const tender=await call(session,'POST','/api/billing/invoices',{body:{planKey:'tenders_10',audience:'tenders',billingCycle:'monthly',currency:'USD'}});
+  const contractor=await call(session,'POST','/api/billing/invoices',{body:{planKey:'starter',audience:'contractor',billingCycle:'monthly',currency:'USD'}});
+  assert.strictEqual(tender.status,201);assert.strictEqual(contractor.status,201);
+  const fd=new FormData();fd.append('receipt',new Blob(['receipt'],{type:'application/pdf'}),'receipt.pdf');fd.append('transferReference','R-'+uniq());fd.append('transferDate','2026-12-09');
+  const wrongTender=await call(session,'POST','/api/billing/invoices/'+tender.data.invoice.id+'/receipt?audience=contractor',{body:fd});
+  const wrongContractor=await call(session,'POST','/api/billing/invoices/'+contractor.data.invoice.id+'/receipt?audience=tenders',{body:fd});
+  assert.strictEqual(wrongTender.status,404);
+  assert.strictEqual(wrongContractor.status,404);
+});
