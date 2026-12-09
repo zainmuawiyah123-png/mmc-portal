@@ -205,7 +205,7 @@ const PLANS_SEED = [
 // عدد المستخدمين المسموح (-1 = غير محدود) — للعرض حالياً؛ لا يوجد نموذج منظمة/مقاعد بعد
 const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, mmc_ai_standard: -1, mmc_ai_professional: -1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
-const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1 };
+const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, mmc_ai_standard: -1, mmc_ai_professional: -1 };
 const TRIAL_DAYS = 14;
 
 /**
