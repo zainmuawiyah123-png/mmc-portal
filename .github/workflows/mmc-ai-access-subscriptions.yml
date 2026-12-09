@@ -34,5 +34,9 @@ jobs:
           node --check src/index.js
       - name: Run MMC AI access and existing project regression tests
         run: npm run test:mmc-ai-access
+      - name: Install PDF tooling required by engineering regression tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
       - name: Run MMC AI engineering module regression suite
         run: npm run test:mmc-ai
