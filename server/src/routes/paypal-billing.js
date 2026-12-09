@@ -18,10 +18,10 @@ function paypalBase() {
     ? 'https://api-m.paypal.com'
     : 'https://api-m.sandbox.paypal.com';
 }
-function configured() {
-  return !!(config.PAYPAL.clientId && config.PAYPAL.clientSecret &&
-    config.PAYPAL.planTenders10 && config.PAYPAL.webhookId);
+function checkoutConfigured() {
+  return !!(config.PAYPAL.clientId && config.PAYPAL.clientSecret && config.PAYPAL.planTenders10);
 }
+function webhookConfigured() { return checkoutConfigured() && !!config.PAYPAL.webhookId; }
 async function accessToken() {
   if (!config.PAYPAL.clientId || !config.PAYPAL.clientSecret) throw new Error('PayPal credentials are not configured.');
   const basic = Buffer.from(config.PAYPAL.clientId + ':' + config.PAYPAL.clientSecret).toString('base64');
@@ -82,7 +82,7 @@ async function verifyWebhook(req) {
 }
 
 router.post('/create-subscription', auth, wrap(async (req, res) => {
-  if (!configured()) throw E.conflict('PayPal غير مكتمل الإعداد في بيئة الاختبار.');
+  if (!checkoutConfigured()) throw E.conflict('PayPal غير مكتمل الإعداد في بيئة الاختبار.');
   if (req.user.role !== 'contractor') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
   const db = getDB();
   const plan = db.prepare("SELECT key, audience, price_month FROM plans WHERE key='tenders_10'").get();
@@ -124,7 +124,7 @@ router.get('/subscription-status', auth, wrap(async (req, res) => {
 }));
 
 router.post('/webhook', wrap(async (req, res) => {
-  if (!configured()) return res.status(503).json({ error: 'PayPal webhook is not configured.' });
+  if (!webhookConfigured()) return res.status(503).json({ error: 'PayPal webhook is not configured.' });
   let verified = false;
   try { verified = await verifyWebhook(req); } catch (err) {
     console.error('[paypal] webhook verification error:', err.message);
@@ -148,7 +148,9 @@ router.post('/webhook', wrap(async (req, res) => {
 
   if (type === 'PAYMENT.SALE.COMPLETED') {
     const details = await paypalRequest('/v1/billing/subscriptions/' + encodeURIComponent(linked.paypal_subscription_id), { method: 'GET' });
-    if (details.status !== 'ACTIVE' || details.plan_id !== config.PAYPAL.planTenders10 || details.custom_id !== linked.user_id) {
+    const paidAmount = Number(event.resource && event.resource.amount && event.resource.amount.total);
+    const paidCurrency = String(event.resource && event.resource.amount && event.resource.amount.currency || '').toUpperCase();
+    if (details.status !== 'ACTIVE' || details.plan_id !== config.PAYPAL.planTenders10 || details.custom_id !== linked.user_id || paidCurrency !== 'USD' || Math.abs(paidAmount - 10) > 0.001) {
       return res.status(409).json({ error: 'PayPal subscription details do not match the expected active tender plan.' });
     }
     const now = Math.floor(Date.now() / 1000);
