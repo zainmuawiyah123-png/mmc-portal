@@ -51,8 +51,8 @@ function invoiceQuery(where = '', params = []) {
   return getDB().prepare(`SELECT i.*, p.audience AS audience, u.name customer_name, u.email customer_email, u.company customer_company
     FROM invoices i JOIN users u ON u.id=i.user_id LEFT JOIN plans p ON p.key=i.plan_key ${where} ORDER BY i.created_at DESC`).all(...params);
 }
-function ownInvoice(req, id) {
-  const row = invoiceQuery('WHERE i.id = ? AND i.user_id = ?', [id, req.user.id])[0];
+function ownInvoice(req, id, audience = 'contractor') {
+  const row = invoiceQuery('WHERE i.id = ? AND i.user_id = ? AND COALESCE(p.audience, \'contractor\') = ?', [id, req.user.id, audience])[0];
   if (!row) throw E.notFound('الفاتورة غير موجودة.');
   return row;
 }
@@ -80,6 +80,35 @@ router.get('/plans', wrap(async (req, res) => {
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
 }));
 
+/* حالة اشتراك دليل العطاءات: مستقلة تماماً عن users.plan_key وباقات المقاولين. */
+router.get('/tenders/status', auth, wrap(async (req, res) => {
+  if (req.user.role === 'buyer') throw E.forbidden('لا يتوفر اشتراك دليل العطاءات لحساب المشتريات الأساسي.');
+  const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
+  const active = db.prepare(`
+    SELECT s.plan_key, s.source, s.ends_at, p.name_ar, p.name_en
+    FROM subscriptions s JOIN plans p ON p.key=s.plan_key
+    WHERE s.user_id=? AND p.audience='tenders' AND p.key <> 'free'
+      AND s.status='active' AND (s.ends_at IS NULL OR s.ends_at>?)
+    ORDER BY s.started_at DESC LIMIT 1
+  `).get(req.user.id, now);
+  const pending = db.prepare(`
+    SELECT i.id, i.status, i.plan_key, i.created_at
+    FROM invoices i JOIN plans p ON p.key=i.plan_key
+    WHERE i.user_id=? AND p.audience='tenders' AND i.status IN ('pending','rejected')
+    ORDER BY i.created_at DESC LIMIT 1
+  `).get(req.user.id);
+  const latestPlan = active || (pending && db.prepare("SELECT key, name_ar, name_en FROM plans WHERE key=?").get(pending.plan_key));
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    audience: 'tenders',
+    plan: { key: latestPlan?.plan_key || latestPlan?.key || 'tenders_free', nameAr: latestPlan?.name_ar || 'اشتراك دليل العطاءات', nameEn: latestPlan?.name_en || 'Tender Directory' },
+    subscription: active ? { source: active.source, endsAt: active.ends_at } : null,
+    activation: active ? 'active' : pending ? 'awaiting_payment_or_approval' : 'not_active',
+    pendingInvoice: pending ? { id: pending.id, status: pending.status, planKey: pending.plan_key } : null
+  });
+}));
+
 /* تجربة مجانية لمرة واحدة لكل مستخدم على باقة مشتريات */
 router.post('/trial', auth, wrap(async (req, res) => {
   if (String(req.body?.planKey || '').startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
@@ -89,14 +118,15 @@ router.post('/trial', auth, wrap(async (req, res) => {
   const db = getDB();
   const plan = db.prepare('SELECT * FROM plans WHERE key = ?').get(String(req.body?.planKey || ''));
   if (!plan || plan.trial_days <= 0) throw E.validation('هذه الباقة لا تدعم التجربة المجانية.');
-  if (plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
-  const used = db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND source='trial' AND plan_key LIKE 'proc\\_%' ESCAPE '\\'").get(req.user.id);
+  if (plan.audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('لا يتوفر اشتراك دليل العطاءات لحساب المشتريات الأساسي.');
+  if (plan.audience !== 'tenders' && plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
+  const used = db.prepare("SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key WHERE s.user_id=? AND s.source='trial' AND p.audience=?").get(req.user.id, plan.audience);
   if (used) throw E.conflict('استخدمت التجربة المجانية سابقاً. أنشئ فاتورة لتفعيل الباقة.');
   const now = Math.floor(Date.now() / 1000);
   const ends = now + plan.trial_days * 86400;
   db.transaction(() => {
-    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(req.user.id);
-    db.prepare('UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?').run(plan.key, now, req.user.id);
+    db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience=?)").run(req.user.id, plan.audience);
+    if (plan.audience === 'contractor') db.prepare('UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?').run(plan.key, now, req.user.id);
     db.prepare('INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)')
       .run(uid('sub_'), req.user.id, plan.key, 'active', 'trial', now, ends);
   })();
@@ -113,7 +143,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
-  const paymentMethod = ['bank_transfer', 'cliq'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+  const paymentMethod = ['bank_transfer', 'cliq', 'paypal'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
   const requestedAudience = ['tenders','contractor'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');
@@ -124,7 +154,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const tenderPlanForContractor = plan.audience === 'tenders' && req.user.role === 'contractor';
   if (requestedAudience !== plan.audience) throw E.forbidden('الباقة المختارة لا تطابق نوع الاشتراك المطلوب.');
   if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user) && !tenderPlanForContractor) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
-  if (plan.audience === 'tenders' && req.user.role !== 'contractor') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
+  if (plan.audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('اشتراك دليل العطاءات غير متاح لحساب المشتريات الأساسي.');
   const usd = billingCycle === 'annual' ? plan.price_year : plan.price_month;
   const amount = O.convertUsd(usd, currency);
   const id = uid('inv_');
@@ -134,20 +164,18 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   res.status(201).json({ invoice: shapeInvoice(invoiceQuery('WHERE i.id=?', [id])[0]), message: 'تم إنشاء الفاتورة. ارفع إيصال التحويل لإكمال الطلب.' });
 }));
 router.get('/invoices', auth, wrap(async (req, res) => {
-  const rows = invoiceQuery('WHERE i.user_id=?', [req.user.id]);
+  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  if (audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('فواتير العطاءات غير متاحة لحساب المشتريات الأساسي.');
+  const rows = invoiceQuery('WHERE i.user_id=? AND COALESCE(p.audience, \'contractor\')=?', [req.user.id, audience]);
   res.json({ invoices: rows.map(shapeInvoice), count: rows.length });
 }));
 router.get('/invoices/:id', auth, wrap(async (req, res) => {
-  res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id)) });
+  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id, audience)) });
 }));
-router.post('/invoices/:id/receipt', auth, (req, res, next) => {
-  try {
-    const invoice = ownInvoice(req, req.params.id);
-      req.authorizedInvoice = invoice;
-    next();
-  } catch (err) { next(err); }
-}, receiptUpload.single('receipt'), wrap(async (req, res) => {
-  const invoice = req.authorizedInvoice;
+router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap(async (req, res) => {
+  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  const invoice = ownInvoice(req, req.params.id, audience);
   if (!['pending', 'rejected'].includes(invoice.status)) throw E.conflict('لا يمكن رفع إيصال لفاتورة حالتها الحالية: ' + invoice.status);
   if (!req.file) throw E.badRequest('أرفق ملف الإيصال في الحقل receipt.');
   const transferReference = String(req.body?.transferReference || '').trim().slice(0, 100);
@@ -198,7 +226,7 @@ router.get('/admin/invoices/:id/receipt', admin, wrap(async (req, res) => {
   res.setHeader('Content-Type', row.receipt_mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'inline; filename="' + encodeURIComponent(row.receipt_original_name || 'receipt') + '"');
   res.setHeader('Cache-Control', 'private, no-store');
-  (await store.stream(row.receipt_storage_key)).pipe(res);
+  store.stream(row.receipt_storage_key).pipe(res);
 }));
 /* سعر خاص لكل حالة: يعدّل المدير مبلغ/عملة فاتورة معلّقة قبل الاعتماد */
 router.post('/admin/invoices/:id/amount', admin, wrap(async (req, res) => {
@@ -231,6 +259,10 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
   if (!row) throw E.notFound('الفاتورة غير موجودة.');
   const customer = db.prepare('SELECT role FROM users WHERE id=?').get(row.user_id);
   if (customer?.role === 'buyer') throw E.conflict('لا يجوز تفعيل اشتراك مدفوع لبوابة المشتريات الأساسية.');
+  const customerAccount = db.prepare('SELECT account_status FROM users WHERE id=?').get(row.user_id);
+  if (!customerAccount || customerAccount.account_status !== 'active') {
+    throw E.conflict('لا يمكن تفعيل الاشتراك قبل اعتماد حساب العميل من إدارة MMC.');
+  }
   if (row.status === 'paid') throw E.conflict('الفاتورة معتمدة مسبقاً.');
   if (!row.receipt_storage_key) throw E.conflict('لا يمكن الاعتماد قبل رفع إيصال التحويل.');
   const now = Math.floor(Date.now() / 1000);
@@ -241,8 +273,8 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
     const audience = plan?.audience || 'contractor';
     db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience=?)").run(row.user_id, audience);
     if (audience === 'contractor') db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
-    db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id) VALUES (?,?,?,?,?,?,?,?)")
-      .run(uid('sub_'), row.user_id, row.plan_key, 'active', 'manual', now, ends, row.id);
+    db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+      .run(uid('sub_'), row.user_id, row.plan_key, 'active', 'manual', now, ends);
     db.prepare("UPDATE invoices SET status='paid', paid_at=?, updated_at=unixepoch() WHERE id=?").run(now, row.id);
   });
   tx();

@@ -47,16 +47,12 @@
 
           <div class="field">
             <label for="country"><span data-ar="دولة التسجيل" data-en="Registration country">دولة التسجيل</span></label>
-            <select id="country" name="country" required>
-              <option value="JO">الأردن / Jordan</option>
-              <option value="SA">السعودية / Saudi Arabia</option>
-              <option value="AE">الإمارات / United Arab Emirates</option>
-            </select>
+            <select id="country" name="country" required aria-label="Registration country"></select>
           </div>
 
           <div class="field">
             <label for="role"><span data-ar="نوع الحساب" data-en="Account type">نوع الحساب</span></label>
-            <select id="role" name="role"><option value="contractor">مقاول / Contractor</option><option value="buyer">جهة مشترية / Buyer</option><option value="consultant">مكتب استشاري / Consulting Office</option></select>
+            <select id="role" name="role"><option value="contractor">مقاول / Contractor</option><option value="tenders">بوابة العطاءات / Tender Directory</option><option value="buyer">جهة مشترية / Buyer</option><option value="consultant">مكتب استشاري / Consulting Office</option></select>
           </div>
 
           <div class="field">
@@ -82,7 +78,7 @@
 
         <section id="otpPanel" hidden style="margin-top:18px">
           <h2><span data-ar="تأكيد البريد الإلكتروني" data-en="Verify your email">تأكيد البريد الإلكتروني</span></h2>
-          <p><span data-ar="أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى بريد العمل." data-en="Enter the 6-digit code sent to your work email.">أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى بريد العمل.</span></p>
+          <p><span data-ar="أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى بريدك الإلكتروني." data-en="Enter the 6-digit code sent to your email.">أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى بريدك الإلكتروني.</span></p>
           <div class="field"><label for="otpCode"><span data-ar="رمز التحقق" data-en="Verification code">رمز التحقق</span></label><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="000000"></div>
           <button type="button" class="auth-submit" id="verifyBtn"><span data-ar="تأكيد البريد" data-en="Verify email">تأكيد البريد</span></button>
           <button type="button" id="resendBtn" style="margin-top:10px;width:100%"><span data-ar="إعادة إرسال الرمز" data-en="Resend code">إعادة إرسال الرمز</span></button>
@@ -148,15 +144,38 @@
   }
 
   var roleSelect=document.getElementById('role');
+  var countrySelect=document.getElementById('country');
   var intro=document.querySelector('.auth-head p span');
-  function updateRoleIntro(){
-    if(roleSelect.value==='buyer') intro.textContent=T('بوابة المشتريات الأساسية مجانية للجهات الرسمية بعد مراجعة وتوثيق الجهة.','Core procurement access is free for official entities after verification.');
-    else if(roleSelect.value==='consultant') intro.textContent=T('يُراجع الحساب والملف القانوني للمكتب قبل تفعيل خدمات السوق. الباقة الاحترافية 20 دولاراً شهرياً عند إتاحتها.','The account and legal firm profile are reviewed before marketplace access. Professional plan: USD 20/month when enabled.');
-    else if(params.get('purpose')==='tenders') intro.textContent=T('لمتابعة العطاءات، يمكنك استخدام بريدك الشخصي. مشاهدة إعلانات العطاءات متاحة مجاناً، أما فتح أو تنزيل أي وثيقة أو مرفق، من أول عطاء، فيتطلب اشتراك دليل العطاءات المدفوع بقيمة 10 دولارات شهرياً.','For tender follow-up, you may use a personal email. Tender notices are free to browse; opening or downloading any document or attachment, starting with the very first tender, requires the paid USD 10/month Tender Directory subscription.');
-    else intro.textContent=T('سيُراجع حساب الشركة قبل التفعيل. المقاول يحصل على عطاء أول مجاني، ثم تتطلب العمليات المدفوعة اشتراكاً فعالاً.','Company accounts are reviewed before activation. Contractors receive one free tender, then paid operations require an active subscription.');
+  var COUNTRY_CODES='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST STV SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+  function populateCountries(){
+    var names;
+    try { names=new Intl.DisplayNames([lang()],{type:'region'}); } catch(e) { names=null; }
+    var availableCodes=roleSelect.value==='buyer'?['JO','SA','AE']:COUNTRY_CODES;
+    var rows=availableCodes.map(function(code){
+      var label=code;
+      try { if(names) label=names.of(code)||code; } catch(e) {}
+      return {code:code,label:label};
+    }).sort(function(a,b){return a.label.localeCompare(b.label,lang());});
+    countrySelect.innerHTML='';
+    rows.forEach(function(row){
+      var option=document.createElement('option');
+      option.value=row.code;
+      option.textContent=row.label+' / '+row.code;
+      countrySelect.appendChild(option);
+    });
+    countrySelect.value='JO';
   }
-  roleSelect.addEventListener('change',updateRoleIntro);
-  if(params.get('role')==='buyer'){roleSelect.value='buyer';} else if(params.get('role')==='consultant'){roleSelect.value='consultant';}
+  function updateRoleIntro(){
+    if(roleSelect.value==='tenders' || params.get('purpose')==='tenders') intro.textContent=T('لمتابعة العطاءات، يمكنك استخدام بريدك الشخصي أو الرسمي. مشاهدة العطاء الأول ومرفقاته مجانية، ثم يتطلب الاستمرار اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','For tender follow-up, use a personal or company email. The first tender and its attachments are free; continued access requires the USD 10/month Tender Directory subscription.');
+    else if(roleSelect.value==='buyer') intro.textContent=T('بوابة المشتريات مجانية للجهات الرسمية، ويشترط استخدام البريد الرسمي للجهة مع مراجعة وتوثيق الحساب.','The procurement portal is free for official entities. An official organization email and verification are required.');
+    else if(roleSelect.value==='consultant') intro.textContent=T('يُراجع الحساب والملف القانوني للمكتب قبل تفعيل خدمات السوق. الباقة الاحترافية 20 دولاراً شهرياً عند إتاحتها. يمكن استخدام البريد الرسمي أو الشخصي.','The account and legal firm profile are reviewed before marketplace access. Professional plan: USD 20/month when enabled. Company or personal email is accepted.');
+    else intro.textContent=T('سيُراجع حساب الشركة قبل التفعيل. يمكن للمقاول استخدام البريد الرسمي أو الشخصي، وتخضع خدمات السوق لمراجعة الحساب والاشتراك المعتمد.','The contractor account is reviewed before activation. Company or personal email is accepted; marketplace services require the applicable subscription.');
+  }
+  populateCountries();
+  roleSelect.addEventListener('change',function(){populateCountries();updateRoleIntro();});
+  if(params.get('purpose')==='tenders'){roleSelect.value='tenders';}
+  else if(params.get('role')==='buyer'){roleSelect.value='buyer';}
+  else if(params.get('role')==='consultant'){roleSelect.value='consultant';}
   updateRoleIntro();
   verifyBtn.addEventListener('click',function(){
     var code=document.getElementById('otpCode').value.trim();
@@ -186,7 +205,8 @@
     var name=document.getElementById('name').value.trim();
     var company=document.getElementById('company').value.trim();
     var email=document.getElementById('email').value.trim();
-    var role=document.getElementById('role').value;
+    var selectedRole=document.getElementById('role').value;
+    var role=selectedRole==='tenders'?'contractor':selectedRole;
     var country=document.getElementById('country').value;
     var p1=document.getElementById('password').value;
     var p2=document.getElementById('password2').value;
@@ -203,7 +223,7 @@
     btn.disabled=true;
     btn.innerHTML='<span class="spinner"></span>'+T('جارٍ إنشاء الحساب…','Creating account…');
 
-    API.register({name:name, email:email, password:p1, company:company, role:role, country:country, accessPurpose:params.get('purpose')==='tenders'?'tenders':undefined}).then(function(res){
+    API.register({name:name, email:email, password:p1, company:company, role:role, country:country, accessPurpose:(selectedRole==='tenders'||params.get('purpose')==='tenders')?'tenders':undefined}).then(function(res){
       registeredEmail=res.email||email.toLowerCase();
       form.hidden=true; otpPanel.hidden=false;
       showAlert(res.mailSent

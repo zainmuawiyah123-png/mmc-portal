@@ -10,7 +10,8 @@ const { getDB } = require('../db');
 const { ALLOWED_EMAIL } = require('./demo-sso');
 
 const GUEST_COOKIE = 'mmc_public_tender_trial';
-const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?role=contractor&purpose=tenders&reason=tender_trial_used';
+const USED_TRIAL_COOKIE = 'mmc_public_tender_trial_used';
+const REGISTRATION_URL = '/portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders&reason=tender_trial_used';
 
 function guestIdentity(req, res) {
   let id = '';
@@ -71,6 +72,26 @@ function bindGuestTrialToUser(req, userId) {
   } catch (_) {}
 }
 
+function usedTrialOpportunity(req) {
+  const token = req.cookies && req.cookies[USED_TRIAL_COOKIE];
+  if (!token) return '';
+  try {
+    const payload = jwt.verify(token, config.JWT_SECRET, { issuer: 'mmc-public-tender-trial-used' });
+    return payload.purpose === 'public-tender-trial-used' && typeof payload.opportunityId === 'string'
+      ? payload.opportunityId : '';
+  } catch (_) { return ''; }
+}
+
+function markUsedTrialCookie(res, opportunityId) {
+  const token = jwt.sign({ opportunityId, purpose: 'public-tender-trial-used' }, config.JWT_SECRET, {
+    expiresIn: '365d', issuer: 'mmc-public-tender-trial-used'
+  });
+  res.cookie(USED_TRIAL_COOKIE, token, {
+    httpOnly: true, sameSite: 'lax', secure: config.COOKIE_SECURE,
+    maxAge: 365 * 24 * 60 * 60 * 1000, path: '/'
+  });
+}
+
 function activeTenderSubscription(user, now) {
   if (!user || user.role !== 'contractor') return false;
   return !!getDB().prepare(`
@@ -80,14 +101,6 @@ function activeTenderSubscription(user, now) {
     WHERE s.user_id=? AND s.status='active'
       AND p.audience='tenders'
       AND (s.ends_at IS NULL OR s.ends_at>?)
-      AND s.invoice_id IS NOT NULL
-      AND EXISTS (
-        SELECT 1 FROM invoices i
-        WHERE i.id=s.invoice_id AND i.user_id=s.user_id AND i.plan_key=s.plan_key
-          AND i.status='paid' AND i.paid_at IS NOT NULL
-          AND i.paid_at >= s.started_at
-          AND (s.ends_at IS NULL OR i.paid_at <= s.ends_at)
-      )
     LIMIT 1
   `).get(user.id, now);
 }
@@ -101,41 +114,63 @@ function accessContext(req, res) {
   if (isDemoPresenter(user)) return { bypass: 'demo-presenter', user };
   const now = Math.floor(Date.now() / 1000);
   if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
-  return { bypass: null, user, identityKey: user ? 'user:' + user.id : guestIdentity(req, res) };
+  const identityKey = user ? 'user:' + user.id : guestIdentity(req, res);
+  return { bypass: null, user, identityKey, trialOpportunityId: user ? '' : usedTrialOpportunity(req) };
 }
 
-function isTedSource(sourceKey, documentUrl) {
-  const key = String(sourceKey || '').trim().toLowerCase().replace(/[_\s]+/g, '-');
-  if (key === 'ted' || key.startsWith('ted-') || key.endsWith('-ted') || key.includes('ted-europa')) return true;
-  try {
-    const host = new URL(String(documentUrl || '')).hostname.toLowerCase();
-    return host === 'ted.europa.eu' || host.endsWith('.ted.europa.eu');
-  } catch (_) { return false; }
+function reserveTrial(context, opportunityId) {
+  if (!context || context.bypass) return { allowed: true, limited: false };
+  if (context.trialOpportunityId && context.trialOpportunityId !== opportunityId) {
+    return { allowed: false, limited: true };
+  }
+  const db = getDB();
+  const reservation = db.transaction(() => {
+    const now = Math.floor(Date.now() / 1000);
+    db.prepare(`
+      DELETE FROM public_tender_download_trials
+      WHERE identity_key=? AND status='pending' AND created_at<?
+    `).run(context.identityKey, now - 600);
+    const insert = db.prepare(`
+      INSERT OR IGNORE INTO public_tender_download_trials
+        (identity_key, opportunity_id, status, created_at)
+      VALUES (?, ?, 'pending', ?)
+    `).run(context.identityKey, opportunityId, now);
+    const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
+      .get(context.identityKey);
+    if (!row || row.opportunity_id !== opportunityId) return { allowed: false, limited: true };
+    if (insert.changes) return { allowed: true, limited: true, newlyReserved: true };
+    return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
+  }).immediate();
+  if (!reservation.allowed) return reservation;
+  return reservation;
 }
 
-function hasDocumentAccess(context) {
-  // Tender documents are a paid feature for every source. No guest or free-trial allowance.
-  // Only administrators, the isolated demo presenter, and contractors with a paid
-  // tender-audience subscription receive document access.
-  return !!(context && context.bypass);
+function commitTrialOnResponse(res, context, opportunityId) {
+  if (!context || context.bypass) return;
+  // A signed browser marker protects the same guest across an ephemeral restart;
+  // the database remains authoritative for registered users and multiple devices.
+  if (context.identityKey && context.identityKey.startsWith('guest:')) markUsedTrialCookie(res, opportunityId);
+  res.once('finish', () => {
+    getDB().prepare(`
+      UPDATE public_tender_download_trials
+      SET status='consumed', consumed_at=unixepoch()
+      WHERE identity_key=? AND opportunity_id=?
+    `).run(context.identityKey, opportunityId);
+  });
 }
 
-function subscriptionRequiredResponse(res, context) {
+function trialLimitResponse(res) {
   res.setHeader('Cache-Control', 'no-store');
-  const authenticated = !!(context && context.user);
   return res.status(402).json({
     error: {
-      code: 'TENDER_SUBSCRIPTION_REQUIRED',
-      message: authenticated
-        ? 'فتح وتنزيل وثائق العطاءات يتطلب اشتراك دليل العطاءات المدفوع بقيمة 10 دولارات شهرياً. اعتماد الحساب وحده لا يفعّل الاشتراك.'
-        : 'يمكنك تصفح إعلانات العطاءات العامة. لفتح الوثائق وتنزيلها، سجّل حساب مقاول ثم أكمل اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.',
-      registrationUrl: authenticated ? null : REGISTRATION_URL,
-      subscriptionUrl: authenticated ? '/portal/pt-9f3c7a1e5b2d/billing.html?audience=tenders' : null
+      code: 'PUBLIC_TENDER_TRIAL_USED',
+      message: 'استخدمت التنزيل المجاني لعطاء واحد. سجّل المقاول واشترك لمتابعة تنزيل مرفقات العطاءات الأخرى.',
+      registrationUrl: REGISTRATION_URL
     }
   });
 }
 
 module.exports = {
-  accessContext, hasDocumentAccess, bindGuestTrialToUser, isTedSource,
-  subscriptionRequiredResponse, REGISTRATION_URL
+  accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
+  trialLimitResponse, REGISTRATION_URL, USED_TRIAL_COOKIE
 };

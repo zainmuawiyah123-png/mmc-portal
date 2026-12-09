@@ -98,40 +98,59 @@ function requireRole(...roles) {
   };
 }
 
+/** اشتراك مدفوع وفعّال في جمهور البوابة المطلوبة؛ إنشاء الفاتورة أو رفع الإيصال وحده لا يكفي. */
+function hasActivePaidSubscription(userId, audience, now = Math.floor(Date.now() / 1000)) {
+  return !!getDB().prepare(`
+    SELECT 1 FROM subscriptions s
+    JOIN plans p ON p.key = s.plan_key
+    WHERE s.user_id=? AND s.status='active' AND p.audience=?
+      AND p.key <> 'free' AND (s.ends_at IS NULL OR s.ends_at > ?)
+    LIMIT 1
+  `).get(userId, audience, now);
+}
+
+function hasPendingPaidActivation(userId, audience) {
+  return !!getDB().prepare(`
+    SELECT 1 FROM invoices i
+    JOIN plans p ON p.key = i.plan_key
+    WHERE i.user_id=? AND p.audience=? AND p.key <> 'free'
+      AND i.status IN ('pending','rejected')
+    LIMIT 1
+  `).get(userId, audience);
+}
+
+function requirePaidAudience(audience) {
+  return (req, res, next) => {
+    if (!req.user) return next(E.unauthorized());
+    if (req.user.role === 'admin') return next();
+    const db = getDB();
+    // Each audience is entitled only by its own plan, invoice and subscription.
+    // An unrequested free account may browse; once payment is requested, access
+    // remains locked until that same audience is approved.
+    const hasAudienceSubscription = !!db.prepare(`
+      SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key
+      WHERE s.user_id=? AND p.audience=? AND p.key <> 'free' LIMIT 1
+    `).get(req.user.id, audience);
+    const userRow = audience === 'contractor'
+      ? db.prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id) : null;
+    const hasPrimaryAudiencePlan = audience === 'contractor' && !!(
+      userRow && userRow.plan_key && userRow.plan_key !== 'free' &&
+      db.prepare("SELECT 1 FROM plans WHERE key=? AND audience='contractor'").get(userRow.plan_key)
+    );
+    const requested = hasPrimaryAudiencePlan || hasPendingPaidActivation(req.user.id, audience) || hasAudienceSubscription;
+    if (!requested || hasActivePaidSubscription(req.user.id, audience)) return next();
+    return next(E.forbidden('لا يمكن استخدام هذه البوابة قبل سداد اشتراكها واعتماد الباقة من إدارة MMC.'));
+  };
+}
+
 /** يعيد المستخدم للباقة المجانية فوراً إذا انتهى اشتراكه (دون انتظار المهمة المجدولة) */
 function expireIfDue(userId) {
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
-  const u = db.prepare('SELECT role, plan_key FROM users WHERE id = ?').get(userId);
-  if (!u) return;
-
-  if (u.role === 'contractor') {
-    // Contractor paid access must be backed by an admin-approved invoice and an uploaded receipt.
-    // Old trial subscriptions and orphan/manual plan flags are not paid entitlements.
-    db.prepare(`UPDATE subscriptions SET status='expired'
-      WHERE user_id=? AND status='active'
-        AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
-        AND (source='trial' OR invoice_id IS NULL OR NOT EXISTS (
-          SELECT 1 FROM invoices i
-          WHERE i.id=subscriptions.invoice_id
-            AND i.user_id=subscriptions.user_id
-            AND i.plan_key=subscriptions.plan_key
-            AND i.status='paid'
-            AND i.paid_at IS NOT NULL
-            AND i.receipt_storage_key IS NOT NULL
-            AND i.receipt_uploaded_at IS NOT NULL
-        ))`).run(userId);
-  }
-
-  if (u.plan_key === 'free') return;
+  const u = db.prepare('SELECT plan_key FROM users WHERE id = ?').get(userId);
+  if (!u || u.plan_key === 'free') return;
   db.prepare("UPDATE subscriptions SET status='expired' WHERE user_id=? AND status='active' AND ends_at IS NOT NULL AND ends_at <= ?").run(userId, now);
-  const live = u.role === 'contractor'
-    ? db.prepare(`SELECT 1 FROM subscriptions s JOIN invoices i ON i.id=s.invoice_id
-        WHERE s.user_id=? AND s.status='active' AND s.plan_key=?
-          AND i.user_id=s.user_id AND i.plan_key=s.plan_key AND i.status='paid'
-          AND i.paid_at IS NOT NULL AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
-        LIMIT 1`).get(userId, u.plan_key)
-    : db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=?").get(userId, u.plan_key);
+  const live = db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=?").get(userId, u.plan_key);
   if (!live) db.prepare("UPDATE users SET plan_key='free', plan_started_at=? WHERE id=?").run(now, userId);
 }
 
@@ -165,8 +184,16 @@ function planAndUsage(userId) {
   const unlimB = plan.max_bytes === -1;
 
   const sub = db.prepare("SELECT source, ends_at FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=? ORDER BY started_at DESC LIMIT 1").get(userId, plan.key);
+  const pendingInvoice = db.prepare(`
+    SELECT i.id, i.status, i.plan_key FROM invoices i
+    JOIN plans p ON p.key=i.plan_key
+    WHERE i.user_id=? AND p.audience='contractor' AND i.status IN ('pending','rejected')
+    ORDER BY i.created_at DESC LIMIT 1
+  `).get(userId);
   return {
     subscription: sub ? { source: sub.source, endsAt: sub.ends_at } : null,
+    activation: sub && plan.key !== 'free' ? 'active' : pendingInvoice ? 'awaiting_payment_or_approval' : 'not_active',
+    pendingInvoice: pendingInvoice ? { id: pendingInvoice.id, status: pendingInvoice.status, planKey: pendingInvoice.plan_key } : null,
     plan: {
       key: plan.key, nameAr: plan.name_ar, nameEn: plan.name_en,
       audience: plan.audience, maxUsers: plan.max_users === -1 ? null : plan.max_users,
@@ -190,27 +217,22 @@ function planAndUsage(userId) {
 }
 
 
-/**
- * A contractor on the free plan may continue using only the first tender
- * recorded for the account. Paid access is handled by the normal plan gates.
- */
+/** A contractor on the free plan may continue using only the first tender recorded for the account. */
 function assertContractorTenderAccess(user, tenderId) {
   if (!user || user.role !== 'contractor') return;
   const db = getDB();
-  // Normalize expired paid subscriptions before deciding whether free access applies.
   expireIfDue(user.id);
   const current = db.prepare('SELECT plan_key FROM users WHERE id=?').get(user.id);
   if (!current || current.plan_key !== 'free') return;
   const entitlement = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(user.id);
   if (!entitlement || entitlement.first_tender_id !== tenderId) {
-    throw E.planLimit('استخدمت العطاء المجاني الأول. يلزم اشتراك مقاول مدفوع ومعتمد للمتابعة.', {
-      plan: 'free', limit: 1, upgradeUrl: '../upgrade.html'
-    });
+    throw E.planLimit('استخدمت العطاء المجاني الأول. يلزم اشتراك مقاول مدفوع ومعتمد للمتابعة.', { plan: 'free', limit: 1, upgradeUrl: '../upgrade.html' });
   }
 }
 
 module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
-  requireAuth, requireRole, ownTender, ownFile, loadUser, planAndUsage, expireIfDue, assertContractorTenderAccess
+  requireAuth, requireRole, requirePaidAudience, hasActivePaidSubscription, hasPendingPaidActivation,
+  ownTender, ownFile, loadUser, planAndUsage, expireIfDue, assertContractorTenderAccess
 };

@@ -101,19 +101,13 @@ router.get('/contractor/opportunities', (req,res) => {
   `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
-  res.json({opportunities:rows.map(r=>{
-    const access=TrialAccess.accessContext(req,res);
-    const canAccessDocuments=TrialAccess.hasDocumentAccess(access);
-    return {
-      id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
-      tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
-      closingAt:r.closing_at,canAccessDocuments,
-      sourceUrl:canAccessDocuments?r.source_url:null,
-      applicationUrl:canAccessDocuments?r.application_url:null,
-      status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
-      language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-    };
-  }),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
+  res.json({opportunities:rows.map(r=>({
+    id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
+    tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
+    closingAt:r.closing_at,sourceUrl:r.source_url,applicationUrl:r.application_url,
+    status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
+    language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
+  })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
 });
 
 router.get('/consulting/requests', (req,res) => {
@@ -168,29 +162,11 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
-  const accessContext=TrialAccess.accessContext(req,res);
-  const isTed=TrialAccess.isTedSource(row.source_key,row.source_url) || TrialAccess.isTedSource(row.source_key, details.officialLinks?.[0]?.url);
-  const canAccessDocuments=TrialAccess.hasDocumentAccess(accessContext);
-  // Public notice metadata is free, but never expose a document or file URL to
-  // an ineligible visitor. Source payloads are inconsistent: links may be stored
-  // as absolute URLs, root-relative paths, or nested procurement-document objects.
-  // Strip link-bearing fields recursively instead of relying on TED-specific keys.
-  const hideProtectedLinks=(value)=>{
-    if(Array.isArray(value)) return value.map(hideProtectedLinks);
-    if(typeof value==='string') {
-      if (!canAccessDocuments && (/^https?:\/\//i.test(value.trim()) || /^(?:\/|\.\/|\.\.\/)/.test(value.trim()))) return null;
-      return value;
-    }
-    if(!value || typeof value!=='object') return value;
-    return Object.fromEntries(Object.entries(value)
-      .filter(([key])=>canAccessDocuments || !/(^|_)(url|uri|href|link|download|attachments?|documents?|files?|pdf)(_|$)|^(officialLinks?|sourceUrl|applicationUrl|submissionUrl|procurementDocuments)$/i.test(key))
-      .map(([key,item])=>[key,hideProtectedLinks(item)]));
-  };
-  if (!canAccessDocuments) {
-    delete details.procurementDocuments;
+  // TED's detail payload can also carry the canonical PDF URL in officialLinks.
+  // Keep non-document notice metadata, but never expose direct PDF links here.
+  if (String(row.source_key).toLowerCase() === 'ted' && details && typeof details === 'object') {
     delete details.officialLinks;
   }
-  details=hideProtectedLinks(details);
   // TED notice representations are not separate tender attachments. Use
   // the canonical PDF URL generated in the notice's official language.
   // This filters presentation only; stored historical rows are not deleted.
@@ -207,20 +183,19 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     ORDER BY created_at,id
   `).all(row.id,row.source_key,tedPdfUrl).map(doc=>({
     id:doc.id,label:doc.label,availability:doc.availability,
-    downloadUrl:canAccessDocuments && doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
+    downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
-    // TED's WAF may reject server-to-server relay requests while the
-    // official notice remains usable from a normal browser session.
-    officialUrl:canAccessDocuments && isTed && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
-      ? doc.document_url : null,
+    // Never expose the upstream TED PDF URL in the public details response.
+    // All downloads must pass through the entitlement-checked download endpoint;
+    // that endpoint retains the browser redirect fallback when TED blocks relay.
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
-  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('Cache-Control','public, max-age=30');
   res.json({
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,canAccessDocuments,sourceUrl:canAccessDocuments?row.source_url:null,applicationUrl:canAccessDocuments?row.application_url:null,
+      closingAt:row.closing_at,sourceUrl:row.source_url,applicationUrl:row.application_url,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details,documents
@@ -242,8 +217,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    const allowed = TrialAccess.hasDocumentAccess(trialContext);
-    if (!allowed) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
+    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
+    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -256,8 +231,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
   } catch(err) { next(err); }
 });
 
-// Every public-source document requires the paid Tender Directory entitlement.
-// Published status and source allow-list checks are additional safeguards, not free-access grants.
+// Public-source documents may be downloaded without an MMC account.
+// Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
   let trialContext = null;
   let doc = null;
@@ -276,8 +251,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
-    const allowed = TrialAccess.hasDocumentAccess(trialContext);
-    if (!allowed) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
+    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
+    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
@@ -290,18 +265,21 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
-    
+    // The free tender is consumed only after the PDF response finishes successfully.
+    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
     // TED may block server-to-server requests while the same official notice
     // remains accessible to a normal browser session. Send the user to TED's
     // verified official PDF URL instead of presenting a broken MMC download.
-    if (doc && TrialAccess.isTedSource(doc.source_key, doc.document_url) &&
+    if (String(doc && doc.source_key || '').toLowerCase() === 'ted' &&
         err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
         isAllowedPublicDocumentUrl('ted', doc.document_url)) {
       res.setHeader('Cache-Control', 'no-store');
-      // Never redirect an unpaid visitor to a direct TED PDF URL.
-      return TrialAccess.subscriptionRequiredResponse(res, trialContext);
+      // The guest has used this tender opportunity; the external official source
+      // handles any vendor login or document-purchase requirement itself.
+      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+      return res.redirect(302, doc.document_url);
     }
     next(err);
   }

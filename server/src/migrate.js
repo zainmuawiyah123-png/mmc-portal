@@ -205,7 +205,7 @@ const PLANS_SEED = [
 const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
 const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
-const TRIAL_DAYS = 0;
+const TRIAL_DAYS = 14;
 
 /**
  * ترقية المخطط لقواعد بيانات أنشئت في المرحلة الأولى (v4).
@@ -1365,41 +1365,48 @@ function upgradeEmailVerification(db) {
 }
 
 /** Persist the registration purpose so tender-only users can continue after OTP. */
-function upgradeTenderSubscriptionInvoiceLink(db) {
-  const cols = new Set(db.prepare('PRAGMA table_info(subscriptions)').all().map((c) => c.name));
-  if (!cols.has('invoice_id')) db.exec('ALTER TABLE subscriptions ADD COLUMN invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL');
-  // Link only an unambiguous paid invoice for the same user and plan whose payment
-  // falls inside this subscription period. Never activate or alter subscription status.
-  db.exec(`
-    UPDATE subscriptions
-    SET invoice_id = (
-      SELECT i.id FROM invoices i
-      WHERE i.user_id=subscriptions.user_id
-        AND i.plan_key=subscriptions.plan_key
-        AND i.status='paid' AND i.paid_at IS NOT NULL
-        AND i.paid_at >= subscriptions.started_at
-        AND (subscriptions.ends_at IS NULL OR i.paid_at <= subscriptions.ends_at)
-      ORDER BY i.paid_at DESC, i.created_at DESC
-      LIMIT 1
-    )
-    WHERE invoice_id IS NULL
-      AND source='manual'
-      AND status='active'
-      AND EXISTS (
-        SELECT 1 FROM invoices i
-        WHERE i.user_id=subscriptions.user_id
-          AND i.plan_key=subscriptions.plan_key
-          AND i.status='paid' AND i.paid_at IS NOT NULL
-          AND i.paid_at >= subscriptions.started_at
-          AND (subscriptions.ends_at IS NULL OR i.paid_at <= subscriptions.ends_at)
-      )
-  `);
-}
-
 function upgradeTenderSubscriptionFlow(db) {
   const cols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
   if (!cols.has('access_purpose')) db.exec("ALTER TABLE users ADD COLUMN access_purpose TEXT");
   db.exec("UPDATE users SET access_purpose='tenders' WHERE access_purpose IS NULL AND id IN (SELECT user_id FROM subscriptions WHERE plan_key='tenders_10')");
+}
+
+
+/** PayPal tender subscription linkage and webhook idempotency; additive only. */
+/** Link approved tender subscriptions to their originating paid invoice. */
+function upgradeTenderSubscriptionInvoiceLink(db) {
+  const cols = new Set(db.prepare('PRAGMA table_info(subscriptions)').all().map((c) => c.name));
+  if (!cols.has('invoice_id')) db.exec('ALTER TABLE subscriptions ADD COLUMN invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL');
+}
+
+function upgradeContractorTenderEntitlements(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS contractor_tender_entitlements (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, first_tender_id TEXT NOT NULL, claimed_at INTEGER NOT NULL DEFAULT (unixepoch()))`);
+  db.exec(`INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id, claimed_at)
+    SELECT u.id, (SELECT t.id FROM tenders t WHERE t.user_id=u.id ORDER BY t.created_at ASC, t.id ASC LIMIT 1),
+      (SELECT t.created_at FROM tenders t WHERE t.user_id=u.id ORDER BY t.created_at ASC, t.id ASC LIMIT 1)
+    FROM users u WHERE u.role='contractor' AND EXISTS (SELECT 1 FROM tenders t WHERE t.user_id=u.id)`);
+  db.prepare("UPDATE plans SET trial_days=0 WHERE audience='contractor'").run();
+}
+
+function upgradePayPalBilling(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS paypal_tender_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      paypal_subscription_id TEXT NOT NULL UNIQUE,
+      paypal_plan_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      approval_url TEXT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_paypal_tender_user ON paypal_tender_subscriptions(user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS paypal_webhook_events (
+      event_id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      processed_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+  `);
 }
 
 function upgradePostAwardForms(db) {
@@ -1449,68 +1456,6 @@ function upgradePostAwardForms(db) {
       note TEXT,
       created_at INTEGER NOT NULL DEFAULT (unixepoch())
     );
-    CREATE TABLE IF NOT EXISTS post_award_form_attachments (
-      id TEXT PRIMARY KEY,
-      form_id TEXT NOT NULL REFERENCES post_award_forms(id) ON DELETE CASCADE,
-      award_id TEXT NOT NULL REFERENCES project_awards(id) ON DELETE CASCADE,
-      uploaded_by TEXT NOT NULL REFERENCES users(id),
-      owner_side TEXT NOT NULL DEFAULT 'contractor' CHECK(owner_side IN ('contractor','reviewer')),
-      original_name TEXT NOT NULL,
-      mime_type TEXT NOT NULL,
-      size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
-      sha256 TEXT NOT NULL,
-      storage_key TEXT NOT NULL UNIQUE,
-      storage_driver TEXT NOT NULL CHECK(storage_driver IN ('local','s3')),
-      uploaded_at INTEGER NOT NULL DEFAULT (unixepoch())
-    );
-    CREATE INDEX IF NOT EXISTS idx_post_award_attachments_form
-      ON post_award_form_attachments(form_id, uploaded_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_post_award_attachments_award
-      ON post_award_form_attachments(award_id, uploaded_at DESC);
-  `);
-}
-
-
-function upgradeContractorTenderEntitlements(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS contractor_tender_entitlements (
-      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      first_tender_id TEXT NOT NULL,
-      claimed_at INTEGER NOT NULL DEFAULT (unixepoch())
-    );
-  `);
-  // Backfill historical contractor accounts: any prior tender consumes the one-time offer.
-  db.exec(`
-    INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id, claimed_at)
-    SELECT u.id,
-      (SELECT t2.id FROM tenders t2 WHERE t2.user_id=u.id ORDER BY t2.created_at ASC, t2.id ASC LIMIT 1),
-      (SELECT t3.created_at FROM tenders t3 WHERE t3.user_id=u.id ORDER BY t3.created_at ASC, t3.id ASC LIMIT 1)
-    FROM users u
-    WHERE u.role='contractor' AND EXISTS (SELECT 1 FROM tenders t WHERE t.user_id=u.id);
-  `);
-  db.prepare("UPDATE plans SET trial_days=0 WHERE audience='contractor'").run();
-  // Remove the former 14-day contractor trial and any active contractor subscription
-  // that was never linked to an admin-approved, receipt-backed paid invoice.
-  db.exec(`
-    UPDATE subscriptions SET status='expired'
-    WHERE status='active'
-      AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
-      AND (source='trial' OR invoice_id IS NULL OR NOT EXISTS (
-        SELECT 1 FROM invoices i
-        WHERE i.id=subscriptions.invoice_id
-          AND i.user_id=subscriptions.user_id
-          AND i.plan_key=subscriptions.plan_key
-          AND i.status='paid' AND i.paid_at IS NOT NULL
-          AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
-      ));
-    UPDATE users SET plan_key='free', plan_started_at=unixepoch()
-    WHERE role='contractor' AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
-      AND NOT EXISTS (
-        SELECT 1 FROM subscriptions s JOIN invoices i ON i.id=s.invoice_id
-        WHERE s.user_id=users.id AND s.plan_key=users.plan_key AND s.status='active'
-          AND i.user_id=s.user_id AND i.plan_key=s.plan_key AND i.status='paid'
-          AND i.paid_at IS NOT NULL AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
-      );
   `);
 }
 
@@ -1558,6 +1503,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeMmcAiProjects(db);
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
+  upgradePayPalBilling(db);
   upgradeTenderSubscriptionInvoiceLink(db);
   upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);

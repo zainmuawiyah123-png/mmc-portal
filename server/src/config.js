@@ -115,6 +115,16 @@ const config = {
   BCRYPT_ROUNDS: Number(v('BCRYPT_ROUNDS', 10))
 };
 
+/* PayPal — additive payment method; never replaces CliQ or bank transfer. */
+config.PAYPAL = {
+  mode: String(v('PAYPAL_MODE', 'sandbox')).toLowerCase() === 'live' ? 'live' : 'sandbox',
+  clientId: v('PAYPAL_CLIENT_ID', ''),
+  clientSecret: v('PAYPAL_CLIENT_SECRET', ''),
+  planTenders10: v('PAYPAL_PLAN_TENDERS_10', ''),
+  webhookId: v('PAYPAL_WEBHOOK_ID', ''),
+  publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\/+$/, '')
+};
+
 /* بيانات الدفع (تُقرأ من .env وتظهر في كل الصفحات عبر GET /api/payment-info) */
 config.PAYMENT = {
   bankName: v('PAYMENT_BANK_NAME', ''),
@@ -122,6 +132,7 @@ config.PAYMENT = {
   iban: v('PAYMENT_IBAN', '').replace(/\s+/g, '').toUpperCase(),
   swift: v('PAYMENT_SWIFT', '').replace(/\s+/g, '').toUpperCase(),
   cliqAlias: v('PAYMENT_CLIQ_ALIAS', ''),
+  paypalEmail: v('PAYMENT_PAYPAL_EMAIL', ''),
   contactEmail: v('PAYMENT_CONTACT_EMAIL', '')
 };
 /* البريد الإلكتروني (SMTP). بلا MAIL_HOST تُسجَّل الرسائل في email_outbox بحالة skipped ولا تُرسل. MAIL_HOST=json للاختبار فقط. */

@@ -19,7 +19,7 @@ const registerSchema = z.object({
   password,
   company: z.string().trim().min(2, 'اسم الشركة أو المكتب مطلوب.').max(160),
   role: z.enum(['contractor', 'buyer', 'consultant']).default('contractor'),
-  country: z.enum(['JO', 'SA', 'AE']).default('JO')
+  country: z.string().regex(/^[A-Z]{2}$/, 'اختر دولة صحيحة.').default('JO')
 });
 
 const loginSchema = z.object({
