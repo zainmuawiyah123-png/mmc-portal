@@ -127,17 +127,20 @@ function requirePaidAudience(audience) {
     // بمجرد إنشاء طلب اشتراك، تُحجب البوابة حتى اعتماد الدفع والباقة فعلياً.
     const db = getDB();
     const userRow = db.prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id);
-    // Keep audience subscriptions independent from users.plan_key (the contractor's
-    // primary package). Historical paid requests must continue to gate this audience
-    // after expiry/cancellation, otherwise a tender-only PayPal account could fall
-    // back to the free path when its access ends.
+    // users.plan_key is the primary contractor-workspace plan only.
+    // Tender-directory access is derived exclusively from tender-audience invoices
+    // and subscriptions. A contractor package must never unlock or block the directory.
     const hasAudienceSubscription = !!db.prepare(`
       SELECT 1 FROM subscriptions s
       JOIN plans p ON p.key=s.plan_key
       WHERE s.user_id=? AND p.audience=? AND p.key <> 'free'
       LIMIT 1
     `).get(req.user.id, audience);
-    const requested = (userRow && userRow.plan_key && userRow.plan_key !== 'free')
+    const hasPrimaryAudiencePlan = audience === 'contractor' && !!(
+      userRow && userRow.plan_key && userRow.plan_key !== 'free' &&
+      db.prepare("SELECT 1 FROM plans WHERE key=? AND audience='contractor'").get(userRow.plan_key)
+    );
+    const requested = hasPrimaryAudiencePlan
       || hasPendingPaidActivation(req.user.id, audience)
       || hasAudienceSubscription;
     if (!requested || hasActivePaidSubscription(req.user.id, audience)) return next();
@@ -186,7 +189,12 @@ function planAndUsage(userId) {
   const unlimB = plan.max_bytes === -1;
 
   const sub = db.prepare("SELECT source, ends_at FROM subscriptions WHERE user_id=? AND status='active' AND plan_key=? ORDER BY started_at DESC LIMIT 1").get(userId, plan.key);
-  const pendingInvoice = db.prepare("SELECT id, status, plan_key FROM invoices WHERE user_id=? AND status IN ('pending','rejected') ORDER BY created_at DESC LIMIT 1").get(userId);
+  const pendingInvoice = db.prepare(`
+    SELECT i.id, i.status, i.plan_key FROM invoices i
+    JOIN plans p ON p.key=i.plan_key
+    WHERE i.user_id=? AND p.audience='contractor' AND i.status IN ('pending','rejected')
+    ORDER BY i.created_at DESC LIMIT 1
+  `).get(userId);
   return {
     subscription: sub ? { source: sub.source, endsAt: sub.ends_at } : null,
     activation: sub && plan.key !== 'free' ? 'active' : pendingInvoice ? 'awaiting_payment_or_approval' : 'not_active',
