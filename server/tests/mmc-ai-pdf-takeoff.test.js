@@ -44,7 +44,9 @@ async function register(name){
  assert.ok(user,'registered test user must exist');
  const now=Math.floor(Date.now()/1000);
  getDB().prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);
- getDB().prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
+ getDB().prepare("UPDATE users SET account_status='active',role='ai_user',plan_key='mmc_ai_professional' WHERE id=?").run(user.id);
+ getDB().prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at) VALUES(?,?, 'mmc_ai_professional','active','manual',?,NULL)")
+  .run('sub_'+user.id,user.id,now);
  const login=await call(name,'POST','/api/auth/login',{email,password});
  assert.equal(login.status,200,JSON.stringify(login.data));
  const me=await call(name,'GET','/api/auth/me');
