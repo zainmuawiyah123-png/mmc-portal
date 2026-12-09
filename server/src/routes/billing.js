@@ -104,6 +104,33 @@ router.post('/trial', auth, wrap(async (req, res) => {
   res.status(201).json({ planKey: plan.key, endsAt: ends, message: 'بدأت تجربتك المجانية لمدة ' + plan.trial_days + ' يوماً.' });
 }));
 
+/* Independent paid subscription status for the Tender Directory (not the contractor workspace plan). */
+router.get('/subscription', auth, wrap(async (req, res) => {
+  const audience = String(req.query.audience || '');
+  if (audience !== 'tenders') throw E.validation('نوع الاشتراك غير صالح.');
+  const now = Math.floor(Date.now() / 1000);
+  const row = getDB().prepare(`
+    SELECT s.plan_key, s.source, s.started_at, s.ends_at, p.name_ar, p.name_en
+    FROM subscriptions s
+    JOIN plans p ON p.key=s.plan_key
+    WHERE s.user_id=? AND s.status='active' AND p.audience='tenders'
+      AND (s.ends_at IS NULL OR s.ends_at>?)
+      AND s.invoice_id IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM invoices i
+        WHERE i.id=s.invoice_id AND i.user_id=s.user_id AND i.plan_key=s.plan_key
+          AND i.status='paid' AND i.paid_at IS NOT NULL
+          AND i.paid_at >= s.started_at
+          AND (s.ends_at IS NULL OR i.paid_at <= s.ends_at)
+      )
+    ORDER BY s.started_at DESC LIMIT 1
+  `).get(req.user.id, now);
+  res.json({ subscription: row ? {
+    planKey: row.plan_key, nameAr: row.name_ar, nameEn: row.name_en,
+    source: row.source, startedAt: row.started_at, endsAt: row.ends_at
+  } : null });
+}));
+
 /* Contractor: create and view invoices */
 router.post('/invoices', auth, wrap(async (req, res) => {
   if (req.user.role === 'buyer') throw E.forbidden('لا تُصدر فواتير اشتراك لبوابة المشتريات؛ خدماتها الأساسية مجانية بالكامل.');

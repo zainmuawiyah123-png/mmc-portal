@@ -109,6 +109,11 @@
   /* ---------------- الجلسة ---------------- */
   function guard() {
     return API.me().then(function (data) {
+      if (data.user && data.user.accessPurpose === 'tenders') {
+        location.replace('../../bid/market.html');
+        var redirected = new Error('redirected'); redirected.redirected = true;
+        return Promise.reject(redirected);
+      }
       state.user = data.user;
       state.plan = data.plan.plan;
       state.usage = data.plan.usage;

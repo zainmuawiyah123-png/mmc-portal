@@ -74,16 +74,18 @@ const registerLimiter = rateLimit({
 function publicUser(u) {
   return {
     id: u.id, email: u.email, name: u.name, company: u.company,
-    role: u.role || 'contractor', accountStatus: u.account_status || 'active', country: u.country || 'JO', planKey: u.role === 'buyer' ? 'free' : u.plan_key, createdAt: u.created_at, lastLoginAt: u.last_login_at
+    role: u.role || 'contractor', accessPurpose: u.access_purpose || null, accountStatus: u.account_status || 'active', country: u.country || 'JO', planKey: u.role === 'buyer' ? 'free' : u.plan_key, createdAt: u.created_at, lastLoginAt: u.last_login_at
   };
 }
 
 /* ---------------- POST /api/auth/register ---------------- */
 router.post('/register', registerLimiter, wrap(async (req, res) => {
   const body = parse(registerSchema, req.body);
-  if (body.accessPurpose !== 'tenders' && !isWorkEmail(body.email)) {
-    throw E.validation('البريد الشخصي مسموح فقط لمتابعة العطاءات.', [{ field: 'email', message: 'استخدم البريد الرسمي للشركة أو اختر تسجيل متابعة العطاءات.' }]);
+  // Procurement remains unchanged: free buyer accounts require an official organization email.
+  if (body.role === 'buyer' && !isWorkEmail(body.email)) {
+    throw E.validation('بوابة المشتريات المجانية تتطلب البريد الرسمي للجهة.', [{ field: 'email', message: 'استخدم البريد الرسمي للجهة المشترية.' }]);
   }
+  // Procurement accepts official organization email worldwide; its dedicated registration flow remains unchanged.
   if (body.accessPurpose === 'tenders' && body.role !== 'contractor') {
     throw E.validation('تسجيل متابعة العطاءات متاح لحساب المقاول فقط.', [{ field: 'role', message: 'اختر مقاول.' }]);
   }
@@ -152,7 +154,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   res.status(201).json({
     verificationRequired: true, mailSent, email: user.email,
     message: mailSent
-      ? 'أرسلنا رمز التحقق إلى بريد العمل. أكّد البريد أولاً، ثم ينتقل الحساب إلى مراجعة MMC.'
+      ? 'أرسلنا رمز التحقق إلى بريدك الإلكتروني. أكّد البريد أولاً، ثم ينتقل الحساب إلى مراجعة MMC.'
       : 'تم حفظ طلبك، لكن تعذّر إرسال الرمز حالياً. استخدم إعادة إرسال الرمز بعد قليل.'
   });
 }));
