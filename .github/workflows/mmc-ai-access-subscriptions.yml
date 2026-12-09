@@ -1,0 +1,36 @@
+name: MMC AI access subscription tests
+on:
+  push:
+    branches:
+      - feature/mmc-ai-access-subscriptions
+    paths:
+      - 'server/**'
+      - 'webpages/technical-proposal-kit_v5/mmc-ai/**'
+      - '.github/workflows/mmc-ai-access-subscriptions.yml'
+permissions:
+  contents: read
+jobs:
+  access-and-regression:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Syntax-check access and route integration
+        run: |
+          node --check src/routes/mmc-ai-access.js
+          node --check src/routes/auth.js
+          node --check src/routes/billing.js
+          node --check src/index.js
+      - name: Run MMC AI access and existing project regression tests
+        run: npm run test:mmc-ai-access
