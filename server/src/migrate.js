@@ -205,7 +205,7 @@ const PLANS_SEED = [
 const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
 const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
-const TRIAL_DAYS = 14;
+const TRIAL_DAYS = 0;
 
 /**
  * ترقية المخطط لقواعد بيانات أنشئت في المرحلة الأولى (v4).
@@ -1470,6 +1470,50 @@ function upgradePostAwardForms(db) {
   `);
 }
 
+
+function upgradeContractorTenderEntitlements(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS contractor_tender_entitlements (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      first_tender_id TEXT NOT NULL,
+      claimed_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+  `);
+  // Backfill historical contractor accounts: any prior tender consumes the one-time offer.
+  db.exec(`
+    INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id, claimed_at)
+    SELECT u.id,
+      (SELECT t2.id FROM tenders t2 WHERE t2.user_id=u.id ORDER BY t2.created_at ASC, t2.id ASC LIMIT 1),
+      (SELECT t3.created_at FROM tenders t3 WHERE t3.user_id=u.id ORDER BY t3.created_at ASC, t3.id ASC LIMIT 1)
+    FROM users u
+    WHERE u.role='contractor' AND EXISTS (SELECT 1 FROM tenders t WHERE t.user_id=u.id);
+  `);
+  db.prepare("UPDATE plans SET trial_days=0 WHERE audience='contractor'").run();
+  // Remove the former 14-day contractor trial and any active contractor subscription
+  // that was never linked to an admin-approved, receipt-backed paid invoice.
+  db.exec(`
+    UPDATE subscriptions SET status='expired'
+    WHERE status='active'
+      AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
+      AND (source='trial' OR invoice_id IS NULL OR NOT EXISTS (
+        SELECT 1 FROM invoices i
+        WHERE i.id=subscriptions.invoice_id
+          AND i.user_id=subscriptions.user_id
+          AND i.plan_key=subscriptions.plan_key
+          AND i.status='paid' AND i.paid_at IS NOT NULL
+          AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
+      ));
+    UPDATE users SET plan_key='free', plan_started_at=unixepoch()
+    WHERE role='contractor' AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')
+      AND NOT EXISTS (
+        SELECT 1 FROM subscriptions s JOIN invoices i ON i.id=s.invoice_id
+        WHERE s.user_id=users.id AND s.plan_key=users.plan_key AND s.status='active'
+          AND i.user_id=s.user_id AND i.plan_key=s.plan_key AND i.status='paid'
+          AND i.paid_at IS NOT NULL AND i.receipt_storage_key IS NOT NULL AND i.receipt_uploaded_at IS NOT NULL
+      );
+  `);
+}
+
 function migrate(dbPath = config.DB_PATH) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
@@ -1515,6 +1559,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
   upgradeTenderSubscriptionInvoiceLink(db);
+  upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
 
   return db;

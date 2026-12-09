@@ -483,9 +483,8 @@ test('40 — لا يمكن تفعيل باقة مقاول مدفوعة دون ا
 test('41 — الرجوع لباقة أصغر من الاستهلاك يُرفض 409', async () => {
   const user = { id: userAId };
   assert.ok(user.id, 'يجب أن يكون حساب الاختبار 02 هو الحساب الذي تُعدّل باقته');
-  getDB().prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(user.id);
-  getDB().prepare("UPDATE users SET plan_key='starter' WHERE id=?").run(user.id);
-  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source) VALUES (?,?,?,'active','manual')").run('sub_downgrade_' + uniq(), user.id, 'starter');
+  const email = getDB().prepare('SELECT email FROM users WHERE id=?').get(user.id).email;
+  grantPlan(email, 'starter');
   const extra = await call('userA', 'POST', '/api/tenders', { body: { name: 'عطاء إضافي على باقة Starter' } });
   assert.strictEqual(extra.status, 201);
   const r = await call('userA', 'POST', '/api/plan', { body: { planKey: 'free' } });
@@ -728,10 +727,16 @@ async function publish(who, closing) {
   return r.data.tender;
 }
 function grantPlan(email, planKey) {
-  const u = getDB().prepare('SELECT id FROM users WHERE email=?').get(email);
-  getDB().prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(u.id);
-  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,unixepoch(),unixepoch()+2592000)").run('sub_t' + uniq(), u.id, planKey, 'active', 'manual');
-  getDB().prepare('UPDATE users SET plan_key=? WHERE id=?').run(planKey, u.id);
+  const db = getDB();
+  const u = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(u.id);
+  const now = Math.floor(Date.now() / 1000);
+  const invoiceId = 'inv_fixture_' + uniq();
+  db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,receipt_storage_key,receipt_uploaded_at,paid_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(invoiceId, 'FIX-' + uniq(), u.id, planKey, 'monthly', 'USD', 1, 'paid', 'bank_transfer', 'fixture/' + invoiceId + '.pdf', now, now);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id) VALUES (?,?,?,'active','manual',?,?,?)")
+    .run('sub_t' + uniq(), u.id, planKey, now, now + 2592000, invoiceId);
+  db.prepare('UPDATE users SET plan_key=? WHERE id=?').run(planKey, u.id);
 }
 const bidBody = (t, amount = 1000, currency = 'JOD') => { const fd = new FormData(); fd.append('answers', JSON.stringify(t.requirements.map((q) => ({ requirementId: q.id, answer: 'إجابة' })))); fd.append('financialAmount', String(amount)); fd.append('financialCurrency', currency); fd.append('declarationAccepted', 'true'); fd.append('technicalFiles', new Blob(['technical test document'], { type: 'application/pdf' }), 'technical.pdf'); fd.append('financialFiles', new Blob(['financial test document'], { type: 'application/pdf' }), 'financial.pdf'); return fd; };
 
@@ -1763,4 +1768,129 @@ test('97 — تفاصيل العطاء تعيد رابط تنزيل داخليا
     assert.strictEqual(result.data.documents.length,1);
     assert.strictEqual(result.data.documents[0].downloadUrl,'/api/opportunities/'+opportunityId+'/documents/'+documentId+'/download');
   } finally { db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId); }
+});
+
+
+test('99 — استحقاق العطاء الأول دائم: يعمل بكامل وظائفه ولا يعود بعد الحذف', async () => {
+  const who = 'lifetimeFreeTender';
+  const email = 'lifetime' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار الاستحقاق الدائم', email, password: 'Password123' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const trial = await call(who, 'POST', '/api/billing/trial', { body: { planKey: 'starter' } });
+  assert.strictEqual(trial.status, 403, 'لا توجد تجربة زمنية للمقاول');
+
+  const created = await call(who, 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
+  assert.strictEqual(created.status, 201, JSON.stringify(created.data));
+  const tid = created.data.tender.id;
+  const entitlement = getDB().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id);
+  assert.strictEqual(entitlement.first_tender_id, tid);
+
+  const read = await call(who, 'GET', '/api/tenders/' + tid);
+  assert.strictEqual(read.status, 200, 'يجب أن تبقى تفاصيل العطاء الأول متاحة');
+  const updated = await call(who, 'PATCH', '/api/tenders/' + tid, { body: { notes: 'اختبار عمل العطاء الأول' } });
+  assert.strictEqual(updated.status, 200, 'يجب أن يبقى التعديل متاحاً');
+  const upload = await call(who, 'POST', '/api/tenders/' + tid + '/files', {
+    form: makeForm([{ name: 'first-tender.pdf', content: 'first tender attachment', type: 'application/pdf' }])
+  });
+  assert.strictEqual(upload.status, 201, 'يجب أن يبقى رفع المرفقات متاحاً: ' + JSON.stringify(upload.data));
+  const fileId = upload.data.files[0].id;
+  const download = await call(who, 'GET', '/api/files/' + fileId + '/download');
+  assert.strictEqual(download.status, 200, 'يجب أن يبقى تنزيل مرفقات العطاء الأول متاحاً');
+
+  const removed = await call(who, 'DELETE', '/api/tenders/' + tid);
+  assert.strictEqual(removed.status, 200);
+  const second = await call(who, 'POST', '/api/tenders', { body: { name: 'محاولة عطاء مجاني ثانٍ' } });
+  assert.strictEqual(second.status, 402, JSON.stringify(second.data));
+  assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
+  const stillClaimed = getDB().prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id);
+  assert.strictEqual(stillClaimed.first_tender_id, tid, 'حذف العطاء لا يحذف سجل الاستحقاق');
+
+  // MMC AI is a separate product and remains usable after the contractor tender entitlement is consumed.
+  const aiProject = await call(who, 'POST', '/api/mmc-ai/projects', { body: { name: 'مشروع MMC AI مستقل' } });
+  assert.strictEqual(aiProject.status, 201, 'استهلاك العطاء المجاني لا يقفل MMC AI: ' + JSON.stringify(aiProject.data));
+  assert.ok(aiProject.data.project.project_id, 'MMC AI project is created independently');
+  assert.strictEqual(aiProject.data.project.role, 'owner', 'the contractor retains normal MMC AI project ownership');
+});
+
+
+test('100 — العطاء المنشأ أثناء اشتراك مدفوع يستهلك المجاني ولا يستعيده بعد انتهاء الاشتراك', async () => {
+  const who = 'paidThenExpired';
+  const email = 'paid-expired' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار انتهاء الاشتراك', email, password: 'Password123' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
+  const invoiceId = 'inv_test_' + uniq();
+  const subscriptionId = 'sub_test_' + uniq();
+  db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,receipt_storage_key,receipt_uploaded_at,paid_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(invoiceId, 'TEST-' + uniq(), reg.data.user.id, 'starter', 'monthly', 'USD', 29, 'paid', 'bank_transfer', 'test/approved-receipt.pdf', now, now);
+  db.prepare(`INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id)
+    VALUES (?,?,?,'active','manual',?,?,?)`).run(subscriptionId, reg.data.user.id, 'starter', now, now + 3600, invoiceId);
+  db.prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, reg.data.user.id);
+
+  const first = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء أثناء الاشتراك المدفوع' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const tid = first.data.tender.id;
+  assert.strictEqual(db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(reg.data.user.id).first_tender_id, tid);
+  assert.strictEqual((await call(who, 'DELETE', '/api/tenders/' + tid)).status, 200);
+
+  db.prepare('UPDATE subscriptions SET ends_at=? WHERE id=?').run(now - 1, subscriptionId);
+  const usage = await call(who, 'GET', '/api/usage');
+  assert.strictEqual(usage.status, 200);
+  assert.strictEqual(usage.data.plan.key, 'free', 'يجب أن تنتهي الباقة المدفوعة فور انتهاء مدتها');
+  const second = await call(who, 'POST', '/api/tenders', { body: { name: 'محاولة استعادة العطاء المجاني' } });
+  assert.strictEqual(second.status, 402, JSON.stringify(second.data));
+  assert.strictEqual(second.data.error.code, 'PLAN_LIMIT');
+});
+
+
+test('101 — الفاتورة والإيصال المعلّق لا يفتحان العطاءات قبل اعتماد الإدارة', async () => {
+  const who = 'approvedBillingUnlock';
+  const email = 'billing-unlock' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار اعتماد الاشتراك', email, password: 'Password123', role: 'contractor' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const first = await call(who, 'POST', '/api/tenders', { body: { name: 'العطاء المجاني الأول' } });
+  assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+  const deniedBeforeInvoice = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء قبل الفاتورة' } });
+  assert.strictEqual(deniedBeforeInvoice.status, 402);
+
+  const invoice = await call(who, 'POST', '/api/billing/invoices', { body: { planKey: 'starter', billingCycle: 'monthly', currency: 'USD' } });
+  assert.strictEqual(invoice.status, 201, JSON.stringify(invoice.data));
+  const deniedPending = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد إصدار الفاتورة' } });
+  assert.strictEqual(deniedPending.status, 402, 'الفاتورة المعلّقة لا تفتح الباقة');
+
+  const fd = new FormData();
+  fd.append('receipt', new Blob(['%PDF-1.4 receipt proof'], { type: 'application/pdf' }), 'transfer.pdf');
+  fd.append('transferReference', 'REF-' + uniq());
+  fd.append('transferDate', '2026-12-09');
+  const uploaded = await call(who, 'POST', '/api/billing/invoices/' + invoice.data.invoice.id + '/receipt', { form: fd });
+  assert.strictEqual(uploaded.status, 201, JSON.stringify(uploaded.data));
+  const deniedReceiptOnly = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد رفع الإيصال فقط' } });
+  assert.strictEqual(deniedReceiptOnly.status, 402, 'رفع الإيصال وحده لا يفتح الباقة');
+
+  await makeAdmin('approveBillingUnlock');
+  const approved = await call('approveBillingUnlock', 'POST', '/api/billing/admin/invoices/' + invoice.data.invoice.id + '/approve', { body: {} });
+  assert.strictEqual(approved.status, 200, JSON.stringify(approved.data));
+  const unlocked = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد اعتماد الإدارة' } });
+  assert.strictEqual(unlocked.status, 201, 'يجب فتح الإنشاء بعد اعتماد الفاتورة والإيصال');
+  assert.strictEqual(getDB().prepare('SELECT status FROM invoices WHERE id=?').get(invoice.data.invoice.id).status, 'paid');
+});
+
+
+test('102 — الاشتراك التجريبي القديم أو الخطة غير المرتبطة بفاتورة معتمدة لا تفتح خدمات المقاول', async () => {
+  const who = 'legacyTrialContractor';
+  const email = 'legacy-trial' + uniq() + '@test.com';
+  const reg = await call(who, 'POST', '/api/auth/register', { body: { name: 'اختبار تجربة قديمة', email, password: 'Password123', role: 'contractor' } });
+  assert.strictEqual(reg.status, 201, JSON.stringify(reg.data));
+  const db = getDB(), now = Math.floor(Date.now() / 1000);
+  db.prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, reg.data.user.id);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','trial',?,?)")
+    .run('sub_trial_' + uniq(), reg.data.user.id, 'starter', now, now + 86400);
+  const usage = await call(who, 'GET', '/api/usage');
+  assert.strictEqual(usage.status, 200);
+  assert.strictEqual(usage.data.plan.key, 'free', 'الاشتراك التجريبي القديم لا يمنح باقة مدفوعة');
+  const create = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء بعد تجربة قديمة' } });
+  assert.strictEqual(create.status, 201, 'يبقى الاستحقاق المجاني الأول متاحاً');
+  const second = await call(who, 'POST', '/api/tenders', { body: { name: 'عطاء ثانٍ بعد تجربة قديمة' } });
+  assert.strictEqual(second.status, 402, 'لا تمنح التجربة القديمة حق عطاء ثانٍ');
 });
