@@ -34,3 +34,5 @@ jobs:
           node --check src/index.js
       - name: Run MMC AI access and existing project regression tests
         run: npm run test:mmc-ai-access
+      - name: Run MMC AI engineering module regression suite
+        run: npm run test:mmc-ai
