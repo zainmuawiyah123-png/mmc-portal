@@ -122,29 +122,24 @@ function hasPendingPaidActivation(userId, audience) {
 function requirePaidAudience(audience) {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
-    if (req.user.role === 'admin' || req.user.role !== 'contractor') return next();
-    // الحساب المجاني الذي لم يطلب باقة مدفوعة يبقى قادراً على استخدام المساحة الأساسية.
-    // بمجرد إنشاء طلب اشتراك، تُحجب البوابة حتى اعتماد الدفع والباقة فعلياً.
+    if (req.user.role === 'admin') return next();
     const db = getDB();
-    const userRow = db.prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id);
-    // users.plan_key is the primary contractor-workspace plan only.
-    // Tender-directory access is derived exclusively from tender-audience invoices
-    // and subscriptions. A contractor package must never unlock or block the directory.
+    // Each audience is entitled only by its own plan, invoice and subscription.
+    // An unrequested free account may browse; once payment is requested, access
+    // remains locked until that same audience is approved.
     const hasAudienceSubscription = !!db.prepare(`
-      SELECT 1 FROM subscriptions s
-      JOIN plans p ON p.key=s.plan_key
-      WHERE s.user_id=? AND p.audience=? AND p.key <> 'free'
-      LIMIT 1
+      SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key
+      WHERE s.user_id=? AND p.audience=? AND p.key <> 'free' LIMIT 1
     `).get(req.user.id, audience);
+    const userRow = audience === 'contractor'
+      ? db.prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id) : null;
     const hasPrimaryAudiencePlan = audience === 'contractor' && !!(
       userRow && userRow.plan_key && userRow.plan_key !== 'free' &&
       db.prepare("SELECT 1 FROM plans WHERE key=? AND audience='contractor'").get(userRow.plan_key)
     );
-    const requested = hasPrimaryAudiencePlan
-      || hasPendingPaidActivation(req.user.id, audience)
-      || hasAudienceSubscription;
+    const requested = hasPrimaryAudiencePlan || hasPendingPaidActivation(req.user.id, audience) || hasAudienceSubscription;
     if (!requested || hasActivePaidSubscription(req.user.id, audience)) return next();
-    return next(E.forbidden('لا يمكن استخدام هذه البوابة قبل سداد الاشتراك واعتماد الباقة من إدارة MMC.'));
+    return next(E.forbidden('لا يمكن استخدام هذه البوابة قبل سداد اشتراكها واعتماد الباقة من إدارة MMC.'));
   };
 }
 
