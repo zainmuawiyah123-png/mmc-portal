@@ -138,14 +138,12 @@ router.post('/webhook', wrap(async (req, res) => {
   const eventId = String(event.id || '');
   if (!eventId) return res.status(400).json({ error: 'Missing event id.' });
   const db = getDB();
-  if (db.prepare('SELECT 1 FROM paypal_webhook_events WHERE event_id=?').get(eventId)) return res.json({ received: true, duplicate: true });
-
   const type = String(event.event_type || '');
   const paypalId = subscriptionIdFromEvent(event);
   const linked = paypalId ? db.prepare('SELECT * FROM paypal_tender_subscriptions WHERE paypal_subscription_id=?').get(paypalId) : null;
   if (!linked) {
-    db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
-    return res.json({ received: true, ignored: true });
+    const inserted = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+    return res.json({ received: true, ignored: true, duplicate: inserted.changes === 0 });
   }
 
   if (type === 'PAYMENT.SALE.COMPLETED') {
@@ -157,25 +155,28 @@ router.post('/webhook', wrap(async (req, res) => {
       return res.status(409).json({ error: 'PayPal subscription details do not match the expected active tender plan.' });
     }
     const now = Math.floor(Date.now() / 1000);
-    db.transaction(() => {
+    const applied = db.transaction(() => {
+      const eventInsert = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+      if (!eventInsert.changes) return false;
       db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key='tenders_10'").run(linked.user_id);
       db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','paypal',?,NULL)")
         .run(uid('sub_'), linked.user_id, 'tenders_10', now);
       db.prepare("UPDATE paypal_tender_subscriptions SET status='active', updated_at=unixepoch() WHERE paypal_subscription_id=?").run(linked.paypal_subscription_id);
-      db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
     })();
+    if (!applied) return res.json({ received: true, duplicate: true });
     audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { eventId } });
   } else if (['BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.PAYMENT.FAILED','PAYMENT.SALE.REFUNDED','PAYMENT.SALE.REVERSED'].includes(type)) {
     const status = type.endsWith('CANCELLED') ? 'cancelled' : type.endsWith('SUSPENDED') ? 'suspended' : type.endsWith('PAYMENT.FAILED') ? 'past_due' : type.endsWith('REFUNDED') ? 'refunded' : 'expired';
     db.transaction(() => {
       db.prepare('UPDATE paypal_tender_subscriptions SET status=?, updated_at=unixepoch() WHERE paypal_subscription_id=?').run(status, linked.paypal_subscription_id);
-      if (['cancelled','suspended','expired','refunded'].includes(status)) {
+      if (['cancelled','suspended','expired','refunded','past_due'].includes(status)) {
         db.prepare("UPDATE subscriptions SET status=? WHERE user_id=? AND plan_key='tenders_10' AND source='paypal' AND status='active'").run(status === 'cancelled' ? 'cancelled' : 'expired', linked.user_id);
       }
       db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
     })();
   } else {
-    db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+    const inserted = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+    if (!inserted.changes) return res.json({ received: true, duplicate: true });
   }
   res.json({ received: true });
 }));
