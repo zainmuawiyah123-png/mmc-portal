@@ -1558,6 +1558,29 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeMmcAiProjects(db);
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
+
+function upgradePayPalBilling(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS paypal_tender_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      paypal_subscription_id TEXT NOT NULL UNIQUE,
+      paypal_plan_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      approval_url TEXT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_paypal_tender_user ON paypal_tender_subscriptions(user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS paypal_webhook_events (
+      event_id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      processed_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+  `);
+}
+
+  upgradePayPalBilling(db);
   upgradeTenderSubscriptionInvoiceLink(db);
   upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
