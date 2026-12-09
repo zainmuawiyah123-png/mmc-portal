@@ -113,6 +113,7 @@
     var requested=new URLSearchParams(location.search).get('next');
     var role=session && session.user && session.user.role;
     var home=role==='admin' ? '../../admin/index.html'
+      : role==='ai_user' ? '/mmc-ai/'
       : role==='buyer' ? '/consulting/requester/'
       : role==='consultant' ? '/consulting/'
       : 'index.html';
