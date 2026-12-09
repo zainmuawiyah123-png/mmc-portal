@@ -62,11 +62,20 @@ test('Admin and the actual MMC demo presenter retain full access', () => {
   assert.equal(isPrivileged({ id: 'demo_ai_presenter_abc', email: 'someone-else@example.com', role: 'contractor' }), false);
 });
 
-test('Existing non-AI authenticated roles retain their existing full-access behavior', () => {
-  const legacy = accessFor({ id: 'usr_legacy', email: 'legacy@company.example', role: 'contractor', plan_key: 'free', account_status: 'active' });
-  assert.equal(legacy.tier, 'legacy');
-  assert.equal(legacy.canUseWorkspace, true);
-  assert.equal(legacy.canReadDrawings, true);
-  assert.equal(legacy.canTakeoff, true);
-  assert.equal(legacy.canUseBim, true);
+test('Contractor, consultant and buyer accounts do not inherit MMC AI entitlements', () => {
+  for (const role of ['contractor', 'consultant', 'buyer']) {
+    const access = accessFor({ id: 'usr_' + role, email: role + '@company.example', role, plan_key: 'pro', account_status: 'active' });
+    assert.equal(access.tier, 'unentitled', role);
+    assert.equal(access.canViewServices, true, role);
+    assert.equal(access.canUseWorkspace, false, role);
+    assert.equal(access.canReadDrawings, false, role);
+    assert.equal(access.canTakeoff, false, role);
+    assert.equal(access.canUseBim, false, role);
+  }
+});
+
+test('Unknown MMC AI plan keys fail closed', () => {
+  const access = accessFor({ id: 'aiusr_unknown', email: 'a@firm.example', role: 'ai_user', plan_key: 'starter', account_status: 'active' });
+  assert.equal(access.canUseWorkspace, false);
+  assert.equal(access.canReadDrawings, false);
 });
