@@ -68,7 +68,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   const company = String(req.body?.company || '').trim().slice(0, 160);
   const country = String(req.body?.country || '').trim().toUpperCase().slice(0, 2);
   const password = String(req.body?.password || '');
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) throw E.validation('أدخل بريداً إلكترونياً صحيحاً.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw E.validation('أدخل بريداً إلكترونياً صحيحاً.');
   if (!isCorporateEmail(email)) throw E.validation('يتطلب التسجيل في MMC AI بريداً رسمياً تابعاً للشركة أو المكتب، وليس بريداً شخصياً.');
   if (name.length < 2 || company.length < 2) throw E.validation('الاسم واسم الشركة أو المكتب مطلوبان.');
   if (!/^[A-Z]{2}$/.test(country)) throw E.validation('اختر الدولة برمزها الصحيح.');
