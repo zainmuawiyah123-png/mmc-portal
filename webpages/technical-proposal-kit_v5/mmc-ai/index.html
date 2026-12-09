@@ -510,41 +510,15 @@ table td{background:#fff!important;color:#1b2f45!important;border-color:var(--li
   </div>
 
 <section id="plans" aria-labelledby="plansTitle">
- <div class="plan-heading">
-  <div><div class="eyebrow">SIMPLE & TRANSPARENT SUBSCRIPTIONS</div><h2 id="plansTitle">Choose Your MMC AI Plan</h2><p>Start with two selected activities for free, or unlock the complete construction-intelligence workspace.</p></div>
-  <label class="plan-role">ACCOUNT TYPE
-   <select id="planRole"><option value="contractor">Contractor</option><option value="consultant">Consultant / Engineering Office</option></select>
-   <span id="planRoleNote" class="plan-role-note">For contractors: estimating, planning, delivery and commercial control.</span>
-  </label>
+ <div class="plan-heading"><div><div class="eyebrow">MMC AI SUBSCRIPTIONS</div><h2 id="plansTitle">MMC AI Plans</h2><p>Separate subscription for MMC AI. Official company or engineering-office email is required for registration. Service starts only after email verification and MMC approval.</p></div></div>
+ <div class="plan-cards mmc-ai-plan-cards">
+  <article class="plan-card"><span class="plan-pill">FREE · VIEW ONLY</span><h3>Free</h3><p class="plan-sub">Explore and view the available MMC AI services.</p><div class="plan-price"><strong>$0</strong><span>/ month</span></div><ul class="plan-features"><li>View service descriptions and demonstrations</li><li>No project creation or workspace use</li><li>No file upload, processing or downloads</li></ul><a class="plan-action secondary" href="/mmc-ai/register.html">Register with official email</a></article>
+  <article class="plan-card"><span class="plan-pill">STANDARD</span><h3>Standard</h3><p class="plan-sub">Core project and construction-management tools.</p><div class="plan-price"><strong>$30</strong><span>/ month</span></div><ul class="plan-features"><li>Create projects and use core services</li><li>BOQ, schedules, risks, contracts and reports</li><li>Excludes drawing reading, Quantity Takeoff and BIM</li></ul><button type="button" class="plan-action" data-ai-plan="mmc_ai_standard">Request $30 invoice</button></article>
+  <article class="plan-card pro"><span class="plan-recommended">ALL SERVICES</span><span class="plan-pill">PROFESSIONAL</span><h3>Professional</h3><p class="plan-sub">Complete MMC AI engineering and project workspace.</p><div class="plan-price"><strong>$50</strong><span>/ month</span></div><ul class="plan-features"><li>All MMC AI services</li><li>Drawing reading and analysis</li><li>Quantity Takeoff and BIM</li><li>Supported reports and exports</li></ul><button type="button" class="plan-action" data-ai-plan="mmc_ai_professional">Request $50 invoice</button></article>
  </div>
- <div class="plan-cards">
-  <article class="plan-card">
-   <span class="plan-pill">START FREE</span><h3>Free Plan</h3><p class="plan-sub">Choose any two activities from the eight available tools. Keep using those two activities without a monthly fee.</p>
-   <div class="plan-price"><strong>$0</strong><span>/ month</span></div>
-   <div class="plan-count"><span>Choose exactly two activities</span><strong id="planActivityCount">0 / 2 selected</strong></div>
-   <div class="plan-activity-list" id="planActivityList">
-    <label class="plan-activity"><input type="checkbox" value="drawings"><span>Engineering Drawings<small>Drawing review workspace</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="takeoff"><span>Quantity Takeoff<small>Quantity measurement tools</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="boq"><span>BOQ & Cost Estimation<small>Bill of quantities and pricing</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="bim"><span>BIM 3D Models<small>Model coordination workspace</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="schedule"><span>Project Schedule / CPM<small>Planning and programme control</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="risk"><span>Risk Management<small>Project risk register</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="claims"><span>Contracts & Claims<small>Contract events and claims</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="progress"><span>Site Progress & Reports<small>Progress and site reporting</small></span></label>
-   </div>
-   <button type="button" class="plan-action secondary" id="selectFreePlan" disabled>Select Free Plan</button>
-  </article>
-  <article class="plan-card pro">
-   <span class="plan-recommended">FULL ACCESS</span><span class="plan-pill">PROFESSIONAL</span><h3>Professional Plan</h3><p class="plan-sub">Complete access for contractors, consultants and engineering offices that need the full toolset.</p>
-   <div class="plan-price"><strong>$30</strong><span>/ month</span></div>
-   <ul class="plan-features">
-    <li>All eight engineering and project activities</li><li>Projects and workspaces for your selected account type</li><li>Drawing, quantity, cost and planning workspaces</li><li>BIM, risk, contracts, claims and site reporting</li><li>Professional reports and supported exports</li>
-   </ul>
-   <button type="button" class="plan-action" id="selectProPlan">Choose Professional</button>
-  </article>
- </div>
- <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Subscription selection preview. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.</div>
+ <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Paid access requires an approved MMC AI account, an invoice, a transfer receipt and final administration approval. No plan is activated automatically.</div>
 </section>
+<style id="mmc-ai-plan-layout">.mmc-ai-plan-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.mmc-ai-plan-cards .plan-action{display:block;text-align:center;text-decoration:none;box-sizing:border-box}@media(max-width:850px){.mmc-ai-plan-cards{grid-template-columns:1fr}}</style>
 
   <section class="construction-visual" aria-label="MMC engineering in progress photo">
  <img src="assets/IMG_1688.jpeg" alt="MMC construction site with reinforced concrete slab and exposed steel reinforcement" loading="lazy">
@@ -1377,36 +1351,21 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
 
 <script id="mmc-ai-plan-selection">
 (()=>{
- const role=document.getElementById('planRole'),note=document.getElementById('planRoleNote');
- const checks=[...document.querySelectorAll('#planActivityList input[type="checkbox"]')];
- const count=document.getElementById('planActivityCount'),freeBtn=document.getElementById('selectFreePlan');
  const feedback=document.getElementById('planFeedback');
- const roleCopy={
-  contractor:'For contractors: estimating, planning, delivery and commercial control.',
-  consultant:'For consultants: drawing review, quantity checks, BIM coordination and technical oversight.'
- };
- function selected(){return checks.filter(x=>x.checked)}
- function refresh(){
-  const n=selected().length;count.textContent=n+' / 2 selected';freeBtn.disabled=n!==2;
- }
- checks.forEach(box=>box.addEventListener('change',()=>{
-  if(selected().length>2){box.checked=false;feedback.textContent=document.documentElement.lang==='ar'?'يمكنك اختيار خدمتين فقط في الباقة المجانية.':'The Free Plan allows exactly two activities. Choose only two.';}
-  refresh();
+ document.querySelectorAll('[data-ai-plan]').forEach(button=>button.addEventListener('click',async()=>{
+  button.disabled=true;const planKey=button.dataset.aiPlan;
+  try{
+   const me=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'}});
+   if(!me.ok)throw new Error('Please sign in using your approved MMC AI account.');
+   const profile=await me.json();
+   if(profile.user?.role!=='ai_user')throw new Error('This subscription is separate from contractor and consultant subscriptions. Register an MMC AI account with your official company email first.');
+   if(profile.user?.accountStatus!=='active')throw new Error('Your MMC AI account is awaiting MMC administration approval.');
+   const response=await fetch('/api/billing/invoices',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({planKey,billingCycle:'monthly',currency:'USD',paymentMethod:'bank_transfer'})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error?.message||data.message||'Could not create invoice.');
+   feedback.textContent='Invoice '+data.invoice.invoiceNumber+' created for USD '+data.invoice.amount+'. Upload your bank-transfer receipt from Billing. Access remains inactive until MMC verifies and approves the payment.';
+  }catch(error){feedback.textContent=error.message||'Unable to create invoice.';}
+  finally{button.disabled=false;}
  }));
- role.addEventListener('change',()=>{note.textContent=roleCopy[role.value];});
- freeBtn.addEventListener('click',()=>{
-  const chosen=selected();if(chosen.length!==2)return;
-  const names=chosen.map(x=>x.parentElement.querySelector('span').childNodes[0].textContent.trim());
-  feedback.textContent=document.documentElement.lang==='ar'
-   ?'تم اختيار الباقة المجانية لحساب '+(role.value==='consultant'?'استشاري':'مقاول')+' والخدمتين: '+names.join('، ')+'. هذا اختيار مبدئي داخل الصفحة فقط، ولم يتم تفعيل الصلاحيات على الحساب.'
-   :'Free Plan selected for '+role.value+' account: '+names.join(', ')+'. This is a page-level selection only; account permissions have not been activated.';
- });
- document.getElementById('selectProPlan').addEventListener('click',()=>{
-  feedback.textContent=document.documentElement.lang==='ar'
-   ?'تم اختيار الباقة الاحترافية بسعر 30 دولاراً شهرياً لحساب '+(role.value==='consultant'?'استشاري':'مقاول')+'. ربط الدفع وتفعيل الصلاحيات سيتم في مرحلة الربط التالية.'
-   :'Professional Plan selected at $30/month for the '+role.value+' account. Payment integration and account activation are a separate next step.';
- });
- refresh();
 })();
 </script>
 
