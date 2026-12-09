@@ -1,9 +1,128 @@
 'use strict';
-// Dedicated MMC AI account access and plan policy. Mounted only under /api/mmc-ai/access.
-// Privileged demo/admin accounts bypass customer subscription restrictions.
-const PUBLIC_EMAIL_DOMAINS = new Set(['gmail.com','googlemail.com','yahoo.com','hotmail.com','outlook.com','live.com','icloud.com','me.com','aol.com','proton.me','protonmail.com','yandex.com','mail.ru','gmx.com','zoho.com','fastmail.com','tuta.com','hey.com']);
-function isCorporateEmail(email) { const domain=String(email||'').toLowerCase().split('@').pop(); return !!domain && !PUBLIC_EMAIL_DOMAINS.has(domain); }
-function planCatalog() { return {currency:'USD',billingCycle:'monthly',plans:[{key:'free',nameAr:'المشاهدة المجانية',priceMonth:0,featuresAr:['مشاهدة الخدمات والتعريف بها','استعراض أمثلة توضيحية','لا تشمل إنشاء المشاريع أو معالجة الملفات أو تنزيل المخرجات']},{key:'mmc_ai_standard',nameAr:'الباقة الأساسية',priceMonth:30,featuresAr:['إنشاء المشاريع واستخدام الخدمات الأساسية','BOQ والبرنامج الزمني وإدارة المخاطر والعقود والتقارير','لا تشمل قراءة المخططات أو حصر الكميات أو BIM']},{key:'mmc_ai_professional',nameAr:'الباقة الشاملة',priceMonth:50,featuresAr:['جميع خدمات MMC AI','قراءة وتحليل المخططات','Quantity Takeoff وBIM','التقارير والتصدير المدعوم']}]}; }
-function isPrivileged(user) { return !!user && (user.role==='admin' || (String(user.id||'').startsWith('demo_ai_presenter_') && String(user.email||'').toLowerCase()==='i.mmc-jo@outlook.com')); }
-function accessFor(user) { if(isPrivileged(user)) return {tier:user.role==='admin'?'admin':'demo',canViewServices:true,canUseWorkspace:true,canReadDrawings:true,canTakeoff:true,canUseBim:true}; const plan=user?.plan_key||'free'; const approved=!!user && user.role==='ai_user' && user.account_status==='active'; return {tier:!user?'guest':plan==='mmc_ai_professional'?'professional':plan==='mmc_ai_standard'?'standard':'free',canViewServices:true,canUseWorkspace:approved&&(plan==='mmc_ai_standard'||plan==='mmc_ai_professional'),canReadDrawings:approved&&plan==='mmc_ai_professional',canTakeoff:approved&&plan==='mmc_ai_professional',canUseBim:approved&&plan==='mmc_ai_professional'}; }
-module.exports={isCorporateEmail,planCatalog,isPrivileged,accessFor};
+const express = require('express');
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+const { getDB, uid } = require('../db');
+const { E, wrap } = require('../lib/errors');
+const A = require('../lib/auth');
+const config = require('../config');
+const mailer = require('../lib/mailer');
+const authRoutes = require('./auth');
+const { audit } = require('../lib/audit');
+
+const router = express.Router();
+const PUBLIC_EMAIL_DOMAINS = new Set([
+  'gmail.com','googlemail.com','yahoo.com','hotmail.com','outlook.com','live.com',
+  'icloud.com','me.com','aol.com','proton.me','protonmail.com','yandex.com',
+  'mail.ru','gmx.com','zoho.com','fastmail.com','tuta.com','hey.com'
+]);
+const isCorporateEmail = (email) => {
+  const parts = String(email || '').trim().toLowerCase().split('@');
+  return parts.length === 2 && !!parts[1] && !PUBLIC_EMAIL_DOMAINS.has(parts[1]);
+};
+const catalog = () => ({
+  currency: 'USD',
+  billingCycle: 'monthly',
+  plans: [
+    { key: 'free', nameAr: 'المشاهدة المجانية', priceMonth: 0, featuresAr: ['الاطلاع ومشاهدة الخدمات والتعريف بها فقط', 'لا تشمل إنشاء المشاريع أو رفع الملفات أو المعالجة أو التنزيل'] },
+    { key: 'mmc_ai_standard', nameAr: 'الباقة الأساسية', priceMonth: 30, featuresAr: ['إنشاء المشاريع واستخدام خدمات MMC AI الأساسية', 'BOQ والبرنامج الزمني وإدارة المخاطر والعقود والتقارير', 'لا تشمل قراءة المخططات أو Quantity Takeoff أو BIM'] },
+    { key: 'mmc_ai_professional', nameAr: 'الباقة الشاملة', priceMonth: 50, featuresAr: ['جميع خدمات MMC AI', 'قراءة وتحليل المخططات', 'Quantity Takeoff وBIM', 'التقارير والتصدير المدعوم'] }
+  ]
+});
+function isPrivileged(user) {
+  return !!user && (user.role === 'admin' ||
+    (String(user.id || '').startsWith('demo_ai_presenter_') &&
+     String(user.email || '').toLowerCase() === 'i.mmc-jo@outlook.com'));
+}
+function accessFor(user) {
+  if (isPrivileged(user)) return {
+    tier: user.role === 'admin' ? 'admin' : 'demo', approved: true,
+    canViewServices: true, canUseWorkspace: true, canReadDrawings: true, canTakeoff: true, canUseBim: true
+  };
+  const isAi = !!user && user.role === 'ai_user';
+  const approved = isAi && user.account_status === 'active';
+  const plan = isAi ? (user.plan_key || 'free') : 'legacy';
+  const standard = approved && plan === 'mmc_ai_standard';
+  const professional = approved && plan === 'mmc_ai_professional';
+  return {
+    tier: !user ? 'guest' : isAi ? (professional ? 'professional' : standard ? 'standard' : 'free') : 'legacy',
+    approved: isAi ? approved : !!user && user.account_status === 'active',
+    canViewServices: true,
+    canUseWorkspace: !isAi || standard || professional,
+    canReadDrawings: !isAi || professional,
+    canTakeoff: !isAi || professional,
+    canUseBim: !isAi || professional
+  };
+}
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false,
+  skip: () => config.NODE_ENV === 'test',
+  handler: (_req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'عدد كبير من طلبات التسجيل. حاول لاحقاً.' } })
+});
+
+router.get('/plans', (_req, res) => res.setHeader('Cache-Control', 'no-store').json(catalog()));
+router.post('/register', registerLimiter, wrap(async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const name = String(req.body?.name || '').trim().slice(0, 120);
+  const company = String(req.body?.company || '').trim().slice(0, 160);
+  const country = String(req.body?.country || '').trim().toUpperCase().slice(0, 2);
+  const password = String(req.body?.password || '');
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) throw E.validation('أدخل بريداً إلكترونياً صحيحاً.');
+  if (!isCorporateEmail(email)) throw E.validation('يتطلب التسجيل في MMC AI بريداً رسمياً تابعاً للشركة أو المكتب، وليس بريداً شخصياً.');
+  if (name.length < 2 || company.length < 2) throw E.validation('الاسم واسم الشركة أو المكتب مطلوبان.');
+  if (!/^[A-Z]{2}$/.test(country)) throw E.validation('اختر الدولة برمزها الصحيح.');
+  if (password.length < 10 || password.length > 200) throw E.validation('كلمة المرور يجب ألا تقل عن 10 أحرف.');
+  if (!mailer.enabled()) throw E.server('خدمة البريد الإلكتروني غير مفعّلة. لا يمكن إكمال التسجيل قبل تفعيل إرسال رمز التحقق.');
+  const db = getDB();
+  if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) throw E.conflict('هذا البريد مسجّل بالفعل. سجّل الدخول بدلاً من إنشاء حساب جديد.');
+  const id = uid('aiusr_');
+  const passwordHash = await A.hashPassword(password);
+  db.transaction(() => {
+    db.prepare("INSERT INTO users (id,email,password_hash,name,company,role,country,plan_key,account_status) VALUES (?,?,?,?,?,'ai_user',?,'free','pending')")
+      .run(id, email, passwordHash, name, company, country);
+    db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source) VALUES (?,?,'free','active','system')")
+      .run(uid('sub_'), id);
+  }).immediate();
+  const user = db.prepare('SELECT id,email FROM users WHERE id=?').get(id);
+  try {
+    await authRoutes.issueOtp(db, user);
+  } catch (err) {
+    console.error('[mmc-ai] OTP delivery failed:', err.message);
+    return res.status(201).json({
+      verificationRequired: true, mailSent: false, email,
+      message: 'تم حفظ طلب التسجيل، لكن تعذّر إرسال رمز التحقق. استخدم إعادة إرسال الرمز لاحقاً.'
+    });
+  }
+  if (config.MAIL.adminNotify) mailer.notify(config.MAIL.adminNotify, 'طلب تسجيل MMC AI جديد', 'طلب تسجيل MMC AI جديد بانتظار تأكيد البريد ومراجعة الإدارة: ' + email + ' · ' + company + ' · ' + country);
+  audit({ action: 'mmc_ai_register', entity: 'user', entityId: id, userId: id, ip: req.ip, detail: { company, country } });
+  res.status(201).json({
+    verificationRequired: true, mailSent: true, email,
+    message: 'أرسلنا رمز التحقق إلى بريد الشركة. بعد تأكيد البريد سيبقى الحساب بانتظار اعتماد إدارة MMC.'
+  });
+}));
+router.get('/me', A.requireAuth, wrap(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ access: accessFor(req.user), plan: catalog().plans.find(p => p.key === req.user.plan_key) || catalog().plans[0] });
+}));
+
+function accessGate(req, res, next) {
+  const token = A.extractToken(req);
+  if (!token) return next(E.unauthorized());
+  let user;
+  try {
+    const payload = A.verifyToken(token);
+    user = A.loadUser(payload.sub);
+  } catch (_) { return next(E.unauthorized()); }
+  if (!user) return next(E.unauthorized());
+  if ((user.account_status || 'active') !== 'active') return next(E.forbidden('حساب MMC AI بانتظار اعتماد الإدارة أو غير مفعّل.'));
+  if (isPrivileged(user) || user.role !== 'ai_user') return next();
+  const access = accessFor(user);
+  if (!access.canUseWorkspace) return next(E.forbidden('الباقة المجانية مخصصة لمشاهدة الخدمات فقط. اختر باقة مدفوعة لاستخدام مساحة العمل.'));
+  if (user.plan_key === 'mmc_ai_standard') {
+    const restricted = /(?:takeoff|\\bbim\\b|drawing-text|extract\\/(?:text|vector-geometry)|preflight\\/pdf|\\/bim(?:\\/|$))/i.test(req.path);
+    if (restricted) return next(E.forbidden('هذه الخدمة متاحة ضمن الباقة الشاملة MMC AI Professional فقط.'));
+  }
+  return next();
+}
+
+module.exports = { router, accessGate, catalog, isCorporateEmail, isPrivileged, accessFor };
