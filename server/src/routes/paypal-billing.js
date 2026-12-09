@@ -123,9 +123,65 @@ router.post('/create-subscription', auth, wrap(async (req, res) => {
   res.status(201).json({ subscriptionId: created.id, approvalUrl: approval.href, status: 'pending' });
 }));
 
+async function reconcileFirstPayment(linked) {
+  const details = await paypalRequest('/v1/billing/subscriptions/' + encodeURIComponent(linked.paypal_subscription_id), { method: 'GET' });
+  if (details.status !== 'ACTIVE' || details.plan_id !== config.PAYPAL.planTenders10 || details.custom_id !== linked.user_id) return false;
+
+  const nextBilling = details.billing_info && details.billing_info.next_billing_time;
+  const nextBillingMs = nextBilling ? Date.parse(nextBilling) : NaN;
+  if (!Number.isFinite(nextBillingMs)) return false;
+
+  const createdAt = Number(linked.created_at || Math.floor(Date.now() / 1000));
+  const startTime = new Date(Math.max(0, createdAt - 86400) * 1000).toISOString();
+  const endTime = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  const txPath = '/v1/billing/subscriptions/' + encodeURIComponent(linked.paypal_subscription_id) +
+    '/transactions?start_time=' + encodeURIComponent(startTime) + '&end_time=' + encodeURIComponent(endTime);
+  const txData = await paypalRequest(txPath, { method: 'GET' });
+  const transactions = Array.isArray(txData.transactions) ? txData.transactions : [];
+  const paid = transactions.find((tx) => {
+    const gross = tx.amount_with_breakdown && tx.amount_with_breakdown.gross_amount || {};
+    return tx.status === 'COMPLETED' &&
+      String(gross.currency_code || '').toUpperCase() === 'USD' &&
+      Math.abs(Number(gross.value) - 10) <= 0.001;
+  });
+  if (!paid || !paid.id) return false;
+
+  const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
+  const endsAt = Math.floor(nextBillingMs / 1000);
+  const syntheticEventId = 'reconcile:' + String(paid.id);
+  const applied = db.transaction(() => {
+    const eventInsert = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())')
+      .run(syntheticEventId, 'PAYMENT.SALE.COMPLETED');
+    if (!eventInsert.changes) return false;
+    const local = db.prepare("SELECT id FROM subscriptions WHERE user_id=? AND plan_key='tenders_10' AND source='paypal' ORDER BY started_at DESC LIMIT 1").get(linked.user_id);
+    if (local) {
+      db.prepare("UPDATE subscriptions SET status='active', started_at=?, ends_at=? WHERE id=?").run(now, endsAt, local.id);
+    } else {
+      db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','paypal',?,?)")
+        .run(uid('sub_'), linked.user_id, 'tenders_10', now, endsAt);
+    }
+    db.prepare("UPDATE paypal_tender_subscriptions SET status='active', updated_at=unixepoch() WHERE paypal_subscription_id=?")
+      .run(linked.paypal_subscription_id);
+    return true;
+  })();
+  if (applied) {
+    audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { transactionId: paid.id, source: 'verified_paypal_transaction_reconciliation' } });
+  }
+  return true;
+}
+
 router.get('/subscription-status', auth, wrap(async (req, res) => {
   if (req.user.role !== 'contractor') throw E.forbidden('هذه الخدمة متاحة لحساب المقاول فقط.');
-  const row = getDB().prepare('SELECT status, paypal_subscription_id FROM paypal_tender_subscriptions WHERE user_id=? ORDER BY created_at DESC LIMIT 1').get(req.user.id);
+  let row = getDB().prepare('SELECT status, paypal_subscription_id, created_at, user_id FROM paypal_tender_subscriptions WHERE user_id=? ORDER BY created_at DESC LIMIT 1').get(req.user.id);
+  if (row && row.status === 'pending' && webhookConfigured()) {
+    try {
+      await reconcileFirstPayment(row);
+      row = getDB().prepare('SELECT status, paypal_subscription_id FROM paypal_tender_subscriptions WHERE user_id=? ORDER BY created_at DESC LIMIT 1').get(req.user.id);
+    } catch (err) {
+      console.error('[paypal] subscription reconciliation pending:', err.message);
+    }
+  }
   res.json({ status: row ? row.status : 'none', subscriptionId: row ? row.paypal_subscription_id : null,
     active: A.hasActivePaidSubscription(req.user.id, 'tenders') });
 }));
