@@ -115,6 +115,16 @@ const config = {
   BCRYPT_ROUNDS: Number(v('BCRYPT_ROUNDS', 10))
 };
 
+/* PayPal — additive payment method; never replaces CliQ or bank transfer. */
+config.PAYPAL = {
+  mode: String(v('PAYPAL_MODE', 'sandbox')).toLowerCase() === 'live' ? 'live' : 'sandbox',
+  clientId: v('PAYPAL_CLIENT_ID', ''),
+  clientSecret: v('PAYPAL_CLIENT_SECRET', ''),
+  planTenders10: v('PAYPAL_PLAN_TENDERS_10', ''),
+  webhookId: v('PAYPAL_WEBHOOK_ID', ''),
+  publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\\/+$/, '')
+};
+
 /* بيانات الدفع (تُقرأ من .env وتظهر في كل الصفحات عبر GET /api/payment-info) */
 config.PAYMENT = {
   bankName: v('PAYMENT_BANK_NAME', ''),
