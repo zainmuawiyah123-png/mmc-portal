@@ -161,7 +161,13 @@ router.post('/webhook', wrap(async (req, res) => {
     }
     const now = Math.floor(Date.now() / 1000);
     const nextBilling = details.billing_info && details.billing_info.next_billing_time;
-    const endsAt = nextBilling ? Math.floor(Date.parse(nextBilling) / 1000) : null;
+    const nextBillingMs = nextBilling ? Date.parse(nextBilling) : NaN;
+    // Never create an unbounded local entitlement if PayPal omits its next billing date.
+    // Return a retryable error without recording the webhook event as processed.
+    if (!Number.isFinite(nextBillingMs)) {
+      return res.status(409).json({ error: 'PayPal did not provide a valid next billing date; webhook can be retried.' });
+    }
+    const endsAt = Math.floor(nextBillingMs / 1000);
     const applied = db.transaction(() => {
       const eventInsert = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
       if (!eventInsert.changes) return false;
