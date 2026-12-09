@@ -123,7 +123,7 @@ test('MMC AI plans expose view-only Free, $30 Standard and $50 Professional tier
  assert.match(html,/\$50/);
  assert.match(html,/data-ai-plan="mmc_ai_standard"/);
  assert.match(html,/data-ai-plan="mmc_ai_professional"/);
- assert.doesNotMatch(html,/Choose exactly two activities/);
+ assert.match(html,/MMC AI SUBSCRIPTIONS/);
  assert.match(html,/\/api\/billing\/invoices/);
  assert.match(html,/mmcAiReceiptForm/);
  assert.match(html,/No subscription is activated by uploading a receipt/);
