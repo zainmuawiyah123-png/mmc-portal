@@ -20,6 +20,8 @@ on:
       - 'server/package.json'
       - 'server/package-lock.json'
       - 'webpages/technical-proposal-kit_v5/procurement/**'
+      - 'webpages/technical-proposal-kit_v5/portal/pt-9f3c7a1e5b2d/billing.html'
+      - 'webpages/technical-proposal-kit_v5/assets/payment.js'
       - '.github/workflows/procurement-tenant-isolation.yml'
 permissions:
   contents: read
