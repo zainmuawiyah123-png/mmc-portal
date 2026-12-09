@@ -89,6 +89,11 @@ router.post('/create-subscription', auth, wrap(async (req, res) => {
   if (!account || account.account_status !== 'active') throw E.forbidden('يجب اعتماد حساب المقاول من إدارة MMC قبل بدء الاشتراك.');
   const plan = db.prepare("SELECT key, audience, price_month FROM plans WHERE key='tenders_10'").get();
   if (!plan || plan.audience !== 'tenders' || Number(plan.price_month) !== 10) throw E.conflict('تعذر التحقق من باقة العطاءات الشهرية.');
+  // Do not start a second PayPal checkout when the contractor already has a paid
+  // tender entitlement from PayPal, CliQ, or bank transfer.
+  if (A.hasActivePaidSubscription(req.user.id, 'tenders')) {
+    throw E.conflict('لديك اشتراك عطاءات فعّال بالفعل. لا حاجة لإنشاء اشتراك جديد.');
+  }
   const existing = db.prepare("SELECT paypal_subscription_id, approval_url FROM paypal_tender_subscriptions WHERE user_id=? AND status='pending' ORDER BY created_at DESC LIMIT 1").get(req.user.id);
   if (existing && existing.approval_url) return res.json({ subscriptionId: existing.paypal_subscription_id, approvalUrl: existing.approval_url, reused: true });
 
@@ -155,12 +160,20 @@ router.post('/webhook', wrap(async (req, res) => {
       return res.status(409).json({ error: 'PayPal subscription details do not match the expected active tender plan.' });
     }
     const now = Math.floor(Date.now() / 1000);
+    const nextBilling = details.billing_info && details.billing_info.next_billing_time;
+    const endsAt = nextBilling ? Math.floor(Date.parse(nextBilling) / 1000) : null;
     const applied = db.transaction(() => {
       const eventInsert = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
       if (!eventInsert.changes) return false;
-      db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key='tenders_10'").run(linked.user_id);
-      db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','paypal',?,NULL)")
-        .run(uid('sub_'), linked.user_id, 'tenders_10', now);
+      // Renew the existing local entitlement instead of inserting a duplicate row
+      // for every monthly PAYMENT.SALE.COMPLETED event. Never cancel CliQ/bank records.
+      const local = db.prepare("SELECT id FROM subscriptions WHERE user_id=? AND plan_key='tenders_10' AND source='paypal' ORDER BY started_at DESC LIMIT 1").get(linked.user_id);
+      if (local) {
+        db.prepare("UPDATE subscriptions SET status='active', started_at=?, ends_at=? WHERE id=?").run(now, endsAt, local.id);
+      } else {
+        db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','paypal',?,?)")
+          .run(uid('sub_'), linked.user_id, 'tenders_10', now, endsAt);
+      }
       db.prepare("UPDATE paypal_tender_subscriptions SET status='active', updated_at=unixepoch() WHERE paypal_subscription_id=?").run(linked.paypal_subscription_id);
       return true;
     })();
@@ -168,13 +181,18 @@ router.post('/webhook', wrap(async (req, res) => {
     audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { eventId } });
   } else if (['BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.PAYMENT.FAILED','PAYMENT.SALE.REFUNDED','PAYMENT.SALE.REVERSED'].includes(type)) {
     const status = type.endsWith('CANCELLED') ? 'cancelled' : type.endsWith('SUSPENDED') ? 'suspended' : type.endsWith('PAYMENT.FAILED') ? 'past_due' : type.endsWith('REFUNDED') ? 'refunded' : 'expired';
-    db.transaction(() => {
+    const applied = db.transaction(() => {
+      const eventInsert = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+      if (!eventInsert.changes) return false;
       db.prepare('UPDATE paypal_tender_subscriptions SET status=?, updated_at=unixepoch() WHERE paypal_subscription_id=?').run(status, linked.paypal_subscription_id);
-      if (['cancelled','suspended','expired','refunded','past_due'].includes(status)) {
+      // A failed renewal does not erase already-paid access immediately. Access remains
+      // bounded by ends_at and is revoked by cancellation, suspension, expiry, refund or reversal.
+      if (['cancelled','suspended','expired','refunded'].includes(status)) {
         db.prepare("UPDATE subscriptions SET status=? WHERE user_id=? AND plan_key='tenders_10' AND source='paypal' AND status='active'").run(status === 'cancelled' ? 'cancelled' : 'expired', linked.user_id);
       }
-      db.prepare('INSERT INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
+      return true;
     })();
+    if (!applied) return res.json({ received: true, duplicate: true });
   } else {
     const inserted = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
     if (!inserted.changes) return res.json({ received: true, duplicate: true });
