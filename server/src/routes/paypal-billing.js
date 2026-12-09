@@ -139,13 +139,12 @@ async function reconcileFirstPayment(linked) {
   const txData = await paypalRequest(txPath, { method: 'GET' });
   const transactions = Array.isArray(txData.transactions) ? txData.transactions : [];
   const paid = transactions.find((tx) => {
-    const info = tx.transaction_info || {};
-    const amount = info.transaction_amount || {};
-    return String(info.transaction_status || '').toUpperCase() === 'COMPLETED' &&
-      String(amount.currency_code || '').toUpperCase() === 'USD' &&
-      Math.abs(Number(amount.value) - 10) <= 0.001;
+    const gross = tx.amount_with_breakdown && tx.amount_with_breakdown.gross_amount || {};
+    return String(tx.status || '').toUpperCase() === 'COMPLETED' &&
+      String(gross.currency_code || '').toUpperCase() === 'USD' &&
+      Math.abs(Number(gross.value) - 10) <= 0.001;
   });
-  const paidTransactionId = paid && paid.transaction_info && paid.transaction_info.transaction_id;
+  const paidTransactionId = paid && paid.id;
   if (!paidTransactionId) return false;
 
   const db = getDB();
