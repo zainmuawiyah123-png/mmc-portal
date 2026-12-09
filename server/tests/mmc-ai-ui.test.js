@@ -187,3 +187,21 @@ test('DXF raw geometry rows cannot bypass discipline proposal review into BOQ',(
  assert.match(dxf,/add\.disabled=true/);
  assert.match(dxf,/button\.disabled=!enabled/);
 });
+
+
+test('Free view-only mode keeps the service catalogue visible and hides the operational workspace',()=>{
+ const start=html.indexOf('<style id="mmc-ai-view-only-style">');
+ const end=html.indexOf('</style>',start);
+ const css=html.slice(start,end);
+ assert.match(css,/body\.mmc-ai-view-only \.content>\s*\*:not\(#plans\):not\(\.view-only-notice\):not\(\.activity-illustrations\):not\(\.construction-visual\):not\(\.footer\)/);
+ assert.match(css,/body\.mmc-ai-view-only #plans\{display:block!important\}/);
+ const mode=html.slice(html.indexOf('<script id="mmc-ai-view-only-mode">'),html.indexOf('</script>',html.indexOf('<script id="mmc-ai-view-only-mode">')));
+ assert.match(mode,/d\.access\?\.tier==='free'/);
+ assert.match(mode,/mmc-ai-view-only/);
+ assert.match(html,/View service descriptions and demonstrations/);
+ assert.match(html,/No project creation or workspace use/);
+});
+test('Standard plan access gate explicitly blocks drawing analysis, extraction, takeoff, CAD and BIM aliases',()=>{
+ const gate=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-access.js'),'utf8');
+ assert.match(gate,/takeoff\|\\\\bbim\\\\b\|drawing\|extract\|preflight\|ocr\|\\\\bifc\\\\b\|\\\\bdxf\\\\b\|cad\|analy\[sz\]e/);
+});
