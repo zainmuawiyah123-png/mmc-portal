@@ -1858,3 +1858,118 @@ test('102 — لا يمكن رفع إيصال فاتورة العطاءات من
   assert.strictEqual(wrongTender.status,404);
   assert.strictEqual(wrongContractor.status,404);
 });
+
+
+/* ==========================================================
+   PayPal webhook integration — mocked PayPal API, isolated DB
+   ========================================================== */
+test('103 — PayPal Webhook موثّق يفعّل اشتراك العطاءات فقط وبشكل idempotent', async () => {
+  const config = require('../src/config');
+  const originalConfig = config.PAYPAL;
+  const originalFetch = global.fetch;
+  const session = 'paypal-webhook-' + uniq();
+  const registered = await call(session, 'POST', '/api/auth/register', {
+    body: { name: 'اختبار PayPal', email: session + '@t.com', password: 'Password123', role: 'contractor' }
+  });
+  assert.strictEqual(registered.status, 201, JSON.stringify(registered.data));
+  const userId = registered.data.user.id;
+  const paypalSubscriptionId = 'I-TEST-' + uniq().toUpperCase();
+  const planId = 'P-TEST-TENDERS-10';
+  const eventId = 'WH-EVENT-' + uniq();
+  const now = Math.floor(Date.now() / 1000);
+  const nextBilling = new Date((now + 30 * 86400) * 1000).toISOString();
+  config.PAYPAL = { mode: 'sandbox', clientId: 'test-client', clientSecret: 'test-secret', planTenders10: planId, webhookId: 'WH-TEST', publicUrl: '' };
+  getDB().prepare(`INSERT INTO paypal_tender_subscriptions
+    (id,user_id,paypal_subscription_id,paypal_plan_id,status,approval_url,created_at,updated_at)
+    VALUES (?,?,?,?, 'pending', ?, ?, ?)`)
+    .run('ppsub_test_' + uniq(), userId, paypalSubscriptionId, planId, 'https://sandbox.paypal.test/approve', now, now);
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.endsWith('/v1/notifications/verify-webhook-signature')) {
+      return new Response(JSON.stringify({ verification_status: 'SUCCESS' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (target.endsWith('/v1/billing/subscriptions/' + paypalSubscriptionId)) {
+      return new Response(JSON.stringify({
+        id: paypalSubscriptionId, status: 'ACTIVE', plan_id: planId, custom_id: userId,
+        billing_info: { next_billing_time: nextBilling }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return originalFetch(url, options);
+  };
+  const event = {
+    id: eventId, event_type: 'PAYMENT.SALE.COMPLETED',
+    resource: { billing_agreement_id: paypalSubscriptionId, amount: { total: '10.00', currency: 'USD' } }
+  };
+  const headers = {
+    'Content-Type': 'application/json',
+    'paypal-transmission-id': 'transmission-' + uniq(),
+    'paypal-transmission-time': new Date().toISOString(),
+    'paypal-cert-url': 'https://api.paypal.com/cert/test',
+    'paypal-auth-algo': 'SHA256withRSA',
+    'paypal-transmission-sig': 'test-signature'
+  };
+  try {
+    const applied = await call(session, 'POST', '/api/billing/paypal/webhook', { body: event, headers });
+    assert.strictEqual(applied.status, 200, JSON.stringify(applied.data));
+    assert.strictEqual(getDB().prepare("SELECT status FROM paypal_tender_subscriptions WHERE paypal_subscription_id=?").get(paypalSubscriptionId).status, 'active');
+    const entitlement = getDB().prepare("SELECT status,plan_key,source FROM subscriptions WHERE user_id=? AND plan_key='tenders_10' AND source='paypal'").get(userId);
+    assert.ok(entitlement, 'verified payment should create a tender-only entitlement');
+    assert.strictEqual(entitlement.status, 'active');
+    assert.strictEqual(getDB().prepare('SELECT plan_key FROM users WHERE id=?').get(userId).plan_key, 'free',
+      'PayPal tender payment must not change the contractor workspace plan');
+    const duplicate = await call(session, 'POST', '/api/billing/paypal/webhook', { body: event, headers });
+    assert.strictEqual(duplicate.status, 200);
+    assert.strictEqual(duplicate.data.duplicate, true);
+    assert.strictEqual(getDB().prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='tenders_10' AND source='paypal'").get(userId).n, 1);
+  } finally {
+    global.fetch = originalFetch;
+    config.PAYPAL = originalConfig;
+  }
+});
+
+test('104 — توقيع PayPal غير الصحيح لا يفعّل اشتراكاً ولا يستهلك الحدث', async () => {
+  const config = require('../src/config');
+  const originalConfig = config.PAYPAL;
+  const originalFetch = global.fetch;
+  const session = 'paypal-invalid-' + uniq();
+  const registered = await call(session, 'POST', '/api/auth/register', {
+    body: { name: 'اختبار توقيع مرفوض', email: session + '@t.com', password: 'Password123', role: 'contractor' }
+  });
+  assert.strictEqual(registered.status, 201);
+  const userId = registered.data.user.id;
+  const paypalSubscriptionId = 'I-INVALID-' + uniq().toUpperCase();
+  const planId = 'P-TEST-TENDERS-10';
+  const eventId = 'WH-INVALID-' + uniq();
+  const now = Math.floor(Date.now() / 1000);
+  config.PAYPAL = { mode: 'sandbox', clientId: 'test-client', clientSecret: 'test-secret', planTenders10: planId, webhookId: 'WH-TEST', publicUrl: '' };
+  getDB().prepare(`INSERT INTO paypal_tender_subscriptions
+    (id,user_id,paypal_subscription_id,paypal_plan_id,status,created_at,updated_at)
+    VALUES (?,?,?,?, 'pending', ?, ?)`)
+    .run('ppsub_invalid_' + uniq(), userId, paypalSubscriptionId, planId, now, now);
+  global.fetch = async (url, options = {}) => {
+    if (String(url).endsWith('/v1/notifications/verify-webhook-signature')) {
+      return new Response(JSON.stringify({ verification_status: 'FAILURE' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return originalFetch(url, options);
+  };
+  try {
+    const rejected = await call(session, 'POST', '/api/billing/paypal/webhook', {
+      body: { id: eventId, event_type: 'PAYMENT.SALE.COMPLETED', resource: { billing_agreement_id: paypalSubscriptionId, amount: { total: '10.00', currency: 'USD' } } },
+      headers: {
+        'Content-Type': 'application/json',
+        'paypal-transmission-id': 'transmission-' + uniq(),
+        'paypal-transmission-time': new Date().toISOString(),
+        'paypal-cert-url': 'https://api.paypal.com/cert/test',
+        'paypal-auth-algo': 'SHA256withRSA',
+        'paypal-transmission-sig': 'invalid-signature'
+      }
+    });
+    assert.strictEqual(rejected.status, 400);
+    assert.strictEqual(getDB().prepare("SELECT status FROM paypal_tender_subscriptions WHERE paypal_subscription_id=?").get(paypalSubscriptionId).status, 'pending');
+    assert.strictEqual(getDB().prepare("SELECT COUNT(*) AS n FROM paypal_webhook_events WHERE event_id=?").get(eventId).n, 0);
+    assert.strictEqual(getDB().prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='tenders_10' AND source='paypal'").get(userId).n, 0);
+  } finally {
+    global.fetch = originalFetch;
+    config.PAYPAL = originalConfig;
+  }
+});
