@@ -139,17 +139,19 @@ async function reconcileFirstPayment(linked) {
   const txData = await paypalRequest(txPath, { method: 'GET' });
   const transactions = Array.isArray(txData.transactions) ? txData.transactions : [];
   const paid = transactions.find((tx) => {
-    const gross = tx.amount_with_breakdown && tx.amount_with_breakdown.gross_amount || {};
-    return tx.status === 'COMPLETED' &&
-      String(gross.currency_code || '').toUpperCase() === 'USD' &&
-      Math.abs(Number(gross.value) - 10) <= 0.001;
+    const info = tx.transaction_info || {};
+    const amount = info.transaction_amount || {};
+    return String(info.transaction_status || '').toUpperCase() === 'COMPLETED' &&
+      String(amount.currency_code || '').toUpperCase() === 'USD' &&
+      Math.abs(Number(amount.value) - 10) <= 0.001;
   });
-  if (!paid || !paid.id) return false;
+  const paidTransactionId = paid && paid.transaction_info && paid.transaction_info.transaction_id;
+  if (!paidTransactionId) return false;
 
   const db = getDB();
   const now = Math.floor(Date.now() / 1000);
   const endsAt = Math.floor(nextBillingMs / 1000);
-  const syntheticEventId = 'reconcile:' + String(paid.id);
+  const syntheticEventId = 'reconcile:' + String(paidTransactionId);
   const applied = db.transaction(() => {
     const eventInsert = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())')
       .run(syntheticEventId, 'PAYMENT.SALE.COMPLETED');
@@ -166,7 +168,7 @@ async function reconcileFirstPayment(linked) {
     return true;
   })();
   if (applied) {
-    audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { transactionId: paid.id, source: 'verified_paypal_transaction_reconciliation' } });
+    audit({ action: 'paypal_subscription_activated', entity: 'paypal_subscription', entityId: linked.paypal_subscription_id, userId: linked.user_id, detail: { transactionId: paidTransactionId, source: 'verified_paypal_transaction_reconciliation' } });
   }
   return true;
 }
