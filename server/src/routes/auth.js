@@ -227,6 +227,10 @@ router.patch('/admin/accounts/:id/status', A.requireAuth, A.requireRole('admin')
   const target = db.prepare('SELECT id,role,account_status FROM users WHERE id=?').get(req.params.id);
   if (!target) throw E.notFound('الحساب غير موجود.');
   if (target.role === 'admin') throw E.forbidden('لا يمكن تغيير حالة حساب مدير المنصة من هذه الشاشة.');
+  if (status === 'active' && target.role === 'ai_user') {
+    const verified = db.prepare('SELECT verified_at FROM email_verifications WHERE user_id=?').get(target.id);
+    if (!verified || !verified.verified_at) throw E.forbidden('يجب تأكيد البريد الإلكتروني برمز OTP قبل اعتماد حساب MMC AI.');
+  }
   const now = Math.floor(Date.now()/1000);
   db.prepare('UPDATE users SET account_status=?,account_status_note=?,account_reviewed_by=?,account_reviewed_at=? WHERE id=?')
     .run(status, note || null, req.user.id, now, target.id);
