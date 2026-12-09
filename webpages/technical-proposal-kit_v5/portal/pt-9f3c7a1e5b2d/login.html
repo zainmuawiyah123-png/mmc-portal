@@ -126,6 +126,9 @@
     if(n==='/consulting/'||n==='/consulting'||n==='/consulting/requester/'||n==='/consulting/requester') return n;
     if(/^\.\.\/\.\.\/(bid|procurement|admin|tender-opportunities)\/index\.html$/.test(n)) return n;
     if(/^\.\.\/\.\.\/international-tenders\/(index\.html|uk\/find-a-tender\.html)$/.test(n)) return n;
+    // Explicitly allow the independent Tender Directory billing return target.
+    // Keep the audience fixed so this cannot become an open redirect.
+    if(n==='billing.html?audience=tenders' || n==='billing.html%3Faudience%3Dtenders' || n==='./billing.html?audience=tenders') return 'billing.html?audience=tenders';
     if(/^[a-z-]+\.html(\?[A-Za-z0-9_=&.-]*)?$/.test(n)) return n;
     return 'index.html';
   }
