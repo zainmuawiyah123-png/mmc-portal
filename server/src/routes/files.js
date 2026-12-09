@@ -55,6 +55,7 @@ function loadDriver(name) {
 /* ---------------- POST /api/tenders/:id/files ---------------- */
 router.post('/tenders/:id/files', auth, paidContractor, upload.array('files', config.MAX_FILES_PER_REQUEST), wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  if (tender?.id) A.assertContractorTenderAccess(req.user, tender.id);
   const db = getDB();
   const files = req.files || [];
   const store = S.getStorage();
@@ -122,6 +123,7 @@ router.post('/tenders/:id/files', auth, paidContractor, upload.array('files', co
 /* ---------------- GET /api/tenders/:id/files ---------------- */
 router.get('/tenders/:id/files', auth, paidContractor, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  if (tender?.id) A.assertContractorTenderAccess(req.user, tender.id);
   const rows = getDB().prepare('SELECT * FROM files WHERE tender_id = ? ORDER BY uploaded_at DESC').all(tender.id);
   res.json({ files: rows.map(shapeFile), count: rows.length, driver: S.getStorage().DRIVER });
 }));
@@ -132,6 +134,7 @@ router.get('/tenders/:id/files', auth, paidContractor, wrap(async (req, res) => 
 ------------------------------------------------------------ */
 router.get('/files/:id/url', auth, paidContractor, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
   const effective = loadDriver(fileDriver);
@@ -163,6 +166,7 @@ router.get('/files/:id/url', auth, paidContractor, wrap(async (req, res) => {
 /* ---------------- GET /api/files/:id/download ---------------- */
 router.get('/files/:id/download', auth, paidContractor, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';
   const effective = loadDriver(fileDriver);
@@ -248,6 +252,7 @@ router.get('/health/storage', wrap(async (req, res) => {
 /* ---------------- DELETE /api/files/:id ---------------- */
 router.delete('/files/:id', auth, paidContractor, wrap(async (req, res) => {
   const f = A.ownFile(req, req.params.id);
+  if (f.tender_id) A.assertContractorTenderAccess(req.user, f.tender_id);
   const db = getDB();
   const key = f.storage_key || f.rel_path;
   const fileDriver = f.storage_driver || 'local';

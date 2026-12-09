@@ -39,7 +39,16 @@ function shape(t, stats) {
 /* ---------------- GET /api/tenders ---------------- */
 router.get('/', wrap(async (req, res) => {
   const db = getDB();
-  const rows = db.prepare('SELECT * FROM tenders WHERE user_id = ? ORDER BY updated_at DESC').all(req.user.id);
+  const { plan } = A.planAndUsage(req.user.id);
+  let rows;
+  if (req.user.role === 'contractor' && plan.key === 'free') {
+    const entitlement = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id);
+    rows = entitlement
+      ? db.prepare('SELECT * FROM tenders WHERE user_id = ? AND id = ? ORDER BY updated_at DESC').all(req.user.id, entitlement.first_tender_id)
+      : [];
+  } else {
+    rows = db.prepare('SELECT * FROM tenders WHERE user_id = ? ORDER BY updated_at DESC').all(req.user.id);
+  }
   const stats = fileStats(db, req.user.id);
   res.json({ tenders: rows.map((t) => shape(t, stats.get(t.id))), count: rows.length });
 }));
@@ -49,6 +58,12 @@ router.post('/', wrap(async (req, res) => {
   const body = parse(tenderCreateSchema, req.body);
   const db = getDB();
   const { plan, usage } = A.planAndUsage(req.user.id);
+
+  // The one free tender is lifetime entitlement; deleting it never restores access.
+  if (req.user.role === 'contractor' && plan.key === 'free') {
+    const claimed = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id);
+    if (claimed) throw E.planLimit('استخدمت العطاء المجاني الأول. يلزم اشتراك مقاول مدفوع ومعتمد لإنشاء عطاء آخر.', { plan: 'free', limit: 1, upgradeUrl: '../upgrade.html' });
+  }
 
   // حد الباقة
   if (plan.maxTenders !== null && usage.tenders >= plan.maxTenders) {
@@ -62,8 +77,20 @@ router.post('/', wrap(async (req, res) => {
   // This preserves tenant scoping for newly created tenders instead of relying on a later migration.
   const org = req.user.role === 'buyer' ? O.ensureOrg(req.user) : null;
   const id = uid('tnd_');
-  db.prepare('INSERT INTO tenders (id, user_id, org_id, name, authority, closing, notes, status) VALUES (?,?,?,?,?,?,?,?)')
-    .run(id, req.user.id, org ? org.org_id : null, body.name, body.authority, body.closing, body.notes, 'new');
+  db.transaction(() => {
+    // Recheck inside the write transaction to prevent two simultaneous requests
+    // from both claiming the one-time free tender.
+    if (req.user.role === 'contractor' && plan.key === 'free') {
+      const claimed = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id);
+      if (claimed) throw E.planLimit('استخدمت العطاء المجاني الأول. يلزم اشتراك مقاول مدفوع ومعتمد لإنشاء عطاء آخر.', { plan: 'free', limit: 1, upgradeUrl: '../upgrade.html' });
+    }
+    db.prepare('INSERT INTO tenders (id, user_id, org_id, name, authority, closing, notes, status) VALUES (?,?,?,?,?,?,?,?)')
+      .run(id, req.user.id, org ? org.org_id : null, body.name, body.authority, body.closing, body.notes, 'new');
+    if (req.user.role === 'contractor') {
+      db.prepare('INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id) VALUES (?,?)')
+        .run(req.user.id, id);
+    }
+  })();
 
   const row = db.prepare('SELECT * FROM tenders WHERE id = ?').get(id);
   res.status(201).json({ tender: shape(row), message: 'تم إنشاء العطاء.' });
@@ -72,6 +99,7 @@ router.post('/', wrap(async (req, res) => {
 /* ---------------- GET /api/tenders/:id ---------------- */
 router.get('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, row.id);
   const db = getDB();
   const files = db.prepare('SELECT * FROM files WHERE tender_id = ? ORDER BY uploaded_at DESC').all(row.id);
   const requests = db.prepare('SELECT * FROM requests WHERE tender_id = ? ORDER BY created_at DESC').all(row.id);
@@ -91,6 +119,7 @@ router.get('/:id', wrap(async (req, res) => {
 /* ---------------- PATCH /api/tenders/:id ---------------- */
 router.patch('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, row.id);
   const body = parse(tenderUpdateSchema, req.body);
   const db = getDB();
 
@@ -114,6 +143,7 @@ router.patch('/:id', wrap(async (req, res) => {
 /* ---------------- DELETE /api/tenders/:id ---------------- */
 router.delete('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
+  A.assertContractorTenderAccess(req.user, row.id);
   const db = getDB();
   // نجمع مشغّلات التخزين قبل الحذف — CASCADE يحذف صفوف الملفات فور حذف العطاء
   const drivers = new Set(

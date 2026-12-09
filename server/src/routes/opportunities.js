@@ -146,7 +146,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
  res.json({opportunity:shape(row),details,documents});
 }));
 
-router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
+router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status,o.title AS opportunity_title
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
@@ -155,6 +155,9 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
+ const context=TrialAccess.accessContext(req,res);
+ const access=TrialAccess.reserveTrial(context,req.params.id);
+ if(!access.allowed) return TrialAccess.trialLimitResponse(res);
 
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
@@ -197,6 +200,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-MMC-Document-Cache',cacheState);
  res.setHeader('Cache-Control','private, no-store');
+ TrialAccess.commitTrialOnResponse(res,context,req.params.id);
  res.send(buffer);
 }));
 

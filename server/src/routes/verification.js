@@ -30,6 +30,17 @@ const docsUpload = multer({
 });
 
 const clip = (s, n) => String(s || '').trim().slice(0, n);
+
+function verifiedDocumentMime(file) {
+  const ext = S.safeExt(file.originalname);
+  const b = file.buffer;
+  if (!Buffer.isBuffer(b) || !b.length) return null;
+  if (ext === '.pdf' && b.length >= 5 && b.subarray(0, 5).toString('ascii') === '%PDF-') return 'application/pdf';
+  if ((ext === '.jpg' || ext === '.jpeg') && b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (ext === '.png' && b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+  if (ext === '.webp' && b.length >= 12 && b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  return null;
+}
 function docsOf(verificationId) {
   return getDB().prepare('SELECT id, original_name, mime, size, uploaded_at FROM org_verification_docs WHERE verification_id = ? ORDER BY uploaded_at')
     .all(verificationId).map((d) => ({ id: d.id, name: d.original_name, mime: d.mime, size: d.size }));
@@ -62,7 +73,19 @@ router.get('/', buyer, wrap(async (req, res) => {
   res.json({ verification: v ? shape(v) : null, required: config.REQUIRE_ORG_VERIFICATION });
 }));
 
-router.post('/', buyer, docsUpload.array('docs', 3), wrap(async (req, res) => {
+router.post('/', buyer, (req, res, next) => {
+  // Reject unauthorized or duplicate verification submissions before buffering documents.
+  try {
+    const member = O.ensureOrg(req.user);
+    if (!member || member.role !== 'manager') throw E.forbidden('طلب التوثيق من مدير الجهة فقط.');
+    const existing = O.getVerification(req.user.id);
+    if (existing && existing.status === 'pending') throw E.conflict('طلبك قيد المراجعة. انتظر قرار الإدارة.');
+    if (existing && O.isVerifiedRow(existing)) throw E.conflict('جهتك موثّقة وسارية. للتعديل تواصل مع الإدارة.');
+    req.authorizedVerificationMember = member;
+    req.authorizedVerification = existing;
+    next();
+  } catch (err) { next(err); }
+}, docsUpload.array('docs', 3), wrap(async (req, res) => {
   const b = req.body || {};
   const f = {
     orgName: clip(b.orgName, 200), orgType: clip(b.orgType, 30), country: clip(b.country, 2).toUpperCase(),
@@ -78,35 +101,48 @@ router.post('/', buyer, docsUpload.array('docs', 3), wrap(async (req, res) => {
   const files = req.files || [];
   if (!files.length) throw E.validation('أرفق وثيقة واحدة على الأقل (سجل تجاري أو ترخيص أو كتاب تفويض).');
 
-  const member = O.ensureOrg(req.user);
-  if (!member || member.role !== 'manager') throw E.forbidden('طلب التوثيق من مدير الجهة فقط.');
+  const member = req.authorizedVerificationMember;
   const db = getDB();
-  const existing = O.getVerification(req.user.id);
-  if (existing && existing.status === 'pending') throw E.conflict('طلبك قيد المراجعة. انتظر قرار الإدارة.');
-  if (existing && O.isVerifiedRow(existing)) throw E.conflict('جهتك موثّقة وسارية. للتعديل تواصل مع الإدارة.');
+  const existing = req.authorizedVerification;
+
+  const verifiedFiles = files.map((file) => {
+    const mime = verifiedDocumentMime(file);
+    if (!mime) throw E.validation('محتوى إحدى الوثائق لا يطابق امتدادها؛ ارفع PDF أو JPG أو PNG أو WEBP صالحاً.');
+    return { file, mime };
+  });
 
   const store = S.getStorage();
   const id = existing ? existing.id : uid('org_');
   const stored = [];
-  for (const file of files) {
-    const key = `users/${req.user.id}/verification/${id}/${S.makeStoredName(file.originalname)}`;
-    const put = await store.put(key, file.buffer, { mime: file.mimetype, originalName: S.displayName(file.originalname) });
-    stored.push({ key, name: S.displayName(file.originalname), mime: file.mimetype, size: file.size, checksum: put.checksum });
-  }
   const oldDocs = existing ? db.prepare('SELECT * FROM org_verification_docs WHERE verification_id = ?').all(id) : [];
-  db.transaction(() => {
-    if (existing) {
-      db.prepare(`UPDATE org_verifications SET org_name=?,org_type=?,country=?,reg_number=?,official_phone=?,official_email=?,on_behalf_of=?,website=?,
-        status='pending',review_note=NULL,reviewed_by=NULL,reviewed_at=NULL,verified_at=NULL,expires_at=NULL,submitted_at=unixepoch(),updated_at=unixepoch() WHERE id=?`)
-        .run(f.orgName, f.orgType, f.country, f.regNumber, f.officialPhone, f.officialEmail, f.onBehalfOf || null, f.website || null, id);
-      db.prepare('DELETE FROM org_verification_docs WHERE verification_id = ?').run(id);
-    } else {
-      db.prepare(`INSERT INTO org_verifications (id,user_id,org_id,org_name,org_type,country,reg_number,official_phone,official_email,on_behalf_of,website)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, req.user.id, member.org_id, f.orgName, f.orgType, f.country, f.regNumber, f.officialPhone, f.officialEmail, f.onBehalfOf || null, f.website || null);
+
+  try {
+    for (const { file, mime } of verifiedFiles) {
+      const key = `users/${req.user.id}/verification/${id}/${S.makeStoredName(file.originalname)}`;
+      const put = await store.put(key, file.buffer, { mime, originalName: S.displayName(file.originalname) });
+      stored.push({ key, name: S.displayName(file.originalname), mime, size: file.size, checksum: put.checksum });
     }
-    const ins = db.prepare('INSERT INTO org_verification_docs (id,verification_id,storage_key,storage_driver,original_name,mime,size,checksum) VALUES (?,?,?,?,?,?,?,?)');
-    stored.forEach((d) => ins.run(uid('odoc_'), id, d.key, store.DRIVER, d.name, d.mime, d.size, d.checksum));
-  })();
+
+    db.transaction(() => {
+      if (existing) {
+        db.prepare(`UPDATE org_verifications SET org_name=?,org_type=?,country=?,reg_number=?,official_phone=?,official_email=?,on_behalf_of=?,website=?,
+          status='pending',review_note=NULL,reviewed_by=NULL,reviewed_at=NULL,verified_at=NULL,expires_at=NULL,submitted_at=unixepoch(),updated_at=unixepoch() WHERE id=?`)
+          .run(f.orgName, f.orgType, f.country, f.regNumber, f.officialPhone, f.officialEmail, f.onBehalfOf || null, f.website || null, id);
+        db.prepare('DELETE FROM org_verification_docs WHERE verification_id = ?').run(id);
+      } else {
+        db.prepare(`INSERT INTO org_verifications (id,user_id,org_id,org_name,org_type,country,reg_number,official_phone,official_email,on_behalf_of,website)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, req.user.id, member.org_id, f.orgName, f.orgType, f.country, f.regNumber, f.officialPhone, f.officialEmail, f.onBehalfOf || null, f.website || null);
+      }
+      const ins = db.prepare('INSERT INTO org_verification_docs (id,verification_id,storage_key,storage_driver,original_name,mime,size,checksum) VALUES (?,?,?,?,?,?,?,?)');
+      stored.forEach((d) => ins.run(uid('odoc_'), id, d.key, store.DRIVER, d.name, d.mime, d.size, d.checksum));
+    })();
+  } catch (err) {
+    await Promise.all(stored.map((d) => store.delete(d.key).catch((cleanupError) => {
+      console.error('[org-verification] failed to clean partial upload:', cleanupError.message);
+    })));
+    throw err;
+  }
+
   for (const d of oldDocs) { try { await store.delete(d.storage_key); } catch (_) { /* ملف يتيم لا يضر */ } }
   audit({ action: 'org_verification_submit', entity: 'org_verification', entityId: id, userId: req.user.id, ip: req.ip, detail: { country: f.country, type: f.orgType, docs: stored.length } });
   res.status(201).json({ verification: shape(O.getVerification(req.user.id)), message: 'استلمنا طلب التوثيق وسنراجعه قريباً.' });
@@ -130,7 +166,7 @@ router.get('/admin/:id/docs/:docId', admin, wrap(async (req, res) => {
   res.setHeader('Content-Type', d.mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'inline; filename="' + encodeURIComponent(d.original_name) + '"');
   res.setHeader('Cache-Control', 'private, no-store');
-  store.stream(d.storage_key).pipe(res);
+  (await store.stream(d.storage_key)).pipe(res);
 }));
 function load(id) {
   const v = getDB().prepare('SELECT * FROM org_verifications WHERE id = ?').get(id);

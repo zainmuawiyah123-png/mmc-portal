@@ -1373,6 +1373,21 @@ function upgradeTenderSubscriptionFlow(db) {
 
 
 /** PayPal tender subscription linkage and webhook idempotency; additive only. */
+/** Link approved tender subscriptions to their originating paid invoice. */
+function upgradeTenderSubscriptionInvoiceLink(db) {
+  const cols = new Set(db.prepare('PRAGMA table_info(subscriptions)').all().map((c) => c.name));
+  if (!cols.has('invoice_id')) db.exec('ALTER TABLE subscriptions ADD COLUMN invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL');
+}
+
+function upgradeContractorTenderEntitlements(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS contractor_tender_entitlements (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, first_tender_id TEXT NOT NULL, claimed_at INTEGER NOT NULL DEFAULT (unixepoch()))`);
+  db.exec(`INSERT OR IGNORE INTO contractor_tender_entitlements (user_id, first_tender_id, claimed_at)
+    SELECT u.id, (SELECT t.id FROM tenders t WHERE t.user_id=u.id ORDER BY t.created_at ASC, t.id ASC LIMIT 1),
+      (SELECT t.created_at FROM tenders t WHERE t.user_id=u.id ORDER BY t.created_at ASC, t.id ASC LIMIT 1)
+    FROM users u WHERE u.role='contractor' AND EXISTS (SELECT 1 FROM tenders t WHERE t.user_id=u.id)`);
+  db.prepare("UPDATE plans SET trial_days=0 WHERE audience='contractor'").run();
+}
+
 function upgradePayPalBilling(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS paypal_tender_subscriptions (
@@ -1489,6 +1504,8 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
   upgradePayPalBilling(db);
+  upgradeTenderSubscriptionInvoiceLink(db);
+  upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
 
   return db;

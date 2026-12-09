@@ -190,11 +190,18 @@ router.get('/tenders/:id', wrap(async (req, res) => {
 }));
 
 /* تقديم فني ومالي؛ المالي يخزن في القاعدة لكنه لا يخرج للمقيم قبل الفتح */
-router.post('/tenders/:id/submit', contractor, bidUpload.fields([{ name: 'technicalFiles', maxCount: config.MAX_FILES_PER_REQUEST }, { name: 'financialFiles', maxCount: config.MAX_FILES_PER_REQUEST }]), wrap(async (req, res) => {
-  const x = getTender(req.params.id);
-  if (x.t.procurement_status !== 'published') throw E.conflict('العطاء غير منشور أو مغلق.');
-  if (!O.ownerVerified(x.t.user_id)) throw E.conflict('جهة هذا العطاء غير موثّقة حالياً، فلا تُقبل عروض جديدة عليه.');
-  if (isExpired(x.t.closing, x.t.country)) throw E.conflict('انتهى موعد استلام العروض لهذا العطاء (' + x.t.closing + ').');
+router.post('/tenders/:id/submit', contractor, (req, res, next) => {
+  // Resolve tender eligibility before Multer buffers attacker-controlled multipart bodies.
+  try {
+    const x = getTender(req.params.id);
+    if (x.t.procurement_status !== 'published') throw E.conflict('العطاء غير منشور أو مغلق.');
+    if (!O.ownerVerified(x.t.user_id)) throw E.conflict('جهة هذا العطاء غير موثّقة حالياً، فلا تُقبل عروض جديدة عليه.');
+    if (isExpired(x.t.closing, x.t.country)) throw E.conflict('انتهى موعد استلام العروض لهذا العطاء (' + x.t.closing + ').');
+    req.authorizedBidTender = x;
+    next();
+  } catch (err) { next(err); }
+}, bidUpload.fields([{ name: 'technicalFiles', maxCount: config.MAX_FILES_PER_REQUEST }, { name: 'financialFiles', maxCount: config.MAX_FILES_PER_REQUEST }]), wrap(async (req, res) => {
+  const x = req.authorizedBidTender;
   if (req.user.role !== 'admin' && req.user.role !== 'buyer') {
     const { plan, usage } = A.planAndUsage(req.user.id);
     if (plan.maxSubmissions !== null && usage.submissions >= plan.maxSubmissions) {
@@ -284,7 +291,7 @@ router.get('/submissions/:id/documents/:docId', A.requireAuth, wrap(async(req,re
   if(!(await store.exists(d.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
   audit({action:'download',entity:'bid_submission_document',entityId:d.id,userId:req.user.id,ip:req.ip,detail:{class:d.doc_class}});
   res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type',d.mime||'application/octet-stream');
-  res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));store.stream(d.storage_key).pipe(res);
+  res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));(await store.stream(d.storage_key)).pipe(res);
 }));
 
 /* التقييم/الفتح والترتيب */
@@ -371,7 +378,7 @@ router.get('/tenders/:id/documents/:docId', wrap(async (req, res) => {
   res.setHeader('Content-Type', d.mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(d.original_name));
   res.setHeader('Cache-Control', 'private, no-store');
-  store.stream(d.storage_key).pipe(res);
+  (await store.stream(d.storage_key)).pipe(res);
 }));
 
 router.createTender = createTender;
