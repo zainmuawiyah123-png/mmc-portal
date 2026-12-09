@@ -147,6 +147,9 @@ router.post('/webhook', wrap(async (req, res) => {
   const paypalId = subscriptionIdFromEvent(event);
   const linked = paypalId ? db.prepare('SELECT * FROM paypal_tender_subscriptions WHERE paypal_subscription_id=?').get(paypalId) : null;
   if (!linked) {
+    // An event tied to a subscription that is not linked locally may have raced
+    // the checkout insert. Ask PayPal to retry instead of permanently consuming it.
+    if (paypalId) return res.status(503).json({ error: 'Subscription link is not available yet; retry webhook delivery.' });
     const inserted = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
     return res.json({ received: true, ignored: true, duplicate: inserted.changes === 0 });
   }
