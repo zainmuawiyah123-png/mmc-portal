@@ -483,9 +483,8 @@ test('40 — لا يمكن تفعيل باقة مقاول مدفوعة دون ا
 test('41 — الرجوع لباقة أصغر من الاستهلاك يُرفض 409', async () => {
   const user = { id: userAId };
   assert.ok(user.id, 'يجب أن يكون حساب الاختبار 02 هو الحساب الذي تُعدّل باقته');
-  getDB().prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(user.id);
-  getDB().prepare("UPDATE users SET plan_key='starter' WHERE id=?").run(user.id);
-  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source) VALUES (?,?,?,'active','manual')").run('sub_downgrade_' + uniq(), user.id, 'starter');
+  const email = getDB().prepare('SELECT email FROM users WHERE id=?').get(user.id).email;
+  grantPlan(email, 'starter');
   const extra = await call('userA', 'POST', '/api/tenders', { body: { name: 'عطاء إضافي على باقة Starter' } });
   assert.strictEqual(extra.status, 201);
   const r = await call('userA', 'POST', '/api/plan', { body: { planKey: 'free' } });
@@ -728,10 +727,16 @@ async function publish(who, closing) {
   return r.data.tender;
 }
 function grantPlan(email, planKey) {
-  const u = getDB().prepare('SELECT id FROM users WHERE email=?').get(email);
-  getDB().prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(u.id);
-  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,unixepoch(),unixepoch()+2592000)").run('sub_t' + uniq(), u.id, planKey, 'active', 'manual');
-  getDB().prepare('UPDATE users SET plan_key=? WHERE id=?').run(planKey, u.id);
+  const db = getDB();
+  const u = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active'").run(u.id);
+  const now = Math.floor(Date.now() / 1000);
+  const invoiceId = 'inv_fixture_' + uniq();
+  db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,receipt_storage_key,receipt_uploaded_at,paid_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(invoiceId, 'FIX-' + uniq(), u.id, planKey, 'monthly', 'USD', 1, 'paid', 'bank_transfer', 'fixture/' + invoiceId + '.pdf', now, now);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at,invoice_id) VALUES (?,?,?,'active','manual',?,?,?)")
+    .run('sub_t' + uniq(), u.id, planKey, now, now + 2592000, invoiceId);
+  db.prepare('UPDATE users SET plan_key=? WHERE id=?').run(planKey, u.id);
 }
 const bidBody = (t, amount = 1000, currency = 'JOD') => { const fd = new FormData(); fd.append('answers', JSON.stringify(t.requirements.map((q) => ({ requirementId: q.id, answer: 'إجابة' })))); fd.append('financialAmount', String(amount)); fd.append('financialCurrency', currency); fd.append('declarationAccepted', 'true'); fd.append('technicalFiles', new Blob(['technical test document'], { type: 'application/pdf' }), 'technical.pdf'); fd.append('financialFiles', new Blob(['financial test document'], { type: 'application/pdf' }), 'financial.pdf'); return fd; };
 
