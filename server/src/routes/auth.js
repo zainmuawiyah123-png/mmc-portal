@@ -72,9 +72,24 @@ const registerLimiter = rateLimit({
 });
 
 function publicUser(u) {
+  // Preserve the user's independent Tender Directory intent when choosing a
+  // default landing page. Older contractor accounts may have tender invoices
+  // or subscriptions even if access_purpose was not set at registration.
+  const tenderHistory = getDB().prepare(`
+    SELECT 1 FROM subscriptions s
+    JOIN plans p ON p.key = s.plan_key
+    WHERE s.user_id=? AND p.audience='tenders' AND p.key <> 'free'
+    UNION ALL
+    SELECT 1 FROM invoices i
+    JOIN plans p ON p.key = i.plan_key
+    WHERE i.user_id=? AND p.audience='tenders' AND p.key <> 'free'
+    LIMIT 1
+  `).get(u.id, u.id);
+  const accessPurpose = u.access_purpose === 'tenders' || tenderHistory ? 'tenders' : null;
   return {
     id: u.id, email: u.email, name: u.name, company: u.company,
-    role: u.role || 'contractor', accountStatus: u.account_status || 'active', country: u.country || 'JO', planKey: u.role === 'buyer' ? 'free' : u.plan_key, createdAt: u.created_at, lastLoginAt: u.last_login_at
+    role: u.role || 'contractor', accessPurpose,
+    accountStatus: u.account_status || 'active', country: u.country || 'JO', planKey: u.role === 'buyer' ? 'free' : u.plan_key, createdAt: u.created_at, lastLoginAt: u.last_login_at
   };
 }
 
