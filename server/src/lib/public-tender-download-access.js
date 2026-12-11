@@ -121,8 +121,8 @@ function accessContext(req, res) {
   if (isDemoPresenter(user)) return { bypass: 'demo-presenter', user };
   const now = Math.floor(Date.now() / 1000);
   if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
-  const identityKey = user ? 'user:' + user.id : guestIdentity(req, res);
-  return { bypass: null, user, identityKey, trialOpportunityId: user ? '' : usedTrialOpportunity(req) };
+  const identityKey = user ? 'user:' + user.id : null;
+  return { bypass: null, user, identityKey, trialOpportunityId: '' };
 }
 
 function reserveTrial(context, opportunityId) {
