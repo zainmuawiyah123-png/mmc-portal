@@ -1449,6 +1449,11 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
   finally{button.disabled=false;}
  });
  window.loadMmcAiInvoices();
+ const params=new URLSearchParams(window.location.search);
+ if(params.get('ai_paypal')==='return'){
+  feedback.textContent='تمت العودة من PayPal. نتحقق الآن من إشعار الدفع الآمن؛ لن تُفتح الميزات المدفوعة قبل وصول تأكيد PayPal إلى الخادم.';
+  fetch('/api/mmc-ai/paypal/subscription-status',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'}).then(r=>r.json()).then(d=>{feedback.textContent=d.active?'تم تأكيد اشتراك MMC AI وتفعيل الباقة: '+d.planKey+'.':'وصلنا من PayPal، والاشتراك بانتظار تأكيد الدفع الموثّق.';}).catch(()=>{feedback.textContent='الاشتراك بانتظار تأكيد الدفع الموثّق من PayPal.';});
+ }else if(params.get('ai_paypal')==='cancel'){feedback.textContent='تم إلغاء متابعة الدفع في PayPal. لم يتم تفعيل أي اشتراك.';}
 })();
 </script>
 <div id="plansDialog" role="dialog" aria-modal="true" aria-labelledby="plansDialogTitle">
