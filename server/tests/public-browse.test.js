@@ -95,7 +95,7 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  }
 });
 
-test('one free tender covers every attachment, while a second tender is blocked; admin and preview demo stay unrestricted',async()=>{
+test('public tender attachments require paid subscription; admin and preview demo stay unrestricted',async()=>{
  const db=getDB();
  function seedOpportunity(id,number){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
@@ -114,20 +114,13 @@ test('one free tender covers every attachment, while a second tender is blocked;
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
   VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
  const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
- assert.equal(first.status,200);
- assert.match(first.headers.get('content-type')||'',/application\/pdf/);
- const cookie=(first.headers.getSetCookie?.()||[]).find(x=>x.startsWith('mmc_public_tender_trial='));
- assert.ok(cookie,'guest receives a signed trial identity cookie');
- const cookiePair=cookie.split(';')[0];
- const secondAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{headers:{Cookie:cookiePair}});
- assert.equal(secondAttachment.status,200,'same tender remains downloadable after first attachment');
- const extraAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download',{headers:{Cookie:cookiePair}});
- assert.equal(extraAttachment.status,200,'a second attachment from the selected tender is also free');
- const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{headers:{Cookie:cookiePair}});
- assert.equal(otherTender.status,402);
- const blocked=await otherTender.json();
- assert.equal(blocked.error.code,'PUBLIC_TENDER_TRIAL_USED');
- assert.match(blocked.error.registrationUrl,/register\.html/);
+ assert.equal(first.status,402,'anonymous viewers cannot download the first attachment for free');
+ const firstDenied=await first.json();
+ assert.equal(firstDenied.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ const secondAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download');
+ assert.equal(secondAttachment.status,402,'additional attachments also require a paid tender subscription');
+ const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download');
+ assert.equal(otherTender.status,402,'a different tender also requires a paid subscription');
 
  const adminId='test-public-download-admin';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)

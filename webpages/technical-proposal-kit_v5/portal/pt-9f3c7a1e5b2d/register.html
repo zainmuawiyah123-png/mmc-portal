@@ -132,16 +132,12 @@
   }
   function clearAll(){ ['nameErr','companyErr','emailErr','passErr','pass2Err'].forEach(function(i){ fieldErr(i,''); }); }
 
+  // Registration is intentionally available while an administrator is signed in.
+  // Do not redirect an existing session to the portal dashboard: the admin may
+  // need to create and verify a separate contractor test account, then approve it.
+  // The public registration endpoint creates a distinct identity and does not
+  // change the currently signed-in administrator session.
   var params = new URLSearchParams(location.search);
-  if (params.get('switch') === '1') {
-    // A user already signed in to another portal must explicitly switch account
-    // before creating a separate consulting-firm identity.
-    API.logout().catch(function(){}).finally(function(){});
-  } else {
-    API.me().then(function(){
-      location.replace('index.html');
-    }).catch(function(){});
-  }
 
   var roleSelect=document.getElementById('role');
   var countrySelect=document.getElementById('country');

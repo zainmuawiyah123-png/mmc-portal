@@ -75,7 +75,10 @@ router.get('/plans', wrap(async (req, res) => {
     const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'tenders' ORDER BY sort_order").all();
     return res.json({ plans: rows.map(shapePlan), message: 'اشتراك العطاءات مستقل عن باقات المقاولين.' });
   }
-  if (aud === 'consultant') return res.json({ plans: [], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. الباقة الاحترافية بسعر 20 دولاراً شهرياً، وسيُفتح تفعيلها بعد اكتمال بوابة الفوترة المستقلة.' });
+  if (aud === 'consultant') {
+    const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'consultant' ORDER BY sort_order").all();
+    return res.json({ plans: rows.map(shapePlan), message: 'باقات الاستشاري المستقلة.' });
+  }
   const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
 }));
@@ -143,7 +146,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
-  const paymentMethod = ['bank_transfer', 'cliq', 'paypal'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+  const paymentMethod = ['cliq', 'paypal'].includes(body.paymentMethod) ? body.paymentMethod : 'paypal';
   const requestedAudience = ['tenders','contractor'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');

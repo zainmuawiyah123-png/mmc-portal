@@ -1390,6 +1390,20 @@ function upgradeContractorTenderEntitlements(db) {
 
 function upgradePayPalBilling(db) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS paypal_plan_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      audience TEXT NOT NULL,
+      plan_key TEXT NOT NULL REFERENCES plans(key),
+      paypal_subscription_id TEXT NOT NULL UNIQUE,
+      paypal_plan_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      approval_url TEXT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_paypal_plan_user ON paypal_plan_subscriptions(user_id, audience, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_paypal_plan_status ON paypal_plan_subscriptions(status, updated_at DESC);
     CREATE TABLE IF NOT EXISTS paypal_tender_subscriptions (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

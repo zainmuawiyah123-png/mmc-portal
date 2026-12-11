@@ -12,9 +12,9 @@ const homeEn=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
 
 test('MMC AI is linked from both production-language home screens',()=>{
   assert.match(homeAr, /href="\/?mmc-ai\/index\.html"/);
- assert.match(homeAr,/الذكاء الهندسي وتحليل المخططات وحصر الكميات/);
+ assert.match(homeAr,/تحليل المخططات وحصر الكميات واتخاذ القرار باستخدام MMC AI/);
   assert.match(homeEn, /href="\/?mmc-ai\/index\.html"/);
- assert.match(homeEn,/Engineering intelligence, drawing analysis and quantity takeoff/);
+ assert.match(homeEn,/Support drawing analysis, quantity takeoff and project decision-making with MMC AI/);
 });
 
 test('MMC AI page exposes Arabic and English language switching',()=>{

@@ -1406,7 +1406,16 @@ test('90 — لجنة التقييم: تقييم مستقل مجهول الهو�
   assert.strictEqual(w.status, 200);
   const raw = JSON.stringify(w.data);
   assert.deepStrictEqual(w.data.bidders.map((b) => b.label), ['A', 'B']);
-  assert.ok(!/cmtA|cmtB|financial|900|1100/.test(raw.replace(/submissionId":"[^"]*"/g, '')), 'لا أسماء ولا أسعار');
+  // Check the response contract, not arbitrary substrings: opaque IDs may
+  // legitimately contain digits such as 900/1100 and are not financial data.
+  assert.ok(!raw.includes('cmtA') && !raw.includes('cmtB'), 'لا أسماء ولا أسعار');
+  for (const bidder of w.data.bidders) {
+    assert.ok(!Object.hasOwn(bidder, 'contractorName'));
+    assert.ok(!Object.hasOwn(bidder, 'company'));
+    assert.ok(!Object.hasOwn(bidder, 'financialAmount'));
+    assert.ok(!Object.hasOwn(bidder, 'financialCurrency'));
+    assert.ok(!Object.hasOwn(bidder, 'financialScore'));
+  }
 
   // درجات: المقيّم الأول 100 للجميع، الثاني 60 للعارض A و100 للعارض B
   const [sa, sb] = w.data.bidders.map((b) => b.submissionId);
@@ -1708,22 +1717,17 @@ test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقا
   };
   try {
     const first = await fetch(base + paths(firstOpportunity, firstDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    rememberCookies(first);
-    assert.strictEqual(first.status, 200);
-    assert.deepStrictEqual(Buffer.from(await first.arrayBuffer()), bytes);
+    assert.strictEqual(first.status, 402);
+    const firstDenial = await first.json();
+    assert.strictEqual(firstDenial.error.code, 'TENDER_SUBSCRIPTION_REQUIRED');
 
-    // All attachments of the selected first notice remain available.
-    const secondAttachment = await fetch(base + paths(firstOpportunity, secondDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    rememberCookies(secondAttachment);
-    assert.strictEqual(secondAttachment.status, 200);
-
-    // Viewing another notice remains public, but its attachment requires subscription.
+    // Public tender notices remain viewable, but every attachment requires payment.
     const viewed = await fetch(base + '/api/public/contractor/opportunities/' + secondOpportunity, { headers: { Cookie: cookieHeader() } });
     assert.strictEqual(viewed.status, 200);
+    const secondAttachment = await fetch(base + paths(firstOpportunity, secondDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
+    assert.strictEqual(secondAttachment.status, 402);
     const other = await fetch(base + paths(secondOpportunity, otherDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
     assert.strictEqual(other.status, 402);
-    const denial = await other.json();
-    assert.strictEqual(denial.error.code, 'PUBLIC_TENDER_TRIAL_USED');
   } finally {
     global.fetch = originalFetch;
     db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?)').run(firstOpportunity, secondOpportunity);

@@ -12,6 +12,13 @@ let transport = null;
 
 function enabled() { return !!(config.MAIL.resendApiKey || config.MAIL.host); }
 
+// Explicitly restricted to the dedicated subscription test service and JSON transport.
+// This never enables OTP disclosure on production or on a real email transport.
+function isTestJsonTransport() {
+  return config.MAIL.host === 'json' &&
+    config.PAYPAL.publicUrl === 'https://mmc-subscription-test-2026.onrender.com';
+}
+
 /** إرسال عبر HTTPS API؛ لا يعتمد على منافذ SMTP المحظورة في Render Free. */
 async function sendViaResend(message, apiKey = config.MAIL.resendApiKey, fetchImpl = globalThis.fetch) {
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured');
@@ -98,4 +105,4 @@ const userEmail = (userId) => (getDB().prepare('SELECT email FROM users WHERE id
 /** إشعار لمستخدم بمعرّفه */
 function notifyUser(userId, subject, text) { const e = userEmail(userId); return e ? notify(e, subject, text) : null; }
 
-module.exports = { notify, notifyNow, notifyUser, flush, sendOne, enabled, link, EMAIL_RE, sendViaResend };
+module.exports = { notify, notifyNow, notifyUser, flush, sendOne, enabled, isTestJsonTransport, link, EMAIL_RE, sendViaResend };

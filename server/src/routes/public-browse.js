@@ -217,8 +217,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
+    if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -251,8 +250,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
-    const access = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!access.allowed) return TrialAccess.trialLimitResponse(res);
+    if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.

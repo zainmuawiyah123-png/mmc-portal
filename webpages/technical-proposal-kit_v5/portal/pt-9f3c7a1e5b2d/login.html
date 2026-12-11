@@ -107,17 +107,25 @@
   }
   var defaultLabel='<span data-ar="دخول" data-en="Sign in">دخول</span>';
 
-  // إن كانت هناك جلسة قائمة، تجاوز صفحة الدخول
-  API.me().then(function(session){
-    // حافظ على الوجهة المطلوبة عند وجود جلسة سابقة؛ وإلا وجّه كل دور إلى بوابته.
-    var requested=new URLSearchParams(location.search).get('next');
-    var role=session && session.user && session.user.role;
-    var home=role==='admin' ? '../../admin/index.html'
-      : role==='buyer' ? '/consulting/requester/'
-      : role==='consultant' ? '/consulting/'
-      : (session.user.accessPurpose === 'tenders' ? '/tender-opportunities/' : 'index.html');
-    location.replace(safeNext(requested || home));
-  }).catch(function(){ /* لا جلسة — ابقَ هنا */ });
+  // A deliberate account switch must clear the existing admin/other session
+  // before accepting credentials for the new account. Keep the form disabled
+  // until the logout request has completed to avoid a login race.
+  var switchingAccount = new URLSearchParams(location.search).get('switch') === '1';
+  if (switchingAccount) {
+    btn.disabled = true;
+    API.logout().catch(function(){}).finally(function(){ btn.disabled = false; });
+  } else {
+    // إن كانت هناك جلسة قائمة، تجاوز صفحة الدخول
+    API.me().then(function(session){
+      var requested=new URLSearchParams(location.search).get('next');
+      var role=session && session.user && session.user.role;
+      var home=role==='admin' ? '../../admin/index.html'
+        : role==='buyer' ? '/consulting/requester/'
+        : role==='consultant' ? '/consulting/'
+        : (session.user.accessPurpose === 'tenders' ? '/tender-opportunities/' : 'index.html');
+      location.replace(safeNext(requested || home));
+    }).catch(function(){ /* لا جلسة — ابقَ هنا */ });
+  }
 
   function safeNext(n){
     // منع إعادة التوجيه المفتوح: مسارات نسبية فقط داخل البوابة

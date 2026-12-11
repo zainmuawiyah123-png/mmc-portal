@@ -27,6 +27,11 @@ function issueOtp(db, user) {
     throw E.rateLimited('انتظر دقيقة قبل طلب رمز جديد.');
   }
   const code = String(crypto.randomInt(100000, 1000000));
+  // The code is written to Render logs only on the isolated JSON-mail test service.
+  // Production email verification always delivers the code through the configured mail provider.
+  if (mailer.isTestJsonTransport()) {
+    console.info('[test-mail] OTP for ' + user.email + ': ' + code);
+  }
   db.prepare(`INSERT INTO email_verifications (user_id,email,code_hash,expires_at,attempts,last_sent_at,verified_at)
     VALUES (?,?,?,?,0,?,NULL) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email,code_hash=excluded.code_hash,expires_at=excluded.expires_at,attempts=0,last_sent_at=excluded.last_sent_at,verified_at=NULL`)
     .run(user.id, user.email, otpHash(user.id, code), now + OTP_TTL_SECONDS, now);
@@ -39,6 +44,11 @@ function issueOtp(db, user) {
 }
 
 const router = express.Router();
+
+// Test-only account approval is bound to the isolated test hostname, not a PayPal setting.
+function isIsolatedSubscriptionTest(req) {
+  return req.hostname === 'mmc-subscription-test-2026.onrender.com';
+}
 
 /** حد المحاولات على تسجيل الدخول — 10 محاولات لكل IP كل 15 دقيقة */
 const loginLimiter = rateLimit({
@@ -194,15 +204,25 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Tender-directory registrations are self-service: verified email activates the account
-  // so the user can immediately create the separate tender subscription invoice.
-  if (user.access_purpose === 'tenders') {
+  // The isolated subscription-test service activates verified test accounts without
+  // requiring a real MMC admin review. This is keyed to its exact public URL and
+  // does not grant paid entitlements; production keeps the normal approval workflow.
+  const isolatedSubscriptionTest = isIsolatedSubscriptionTest(req);
+  if (user.access_purpose === 'tenders' || isolatedSubscriptionTest) {
     db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
     const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
     A.setSessionCookie(res, A.signToken(fresh));
-    require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
-    return res.json({ verified: true, accountStatus: 'active', accessPurpose: 'tenders',
-      message: 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.' });
+    if (user.access_purpose === 'tenders') {
+      require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
+    }
+    return res.json({
+      verified: true,
+      accountStatus: 'active',
+      accessPurpose: user.access_purpose || null,
+      message: user.access_purpose === 'tenders'
+        ? 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.'
+        : 'تم تأكيد البريد وتفعيل حسابك في بيئة الاختبار. الاشتراكات المدفوعة تبقى مقفلة حتى إتمام الدفع.'
+    });
   }
   res.json({ verified: true, accountStatus: 'pending', accessPurpose: null,
     message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
@@ -241,6 +261,14 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   const emailVerification = db.prepare('SELECT verified_at FROM email_verifications WHERE user_id=?').get(user.id);
   if (emailVerification && !emailVerification.verified_at) {
     throw E.forbidden('يجب تأكيد البريد الإلكتروني أولاً. أدخل رمز التحقق المرسل إلى بريد العمل.');
+  }
+  // Recover already-verified accounts created before the test-only activation fix.
+  // The exact test service URL is required; production approval remains unchanged.
+  if (isIsolatedSubscriptionTest(req) &&
+      emailVerification && emailVerification.verified_at &&
+      (user.account_status || 'active') === 'pending') {
+    db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
+    user.account_status = 'active';
   }
   if ((user.account_status || 'active') !== 'active') {
     const statusMessage = user.account_status === 'pending' ? 'حسابك قيد مراجعة MMC. ستتمكن من تسجيل الدخول بعد اعتماد بيانات الشركة.' : user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';

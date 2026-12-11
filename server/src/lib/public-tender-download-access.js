@@ -118,6 +118,24 @@ function accessContext(req, res) {
   return { bypass: null, user, identityKey, trialOpportunityId: user ? '' : usedTrialOpportunity(req) };
 }
 
+function hasDocumentAccess(context) {
+  return !!(context && context.bypass);
+}
+
+function subscriptionRequiredResponse(res, context) {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(402).json({
+    error: {
+      code: 'TENDER_SUBSCRIPTION_REQUIRED',
+      message: 'تنزيل مرفقات دليل العطاءات يتطلب اشتراكاً مدفوعاً بقيمة 10 USD شهرياً. لا توجد مرفقات مجانية للمشاهدين.',
+      plan: 'tenders_10',
+      price: 10,
+      currency: 'USD',
+      registrationUrl: REGISTRATION_URL
+    }
+  });
+}
+
 function reserveTrial(context, opportunityId) {
   if (!context || context.bypass) return { allowed: true, limited: false };
   if (context.trialOpportunityId && context.trialOpportunityId !== opportunityId) {
@@ -171,6 +189,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
+  accessContext, hasDocumentAccess, subscriptionRequiredResponse, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
   trialLimitResponse, REGISTRATION_URL, USED_TRIAL_COOKIE
 };
