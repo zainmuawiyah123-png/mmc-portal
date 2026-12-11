@@ -21,7 +21,9 @@ function paypalBase() {
 function checkoutConfigured() {
   return !!(config.PAYPAL.clientId && config.PAYPAL.clientSecret && config.PAYPAL.planTenders10);
 }
-function webhookConfigured() { return checkoutConfigured() && !!config.PAYPAL.webhookId; }
+function webhookConfigured() {
+  return !!(config.PAYPAL.clientId && config.PAYPAL.clientSecret && config.PAYPAL.webhookId);
+}
 async function accessToken() {
   if (!config.PAYPAL.clientId || !config.PAYPAL.clientSecret) throw new Error('PayPal credentials are not configured.');
   const basic = Buffer.from(config.PAYPAL.clientId + ':' + config.PAYPAL.clientSecret).toString('base64');
