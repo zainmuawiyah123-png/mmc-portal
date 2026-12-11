@@ -127,7 +127,7 @@ config.PAYPAL = {
   clientId: v('PAYPAL_CLIENT_ID', ''),
   clientSecret: v('PAYPAL_CLIENT_SECRET', ''),
   webhookId: v('PAYPAL_WEBHOOK_ID', ''),
-  publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\\/+$/, ''),
+  publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\/+$/, ''),
   plans: {
     mmcAiStandard: v('PAYPAL_PLAN_MMC_AI_STANDARD', ''),
     mmcAiProfessional: v('PAYPAL_PLAN_MMC_AI_PROFESSIONAL', '')
