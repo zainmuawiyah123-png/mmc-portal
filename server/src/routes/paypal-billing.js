@@ -223,6 +223,17 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
   res.status(201).json({ subscriptionId: created.id, approvalUrl: approval.href, status: 'pending' });
 }));
 
+router.get('/plan-subscription-status', auth, wrap(async (req, res) => {
+  const audience = String(req.query.audience || '');
+  if (!['contractor','consultant'].includes(audience)) throw E.validation('نوع الاشتراك غير صالح.');
+  const expectedRole = audience === 'contractor' ? 'contractor' : 'consultant';
+  if (req.user.role !== expectedRole) throw E.forbidden('هذه الخدمة غير متاحة لنوع حسابك.');
+  const row = getDB().prepare('SELECT plan_key,status,paypal_subscription_id FROM paypal_plan_subscriptions WHERE user_id=? AND audience=? ORDER BY created_at DESC LIMIT 1').get(req.user.id,audience);
+  res.json({ status: row ? row.status : 'none', planKey: row ? row.plan_key : null,
+    subscriptionId: row ? row.paypal_subscription_id : null,
+    active: A.hasActivePaidSubscription(req.user.id,audience) });
+}));
+
 router.get('/subscription-status', auth, wrap(async (req, res) => {
   if (req.user.role !== 'contractor') throw E.forbidden('هذه الخدمة متاحة لحساب المقاول فقط.');
   let row = getDB().prepare('SELECT status, paypal_subscription_id, created_at, user_id FROM paypal_tender_subscriptions WHERE user_id=? ORDER BY created_at DESC LIMIT 1').get(req.user.id);
