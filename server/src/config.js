@@ -121,6 +121,19 @@ const config = {
   BCRYPT_ROUNDS: Number(v('BCRYPT_ROUNDS', 10))
 };
 
+/* PayPal subscriptions for MMC AI; credentials are configured in Render only. */
+config.PAYPAL = {
+  mode: String(v('PAYPAL_MODE', 'sandbox')).toLowerCase() === 'live' ? 'live' : 'sandbox',
+  clientId: v('PAYPAL_CLIENT_ID', ''),
+  clientSecret: v('PAYPAL_CLIENT_SECRET', ''),
+  webhookId: v('PAYPAL_WEBHOOK_ID', ''),
+  publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\\/+$/, ''),
+  plans: {
+    mmcAiStandard: v('PAYPAL_PLAN_MMC_AI_STANDARD', ''),
+    mmcAiProfessional: v('PAYPAL_PLAN_MMC_AI_PROFESSIONAL', '')
+  }
+};
+
 /* بيانات الدفع (تُقرأ من .env وتظهر في كل الصفحات عبر GET /api/payment-info) */
 config.PAYMENT = {
   bankName: v('PAYMENT_BANK_NAME', ''),
