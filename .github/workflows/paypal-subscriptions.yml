@@ -6,6 +6,8 @@ on:
       - feature/paypal-all-seven-plans
     paths:
       - 'server/**'
+      - 'webpages/mmc-ai/**'
+      - 'webpages/technical-proposal-kit_v5/mmc-ai/**'
       - 'webpages/technical-proposal-kit_v5/portal/pt-9f3c7a1e5b2d/billing.html'
       - 'webpages/technical-proposal-kit_v5/index.html'
       - 'webpages/technical-proposal-kit_v5/index-ar.html'
@@ -13,6 +15,8 @@ on:
   pull_request:
     paths:
       - 'server/**'
+      - 'webpages/mmc-ai/**'
+      - 'webpages/technical-proposal-kit_v5/mmc-ai/**'
       - 'webpages/technical-proposal-kit_v5/portal/pt-9f3c7a1e5b2d/billing.html'
       - 'webpages/technical-proposal-kit_v5/index.html'
       - 'webpages/technical-proposal-kit_v5/index-ar.html'
