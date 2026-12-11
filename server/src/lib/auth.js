@@ -169,12 +169,15 @@ function requirePaidAudience(audience) {
       // project services) require an active paid contractor subscription.
       const firstTenderRootRoute = req.baseUrl === '/api/tenders' &&
         req.path === '/' && ['GET','POST'].includes(req.method);
-      const firstTenderItemSegments = String(req.path || '').split('/').filter(Boolean);
+      const firstTenderSegments = String(req.path || '').split('/').filter(Boolean);
       const firstTenderItemMatch = req.baseUrl === '/api/tenders' &&
-        firstTenderItemSegments.length === 1 && ['GET','PATCH','DELETE'].includes(req.method);
+        firstTenderSegments.length === 1 && ['GET','PATCH','DELETE'].includes(req.method);
+      const firstTenderFilesMatch = req.baseUrl === '/api/tenders' &&
+        firstTenderSegments.length === 3 && firstTenderSegments[2] === 'files' &&
+        ['GET','POST'].includes(req.method);
       if (firstTenderRootRoute) return next();
-      if (firstTenderItemMatch) {
-        try { assertContractorTenderAccess(req.user, req.path.slice(1)); return next(); }
+      if (firstTenderItemMatch || firstTenderFilesMatch) {
+        try { assertContractorTenderAccess(req.user, firstTenderSegments[0] === undefined || firstTenderItemMatch ? req.path.slice(1) : firstTenderSegments[1]); return next(); }
         catch (err) { return next(err); }
       }
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول. يظل إنشاء العطاء الأول المجاني متاحاً ضمن حدوده فقط.'));
