@@ -136,7 +136,7 @@ function requireContractorWorkspaceOrFirstTender() {
           ['GET','DELETE'].includes(req.method)) {
         const fileId = segments[1];
         const file = db.prepare('SELECT id,user_id,tender_id FROM files WHERE id=?').get(fileId);
-        if (!file || file.user_id !== req.user.id || !file.tender_id) return next(E.forbidden('يلزم اشتراك المقاول للوصول إلى هذه الملفات.'));
+        if (!file || file.user_id !== req.user.id || !file.tender_id) return next(E.notFound('الملف غير موجود.'));
         tenderId = file.tender_id;
       } else {
         return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول.'));
