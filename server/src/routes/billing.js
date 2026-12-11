@@ -143,7 +143,9 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
-  const paymentMethod = ['bank_transfer', 'cliq', 'paypal'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+  const requestedPaymentMethod = String(body.paymentMethod || 'cliq');
+  if (requestedPaymentMethod !== 'cliq') throw E.validation('وسيلة الدفع اليدوية الوحيدة المتاحة هي CliQ. استخدم PayPal للدفع الإلكتروني.');
+  const paymentMethod = 'cliq';
   const requestedAudience = ['tenders','contractor'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');
@@ -176,6 +178,7 @@ router.get('/invoices/:id', auth, wrap(async (req, res) => {
 router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap(async (req, res) => {
   const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
   const invoice = ownInvoice(req, req.params.id, audience);
+  if (invoice.payment_method !== 'cliq') throw E.forbidden('رفع الإيصالات متاح لمدفوعات CliQ الجديدة فقط.');
   if (!['pending', 'rejected'].includes(invoice.status)) throw E.conflict('لا يمكن رفع إيصال لفاتورة حالتها الحالية: ' + invoice.status);
   if (!req.file) throw E.badRequest('أرفق ملف الإيصال في الحقل receipt.');
   const transferReference = String(req.body?.transferReference || '').trim().slice(0, 100);
