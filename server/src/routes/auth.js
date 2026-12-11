@@ -258,6 +258,14 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   if (emailVerification && !emailVerification.verified_at) {
     throw E.forbidden('يجب تأكيد البريد الإلكتروني أولاً. أدخل رمز التحقق المرسل إلى بريد العمل.');
   }
+  // Recover already-verified accounts created before the test-only activation fix.
+  // The exact test service URL is required; production approval remains unchanged.
+  if (config.PAYPAL.publicUrl === 'https://mmc-subscription-test-2026.onrender.com' &&
+      emailVerification && emailVerification.verified_at &&
+      (user.account_status || 'active') === 'pending') {
+    db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
+    user.account_status = 'active';
+  }
   if ((user.account_status || 'active') !== 'active') {
     const statusMessage = user.account_status === 'pending' ? 'حسابك قيد مراجعة MMC. ستتمكن من تسجيل الدخول بعد اعتماد بيانات الشركة.' : user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';
     throw E.forbidden(statusMessage);
