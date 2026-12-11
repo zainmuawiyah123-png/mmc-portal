@@ -12,9 +12,9 @@
 <div class="frow"><label for="currency">العملة</label><select id="currency"><option value="USD">USD دولار</option><option value="SAR">SAR ريال سعودي</option><option value="AED">AED درهم إماراتي</option><option value="QAR">QAR ريال قطري</option><option value="BHD">BHD دينار بحريني</option><option value="OMR">OMR ريال عُماني</option><option value="JOD">JOD دينار أردني</option></select></div>
 <div class="frow"><label for="tin">الرقم الضريبي (اختياري)</label><input id="tin" inputmode="numeric" maxlength="12" placeholder="8–12 digits"></div>
 <div class="frow"><label for="method">طريقة الدفع</label><select id="method"><option value="paypal">PayPal / بطاقة بنكية</option><option value="cliq">CliQ (خيار ثانٍ)</option></select></div>
-<button class="btn amber" type="submit">إنشاء الفاتورة</button></form>
+<button class="btn amber" id="submitPayment" type="submit">إنشاء الفاتورة</button></form>
 <div class="note teal" id="box-cliq" data-pay-method="cliq" style="margin-top:16px">CliQ: <strong><span data-pay="cliq">…</span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
-<div class="note teal" id="box-paypal" style="margin-top:16px">الدفع الإلكتروني عبر PayPal، مع إتاحة البطاقة البنكية ومنها Mastercard حسب أهلية حساب PayPal.</div>
+<div class="note teal" id="box-paypal" style="margin-top:16px"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px"><img src="https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-mark-color.svg" alt="PayPal" style="width:46px;height:32px;object-fit:contain"><strong style="font-size:18px;color:#003087">PayPal</strong><span aria-label="Visa and Mastercard accepted when offered by PayPal" style="font-weight:700;color:#333">VISA&nbsp; · &nbsp;Mastercard</span></div>الدفع الآمن عبر PayPal. بعد الضغط على زر المتابعة ستنتقل إلى صفحة PayPal؛ إذا أتاح PayPal الدفع كضيف فستظهر إمكانية إدخال بيانات البطاقة هناك دون إنشاء حساب PayPal. ظهور هذا الخيار والبطاقات يعتمد على أهلية حساب PayPal والبلد والعملية.</div>
 </div>
 <div class="p-card" id="invoiceListCard"><h2>فواتيري</h2><div id="invoiceList">جارٍ تحميل الفواتير…</div></div>
 <div class="p-card" id="publicPlansCard" hidden><h2>الباقات المتاحة</h2><p id="loginPrompt"></p><div id="publicPlans">جارٍ تحميل الباقات…</div></div>
@@ -116,6 +116,7 @@ function syncPaymentMethod(){
  var method=$('#method').value;
  $('#box-cliq').hidden=method!=='cliq';$('#box-paypal').hidden=method!=='paypal';
  var paypal=method==='paypal';
+ $('#submitPayment').textContent=paypal?'المتابعة إلى PayPal':'إنشاء الفاتورة';
  if(paypal){$('#cycle').value='monthly';$('#currency').value='USD';}
  $('#cycle').disabled=paypal;$('#currency').disabled=paypal;
  if(paypal){
