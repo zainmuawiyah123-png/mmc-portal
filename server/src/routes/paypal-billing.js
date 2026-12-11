@@ -111,6 +111,7 @@ router.post('/create-subscription', auth, wrap(async (req, res) => {
   if (!account || account.account_status !== 'active') throw E.forbidden('يجب اعتماد حساب المقاول من إدارة MMC قبل بدء الاشتراك.');
   const plan = db.prepare("SELECT key, audience, price_month FROM plans WHERE key='tenders_10'").get();
   if (!plan || plan.audience !== 'tenders' || Number(plan.price_month) !== 10) throw E.conflict('تعذر التحقق من باقة العطاءات الشهرية.');
+  await assertMonthlyUsdPlan(config.PAYPAL.planTenders10, 10);
   // Do not start a second PayPal checkout when the contractor already has a paid
   // tender entitlement from PayPal, CliQ, or bank transfer.
   if (A.hasActivePaidSubscription(req.user.id, 'tenders')) {
