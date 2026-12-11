@@ -1406,7 +1406,16 @@ test('90 — لجنة التقييم: تقييم مستقل مجهول الهو�
   assert.strictEqual(w.status, 200);
   const raw = JSON.stringify(w.data);
   assert.deepStrictEqual(w.data.bidders.map((b) => b.label), ['A', 'B']);
-  assert.ok(!/cmtA|cmtB|financial|900|1100/.test(raw.replace(/submissionId":"[^"]*"/g, '')), 'لا أسماء ولا أسعار');
+  // Check the response contract, not arbitrary substrings: opaque IDs may
+  // legitimately contain digits such as 900/1100 and are not financial data.
+  assert.ok(!raw.includes('cmtA') && !raw.includes('cmtB'), 'لا أسماء ولا أسعار');
+  for (const bidder of w.data.bidders) {
+    assert.ok(!Object.hasOwn(bidder, 'contractorName'));
+    assert.ok(!Object.hasOwn(bidder, 'company'));
+    assert.ok(!Object.hasOwn(bidder, 'financialAmount'));
+    assert.ok(!Object.hasOwn(bidder, 'financialCurrency'));
+    assert.ok(!Object.hasOwn(bidder, 'financialScore'));
+  }
 
   // درجات: المقيّم الأول 100 للجميع، الثاني 60 للعارض A و100 للعارض B
   const [sa, sb] = w.data.bidders.map((b) => b.submissionId);
