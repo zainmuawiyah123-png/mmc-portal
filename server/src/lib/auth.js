@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../config');
 const { getDB } = require('../db');
 const { E } = require('./errors');
+const { ALLOWED_EMAIL: DEMO_PRESENTER_EMAIL } = require('./demo-sso');
 
 const hashPassword = (plain) => bcrypt.hash(plain, config.BCRYPT_ROUNDS);
 const verifyPassword = (plain, hash) => bcrypt.compare(plain, hash);
@@ -123,23 +124,13 @@ function requirePaidAudience(audience) {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
     if (req.user.role === 'admin') return next();
-    const db = getDB();
-    // Each audience is entitled only by its own plan, invoice and subscription.
-    // An unrequested free account may browse; once payment is requested, access
-    // remains locked until that same audience is approved.
-    const hasAudienceSubscription = !!db.prepare(`
-      SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key
-      WHERE s.user_id=? AND p.audience=? AND p.key <> 'free' LIMIT 1
-    `).get(req.user.id, audience);
-    const userRow = audience === 'contractor'
-      ? db.prepare('SELECT plan_key FROM users WHERE id=?').get(req.user.id) : null;
-    const hasPrimaryAudiencePlan = audience === 'contractor' && !!(
-      userRow && userRow.plan_key && userRow.plan_key !== 'free' &&
-      db.prepare("SELECT 1 FROM plans WHERE key=? AND audience='contractor'").get(userRow.plan_key)
-    );
-    const requested = hasPrimaryAudiencePlan || hasPendingPaidActivation(req.user.id, audience) || hasAudienceSubscription;
-    if (!requested || hasActivePaidSubscription(req.user.id, audience)) return next();
-    return next(E.forbidden('لا يمكن استخدام هذه البوابة قبل سداد اشتراكها واعتماد الباقة من إدارة MMC.'));
+    // The single explicitly allowlisted demo presenter retains presentation access.
+    if (req.user.role === 'contractor' &&
+        String(req.user.email || '').trim().toLowerCase() === DEMO_PRESENTER_EMAIL) return next();
+    // A contractor workspace plan, invoice, pending review, or free trial does not
+    // grant access to the separate Tender Directory audience.
+    if (hasActivePaidSubscription(req.user.id, audience)) return next();
+    return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لهذه البوابة قبل عرض العطاءات أو تفاصيلها أو مرفقاتها.'));
   };
 }
 
