@@ -1372,6 +1372,7 @@ function upgradeTenderSubscriptionFlow(db) {
   const cols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
   if (!cols.has('access_purpose')) db.exec("ALTER TABLE users ADD COLUMN access_purpose TEXT");
   db.exec("UPDATE users SET access_purpose='tenders' WHERE access_purpose IS NULL AND id IN (SELECT user_id FROM subscriptions WHERE plan_key='tenders_10')");
+  db.exec("UPDATE users SET access_purpose='mmc_ai' WHERE access_purpose IS NULL AND id IN (SELECT user_id FROM ai_project_members)");
 }
 
 
