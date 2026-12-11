@@ -51,6 +51,26 @@ async function paypalRequest(path, options = {}) {
   }
   return data;
 }
+async function assertMonthlyUsdPlan(planId, expectedAmount) {
+  const plan = await paypalRequest('/v1/billing/plans/' + encodeURIComponent(planId), { method: 'GET' });
+  const cycles = Array.isArray(plan.billing_cycles) ? plan.billing_cycles : [];
+  if (String(plan.status || '').toUpperCase() !== 'ACTIVE' || cycles.length !== 1) {
+    throw E.conflict('خطة PayPal غير نشطة أو تحتوي على دورة/تجربة إضافية. راجع إعداد الخطة قبل استقبال الدفع.');
+  }
+  const cycle = cycles[0] || {};
+  const frequency = cycle.frequency || {};
+  const fixed = cycle.pricing_scheme && cycle.pricing_scheme.fixed_price || {};
+  const amount = Number(fixed.value);
+  if (String(cycle.tenure_type || '').toUpperCase() !== 'REGULAR' ||
+      String(frequency.interval_unit || '').toUpperCase() !== 'MONTH' ||
+      Number(frequency.interval_count) !== 1 ||
+      String(fixed.currency_code || '').toUpperCase() !== 'USD' ||
+      !Number.isFinite(amount) || Math.abs(amount - Number(expectedAmount)) > 0.001) {
+    throw E.conflict('سعر أو عملة أو دورة خطة PayPal لا تطابق باقة MMC. لم يبدأ الدفع.');
+  }
+  return plan;
+}
+
 function publicBase(req) {
   const configuredBase = String(config.PAYPAL.publicUrl || '').replace(/\/+$/, '');
   if (configuredBase) return configuredBase;
@@ -194,6 +214,7 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
   if (!plan || plan.audience !== mapping.audience || !paypalPlanId || Number(plan.price_month) <= 0) {
     throw E.conflict('لم تكتمل مطابقة باقة MMC مع خطة PayPal بعد.');
   }
+  await assertMonthlyUsdPlan(paypalPlanId, plan.price_month);
   if (A.hasActivePaidSubscription(req.user.id, mapping.audience)) {
     throw E.conflict('لديك اشتراك مدفوع فعّال لهذه الخدمة بالفعل.');
   }
@@ -305,7 +326,7 @@ router.post('/webhook', wrap(async (req, res) => {
         const eventInsert = db.prepare('INSERT OR IGNORE INTO paypal_webhook_events (event_id,event_type,processed_at) VALUES (?,?,unixepoch())').run(eventId, type);
         if (!eventInsert.changes) return false;
         db.prepare('UPDATE paypal_plan_subscriptions SET status=?,updated_at=unixepoch() WHERE paypal_subscription_id=?').run(status, genericLinked.paypal_subscription_id);
-        if (['cancelled','suspended','expired','refunded'].includes(status)) {
+        if (['cancelled','suspended','expired','refunded','past_due'].includes(status)) {
           db.prepare("UPDATE subscriptions SET status='expired' WHERE user_id=? AND plan_key=? AND source='paypal' AND status='active'").run(genericLinked.user_id, genericLinked.plan_key);
           if (genericLinked.audience === 'contractor') db.prepare("UPDATE users SET plan_key='free',plan_started_at=unixepoch() WHERE id=? AND plan_key=?").run(genericLinked.user_id, genericLinked.plan_key);
         }
