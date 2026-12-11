@@ -27,6 +27,11 @@ function issueOtp(db, user) {
     throw E.rateLimited('انتظر دقيقة قبل طلب رمز جديد.');
   }
   const code = String(crypto.randomInt(100000, 1000000));
+  // The code is written to Render logs only on the isolated JSON-mail test service.
+  // Production email verification always delivers the code through the configured mail provider.
+  if (mailer.isTestJsonTransport()) {
+    console.info('[test-mail] OTP for ' + user.email + ': ' + code);
+  }
   db.prepare(`INSERT INTO email_verifications (user_id,email,code_hash,expires_at,attempts,last_sent_at,verified_at)
     VALUES (?,?,?,?,0,?,NULL) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email,code_hash=excluded.code_hash,expires_at=excluded.expires_at,attempts=0,last_sent_at=excluded.last_sent_at,verified_at=NULL`)
     .run(user.id, user.email, otpHash(user.id, code), now + OTP_TTL_SECONDS, now);
