@@ -123,6 +123,27 @@ function createApp() {
   app.use('/api/opportunities', opportunitiesRoutes);
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
+  // MMC AI entitlement boundary: free accounts are view-only; Standard enables
+  // workspace edits; drawing extraction, takeoff and BIM require Professional.
+  app.use('/api/mmc-ai', (req, res, next) => {
+    const A = require('./lib/auth');
+    A.requireAuth(req, res, (authErr) => {
+      if (authErr) return next(authErr);
+      if (req.user.role === 'admin') return next();
+      const account = require('./db').getDB().prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id);
+      if (!account || account.access_purpose !== 'mmc_ai') return next(require('./lib/errors').E.forbidden('هذا الحساب غير مسجل لخدمة MMC AI.'));
+      const aiReadOnlyAssistant = req.method === 'POST' && /\\/assistant$/.test(req.path);
+      const isRead = ['GET','HEAD'].includes(req.method);
+      const active = A.hasActivePaidSubscription(req.user.id, 'mmc_ai');
+      if (!isRead && !aiReadOnlyAssistant && !active) return next(require('./lib/errors').E.forbidden('الباقة المجانية في MMC AI للعرض فقط. اشترك لتفعيل التعديلات.'));
+      const premiumPath = /\\/takeoff(?:\\/|$)|\\/bim(?:\\/|$)|\\/documents\\/[^/]+\\/(?:preflight\\/pdf|extract\\/text)$/.test(req.path);
+      if (premiumPath) {
+        const professional = !!require('./db').getDB().prepare("SELECT 1 FROM subscriptions s WHERE s.user_id=? AND s.plan_key='mmc_ai_professional' AND s.status='active' AND (s.ends_at IS NULL OR s.ends_at>?) LIMIT 1").get(req.user.id, Math.floor(Date.now()/1000));
+        if (!professional) return next(require('./lib/errors').E.forbidden('قراءة الرسومات وTakeoff وBIM متاحة ضمن MMC AI Professional بقيمة 50 دولاراً شهرياً.'));
+      }
+      next();
+    });
+  });
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
   app.use('/api/mmc-ai', mmcAiImageRoutes);
