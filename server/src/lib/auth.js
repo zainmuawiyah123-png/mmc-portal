@@ -162,6 +162,9 @@ function requirePaidAudience(audience) {
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لدليل العطاءات قبل عرض العطاءات أو تفاصيلها أو مرفقاتها.'));
     }
 
+    // The contractor workspace subscription must never gate the buyer/procurement portal.
+    if (audience === 'contractor' && req.user.role !== 'contractor') return next();
+
     if (audience === 'contractor' && req.user.role === 'contractor') {
       if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
       // Keep the one-time first-tender creation/listing trial only. All other
@@ -175,8 +178,11 @@ function requirePaidAudience(audience) {
       const firstTenderFilesMatch = req.baseUrl === '/api/tenders' &&
         firstTenderSegments.length === 2 && firstTenderSegments[1] === 'files' &&
         ['GET','POST'].includes(req.method);
+      const firstTenderRequestsMatch = req.baseUrl === '/api/tenders' &&
+        firstTenderSegments.length === 2 && firstTenderSegments[1] === 'requests' &&
+        ['GET','POST'].includes(req.method);
       if (firstTenderRootRoute) return next();
-      if (firstTenderItemMatch || firstTenderFilesMatch) {
+      if (firstTenderItemMatch || firstTenderFilesMatch || firstTenderRequestsMatch) {
         const tenderId = firstTenderSegments[0];
         const tender = getDB().prepare('SELECT id,user_id FROM tenders WHERE id=?').get(tenderId);
         if (!tender || tender.user_id !== req.user.id) return next(E.notFound('العطاء غير موجود.'));
