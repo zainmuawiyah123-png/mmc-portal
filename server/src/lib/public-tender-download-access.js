@@ -119,30 +119,10 @@ function accessContext(req, res) {
 }
 
 function reserveTrial(context, opportunityId) {
-  if (!context || context.bypass) return { allowed: true, limited: false };
-  if (context.trialOpportunityId && context.trialOpportunityId !== opportunityId) {
-    return { allowed: false, limited: true };
-  }
-  const db = getDB();
-  const reservation = db.transaction(() => {
-    const now = Math.floor(Date.now() / 1000);
-    db.prepare(`
-      DELETE FROM public_tender_download_trials
-      WHERE identity_key=? AND status='pending' AND created_at<?
-    `).run(context.identityKey, now - 600);
-    const insert = db.prepare(`
-      INSERT OR IGNORE INTO public_tender_download_trials
-        (identity_key, opportunity_id, status, created_at)
-      VALUES (?, ?, 'pending', ?)
-    `).run(context.identityKey, opportunityId, now);
-    const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
-      .get(context.identityKey);
-    if (!row || row.opportunity_id !== opportunityId) return { allowed: false, limited: true };
-    if (insert.changes) return { allowed: true, limited: true, newlyReserved: true };
-    return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
-  }).immediate();
-  if (!reservation.allowed) return reservation;
-  return reservation;
+  // The Tender Directory has no free attachment trial. Its trial allowance is
+  // intentionally separate from the contractor workspace's first-tender trial.
+  if (context && context.bypass) return { allowed: true, limited: false };
+  return { allowed: false, limited: true, reason: 'paid-subscription-required' };
 }
 
 function commitTrialOnResponse(res, context, opportunityId) {
