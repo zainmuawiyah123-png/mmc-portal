@@ -104,6 +104,10 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   if (body.accessPurpose === 'tenders' && body.role !== 'contractor') {
     throw E.validation('تسجيل متابعة العطاءات متاح لحساب المقاول فقط.', [{ field: 'role', message: 'اختر مقاول.' }]);
   }
+  if (body.accessPurpose === 'mmc_ai') {
+    if (!['contractor','consultant'].includes(body.role)) throw E.validation('خدمة MMC AI متاحة للمقاول أو المكتب الاستشاري فقط.');
+    if (!isWorkEmail(body.email)) throw E.validation('تتطلب خدمة MMC AI بريداً رسمياً للشركة أو المكتب.');
+  }
   const db = getDB();
   if (!mailer.enabled()) throw E.server('خدمة البريد الإلكتروني غير مفعّلة على الخادم. لا يمكن إكمال التسجيل قبل تفعيل إرسال البريد.');
 
@@ -204,7 +208,7 @@ router.post('/verify-email', wrap(async (req, res) => {
     return res.json({ verified: true, accountStatus: 'active', accessPurpose: 'tenders',
       message: 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.' });
   }
-  res.json({ verified: true, accountStatus: 'pending', accessPurpose: null,
+  res.json({ verified: true, accountStatus: 'pending', accessPurpose: user.access_purpose || null,
     message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
 }));
 
