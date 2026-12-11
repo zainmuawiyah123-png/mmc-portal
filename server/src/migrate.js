@@ -1734,6 +1734,28 @@ function upgradeMmcAiDrawingReader(db) {
   `);
 }
 
+function upgradePayPalAiBilling(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS paypal_ai_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      paypal_subscription_id TEXT NOT NULL UNIQUE,
+      paypal_plan_id TEXT NOT NULL,
+      plan_key TEXT NOT NULL REFERENCES plans(key),
+      status TEXT NOT NULL DEFAULT 'pending',
+      approval_url TEXT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_paypal_ai_user ON paypal_ai_subscriptions(user_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS paypal_ai_webhook_events (
+      event_id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      processed_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+  `);
+}
+
 function migrate(dbPath = config.DB_PATH) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
@@ -1782,6 +1804,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradePrimaveraP6(db);
   upgradeMSProject(db);
   upgradeEmailVerification(db);
+  upgradePayPalAiBilling(db);
 
   return db;
 }
