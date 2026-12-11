@@ -173,7 +173,7 @@ function requirePaidAudience(audience) {
       const firstTenderItemMatch = req.baseUrl === '/api/tenders' &&
         firstTenderSegments.length === 1 && ['GET','PATCH','DELETE'].includes(req.method);
       const firstTenderFilesMatch = req.baseUrl === '/api/tenders' &&
-        firstTenderSegments.length === 3 && firstTenderSegments[2] === 'files' &&
+        firstTenderSegments.length === 2 && firstTenderSegments[1] === 'files' &&
         ['GET','POST'].includes(req.method);
       if (firstTenderRootRoute) return next();
       if (firstTenderItemMatch || firstTenderFilesMatch) {
