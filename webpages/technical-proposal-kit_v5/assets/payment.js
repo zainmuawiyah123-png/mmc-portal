@@ -8,10 +8,8 @@
     var select=document.querySelector('#method');
     if(!select)return;
     var cliq=select.querySelector('option[value="cliq"]');
-    var bank=select.querySelector('option[value="bank_transfer"]');
     var paypal=select.querySelector('option[value="paypal"]');
     if(cliq)cliq.disabled=!(payment&&payment.cliqAlias);
-    if(bank)bank.disabled=!(payment&&payment.iban);
     if(select.selectedOptions.length && select.selectedOptions[0].disabled){
       var first=[].slice.call(select.options).find(function(option){return !option.disabled;});
       if(first)select.value=first.value;
@@ -24,21 +22,18 @@
   fetch('/api/payment-info',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(d){
     var p=d&&d.payment;
     if(!p){
-      ['bank','iban','cliq','paypal'].forEach(function(k){fill(k,'');});
-      [].forEach.call(document.querySelectorAll('[data-pay-method="cliq"],[data-pay-method="bank_transfer"],[data-pay-method="paypal"]'),function(el){el.hidden=true;});
+      ['cliq','paypal'].forEach(function(k){fill(k,'');});
+      [].forEach.call(document.querySelectorAll('[data-pay-method="cliq"],[data-pay-method="paypal"]'),function(el){el.hidden=true;});
       syncAvailableMethods(null);
       return;
     }
-    fill('bank',p.bankName); fill('iban',p.iban); fill('cliq',p.cliqAlias); fill('paypal',p.paypalEmail);
-    var extra=[]; if(p.swift) extra.push('SWIFT: '+p.swift); if(p.accountHolder) extra.push((ar?'المستفيد: ':'Beneficiary: ')+p.accountHolder); if(p.contactEmail) extra.push(p.contactEmail);
-    all('extra').forEach(function(el){el.textContent=extra.length?' — '+extra.join(' — '):'';});
+    fill('cliq',p.cliqAlias); fill('paypal',p.paypalEmail);
     /* لا نعرض ولا نسمح باختيار طريقة دفع لم تُضبط بياناتها في الخادم. */
     [].forEach.call(document.querySelectorAll('[data-pay-method="cliq"]'),function(el){el.hidden=!p.cliqAlias;});
-    [].forEach.call(document.querySelectorAll('[data-pay-method="bank_transfer"]'),function(el){el.hidden=!p.iban;});
     [].forEach.call(document.querySelectorAll('[data-pay-method="paypal"]'),function(el){el.hidden=!p.paypalEmail;});
     syncAvailableMethods(p);
   }).catch(function(){
-    ['bank','iban','cliq','paypal'].forEach(function(k){fill(k,'');});
+    ['cliq','paypal'].forEach(function(k){fill(k,'');});
     [].forEach.call(document.querySelectorAll('[data-pay-method="cliq"],[data-pay-method="bank_transfer"],[data-pay-method="paypal"]'),function(el){el.hidden=true;});
     syncAvailableMethods(null);
   });
