@@ -177,7 +177,10 @@ function requirePaidAudience(audience) {
         ['GET','POST'].includes(req.method);
       if (firstTenderRootRoute) return next();
       if (firstTenderItemMatch || firstTenderFilesMatch) {
-        try { assertContractorTenderAccess(req.user, firstTenderSegments[0] === undefined || firstTenderItemMatch ? req.path.slice(1) : firstTenderSegments[1]); return next(); }
+        const tenderId = firstTenderFilesMatch ? firstTenderSegments[1] : firstTenderSegments[0];
+        const tender = getDB().prepare('SELECT id,user_id FROM tenders WHERE id=?').get(tenderId);
+        if (!tender || tender.user_id !== req.user.id) return next(E.notFound('العطاء غير موجود.'));
+        try { assertContractorTenderAccess(req.user, tenderId); return next(); }
         catch (err) { return next(err); }
       }
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول. يظل إنشاء العطاء الأول المجاني متاحاً ضمن حدوده فقط.'));
