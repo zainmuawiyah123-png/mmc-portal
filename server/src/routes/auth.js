@@ -334,7 +334,7 @@ router.patch('/admin/accounts/:id/status', A.requireAuth, A.requireRole('admin')
       '',
       'إدارة MMC'
     ].filter(Boolean).join('\\n');
-    Mail.notify(target.email, subject, body);
+    mailer.notify(target.email, subject, body);
   }
   res.json({ok:true,status,message:status==='active'?'تم اعتماد الحساب ويمكنه تسجيل الدخول.':status==='rejected'?'تم رفض طلب الحساب.':'تم إيقاف الحساب.'});
 }));
