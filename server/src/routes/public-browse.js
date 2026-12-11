@@ -8,6 +8,7 @@ const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
 const TrialAccess = require('../lib/public-tender-download-access');
+const { E } = require('../lib/errors');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
@@ -73,6 +74,7 @@ router.get('/procurement/tenders/:id', (req,res) => {
 });
 
 router.get('/contractor/opportunities', (req,res) => {
+  if (!TrialAccess.hasDirectoryAccess(req)) return res.status(402).json({error:{code:'TENDER_SUBSCRIPTION_REQUIRED',message:'تصفح دليل العطاءات يتطلب اشتراكاً مدفوعاً وفعالاً.',plan:'tenders_10'}});
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const status=clean(req.query.status,20), source=clean(req.query.source,80), sector=clean(req.query.sector,80);
@@ -157,6 +159,7 @@ router.get('/consulting/firm-tenders', (req,res) => {
 
 
 router.get('/contractor/opportunities/:id', (req,res) => {
+  if (!TrialAccess.hasDirectoryAccess(req)) return res.status(402).json({error:{code:'TENDER_SUBSCRIPTION_REQUIRED',message:'عرض تفاصيل العطاءات يتطلب اشتراكاً مدفوعاً وفعالاً.',plan:'tenders_10'}});
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
