@@ -25,7 +25,7 @@ const router = express.Router();
 // ملاحظة: هذا الراوتر يُركَّب على /api مباشرة، لذا الحماية لكل مسار على حدة
 // وإلا التقط أي مسار /api غير معروف وأرجع 401 بدل 404.
 const auth = A.requireAuth;
-const paidContractor = A.requirePaidAudience('contractor');
+const paidContractor = A.requireContractorWorkspaceOrFirstTender();
 
 /** multer: الذاكرة أولاً ثم نكتب عبر المشغّل بعد التحقق */
 const upload = multer({
