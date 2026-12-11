@@ -770,36 +770,27 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
 
 <script id="mmc-ai-plan-selection">
 (()=>{
- const role=document.getElementById('planRole'),note=document.getElementById('planRoleNote');
- const checks=[...document.querySelectorAll('#planActivityList input[type="checkbox"]')];
- const count=document.getElementById('planActivityCount'),freeBtn=document.getElementById('selectFreePlan');
+ const role=document.getElementById('planRole');
  const feedback=document.getElementById('planFeedback');
- const roleCopy={
-  contractor:'For contractors: estimating, planning, delivery and commercial control.',
-  consultant:'For consultants: drawing review, quantity checks, BIM coordination and technical oversight.'
- };
- function selected(){return checks.filter(x=>x.checked)}
- function refresh(){
-  const n=selected().length;count.textContent=n+' / 2 selected';freeBtn.disabled=n!==2;
+ function registrationUrl(){
+  const selected=role.value==='consultant'?'consultant':'contractor';
+  return '/portal/pt-9f3c7a1e5b2d/register.html?purpose=mmc_ai&role='+encodeURIComponent(selected);
  }
- checks.forEach(box=>box.addEventListener('change',()=>{
-  if(selected().length>2){box.checked=false;feedback.textContent=document.documentElement.lang==='ar'?'يمكنك اختيار خدمتين فقط في الباقة المجانية.':'The Free Plan allows exactly two activities. Choose only two.';}
-  refresh();
- }));
- role.addEventListener('change',()=>{note.textContent=roleCopy[role.value];});
- freeBtn.addEventListener('click',()=>{
-  const chosen=selected();if(chosen.length!==2)return;
-  const names=chosen.map(x=>x.parentElement.querySelector('span').childNodes[0].textContent.trim());
-  feedback.textContent=document.documentElement.lang==='ar'
-   ?'تم اختيار الباقة المجانية لحساب '+(role.value==='consultant'?'استشاري':'مقاول')+' والخدمتين: '+names.join('، ')+'. هذا اختيار مبدئي داخل الصفحة فقط، ولم يتم تفعيل الصلاحيات على الحساب.'
-   :'Free Plan selected for '+role.value+' account: '+names.join(', ')+'. This is a page-level selection only; account permissions have not been activated.';
+ function billingUrl(planKey){
+  return '/portal/pt-9f3c7a1e5b2d/billing.html?audience=mmc_ai&plan='+encodeURIComponent(planKey);
+ }
+ document.getElementById('selectFreePlan').addEventListener('click',()=>{
+  feedback.textContent='Opening MMC AI free view-only registration…';
+  window.location.href=registrationUrl();
+ });
+ document.getElementById('selectStandardPlan').addEventListener('click',()=>{
+  feedback.textContent='Opening MMC AI Standard monthly subscription…';
+  window.location.href=billingUrl('mmc_ai_standard');
  });
  document.getElementById('selectProPlan').addEventListener('click',()=>{
-  feedback.textContent=document.documentElement.lang==='ar'
-   ?'تم اختيار الباقة الاحترافية بسعر 30 دولاراً شهرياً لحساب '+(role.value==='consultant'?'استشاري':'مقاول')+'. ربط الدفع وتفعيل الصلاحيات سيتم في مرحلة الربط التالية.'
-   :'Professional Plan selected at $30/month for the '+role.value+' account. Payment integration and account activation are a separate next step.';
+  feedback.textContent='Opening MMC AI Professional monthly subscription…';
+  window.location.href=billingUrl('mmc_ai_professional');
  });
- refresh();
 })();
 </script>
 
