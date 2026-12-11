@@ -35,7 +35,7 @@ if(isTenders){
  $('#pageTitle').textContent='اشتراك دليل العطاءات';
  $('#pageIntro').textContent='اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.';
  $('#back').href='/tender-opportunities/';$('#back').textContent='سوق العطاءات';
- $('#method').insertAdjacentHTML('beforeend','<option value="paypal">PayPal — اشتراك تلقائي</option>');
+ // PayPal is already available as the primary payment method for both audiences.
 }
 function showPlans(plans){
  var rows=plans||[];
