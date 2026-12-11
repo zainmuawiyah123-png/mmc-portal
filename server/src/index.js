@@ -133,6 +133,11 @@ function createApp() {
       const account = require('./db').getDB().prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id);
       if (!account || account.access_purpose !== 'mmc_ai') return next(require('./lib/errors').E.forbidden('هذا الحساب غير مسجل لخدمة MMC AI.'));
       const aiReadOnlyAssistant = req.method === 'POST' && req.path.endsWith('/assistant');
+      const projectMatch = req.path.match(/^\\/projects\\/([^/]+)/);
+      if (projectMatch) {
+        const member = require('./db').getDB().prepare('SELECT 1 FROM ai_project_members WHERE project_id=? AND user_id=?').get(decodeURIComponent(projectMatch[1]), req.user.id);
+        if (!member) return next(); // Let the project route return its normal non-disclosing 404.
+      }
       const isRead = ['GET','HEAD'].includes(req.method);
       const active = A.hasActivePaidSubscription(req.user.id, 'mmc_ai');
       if (!isRead && !aiReadOnlyAssistant && !active) return next(require('./lib/errors').E.forbidden('الباقة المجانية في MMC AI للعرض فقط. اشترك لتفعيل التعديلات.'));
