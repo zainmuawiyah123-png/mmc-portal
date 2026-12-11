@@ -315,42 +315,36 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
 
 <section id="plans" aria-labelledby="plansTitle">
  <div class="plan-heading">
-  <div><div class="eyebrow">SIMPLE & TRANSPARENT SUBSCRIPTIONS</div><h2 id="plansTitle">Choose Your MMC AI Plan</h2><p>Start with two selected activities for free, or unlock the complete construction-intelligence workspace.</p></div>
+  <div><div class="eyebrow">MMC AI SUBSCRIPTIONS</div><h2 id="plansTitle">Choose Your MMC AI Plan</h2><p>Free access is view-only. Choose Standard for project workspaces or Professional for drawing analysis, takeoff and BIM.</p></div>
   <label class="plan-role">ACCOUNT TYPE
    <select id="planRole"><option value="contractor">Contractor</option><option value="consultant">Consultant / Engineering Office</option></select>
-   <span id="planRoleNote" class="plan-role-note">For contractors: estimating, planning, delivery and commercial control.</span>
+   <span id="planRoleNote" class="plan-role-note">For contractors and construction companies.</span>
   </label>
  </div>
  <div class="plan-cards">
   <article class="plan-card">
-   <span class="plan-pill">START FREE</span><h3>Free Plan</h3><p class="plan-sub">Choose any two activities from the eight available tools. Keep using those two activities without a monthly fee.</p>
+   <span class="plan-pill">FREE ACCESS</span><h3>Free — View Only</h3><p class="plan-sub">View existing projects and permitted project records. No project edits, document processing or paid engineering tools.</p>
    <div class="plan-price"><strong>$0</strong><span>/ month</span></div>
-   <div class="plan-count"><span>Choose exactly two activities</span><strong id="planActivityCount">0 / 2 selected</strong></div>
-   <div class="plan-activity-list" id="planActivityList">
-    <label class="plan-activity"><input type="checkbox" value="drawings"><span>Engineering Drawings<small>Drawing review workspace</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="takeoff"><span>Quantity Takeoff<small>Quantity measurement tools</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="boq"><span>BOQ & Cost Estimation<small>Bill of quantities and pricing</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="bim"><span>BIM 3D Models<small>Model coordination workspace</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="schedule"><span>Project Schedule / CPM<small>Planning and programme control</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="risk"><span>Risk Management<small>Project risk register</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="claims"><span>Contracts & Claims<small>Contract events and claims</small></span></label>
-    <label class="plan-activity"><input type="checkbox" value="progress"><span>Site Progress & Reports<small>Progress and site reporting</small></span></label>
-   </div>
-   <button type="button" class="plan-action secondary" id="selectFreePlan" disabled>Select Free Plan</button>
+   <ul class="plan-features"><li>View assigned projects and dashboards</li><li>Read project records and reports</li><li>No edits, uploads or paid processing</li></ul>
+   <button type="button" class="plan-action secondary" id="selectFreePlan">Register for Free View-Only Access</button>
+  </article>
+  <article class="plan-card">
+   <span class="plan-pill">STANDARD</span><h3>Standard</h3><p class="plan-sub">Core project management for contractors, consultants and engineering offices.</p>
+   <div class="plan-price"><strong>$30</strong><span>/ month</span></div>
+   <ul class="plan-features"><li>Create and manage projects and records</li><li>BOQ, schedule, risks and contract events</li><li>Project photos, reports and workspace tools</li><li>Excludes drawing reading, takeoff and BIM</li></ul>
+   <button type="button" class="plan-action" id="selectStandardPlan">Choose Standard</button>
   </article>
   <article class="plan-card pro">
-   <span class="plan-recommended">FULL ACCESS</span><span class="plan-pill">PROFESSIONAL</span><h3>Professional Plan</h3><p class="plan-sub">Complete access for contractors, consultants and engineering offices that need the full toolset.</p>
-   <div class="plan-price"><strong>$30</strong><span>/ month</span></div>
-   <ul class="plan-features">
-    <li>All eight engineering and project activities</li><li>Projects and workspaces for your selected account type</li><li>Drawing, quantity, cost and planning workspaces</li><li>BIM, risk, contracts, claims and site reporting</li><li>Professional reports and supported exports</li>
-   </ul>
+   <span class="plan-recommended">FULL ENGINEERING ACCESS</span><span class="plan-pill">PROFESSIONAL</span><h3>Professional</h3><p class="plan-sub">Complete MMC AI access including drawing analysis and engineering quantity workflows.</p>
+   <div class="plan-price"><strong>$50</strong><span>/ month</span></div>
+   <ul class="plan-features"><li>Everything in Standard</li><li>PDF drawing reading and analysis</li><li>PDF / DXF quantity takeoff and BOQ traceability</li><li>BIM model inspection and coordination tools</li></ul>
    <button type="button" class="plan-action" id="selectProPlan">Choose Professional</button>
   </article>
  </div>
- <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Subscription selection preview. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.</div>
+ <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Subscriptions are activated only after verified PayPal payment or approved CliQ receipt. Free access remains view-only.</div>
 </section>
 
-  <section class="construction-visual" aria-label="MMC engineering in progress photo">
+  <section class="construction-visual"  <section class="construction-visual" aria-label="MMC engineering in progress photo">
  <img src="assets/IMG_1688.jpeg" alt="MMC construction site with reinforced concrete slab and exposed steel reinforcement" loading="lazy">
  <div class="visual-caption"><div><strong>Engineering in Progress</strong><br><small>Reinforced concrete · exposed steel reinforcement · MMC construction site</small></div><small>User-supplied project photo</small></div>
 </section>
