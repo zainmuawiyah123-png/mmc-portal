@@ -73,10 +73,7 @@ test('admin refresh imports Australia for contractors, blocks buyers and dedupli
   assert.equal(second.status,200,JSON.stringify(secondData));
   assert.deepEqual([secondData.added,secondData.updated],[0,2]);
   const listed=await originalFetch(base+'/api/opportunities?source=vendorpanel-australia&country=AU',{headers:{Authorization:'Bearer '+contractorToken}});
-  const listedData=await listed.json();
-  assert.equal(listed.status,200);
-  assert.equal(listedData.count,2);
-  assert.ok(listedData.opportunities.every(o=>o.country==='AU'&&o.sourceUrl===null)); // Unpaid contractors may browse notices but not receive direct source-document links.
+  assert.equal(listed.status,403,'unpaid contractors cannot browse the paid Tender Directory');
   const hidden=await originalFetch(base+'/api/opportunities?source=vendorpanel-australia&country=AU',{headers:{Authorization:'Bearer '+buyerToken}});
   assert.equal(hidden.status,403);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM tender_opportunities WHERE source_key='vendorpanel-australia'").get().n,2);
