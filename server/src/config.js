@@ -115,7 +115,7 @@ const config = {
   BCRYPT_ROUNDS: Number(v('BCRYPT_ROUNDS', 10))
 };
 
-/* PayPal — additive payment method; never replaces CliQ or bank transfer. */
+/* PayPal subscriptions; CliQ remains the only manual payment alternative. */
 config.PAYPAL = {
   mode: String(v('PAYPAL_MODE', 'sandbox')).toLowerCase() === 'live' ? 'live' : 'sandbox',
   clientId: v('PAYPAL_CLIENT_ID', ''),
