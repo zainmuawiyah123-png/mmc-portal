@@ -210,7 +210,7 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
   const mapping = PAYPAL_PLAN_MAP[planKey];
   if (!mapping || (mapping.role && req.user.role !== mapping.role) || (mapping.roles && !mapping.roles.includes(req.user.role))) throw E.forbidden('هذه الباقة غير متاحة لنوع حسابك.');
   if (mapping.audience === 'mmc_ai') {
-    const aiAccount = db.prepare("SELECT access_purpose FROM users WHERE id=?").get(req.user.id);
+    const aiAccount = getDB().prepare("SELECT access_purpose FROM users WHERE id=?").get(req.user.id);
     if (!aiAccount || aiAccount.access_purpose !== 'mmc_ai') throw E.forbidden('هذه الباقة مخصصة للحسابات المسجلة لخدمة MMC AI فقط.');
   }
   const db = getDB();
