@@ -199,15 +199,26 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Tender-directory registrations are self-service: verified email activates the account
-  // so the user can immediately create the separate tender subscription invoice.
-  if (user.access_purpose === 'tenders') {
+  // The isolated subscription-test service activates verified test accounts without
+  // requiring a real MMC admin review. This is keyed to its exact public URL and
+  // does not grant paid entitlements; production keeps the normal approval workflow.
+  const isolatedSubscriptionTest =
+    config.PAYPAL.publicUrl === 'https://mmc-subscription-test-2026.onrender.com';
+  if (user.access_purpose === 'tenders' || isolatedSubscriptionTest) {
     db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
     const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
     A.setSessionCookie(res, A.signToken(fresh));
-    require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
-    return res.json({ verified: true, accountStatus: 'active', accessPurpose: 'tenders',
-      message: 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.' });
+    if (user.access_purpose === 'tenders') {
+      require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
+    }
+    return res.json({
+      verified: true,
+      accountStatus: 'active',
+      accessPurpose: user.access_purpose || null,
+      message: user.access_purpose === 'tenders'
+        ? 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.'
+        : 'تم تأكيد البريد وتفعيل حسابك في بيئة الاختبار. الاشتراكات المدفوعة تبقى مقفلة حتى إتمام الدفع.'
+    });
   }
   res.json({ verified: true, accountStatus: 'pending', accessPurpose: null,
     message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
