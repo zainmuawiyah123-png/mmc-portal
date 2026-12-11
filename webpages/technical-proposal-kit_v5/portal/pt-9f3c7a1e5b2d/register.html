@@ -52,7 +52,7 @@
 
           <div class="field">
             <label for="role"><span data-ar="نوع الحساب" data-en="Account type">نوع الحساب</span></label>
-            <select id="role" name="role"><option value="contractor">مقاول / Contractor</option><option value="tenders">بوابة العطاءات / Tender Directory</option><option value="buyer">جهة مشترية / Buyer</option><option value="consultant">مكتب استشاري / Consulting Office</option></select>
+            <select id="role" name="role"><option value="contractor">مقاول / Contractor</option><option value="tenders">بوابة العطاءات / Tender Directory</option><option value="buyer">جهة مشترية / Buyer</option><option value="consultant">مكتب استشاري / Consulting Office</option><option value="mmc_ai">MMC AI — مقاول</option><option value="mmc_ai_consultant">MMC AI — استشاري</option></select>
           </div>
 
           <div class="field">
@@ -168,6 +168,7 @@
   function updateRoleIntro(){
     if(roleSelect.value==='tenders' || params.get('purpose')==='tenders') intro.textContent=T('لمتابعة العطاءات، يمكنك استخدام بريدك الشخصي أو الرسمي. مشاهدة العطاء الأول ومرفقاته مجانية، ثم يتطلب الاستمرار اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','For tender follow-up, use a personal or company email. The first tender and its attachments are free; continued access requires the USD 10/month Tender Directory subscription.');
     else if(roleSelect.value==='buyer') intro.textContent=T('بوابة المشتريات مجانية للجهات الرسمية، ويشترط استخدام البريد الرسمي للجهة مع مراجعة وتوثيق الحساب.','The procurement portal is free for official entities. An official organization email and verification are required.');
+    else if(roleSelect.value==='mmc_ai' || roleSelect.value==='mmc_ai_consultant') intro.textContent=T('يتطلب MMC AI بريداً رسمياً للشركة أو المكتب واعتماد الإدارة قبل الاشتراك. Standard: 30 دولاراً وProfessional: 50 دولاراً شهرياً.','MMC AI requires an official company or firm email and administrator approval before subscription. Standard: USD 30; Professional: USD 50 monthly.');
     else if(roleSelect.value==='consultant') intro.textContent=T('يُراجع الحساب والملف القانوني للمكتب قبل تفعيل خدمات السوق. الباقة الاحترافية 20 دولاراً شهرياً عند إتاحتها. يمكن استخدام البريد الرسمي أو الشخصي.','The account and legal firm profile are reviewed before marketplace access. Professional plan: USD 20/month when enabled. Company or personal email is accepted.');
     else intro.textContent=T('سيُراجع حساب الشركة قبل التفعيل. يمكن للمقاول استخدام البريد الرسمي أو الشخصي، وتخضع خدمات السوق لمراجعة الحساب والاشتراك المعتمد.','The contractor account is reviewed before activation. Company or personal email is accepted; marketplace services require the applicable subscription.');
   }
@@ -176,6 +177,7 @@
   if(params.get('purpose')==='tenders'){roleSelect.value='tenders';}
   else if(params.get('role')==='buyer'){roleSelect.value='buyer';}
   else if(params.get('role')==='consultant'){roleSelect.value='consultant';}
+  else if(params.get('purpose')==='mmc_ai'){roleSelect.value='mmc_ai';}
   updateRoleIntro();
   verifyBtn.addEventListener('click',function(){
     var code=document.getElementById('otpCode').value.trim();
@@ -206,7 +208,7 @@
     var company=document.getElementById('company').value.trim();
     var email=document.getElementById('email').value.trim();
     var selectedRole=document.getElementById('role').value;
-    var role=selectedRole==='tenders'?'contractor':selectedRole;
+    var role=selectedRole==='tenders'||selectedRole==='mmc_ai'?'contractor':selectedRole==='mmc_ai_consultant'?'consultant':selectedRole;
     var country=document.getElementById('country').value;
     var p1=document.getElementById('password').value;
     var p2=document.getElementById('password2').value;
@@ -223,7 +225,7 @@
     btn.disabled=true;
     btn.innerHTML='<span class="spinner"></span>'+T('جارٍ إنشاء الحساب…','Creating account…');
 
-    API.register({name:name, email:email, password:p1, company:company, role:role, country:country, accessPurpose:(selectedRole==='tenders'||params.get('purpose')==='tenders')?'tenders':undefined}).then(function(res){
+    API.register({name:name, email:email, password:p1, company:company, role:role, country:country, accessPurpose:(selectedRole==='tenders'||params.get('purpose')==='tenders')?'tenders':(selectedRole==='mmc_ai'||selectedRole==='mmc_ai_consultant'||params.get('purpose')==='mmc_ai')?'mmc_ai':undefined}).then(function(res){
       registeredEmail=res.email||email.toLowerCase();
       form.hidden=true; otpPanel.hidden=false;
       showAlert(res.mailSent
