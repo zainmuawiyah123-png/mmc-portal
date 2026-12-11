@@ -133,9 +133,11 @@ function requirePaidAudience(audience) {
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لدليل العطاءات قبل عرض العطاءات أو تفاصيلها أو مرفقاتها.'));
     }
 
-    // Preserve the existing contractor workspace first-tender trial and its
-    // established plan/approval behavior. The strict gate above is only for
-    // the separate Tender Directory audience.
+    if (audience === 'contractor' && req.user.role === 'contractor') {
+      if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
+      return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول. يظل إنشاء العطاء الأول المجاني متاحاً ضمن حدوده فقط.'));
+    }
+
     const db = getDB();
     const hasAudienceSubscription = !!db.prepare(`
       SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key
