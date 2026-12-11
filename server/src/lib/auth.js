@@ -138,9 +138,15 @@ function requirePaidAudience(audience) {
       // Keep the one-time first-tender creation/listing trial only. All other
       // contractor workspace routes (files, uploads, submissions, editing,
       // project services) require an active paid contractor subscription.
-      const isFirstTenderTrialRoute = req.baseUrl === '/api/tenders' &&
+      const firstTenderRootRoute = req.baseUrl === '/api/tenders' &&
         req.path === '/' && ['GET','POST'].includes(req.method);
-      if (isFirstTenderTrialRoute) return next();
+      const firstTenderItemMatch = req.baseUrl === '/api/tenders' &&
+        /^\\/[^/]+$/.test(req.path) && ['GET','PATCH','DELETE'].includes(req.method);
+      if (firstTenderRootRoute) return next();
+      if (firstTenderItemMatch) {
+        try { assertContractorTenderAccess(req.user, req.path.slice(1)); return next(); }
+        catch (err) { return next(err); }
+      }
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول. يظل إنشاء العطاء الأول المجاني متاحاً ضمن حدوده فقط.'));
     }
 
