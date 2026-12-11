@@ -58,7 +58,7 @@ function ownInvoice(req, id, audience = 'contractor') {
 }
 
 function isConsultingFirmMember(user) { return !!(user && user.role === 'consultant' && getDB().prepare("SELECT 1 FROM consulting_firm_members WHERE user_id=?").get(user.id)); }
-function audienceFor(user) { return user.role === 'buyer' ? 'buyer' : isConsultingFirmMember(user) ? 'consultant' : 'contractor'; }
+function audienceFor(user) { return user.role === 'buyer' ? 'buyer' : user.role === 'consultant' || isConsultingFirmMember(user) ? 'consultant' : 'contractor'; }
 function shapePlan(p) {
   return { key: p.key, nameAr: p.name_ar, nameEn: p.name_en, audience: p.audience,
     maxTenders: p.max_tenders === -1 ? null : p.max_tenders, maxSubmissions: p.max_submissions === -1 ? null : p.max_submissions, maxUsers: p.max_users === -1 ? null : p.max_users,
@@ -75,7 +75,10 @@ router.get('/plans', wrap(async (req, res) => {
     const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'tenders' ORDER BY sort_order").all();
     return res.json({ plans: rows.map(shapePlan), message: 'اشتراك العطاءات مستقل عن باقات المقاولين.' });
   }
-  if (aud === 'consultant') return res.json({ plans: [], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. الباقة الاحترافية بسعر 20 دولاراً شهرياً، وسيُفتح تفعيلها بعد اكتمال بوابة الفوترة المستقلة.' });
+  if (aud === 'consultant') {
+    const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'consultant' AND key = 'consultant_20' ORDER BY sort_order").all();
+    return res.json({ plans: rows.map(shapePlan), message: 'اشتراك المكتب الاستشاري مستقل عن باقات المقاولين.' });
+  }
   const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
 }));
@@ -137,7 +140,6 @@ router.post('/trial', auth, wrap(async (req, res) => {
 /* Contractor: create and view invoices */
 router.post('/invoices', auth, wrap(async (req, res) => {
   if (req.user.role === 'buyer') throw E.forbidden('لا تُصدر فواتير اشتراك لبوابة المشتريات؛ خدماتها الأساسية مجانية بالكامل.');
-  if (isConsultingFirmMember(req.user)) throw E.forbidden('فوترة المكاتب الاستشارية المستقلة لم تُفعّل بعد. لا يمكن استخدام باقات أو فواتير المقاولين.');
   const body = req.body || {};
   const planKey = String(body.planKey || '');
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
