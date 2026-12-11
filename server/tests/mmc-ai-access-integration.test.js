@@ -71,7 +71,7 @@ test('MMC AI official email registration, OTP, account approval and paid plan ap
  const blocked=await call('ai','POST','/api/mmc-ai/projects',{name:'Free plan project'});
  assert.equal(blocked.status,403,'Free plan must not create projects');
 
- const invoice=await call('ai','POST','/api/billing/invoices',{planKey:'mmc_ai_standard',billingCycle:'monthly',currency:'USD',paymentMethod:'bank_transfer'});
+ const invoice=await call('ai','POST','/api/billing/invoices',{planKey:'mmc_ai_standard',billingCycle:'monthly',currency:'USD',paymentMethod:'cliq'});
  assert.equal(invoice.status,201,JSON.stringify(invoice.data));assert.equal(invoice.data.invoice.amount,30);
  const receipt=await uploadReceipt('ai',invoice.data.invoice.id);
  assert.equal(receipt.status,201,JSON.stringify(receipt.data));
@@ -91,7 +91,7 @@ test('MMC AI official email registration, OTP, account approval and paid plan ap
  const noDrawingAnalysis=await call('ai','POST','/api/mmc-ai/projects/'+pid+'/documents/doc_fake/extract/text',{});
  assert.equal(noDrawingAnalysis.status,403,'Standard must block drawing extraction');
 
- const proInvoice=await call('ai','POST','/api/billing/invoices',{planKey:'mmc_ai_professional',billingCycle:'monthly',currency:'USD',paymentMethod:'bank_transfer'});
+ const proInvoice=await call('ai','POST','/api/billing/invoices',{planKey:'mmc_ai_professional',billingCycle:'monthly',currency:'USD',paymentMethod:'cliq'});
  assert.equal(proInvoice.status,201,JSON.stringify(proInvoice.data));assert.equal(proInvoice.data.invoice.amount,50);
  const proReceipt=await uploadReceipt('ai',proInvoice.data.invoice.id);
  assert.equal(proReceipt.status,201,JSON.stringify(proReceipt.data));
