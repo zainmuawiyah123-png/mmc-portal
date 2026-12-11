@@ -67,7 +67,7 @@ function shapePlan(p) {
 
 /* الباقات المتاحة (عامة) — ?audience=buyer|contractor */
 router.get('/plans', wrap(async (req, res) => {
-  let aud = ['buyer','consultant','tenders'].includes(req.query.audience) ? req.query.audience : 'contractor';
+  let aud = ['buyer','consultant','tenders','mmc_ai'].includes(req.query.audience) ? req.query.audience : 'contractor';
   const token = A.extractToken(req);
   if (token) { try { const payload = A.verifyToken(token); const account = A.loadUser(payload.sub); if (isConsultingFirmMember(account)) aud = 'consultant'; } catch (_) {} }
   if (aud === 'buyer') return res.json({ plans: [], buyerCoreFree: true, message: 'بوابة المشتريات الأساسية مجانية بالكامل ولا تتطلب باقة أو تجربة.' });
@@ -78,6 +78,10 @@ router.get('/plans', wrap(async (req, res) => {
   if (aud === 'consultant') {
     const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'consultant' AND key = 'consultant_20' ORDER BY sort_order").all();
     return res.json({ plans: rows.map(shapePlan), message: 'اشتراك المكتب الاستشاري مستقل عن باقات المقاولين.' });
+  }
+  if (aud === 'mmc_ai') {
+    const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'mmc_ai' ORDER BY sort_order").all();
+    return res.json({ plans: rows.map(shapePlan), message: 'اشتراكا MMC AI مستقلان عن اشتراكات المقاول والاستشاري والعطاءات.' });
   }
   const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
