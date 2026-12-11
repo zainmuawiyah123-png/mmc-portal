@@ -39,9 +39,10 @@
 var $=function(s){return document.querySelector(s)};
 var params=new URLSearchParams(location.search);
 var requestedAudience=params.get('audience');
-var audience=['tenders','consultant'].indexOf(requestedAudience)>=0?requestedAudience:'contractor';
+var audience=['tenders','consultant','mmc_ai'].indexOf(requestedAudience)>=0?requestedAudience:'contractor';
 var isTenders=audience==='tenders';
 var isConsultant=audience==='consultant';
+var isMmcAi=audience==='mmc_ai';
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function msg(el,value){if(el)el.textContent=value}
 if(isTenders){
@@ -54,6 +55,7 @@ if(isTenders){
 }else{
  $('#method').insertAdjacentHTML('beforeend','<option value="paypal">PayPal — بطاقة ائتمانية / Mastercard حسب الأهلية</option>');
  if(isConsultant){document.title='اشتراك المكتب الاستشاري · MMC';$('#portalBrand').textContent='بوابة الاستشاري';$('#pageTitle').textContent='اشتراك المكتب الاستشاري';$('#back').href='/consultant/';$('#back').textContent='بوابة الاستشاري';}
+ if(isMmcAi){document.title='اشتراك MMC AI · MMC';$('#portalBrand').textContent='MMC AI';$('#pageTitle').textContent='اشتراك MMC AI';$('#pageIntro').textContent='اختر باقة MMC AI الشهرية. لا يتم فتح الميزات المدفوعة قبل تأكيد الدفع الموثّق.';$('#back').href='/portal/pt-9f3c7a1e5b2d/login.html';$('#back').textContent='العودة إلى تسجيل الدخول';$('#method').value='paypal';$('#method option[value="cliq"]').remove();$('#cycle').closest('.frow').hidden=true;$('#currency').closest('.frow').hidden=true;$('#tin').closest('.frow').hidden=true;$('#invoiceListCard').hidden=true;$('#box-cliq').hidden=true;$('#create button[type="submit"]').textContent='الاشتراك عبر PayPal';$('#allPlansPreview').hidden=true;}
 }
 function showPlans(plans){
  var rows=plans||[];
@@ -63,6 +65,7 @@ function showPlans(plans){
  if(!$('#plan').options.length)throw new Error('لا توجد باقات متاحة لهذه البوابة حالياً.');
 }
 function loadInvoices(){
+ if(isMmcAi)return Promise.resolve({invoices:[]});
  return API.listInvoices(audience).then(function(data){
   var rows=data.invoices||[];
   $('#invoiceList').innerHTML=rows.length?rows.map(function(inv){
@@ -127,7 +130,7 @@ function syncPaymentMethod(){
  if(paypal){$('#cycle').value='monthly';$('#currency').value='USD';}
  $('#cycle').disabled=paypal;$('#currency').disabled=paypal;
  if(paypal){
-  $('#pageIntro').textContent=isTenders?'اشتراك دليل العطاءات عبر PayPal متاح شهرياً بالدولار الأمريكي (10 USD). لا يؤثر في باقة بوابة المقاول.':'سيتم تحويلك إلى PayPal لإكمال الاشتراك الشهري. تتوفر البطاقات بما فيها Mastercard وفق أهلية حساب التاجر والمشتري.';
+  $('#pageIntro').textContent=isTenders?'اشتراك دليل العطاءات عبر PayPal متاح شهرياً بالدولار الأمريكي (10 USD). لا يؤثر في باقة بوابة المقاول.':isMmcAi?'اشتراك MMC AI شهري بالدولار. تتوفر البطاقات بما فيها Mastercard وفق أهلية حساب التاجر والمشتري.':'سيتم تحويلك إلى PayPal لإكمال الاشتراك الشهري. تتوفر البطاقات بما فيها Mastercard وفق أهلية حساب التاجر والمشتري.';
  }else{
   $('#pageIntro').textContent=isTenders?'اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.':isConsultant?'اشتراك المكتب الاستشاري المستقل.':'اختر باقة المقاول المناسبة.';
  }
@@ -138,6 +141,9 @@ $('#logout').addEventListener('click',function(){API.logout().finally(function()
 if(params.get('paypal')==='cancel')alert('تم إلغاء عملية الدفع. لم يتم تفعيل الاشتراك.');
 verifyPaypalReturn();
 API.me().then(function(me){
+ if(isMmcAi){
+  return API.request('GET','/billing/plans?audience=mmc_ai').then(function(data){showPlans(data.plans);return fetch('/api/billing/paypal/plan-subscription-status?audience=mmc_ai',{credentials:'include',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('تعذر قراءة حالة اشتراك MMC AI');return r.json()}).then(function(status){$('#currentStatus').textContent=status.active?'اشتراك MMC AI فعّال — '+(status.planKey||''):'لا يوجد اشتراك MMC AI مدفوع فعّال.';});});
+ }
  if(isTenders){
   return API.tendersBillingStatus().then(function(status){
    var sub=status.subscription;
