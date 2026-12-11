@@ -177,7 +177,7 @@ function requirePaidAudience(audience) {
         ['GET','POST'].includes(req.method);
       if (firstTenderRootRoute) return next();
       if (firstTenderItemMatch || firstTenderFilesMatch) {
-        const tenderId = firstTenderFilesMatch ? firstTenderSegments[1] : firstTenderSegments[0];
+        const tenderId = firstTenderSegments[0];
         const tender = getDB().prepare('SELECT id,user_id FROM tenders WHERE id=?').get(tenderId);
         if (!tender || tender.user_id !== req.user.id) return next(E.notFound('العطاء غير موجود.'));
         try { assertContractorTenderAccess(req.user, tenderId); return next(); }
