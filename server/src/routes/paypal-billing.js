@@ -76,6 +76,10 @@ function publicBase(req) {
   if (configuredBase) return configuredBase;
   return req.protocol + '://' + req.get('host');
 }
+function dbHasConsultingFirmMembership(userId) {
+  return !!getDB().prepare('SELECT 1 FROM consulting_firm_members WHERE user_id=?').get(userId);
+}
+
 function subscriptionIdFromEvent(event) {
   const r = event && event.resource || {};
   return r.billing_agreement_id || r.id || r.subscription_id || null;
@@ -203,10 +207,15 @@ const PAYPAL_PLAN_MAP = {
 };
 
 router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
-  if (!webhookConfigured()) throw E.conflict('يجب إكمال إعداد Webhook في PayPal قبل استقبال أي اشتراك.');
   const planKey = String(req.body && req.body.planKey || '');
   const mapping = PAYPAL_PLAN_MAP[planKey];
   if (!mapping || (mapping.role && req.user.role !== mapping.role) || (mapping.roles && !mapping.roles.includes(req.user.role))) throw E.forbidden('هذه الباقة غير متاحة لنوع حسابك.');
+  // A consultant role is also used by individual evaluators. Only verified
+  // consulting-firm members may purchase the independent consultant plan.
+  if (mapping.audience === 'consultant' && !dbHasConsultingFirmMembership(req.user.id)) {
+    throw E.forbidden('اشتراك المكتب الاستشاري متاح لأعضاء المكاتب الاستشارية المسجلين فقط.');
+  }
+  if (!webhookConfigured()) throw E.conflict('يجب إكمال إعداد Webhook في PayPal قبل استقبال أي اشتراك.');
   if (mapping.audience === 'mmc_ai') {
     const aiAccount = getDB().prepare("SELECT access_purpose FROM users WHERE id=?").get(req.user.id);
     if (!aiAccount || aiAccount.access_purpose !== 'mmc_ai') throw E.forbidden('هذه الباقة مخصصة للحسابات المسجلة لخدمة MMC AI فقط.');
