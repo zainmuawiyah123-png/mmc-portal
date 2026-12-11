@@ -1,0 +1,39 @@
+name: PayPal subscription branch validation
+
+on:
+  push:
+    branches:
+      - feature/paypal-all-seven-plans
+    paths:
+      - 'server/**'
+      - 'webpages/technical-proposal-kit_v5/portal/pt-9f3c7a1e5b2d/billing.html'
+      - '.github/workflows/paypal-subscriptions.yml'
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'webpages/technical-proposal-kit_v5/portal/pt-9f3c7a1e5b2d/billing.html'
+      - '.github/workflows/paypal-subscriptions.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Syntax check PayPal billing route
+        run: node --check src/routes/paypal-billing.js
+      - name: Run API and billing regression tests
+        run: npm test
+      - name: Run MMC AI entitlement and processing regression suite
+        run: npm run test:mmc-ai
