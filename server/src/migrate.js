@@ -199,12 +199,14 @@ const PLANS_SEED = [
   ['proc_pro',   'المشتريات المجانية', 'Free Procurement', -1, -1, 0, 0, 6],
   ['proc_ent',   'المشتريات المجانية', 'Free Procurement', -1, -1, 0, 0, 7],
   ['consultant_20', 'اشتراك المكتب الاستشاري', 'Consultant subscription', -1, 5 * 1024 * 1024 * 1024, 20, 200, 8],
-  ['tenders_10', 'اشتراك العطاءات', 'Tender Directory subscription', -1, -1, 10, 100, 9]
+  ['tenders_10', 'اشتراك العطاءات', 'Tender Directory subscription', -1, -1, 10, 100, 9],
+  ['mmc_ai_standard', 'MMC AI Standard', 'MMC AI Standard', -1, -1, 30, 0, 10],
+  ['mmc_ai_professional', 'MMC AI Professional', 'MMC AI Professional', -1, -1, 50, 0, 11]
 ];
 // عدد المستخدمين المسموح (-1 = غير محدود) — للعرض حالياً؛ لا يوجد نموذج منظمة/مقاعد بعد
-const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
+const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1, mmc_ai_standard: 1, mmc_ai_professional: 1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
-const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
+const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1, mmc_ai_standard: -1, mmc_ai_professional: -1 };
 const TRIAL_DAYS = 14;
 
 /**
@@ -403,6 +405,7 @@ function upgradePlans(db) {
   db.prepare("UPDATE plans SET audience='buyer', trial_days=0 WHERE key LIKE 'proc\\_%' ESCAPE '\\'").run();
   db.prepare("UPDATE plans SET audience='consultant', trial_days=0 WHERE key='consultant_20'").run();
   db.prepare("UPDATE plans SET audience='tenders', trial_days=0 WHERE key='tenders_10'").run();
+  db.prepare("UPDATE plans SET audience='mmc_ai', trial_days=0 WHERE key IN ('mmc_ai_standard','mmc_ai_professional')").run();
   if (!cols.has('max_submissions')) db.exec('ALTER TABLE plans ADD COLUMN max_submissions INTEGER NOT NULL DEFAULT -1');
   const upS = db.prepare('UPDATE plans SET max_submissions=? WHERE key=?');
   Object.entries(PLAN_SUBMISSIONS).forEach(([k, v]) => upS.run(v, k));
