@@ -45,6 +45,11 @@ function issueOtp(db, user) {
 
 const router = express.Router();
 
+// Test-only account approval is bound to the isolated test hostname, not a PayPal setting.
+function isIsolatedSubscriptionTest(req) {
+  return req.hostname === 'mmc-subscription-test-2026.onrender.com';
+}
+
 /** حد المحاولات على تسجيل الدخول — 10 محاولات لكل IP كل 15 دقيقة */
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -202,8 +207,7 @@ router.post('/verify-email', wrap(async (req, res) => {
   // The isolated subscription-test service activates verified test accounts without
   // requiring a real MMC admin review. This is keyed to its exact public URL and
   // does not grant paid entitlements; production keeps the normal approval workflow.
-  const isolatedSubscriptionTest =
-    config.PAYPAL.publicUrl === 'https://mmc-subscription-test-2026.onrender.com';
+  const isolatedSubscriptionTest = isIsolatedSubscriptionTest(req);
   if (user.access_purpose === 'tenders' || isolatedSubscriptionTest) {
     db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
     const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
@@ -260,7 +264,7 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   }
   // Recover already-verified accounts created before the test-only activation fix.
   // The exact test service URL is required; production approval remains unchanged.
-  if (config.PAYPAL.publicUrl === 'https://mmc-subscription-test-2026.onrender.com' &&
+  if (isIsolatedSubscriptionTest(req) &&
       emailVerification && emailVerification.verified_at &&
       (user.account_status || 'active') === 'pending') {
     db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
