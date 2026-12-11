@@ -25,7 +25,7 @@ const router = express.Router();
 // ملاحظة: هذا الراوتر يُركَّب على /api مباشرة، لذا الحماية لكل مسار على حدة
 // وإلا التقط أي مسار /api غير معروف وأرجع 401 بدل 404.
 const auth = A.requireAuth;
-const paidContractor = A.requirePaidAudience('contractor');
+const paidContractor = A.requireContractorWorkspaceOrFirstTender();
 
 /** multer: الذاكرة أولاً ثم نكتب عبر المشغّل بعد التحقق */
 const upload = multer({
@@ -212,19 +212,27 @@ router.get('/storage/local', wrap(async (req, res) => {
     });
   }
 
-  // المفتاح يبدأ بـ users/<user_id>/... — لازم تكون الجلسة لنفس المستخدم
+  // The signed URL is not a substitute for current entitlement: re-check
+  // ownership and paid/first-tender access at the final storage endpoint too.
   const owner = key.split('/')[1];
   const token = A.extractToken(req);
   let sessionUser = null;
   if (token) {
     try { sessionUser = A.verifyToken(token).sub; } catch (_) { sessionUser = null; }
   }
-  if (!sessionUser || sessionUser !== owner) {
-    const db = getDB();
-    const rec = db.prepare('SELECT * FROM files WHERE storage_key = ? OR rel_path = ?').get(key, key);
-    if (!rec || rec.user_id !== sessionUser) {
-      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'الملف غير موجود.' } });
-    }
+  const db = getDB();
+  const rec = db.prepare('SELECT * FROM files WHERE storage_key = ? OR rel_path = ?').get(key, key);
+  if (!sessionUser || sessionUser !== owner || !rec || rec.user_id !== sessionUser) {
+    return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'الملف غير موجود.' } });
+  }
+  const currentUser = A.loadUser(sessionUser);
+  if (!currentUser || (currentUser.account_status || 'active') !== 'active') {
+    return res.status(403).json({ error: { code: 'ACCOUNT_INACTIVE', message: 'الحساب غير مفعّل.' } });
+  }
+  if (currentUser.role === 'contractor' && !A.hasActivePaidSubscription(currentUser.id, 'contractor')) {
+    if (!rec.tender_id) return res.status(403).json({ error: { code: 'SUBSCRIPTION_REQUIRED', message: 'يلزم اشتراك المقاول للوصول إلى هذا الملف.' } });
+    try { A.assertContractorTenderAccess(currentUser, rec.tender_id); }
+    catch (_) { return res.status(403).json({ error: { code: 'SUBSCRIPTION_REQUIRED', message: 'يلزم اشتراك المقاول للوصول إلى هذا الملف.' } }); }
   }
 
   if (!(await local.exists(key))) {

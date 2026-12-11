@@ -301,13 +301,41 @@ router.patch('/admin/accounts/:id/status', A.requireAuth, A.requireRole('admin')
   if (!['active','rejected','suspended'].includes(status)) throw E.validation('الحالة الجديدة غير صالحة.');
   if (['rejected','suspended'].includes(status) && !note) throw E.validation('اكتب سبب الرفض أو الإيقاف.');
   const db = getDB();
-  const target = db.prepare('SELECT id,role,account_status FROM users WHERE id=?').get(req.params.id);
+  const target = db.prepare('SELECT id,email,name,company,role,country,access_purpose,account_status FROM users WHERE id=?').get(req.params.id);
   if (!target) throw E.notFound('الحساب غير موجود.');
   if (target.role === 'admin') throw E.forbidden('لا يمكن تغيير حالة حساب مدير المنصة من هذه الشاشة.');
   const now = Math.floor(Date.now()/1000);
   db.prepare('UPDATE users SET account_status=?,account_status_note=?,account_reviewed_by=?,account_reviewed_at=? WHERE id=?')
     .run(status, note || null, req.user.id, now, target.id);
   audit({action:'account_status_change',entity:'user',entityId:target.id,userId:req.user.id,ip:req.ip,detail:{from:target.account_status,to:status,note}});
+  // Notify the registrant about the account decision. Approval permits login only;
+  // paid audiences remain locked until a matching paid subscription is active.
+  if (target.account_status !== status && target.email) {
+    const roleLabels = { buyer: 'بوابة المشتريات المجانية', contractor: 'بوابة المقاول', consultant: 'بوابة المكتب الاستشاري' };
+    let nextStep = 'يمكنك تسجيل الدخول الآن. الخدمات المدفوعة لا تُفتح إلا بعد تفعيل اشتراكها المدفوع.';
+    if (status === 'active' && target.role === 'buyer') {
+      nextStep = 'يمكنك تسجيل الدخول واستخدام خدمات بوابة المشتريات الأساسية المجانية.';
+    } else if (status === 'active' && target.role === 'contractor' && target.access_purpose === 'tenders') {
+      nextStep = 'يمكنك تسجيل الدخول الآن، ثم إكمال اشتراك دليل العطاءات. لن تظهر العطاءات أو تفاصيلها أو مرفقاتها قبل تفعيل الاشتراك المدفوع.';
+    } else if (status === 'active' && target.role === 'contractor') {
+      nextStep = 'يمكنك تسجيل الدخول الآن. يلزم اختيار باقة المقاول وإتمام الدفع قبل استخدام وظائف مساحة المقاول المدفوعة.';
+    } else if (status === 'active' && target.role === 'consultant') {
+      nextStep = 'يمكنك تسجيل الدخول الآن. يلزم تفعيل اشتراك المكتب الاستشاري قبل استخدام خدماته المدفوعة.';
+    }
+    const subject = status === 'active' ? 'MMC | تم اعتماد حسابك' : status === 'rejected' ? 'MMC | تحديث طلب حسابك' : 'MMC | تم إيقاف حسابك';
+    const body = [
+      'مرحباً ' + (target.name || 'بك') + '،',
+      '',
+      status === 'active' ? 'تم اعتماد حسابك في MMC.' : status === 'rejected' ? 'نعتذر، لم تتم الموافقة على طلب حسابك.' : 'تم إيقاف حسابك في MMC.',
+      'البوابة: ' + (roleLabels[target.role] || target.role || 'MMC'),
+      '',
+      nextStep,
+      note ? 'ملاحظة الإدارة: ' + note : '',
+      '',
+      'إدارة MMC'
+    ].filter(Boolean).join('\\n');
+    mailer.notify(target.email, subject, body);
+  }
   res.json({ok:true,status,message:status==='active'?'تم اعتماد الحساب ويمكنه تسجيل الدخول.':status==='rejected'?'تم رفض طلب الحساب.':'تم إيقاف الحساب.'});
 }));
 
