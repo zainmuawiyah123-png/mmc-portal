@@ -128,8 +128,8 @@ router.post('/create-subscription', auth, wrap(async (req, res) => {
         brand_name: 'MMC Ecosystem',
         user_action: 'SUBSCRIBE_NOW',
         shipping_preference: 'NO_SHIPPING',
-        return_url: base + '/portal/pt-9f3c7a1e5b2d/billing.html?ai_paypal=return',
-        cancel_url: base + '/portal/pt-9f3c7a1e5b2d/billing.html?ai_paypal=cancel'
+        return_url: base + '/mmc-ai/index.html?ai_paypal=return',
+        cancel_url: base + '/mmc-ai/index.html?ai_paypal=cancel'
       }
     })
   });
