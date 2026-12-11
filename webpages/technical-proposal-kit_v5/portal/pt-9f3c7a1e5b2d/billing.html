@@ -25,17 +25,26 @@
 'use strict';
 var $=function(s){return document.querySelector(s)};
 var params=new URLSearchParams(location.search);
-var audience=params.get('audience')==='tenders'?'tenders':'contractor';
+var requestedAudience=params.get('audience');
+var audience=['tenders','consultant'].indexOf(requestedAudience)!==-1?requestedAudience:'contractor';
 var isTenders=audience==='tenders';
+var isConsultant=audience==='consultant';
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function msg(el,value){if(el)el.textContent=value}
 if(isTenders){
  document.title='اشتراك دليل العطاءات · MMC';
  $('#portalBrand').textContent='بوابة العطاءات';
  $('#pageTitle').textContent='اشتراك دليل العطاءات';
- $('#pageIntro').textContent='اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.';
+ $('#pageIntro').textContent=isTenders?'اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.':isConsultant?'اشتراك بوابة الاستشاري عبر CliQ بعد إنشاء الفاتورة ورفع الإيصال.':'اشتراك بوابة المقاول عبر CliQ بعد إنشاء الفاتورة ورفع الإيصال.';
  $('#back').href='/tender-opportunities/';$('#back').textContent='سوق العطاءات';
- // PayPal is already available as the primary payment method for both audiences.
+ // PayPal is already available as the primary payment method for this audience.
+}
+if(isConsultant){
+ document.title='اشتراك الاستشاري · MMC';
+ $('#portalBrand').textContent='بوابة الاستشاري';
+ $('#pageTitle').textContent='اشتراك بوابة الاستشاري';
+ $('#pageIntro').textContent='اختر باقة الاستشاري وادفع شهرياً عبر PayPal أو البطاقة البنكية.';
+ $('#back').href='/consultant/';$('#back').textContent='بوابة الاستشاري';
 }
 function showPlans(plans){
  var rows=plans||[];
@@ -78,7 +87,7 @@ function verifyPaypalReturn(){
  $('.p-wrap').prepend(card);
  var tries=0;
  function poll(){
-  var statusUrl=isTenders?'/api/billing/paypal/subscription-status':'/api/billing/paypal/plan-subscription-status?audience=contractor';
+  var statusUrl=isTenders?'/api/billing/paypal/subscription-status':'/api/billing/paypal/plan-subscription-status?audience='+encodeURIComponent(audience);
   fetch(statusUrl,{credentials:'include',cache:'no-store'}).then(function(r){
    if(!r.ok)throw new Error('status '+r.status);return r.json();
   }).then(function(data){
@@ -110,7 +119,7 @@ function syncPaymentMethod(){
  if(paypal){$('#cycle').value='monthly';$('#currency').value='USD';}
  $('#cycle').disabled=paypal;$('#currency').disabled=paypal;
  if(paypal){
-  $('#pageIntro').textContent=isTenders?'اشتراك دليل العطاءات عبر PayPal متاح شهرياً بالدولار الأمريكي (10 USD). لا يؤثر في باقة بوابة المقاول.':'اشترك في باقة المقاول عبر PayPal شهرياً بالدولار الأمريكي. يمكنك استخدام البطاقة البنكية إذا كانت متاحة في PayPal.';
+  $('#pageIntro').textContent=isTenders?'اشتراك دليل العطاءات عبر PayPal متاح شهرياً بالدولار الأمريكي (10 USD). لا يؤثر في باقة بوابة المقاول.':isConsultant?'اشترك في باقة الاستشاري عبر PayPal شهرياً بالدولار الأمريكي. يمكنك استخدام البطاقة البنكية إذا كانت متاحة في PayPal.':'اشترك في باقة المقاول عبر PayPal شهرياً بالدولار الأمريكي. يمكنك استخدام البطاقة البنكية إذا كانت متاحة في PayPal.';
  }else{
   $('#pageIntro').textContent='اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.';
  }
@@ -130,7 +139,7 @@ API.me().then(function(me){
  }
  var plan=me.plan&&me.plan.plan;
  $('#currentStatus').textContent=plan?(plan.nameAr||plan.key)+' — '+(me.plan.subscription?'اشتراك فعّال':'لا يوجد اشتراك مدفوع فعّال'):'تم تسجيل الدخول.';
- return API.request('GET','/billing/plans?audience=contractor').then(function(data){showPlans(data.plans);return loadInvoices()});
+ return API.request('GET','/billing/plans?audience='+encodeURIComponent(audience)).then(function(data){showPlans(data.plans);return loadInvoices()});
 }).catch(function(err){
  if(err.status===401||err.status===403){showPublicFallback();return;}
  msg($('#currentStatus'),err.message);showPublicFallback();
