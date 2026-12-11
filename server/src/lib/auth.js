@@ -123,8 +123,8 @@ function hasPendingPaidActivation(userId, audience) {
 function requireContractorWorkspaceOrFirstTender() {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
-    if (req.user.role === 'admin' || hasActivePaidSubscription(req.user.id, 'contractor')) return next();
-    if (req.user.role !== 'contractor') return next(E.forbidden('لا تملك صلاحية استخدام هذه الخدمة.'));
+    if (req.user.role !== 'contractor') return next();
+    if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
     try {
       const db = getDB();
       let tenderId = '';
