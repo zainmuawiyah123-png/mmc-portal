@@ -55,7 +55,7 @@ if(isTenders){
 }else{
  $('#method').insertAdjacentHTML('beforeend','<option value="paypal">PayPal — بطاقة ائتمانية / Mastercard حسب الأهلية</option>');
  if(isConsultant){document.title='اشتراك المكتب الاستشاري · MMC';$('#portalBrand').textContent='بوابة الاستشاري';$('#pageTitle').textContent='اشتراك المكتب الاستشاري';$('#back').href='/consultant/';$('#back').textContent='بوابة الاستشاري';}
- if(isMmcAi){document.title='اشتراك MMC AI · MMC';$('#portalBrand').textContent='MMC AI';$('#pageTitle').textContent='اشتراك MMC AI';$('#pageIntro').textContent='اختر باقة MMC AI الشهرية. لا يتم فتح الميزات المدفوعة قبل تأكيد الدفع الموثّق.';$('#back').href='/portal/pt-9f3c7a1e5b2d/login.html';$('#back').textContent='العودة إلى تسجيل الدخول';$('#method').value='paypal';$('#method option[value="cliq"]').remove();$('#cycle').closest('.frow').hidden=true;$('#currency').closest('.frow').hidden=true;$('#tin').closest('.frow').hidden=true;$('#invoiceListCard').hidden=true;$('#box-cliq').hidden=true;$('#create button[type="submit"]').textContent='الاشتراك عبر PayPal';$('#allPlansPreview').hidden=true;}
+ if(isMmcAi){document.title='اشتراك MMC AI · MMC';$('#portalBrand').textContent='MMC AI';$('#pageTitle').textContent='اشتراك MMC AI';$('#pageIntro').textContent='اختر باقة MMC AI الشهرية. لا يتم فتح الميزات المدفوعة قبل تأكيد الدفع الموثّق.';$('#back').href='/portal/pt-9f3c7a1e5b2d/login.html';$('#back').textContent='العودة إلى تسجيل الدخول';$('#method').value='paypal';$('#cycle').closest('.frow').hidden=true;$('#currency').closest('.frow').hidden=true;$('#tin').closest('.frow').hidden=true;$('#create button[type="submit"]').textContent='متابعة الاشتراك';$('#allPlansPreview').hidden=true;}
 }
 function showPlans(plans){
  var rows=plans||[];
@@ -65,7 +65,6 @@ function showPlans(plans){
  if(!$('#plan').options.length)throw new Error('لا توجد باقات متاحة لهذه البوابة حالياً.');
 }
 function loadInvoices(){
- if(isMmcAi)return Promise.resolve({invoices:[]});
  return API.listInvoices(audience).then(function(data){
   var rows=data.invoices||[];
   $('#invoiceList').innerHTML=rows.length?rows.map(function(inv){
