@@ -36,7 +36,7 @@ async function call(user,method,url,body){
 async function register(name){
  const email=name+'-'+nonce()+'@test.local';
  const password='Password123';
- const response=await call(name,'POST','/api/auth/register',{name,email,password,company:name});
+ const response=await call(name,'POST','/api/auth/register',{name,email,password,company:name,role:'contractor',accessPurpose:'mmc_ai'});
  assert.equal(response.status,201,JSON.stringify(response.data));
  // Isolated fixture only: simulate the emailed OTP being accepted and admin approval,
  // then obtain the session through the real login endpoint.
@@ -45,6 +45,7 @@ async function register(name){
  const now=Math.floor(Date.now()/1000);
  getDB().prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);
  getDB().prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
+ if(name==='pdf-owner')getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,'active','paypal',?,?)").run('sub_'+nonce(),user.id,'mmc_ai_professional',now,now+2592000);
  const login=await call(name,'POST','/api/auth/login',{email,password});
  assert.equal(login.status,200,JSON.stringify(login.data));
  const me=await call(name,'GET','/api/auth/me');
