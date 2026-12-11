@@ -1528,7 +1528,13 @@ test('92 — العطاءات الخارجية: للمقاول والمدير ف
   const mk = async (who, role) => { const e = who + uniq() + '@t.com'; const requestedRole = role === 'admin' ? 'buyer' : role; const r = await call(who, 'POST', '/api/auth/register', { body: { name: 'مستخدم ' + who, email: e, password: 'Password123', role: requestedRole } }); assert.strictEqual(r.status, 201, JSON.stringify(r.data)); if (role === 'admin') getDB().prepare("UPDATE users SET role='admin' WHERE email=?").run(e); };
   await mk('gb', 'buyer'); await mk('gc', 'contractor'); await mk('gs', 'consultant'); await mk('ga', 'admin');
   assert.strictEqual((await call('gb', 'GET', '/api/opportunities/feed')).status, 403, 'المشتري محجوب');
-  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 200);
+  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 403, 'المقاول بلا اشتراك دليل محجوب');
+  const contractorId = getDB().prepare("SELECT id FROM users WHERE email LIKE 'gc%@t.com' ORDER BY created_at DESC LIMIT 1").get()?.id;
+  assert.ok(contractorId);
+  const now = Math.floor(Date.now()/1000);
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('sub_gate_'+uniq(),contractorId,'tenders_10','active','manual',now,now+30*86400);
+  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 200, 'اشتراك دليل العطاءات يفتح السوق');
   assert.strictEqual((await call('gs', 'GET', '/api/opportunities/feed')).status, 403, 'الاستشاري محجوب');
   assert.strictEqual((await call('ga', 'GET', '/api/opportunities/feed')).status, 200);
   assert.strictEqual((await call('nobody', 'GET', '/api/opportunities/feed')).status, 401);
@@ -1546,6 +1552,12 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   const email = 'mkt' + uniq() + '@t.com';
   assert.strictEqual((await call('mkt', 'POST', '/api/auth/register', { body: { name: 'مقاول السوق', email, password: 'Password123', role: 'contractor' } })).status, 201);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
+  const userId = getDB().prepare('SELECT id FROM users WHERE email=?').get(email).id;
+  const now = Math.floor(Date.now()/1000);
+  assert.strictEqual((await call('mkt', 'GET', '/api/opportunities/feed?limit=60')).status,403,
+    'لا يمكن تصفح السوق قبل اشتراك دليل العطاءات');
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('sub_market_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
   assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'المنتهي بالتاريخ لا يظهر ضمن المفتوحة، والترتيب بالأقرب إغلاقاً وبلا موعد آخراً');
   assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?status=closed&limit=60')).includes('mk_3'), true);
@@ -1615,7 +1627,10 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
   const denied=await call('anon-doc-download','GET',apiPath);
   assert.strictEqual(denied.status,401);
   const contractor='doc-contractor-'+uniq();
-  await call(contractor,'POST','/api/auth/register',{body:{name:'مقاول تنزيل',email:contractor+'@t.com',password:'Password123'}});
+  const registered=await call(contractor,'POST','/api/auth/register',{body:{name:'مقاول تنزيل',email:contractor+'@t.com',password:'Password123'}});
+  const contractorId=registered.data.user.id,now=Math.floor(Date.now()/1000);
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('sub_doc_'+uniq(),contractorId,'tenders_10','active','manual',now,now+30*86400);
   const originalFetch=global.fetch;let upstreamRequests=0;
   global.fetch=async(url,options)=>{
     if(String(url)===documentUrl){upstreamRequests++;return new Response(bytes,{status:200,headers:{'content-type':'application/pdf','content-length':String(bytes.length)}});}
@@ -1650,7 +1665,10 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
 
 test('97 — تفاصيل العطاء تعيد رابط تنزيل داخلياً للوثيقة الرسمية', async () => {
   const db=getDB(),token='doc-details-'+uniq(),opportunityId='detail-opp-'+token,documentId='detail-file-'+token,user='detail-contractor-'+uniq();
-  await call(user,'POST','/api/auth/register',{body:{name:'مقاول تفاصيل',email:user+'@t.com',password:'Password123'}});
+  const registered=await call(user,'POST','/api/auth/register',{body:{name:'مقاول تفاصيل',email:user+'@t.com',password:'Password123'}});
+  const now=Math.floor(Date.now()/1000);
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('sub_detail_'+uniq(),registered.data.user.id,'tenders_10','active','manual',now,now+30*86400);
   db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language)
     VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'APC notice','Arab Potash','JO','https://arabpotash.com/EN/Modules/Tenders','open','en');
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
@@ -1779,22 +1797,25 @@ test('99 — تصفح سوق العطاءات متاح دون اشتراك ول�
   const registered=await call(session,'POST','/api/auth/register',{body:{name:'اختبار استقلال السوق',email:session+'@t.com',password:'Password123',role:'contractor'}});
   assert.strictEqual(registered.status,201,JSON.stringify(registered.data));
   const userId=registered.data.user.id, now=Math.floor(Date.now()/1000);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
-    'يمكن تصفح الفرص المنشورة قبل الاشتراك');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
+    'الحساب غير المشترك لا يتصفح الفرص');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_contractor_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
   getDB().prepare("UPDATE users SET plan_key='starter',plan_started_at=? WHERE id=?").run(now,userId);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200);
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
+    'باقة المقاول لا تمنح اشتراك دليل العطاءات');
   assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
     'باقة مساحة المقاول تبقى ضمن نطاقها فقط');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_tenders_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
   assert.strictEqual((await call(session,'GET','/api/billing/tenders/status')).data.activation,'active');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
+    'الاشتراك الفعال في دليل العطاءات يفتح السوق');
   assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
     'اشتراك دليل العطاءات لا يبدّل باقة مساحة المقاول');
 });
 
-test('100 — تنزيل المرفقات يتطلب اشتراك العطاءات بعد التنزيل المجاني ولا تكفي باقة المقاول', async () => {
+test('100 — تنزيل المرفقات محجوب قبل اشتراك العطاءات حتى لو كانت باقة المقاول فعالة', async () => {
   const db=getDB(),session='download-audience-'+uniq(),token='download-isolation-'+uniq();
   const reg=await call(session,'POST','/api/auth/register',{body:{name:'اختبار تنزيل مستقل',email:session+'@t.com',password:'Password123',role:'contractor'}});
   assert.strictEqual(reg.status,201);
@@ -1814,10 +1835,10 @@ test('100 — تنزيل المرفقات يتطلب اشتراك العطاءا
   try{
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run('sub_workspace_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
-    const first=await call(session,'GET','/api/opportunities/'+opp1+'/documents/'+doc1+'/download');
-    assert.strictEqual(first.status,200,'التنزيل المجاني الأول متاح');
-    const blocked=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
-    assert.strictEqual(blocked.status,402,'باقة المقاول وحدها لا تفتح تنزيل عطاء آخر');
+    const blockedFirst=await call(session,'GET','/api/opportunities/'+opp1+'/documents/'+doc1+'/download');
+    assert.strictEqual(blockedFirst.status,403,'حتى التنزيل الأول محجوب قبل اشتراك دليل العطاءات');
+    const blockedSecond=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
+    assert.strictEqual(blockedSecond.status,403,'باقة المقاول وحدها لا تفتح تنزيل وثائق العطاءات');
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run('sub_directory_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
     const paid=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
