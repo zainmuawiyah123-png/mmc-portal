@@ -68,7 +68,7 @@ async function assertMonthlyUsdPlan(planId, expectedAmount) {
   }
 }
 function publicBase(req) {
-  return String(config.PAYPAL.publicUrl || '').replace(/\\/+$/, '') || (req.protocol + '://' + req.get('host'));
+  return String(config.PAYPAL.publicUrl || '').replace(/\/+$/, '') || (req.protocol + '://' + req.get('host'));
 }
 function subscriptionIdFromEvent(event) {
   const resource = event && event.resource || {};
