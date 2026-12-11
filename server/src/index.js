@@ -102,8 +102,9 @@ function createApp() {
   /* بيانات الدفع للعرض في الصفحات — عامة وبلا أسرار */
   app.get('/api/payment-info', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const payment = { cliqAlias: config.PAYMENT.cliqAlias, paypalEmail: config.PAYMENT.paypalEmail, contactEmail: config.PAYMENT.contactEmail };
-    res.json({ payment });
+    // Keep the legacy public response shape stable while never exposing bank-transfer details.
+    const payment = { bankName: '', accountHolder: '', iban: '', swift: '', cliqAlias: config.PAYMENT.cliqAlias, paypalEmail: config.PAYMENT.paypalEmail, contactEmail: config.PAYMENT.contactEmail };
+    res.json({ payment, ibanValid: false });
   });
 
   app.use('/api/auth', authRoutes);
