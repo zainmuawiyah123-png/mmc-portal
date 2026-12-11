@@ -200,8 +200,6 @@ const PAYPAL_PLAN_MAP = {
   pro: { audience: 'contractor', role: 'contractor', configKey: 'contractorPro' },
   ent: { audience: 'contractor', role: 'contractor', configKey: 'contractorEnterprise' },
   consultant_20: { audience: 'consultant', role: 'consultant', configKey: 'consultant20' },
-  mmc_ai_standard: { audience: 'mmc_ai', roles: ['contractor','consultant'], configKey: 'mmcAiStandard' },
-  mmc_ai_professional: { audience: 'mmc_ai', roles: ['contractor','consultant'], configKey: 'mmcAiProfessional' }
 };
 
 router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
@@ -255,13 +253,9 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
 
 router.get('/plan-subscription-status', auth, wrap(async (req, res) => {
   const audience = String(req.query.audience || '');
-  if (!['contractor','consultant','mmc_ai'].includes(audience)) throw E.validation('نوع الاشتراك غير صالح.');
+  if (!['contractor','consultant'].includes(audience)) throw E.validation('نوع الاشتراك غير صالح.');
   const expectedRole = audience === 'contractor' ? 'contractor' : audience === 'consultant' ? 'consultant' : null;
   if (expectedRole && req.user.role !== expectedRole) throw E.forbidden('هذه الخدمة غير متاحة لنوع حسابك.');
-  if (audience === 'mmc_ai') {
-    const aiAccount = getDB().prepare("SELECT access_purpose FROM users WHERE id=?").get(req.user.id);
-    if (!aiAccount || aiAccount.access_purpose !== 'mmc_ai') throw E.forbidden('هذه الخدمة مخصصة لحساب MMC AI فقط.');
-  }
   const row = getDB().prepare('SELECT plan_key,status,paypal_subscription_id FROM paypal_plan_subscriptions WHERE user_id=? AND audience=? ORDER BY created_at DESC LIMIT 1').get(req.user.id,audience);
   res.json({ status: row ? row.status : 'none', planKey: row ? row.plan_key : null,
     subscriptionId: row ? row.paypal_subscription_id : null,
