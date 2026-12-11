@@ -15,7 +15,7 @@ const name = z.string().trim().min(2, 'الاسم قصير جداً.').max(120, 
 const registerSchema = z.object({
   name,
   email,
-  accessPurpose: z.enum(['tenders']).optional(),
+  accessPurpose: z.enum(['tenders','mmc_ai']).optional(),
   password,
   company: z.string().trim().min(2, 'اسم الشركة أو المكتب مطلوب.').max(160),
   role: z.enum(['contractor', 'buyer', 'consultant']).default('contractor'),
