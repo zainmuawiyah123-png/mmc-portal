@@ -189,6 +189,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
+  accessContext, hasDocumentAccess, subscriptionRequiredResponse, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
   trialLimitResponse, REGISTRATION_URL, USED_TRIAL_COOKIE
 };
