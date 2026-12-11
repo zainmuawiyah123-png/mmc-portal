@@ -1553,7 +1553,6 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   assert.strictEqual((await call('mkt', 'POST', '/api/auth/register', { body: { name: 'مقاول السوق', email, password: 'Password123', role: 'contractor' } })).status, 201);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const userId = getDB().prepare('SELECT id FROM users WHERE email=?').get(email).id;
-  const now = Math.floor(Date.now()/1000);
   assert.strictEqual((await call('mkt', 'GET', '/api/opportunities/feed?limit=60')).status,403,
     'لا يمكن تصفح السوق قبل اشتراك دليل العطاءات');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
