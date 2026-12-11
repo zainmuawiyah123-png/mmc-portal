@@ -25,7 +25,7 @@ const procOnly = [buyer, (req, res, next) => {
   if (!m || !['manager', 'procurement'].includes(m.role)) return next(E.forbidden('هذه الإجراءات لدور المشتريات أو مدير الجهة.'));
   return next();
 }];
-const contractor = [A.requireRole('contractor', 'admin'), A.requirePaidAudience('contractor')];
+const contractor = A.requireRole('contractor', 'admin');
 const bidUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.MAX_FILE_BYTES, files: config.MAX_FILES_PER_REQUEST * 2 },
   fileFilter: (req, file, cb) => { try { S.assertAllowed(file.originalname, 0); cb(null, true); } catch (e) { cb(e); } }
 });
