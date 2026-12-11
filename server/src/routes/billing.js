@@ -109,7 +109,8 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   if (req.user.role === 'ai_user' && billingCycle !== 'monthly') throw E.forbidden('اشتراكات MMC AI متاحة بنظام شهري فقط.');
   const currency = String(body.currency || 'USD').toUpperCase();
-  const paymentMethod = ['bank_transfer', 'cliq'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+  const paymentMethod = req.user.role === 'ai_user' ? (body.paymentMethod === 'cliq' ? 'cliq' : null) : (['bank_transfer', 'cliq'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer');
+  if (!paymentMethod) throw E.forbidden('MMC AI supports CliQ as its only manual payment method; use PayPal for card payments.');
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');
   if (buyerTax && (buyerTax.length < 8 || buyerTax.length > 12)) throw E.validation('الرقم الضريبي للمشتري يجب أن يكون من 8 إلى 12 رقماً.');
