@@ -66,6 +66,8 @@ test('MMC AI official email registration, OTP, account approval and paid plan ap
  assert.equal(login.status,200,JSON.stringify(login.data));
  const free=await call('ai','GET','/api/mmc-ai/access/me');
  assert.equal(free.status,200);assert.equal(free.data.access.tier,'free');
+ const paypalConfigGate=await call('ai','POST','/api/mmc-ai/paypal/create-subscription',{planKey:'mmc_ai_standard'});
+ assert.equal(paypalConfigGate.status,409,'PayPal checkout must be registered but fail closed until live credentials and webhook are configured.');
  const blocked=await call('ai','POST','/api/mmc-ai/projects',{name:'Free plan project'});
  assert.equal(blocked.status,403,'Free plan must not create projects');
 
