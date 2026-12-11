@@ -28,6 +28,7 @@ const projectFinanceRoutes = require('./routes/project-finance');
 const opportunitiesRoutes = require('./routes/opportunities');
 const consultingRoutes = require('./routes/consulting');
 const mmcAiAccess = require('./routes/mmc-ai-access');
+const mmcAiPaypalRoutes = require('./routes/mmc-ai-paypal');
 const mmcAiRoutes = require('./routes/mmc-ai');
 const mmcAiDocumentRoutes = require('./routes/mmc-ai-documents');
 const mmcAiImageRoutes = require('./routes/mmc-ai-images');
@@ -123,6 +124,7 @@ function createApp() {
   app.use('/api/consulting', consultingRoutes);
   // Dedicated registration/plans endpoints precede the entitlement guard.
   app.use('/api/mmc-ai/access', mmcAiAccess.router);
+  app.use('/api/mmc-ai/paypal', mmcAiPaypalRoutes);
   app.use('/api/mmc-ai', mmcAiAccess.accessGate);
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
