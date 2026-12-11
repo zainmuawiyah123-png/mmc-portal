@@ -128,10 +128,13 @@ function requireContractorWorkspaceOrFirstTender() {
     try {
       const db = getDB();
       let tenderId = '';
-      if (req.baseUrl === '/api' && /^\\/tenders\\/[^/]+\\/files$/.test(req.path) && ['GET','POST'].includes(req.method)) {
-        tenderId = req.path.split('/')[2];
-      } else if (req.baseUrl === '/api' && /^\\/files\\/[^/]+\\/(url|download)?$/.test(req.path) && ['GET','DELETE'].includes(req.method)) {
-        const fileId = req.path.split('/')[2];
+      const segments = String(req.path || '').split('/').filter(Boolean);
+      if (req.baseUrl === '/api' && segments.length === 3 && segments[0] === 'tenders' && segments[2] === 'files' && ['GET','POST'].includes(req.method)) {
+        tenderId = segments[1];
+      } else if (req.baseUrl === '/api' && segments.length >= 2 && segments[0] === 'files' &&
+          (segments.length === 2 || (segments.length === 3 && ['url','download'].includes(segments[2]))) &&
+          ['GET','DELETE'].includes(req.method)) {
+        const fileId = segments[1];
         const file = db.prepare('SELECT id,user_id,tender_id FROM files WHERE id=?').get(fileId);
         if (!file || file.user_id !== req.user.id || !file.tender_id) return next(E.forbidden('يلزم اشتراك المقاول للوصول إلى هذه الملفات.'));
         tenderId = file.tender_id;
@@ -166,8 +169,9 @@ function requirePaidAudience(audience) {
       // project services) require an active paid contractor subscription.
       const firstTenderRootRoute = req.baseUrl === '/api/tenders' &&
         req.path === '/' && ['GET','POST'].includes(req.method);
+      const firstTenderItemSegments = String(req.path || '').split('/').filter(Boolean);
       const firstTenderItemMatch = req.baseUrl === '/api/tenders' &&
-        /^\\/[^/]+$/.test(req.path) && ['GET','PATCH','DELETE'].includes(req.method);
+        firstTenderItemSegments.length === 1 && ['GET','PATCH','DELETE'].includes(req.method);
       if (firstTenderRootRoute) return next();
       if (firstTenderItemMatch) {
         try { assertContractorTenderAccess(req.user, req.path.slice(1)); return next(); }
