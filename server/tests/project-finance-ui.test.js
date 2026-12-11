@@ -322,8 +322,8 @@ test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC 
   const publicBrowse = fs.readFileSync(path.join(__dirname, '../src/routes/public-browse.js'), 'utf8');
   assert.ok(publicBrowse.includes("router.head('/contractor/opportunities/:id/documents/:documentId/download'"));
   assert.ok(!publicBrowse.includes('TrialAccess.reserveTrial('));
-  assert.ok(publicBrowse.includes('TrialAccess.hasDocumentAccess(trialContext)'));
-  assert.ok(publicBrowse.includes('TrialAccess.subscriptionRequiredResponse(res, trialContext)'));
+  assert.ok(publicBrowse.includes('TrialAccess.hasDirectoryAccess(req)'));
+  assert.ok(publicBrowse.includes('TrialAccess.trialLimitResponse(res)'));
   assert.ok(publicBrowse.includes('downloadPublicDocument(doc.source_key, doc.document_url)'));
   assert.ok(!publicBrowse.includes("String(doc.source_key).toLowerCase() === 'ted'"));
   assert.ok(route.includes("router.post('/admin/sync/jprc'"));
