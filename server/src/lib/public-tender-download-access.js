@@ -151,7 +151,7 @@ function trialLimitResponse(res) {
   return res.status(402).json({
     error: {
       code: 'PUBLIC_TENDER_TRIAL_USED',
-      message: 'استخدمت التنزيل المجاني لعطاء واحد. سجّل المقاول واشترك لمتابعة تنزيل مرفقات العطاءات الأخرى.',
+      message: 'تنزيل مرفقات دليل العطاءات متاح للمشتركين أصحاب الاشتراك المدفوع والفعّال فقط.',
       registrationUrl: REGISTRATION_URL
     }
   });
