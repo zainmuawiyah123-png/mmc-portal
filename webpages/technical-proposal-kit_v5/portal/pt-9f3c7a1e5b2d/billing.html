@@ -131,6 +131,13 @@ $('#logout').addEventListener('click',function(){API.logout().finally(function()
 if(params.get('paypal')==='cancel')alert('تم إلغاء عملية الدفع. لم يتم تفعيل أي اشتراك.');
 verifyPaypalReturn();
 API.me().then(function(me){
+ // Admin accounts can review the billing page but must never be offered a contractor checkout.
+ if(me.user&&me.user.role==='admin'){
+  $('#currentStatus').textContent='أنت مسجّل الدخول بحساب مدير النظام. لا يمكن بدء اشتراك المقاول من حساب الإدارة. استخدم حساب مقاول مستقل لمتابعة الدفع.';
+  $('#invoiceCreateCard').hidden=true;
+  $('#invoiceListCard').hidden=true;
+  return;
+ }
  if(isTenders){
   return API.tendersBillingStatus().then(function(status){
    var sub=status.subscription;
