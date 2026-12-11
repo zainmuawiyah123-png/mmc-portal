@@ -120,6 +120,32 @@ function hasPendingPaidActivation(userId, audience) {
   `).get(userId, audience);
 }
 
+function requireContractorWorkspaceOrFirstTender() {
+  return (req, res, next) => {
+    if (!req.user) return next(E.unauthorized());
+    if (req.user.role === 'admin' || hasActivePaidSubscription(req.user.id, 'contractor')) return next();
+    if (req.user.role !== 'contractor') return next(E.forbidden('لا تملك صلاحية استخدام هذه الخدمة.'));
+    try {
+      const db = getDB();
+      let tenderId = '';
+      if (req.baseUrl === '/api' && /^\\/tenders\\/[^/]+\\/files$/.test(req.path) && ['GET','POST'].includes(req.method)) {
+        tenderId = req.path.split('/')[2];
+      } else if (req.baseUrl === '/api' && /^\\/files\\/[^/]+\\/(url|download)?$/.test(req.path) && ['GET','DELETE'].includes(req.method)) {
+        const fileId = req.path.split('/')[2];
+        const file = db.prepare('SELECT id,user_id,tender_id FROM files WHERE id=?').get(fileId);
+        if (!file || file.user_id !== req.user.id || !file.tender_id) return next(E.forbidden('يلزم اشتراك المقاول للوصول إلى هذه الملفات.'));
+        tenderId = file.tender_id;
+      } else {
+        return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول.'));
+      }
+      const tender = db.prepare('SELECT id,user_id FROM tenders WHERE id=?').get(tenderId);
+      if (!tender || tender.user_id !== req.user.id) return next(E.notFound('العطاء غير موجود.'));
+      assertContractorTenderAccess(req.user, tenderId);
+      return next();
+    } catch (err) { return next(err); }
+  };
+}
+
 function requirePaidAudience(audience) {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
@@ -257,6 +283,6 @@ function assertContractorTenderAccess(user, tenderId) {
 module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
-  requireAuth, requireRole, requirePaidAudience, hasActivePaidSubscription, hasPendingPaidActivation,
+  requireAuth, requireRole, requirePaidAudience, requireContractorWorkspaceOrFirstTender, hasActivePaidSubscription, hasPendingPaidActivation,
   ownTender, ownFile, loadUser, planAndUsage, expireIfDue, assertContractorTenderAccess
 };
