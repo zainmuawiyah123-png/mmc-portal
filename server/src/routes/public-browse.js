@@ -8,7 +8,6 @@ const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
 const TrialAccess = require('../lib/public-tender-download-access');
-const { E } = require('../lib/errors');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
 router.get('/procurement/tenders', (req,res) => {
