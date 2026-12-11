@@ -1683,71 +1683,38 @@ test('97 — تفاصيل العطاء تعيد رابط تنزيل داخليا
 });
 
 
-test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقات عطاء واحد فقط', async () => {
+test('98 — الزائر لا يحصل على تنزيل مجاني لمرفقات دليل العطاءات', async () => {
   const db = getDB();
-  const token = 'guest-trial-' + uniq();
-  const firstOpportunity = 'guest-opp-1-' + token;
-  const secondOpportunity = 'guest-opp-2-' + token;
-  const firstDocument = 'guest-doc-1-' + token;
-  const secondDocument = 'guest-doc-2-' + token;
-  const otherDocument = 'guest-doc-other-' + token;
-  const firstUrl = 'https://ted.europa.eu/en/notice/' + token + '/pdf';
-  const secondUrl = 'https://ted.europa.eu/en/notice/' + token + '-other/pdf';
-  const otherUrl = 'https://ted.europa.eu/en/notice/' + token + '-second/pdf';
-  const bytes = Buffer.from('%PDF-1.7\nMMC guest trial\n');
-  const insertOpportunity = db.prepare(`INSERT INTO tender_opportunities
+  const token = 'guest-paid-gate-' + uniq();
+  const opportunityId = 'guest-opp-' + token;
+  const documentId = 'guest-doc-' + token;
+  const documentUrl = 'https://ted.europa.eu/en/notice/' + token + '/pdf';
+  db.prepare(`INSERT INTO tender_opportunities
     (id,source_key,external_id,title,authority,country,tender_number,source_url,status,language)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`);
-  insertOpportunity.run(firstOpportunity, 'ted', token, 'TED first public notice', 'TED', 'INT', token, 'https://ted.europa.eu/en/notice/' + token, 'open', 'en');
-  insertOpportunity.run(secondOpportunity, 'ted', token + '-2', 'TED second public notice', 'TED', 'INT', token + '-2', 'https://ted.europa.eu/en/notice/' + token + '-2', 'open', 'en');
-  const insertDocument = db.prepare(`INSERT INTO tender_opportunity_public_documents
-    (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)`);
-  insertDocument.run(firstDocument, firstOpportunity, 'First TED PDF', firstUrl, 'public-source-link');
-  insertDocument.run(secondDocument, firstOpportunity, 'Second attachment of first TED notice', secondUrl, 'public-source-link');
-  insertDocument.run(otherDocument, secondOpportunity, 'Other TED PDF', otherUrl, 'public-source-link');
-
-  const paths = (opportunity, document) => '/api/public/contractor/opportunities/' + opportunity + '/documents/' + document + '/download';
-  const guestCookies = new Map();
-  const cookieHeader = () => Array.from(guestCookies.entries()).map(([k, v]) => k + '=' + v).join('; ');
-  const rememberCookies = (res) => {
-    const values = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-    for (const value of values) {
-      const first = value.split(';')[0];
-      const eq = first.indexOf('=');
-      if (eq > 0 && first.startsWith('mmc_')) guestCookies.set(first.slice(0, eq), first.slice(eq + 1));
-    }
-  };
-  const originalFetch = global.fetch;
-  global.fetch = async (url, options) => {
-    if ([firstUrl, secondUrl, otherUrl].includes(String(url))) {
-      return new Response(bytes, { status: 200, headers: { 'content-type': 'application/pdf', 'content-length': String(bytes.length) } });
-    }
-    return originalFetch(url, options);
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(opportunityId,'ted',token,'TED public notice','TED','INT',token,'https://ted.europa.eu/en/notice/'+token,'open','en');
+  db.prepare(`INSERT INTO tender_opportunity_public_documents
+    (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)`)
+    .run(documentId,opportunityId,'Tender PDF',documentUrl,'public-source-link');
+  const apiPath='/api/public/contractor/opportunities/'+opportunityId+'/documents/'+documentId+'/download';
+  const originalFetch=global.fetch;
+  let upstreamRequests=0;
+  global.fetch=async(url,options)=>{
+    if(String(url)===documentUrl){upstreamRequests++;return new Response(Buffer.from('%PDF-1.7'),{status:200,headers:{'content-type':'application/pdf'}});}
+    return originalFetch(url,options);
   };
   try {
-    const first = await fetch(base + paths(firstOpportunity, firstDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    rememberCookies(first);
-    assert.strictEqual(first.status, 200);
-    assert.deepStrictEqual(Buffer.from(await first.arrayBuffer()), bytes);
-
-    // All attachments of the selected first notice remain available.
-    const secondAttachment = await fetch(base + paths(firstOpportunity, secondDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    rememberCookies(secondAttachment);
-    assert.strictEqual(secondAttachment.status, 200);
-
-    // Viewing another notice remains public, but its attachment requires subscription.
-    const viewed = await fetch(base + '/api/public/contractor/opportunities/' + secondOpportunity, { headers: { Cookie: cookieHeader() } });
-    assert.strictEqual(viewed.status, 200);
-    const other = await fetch(base + paths(secondOpportunity, otherDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    assert.strictEqual(other.status, 402);
-    const denial = await other.json();
-    assert.strictEqual(denial.error.code, 'PUBLIC_TENDER_TRIAL_USED');
+    const response=await fetch(base+apiPath,{redirect:'manual'});
+    assert.strictEqual(response.status,402,'الزائر لا يحصل على تنزيل مجاني');
+    const denial=await response.json();
+    assert.strictEqual(denial.error.code,'PUBLIC_TENDER_TRIAL_USED');
+    const head=await fetch(base+apiPath,{method:'HEAD',redirect:'manual'});
+    assert.strictEqual(head.status,402,'طلب HEAD لا يتجاوز شرط الاشتراك');
+    assert.strictEqual(upstreamRequests,0,'يجب رفض الطلب قبل الاتصال بمصدر الوثيقة');
   } finally {
-    global.fetch = originalFetch;
-    db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?)').run(firstOpportunity, secondOpportunity);
+    global.fetch=originalFetch;
+    db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId);
   }
 });
-
 
 test('73 — فواتير العطاءات منفصلة عن فواتير المقاول وحالة الاشتراك مستقلة', async () => {
   const session = 'billing-isolation-' + uniq();
