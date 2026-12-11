@@ -132,11 +132,11 @@ function createApp() {
       if (req.user.role === 'admin') return next();
       const account = require('./db').getDB().prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id);
       if (!account || account.access_purpose !== 'mmc_ai') return next(require('./lib/errors').E.forbidden('هذا الحساب غير مسجل لخدمة MMC AI.'));
-      const aiReadOnlyAssistant = req.method === 'POST' && /\\/assistant$/.test(req.path);
+      const aiReadOnlyAssistant = req.method === 'POST' && req.path.endsWith('/assistant');
       const isRead = ['GET','HEAD'].includes(req.method);
       const active = A.hasActivePaidSubscription(req.user.id, 'mmc_ai');
       if (!isRead && !aiReadOnlyAssistant && !active) return next(require('./lib/errors').E.forbidden('الباقة المجانية في MMC AI للعرض فقط. اشترك لتفعيل التعديلات.'));
-      const premiumPath = /\\/takeoff(?:\\/|$)|\\/bim(?:\\/|$)|\\/documents\\/[^/]+\\/(?:preflight\\/pdf|extract\\/text)$/.test(req.path);
+      const premiumPath = req.path.includes('/takeoff/') || req.path.includes('/bim/') || /documents/.test(req.path) && (req.path.endsWith('/preflight/pdf') || req.path.endsWith('/extract/text'));
       if (premiumPath) {
         const professional = !!require('./db').getDB().prepare("SELECT 1 FROM subscriptions s WHERE s.user_id=? AND s.plan_key='mmc_ai_professional' AND s.status='active' AND (s.ends_at IS NULL OR s.ends_at>?) LIMIT 1").get(req.user.id, Math.floor(Date.now()/1000));
         if (!professional) return next(require('./lib/errors').E.forbidden('قراءة الرسومات وTakeoff وBIM متاحة ضمن MMC AI Professional بقيمة 50 دولاراً شهرياً.'));
