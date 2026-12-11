@@ -152,7 +152,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const requestedPaymentMethod = String(body.paymentMethod || 'cliq');
   if (requestedPaymentMethod !== 'cliq') throw E.validation('وسيلة الدفع اليدوية الوحيدة المتاحة هي CliQ. استخدم PayPal للدفع الإلكتروني.');
   const paymentMethod = 'cliq';
-  const requestedAudience = ['tenders','consultant','contractor'].includes(body.audience) ? body.audience : 'contractor';
+  const requestedAudience = ['tenders','consultant','contractor','mmc_ai'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');
   if (buyerTax && (buyerTax.length < 8 || buyerTax.length > 12)) throw E.validation('الرقم الضريبي للمشتري يجب أن يكون من 8 إلى 12 رقماً.');
@@ -160,8 +160,10 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   const plan = db.prepare("SELECT * FROM plans WHERE key = ? AND key != 'free'").get(planKey);
   if (!plan) throw E.validation('اختر باقة مدفوعة صالحة.');
   const tenderPlanForContractor = plan.audience === 'tenders' && req.user.role === 'contractor';
+  const aiAccount = plan.audience === 'mmc_ai' ? db.prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id) : null;
+  const aiPlanForMember = plan.audience === 'mmc_ai' && ['contractor','consultant'].includes(req.user.role) && aiAccount?.access_purpose === 'mmc_ai';
   if (requestedAudience !== plan.audience) throw E.forbidden('الباقة المختارة لا تطابق نوع الاشتراك المطلوب.');
-  if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user) && !tenderPlanForContractor) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
+  if (req.user.role !== 'admin' && plan.audience !== audienceFor(req.user) && !tenderPlanForContractor && !aiPlanForMember) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
   if (plan.audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('اشتراك دليل العطاءات غير متاح لحساب المشتريات الأساسي.');
   const usd = billingCycle === 'annual' ? plan.price_year : plan.price_month;
   const amount = O.convertUsd(usd, currency);
@@ -172,17 +174,17 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   res.status(201).json({ invoice: shapeInvoice(invoiceQuery('WHERE i.id=?', [id])[0]), message: 'تم إنشاء الفاتورة. ارفع إيصال التحويل لإكمال الطلب.' });
 }));
 router.get('/invoices', auth, wrap(async (req, res) => {
-  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
+  const audience = ['tenders','consultant','mmc_ai'].includes(req.query.audience) ? req.query.audience : 'contractor';
   if (audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('فواتير العطاءات غير متاحة لحساب المشتريات الأساسي.');
   const rows = invoiceQuery('WHERE i.user_id=? AND COALESCE(p.audience, \'contractor\')=?', [req.user.id, audience]);
   res.json({ invoices: rows.map(shapeInvoice), count: rows.length });
 }));
 router.get('/invoices/:id', auth, wrap(async (req, res) => {
-  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
+  const audience = ['tenders','consultant','mmc_ai'].includes(req.query.audience) ? req.query.audience : 'contractor';
   res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id, audience)) });
 }));
 router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap(async (req, res) => {
-  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
+  const audience = ['tenders','consultant','mmc_ai'].includes(req.query.audience) ? req.query.audience : 'contractor';
   const invoice = ownInvoice(req, req.params.id, audience);
   if (invoice.payment_method !== 'cliq') throw E.forbidden('رفع الإيصالات متاح لمدفوعات CliQ الجديدة فقط.');
   if (!['pending', 'rejected'].includes(invoice.status)) throw E.conflict('لا يمكن رفع إيصال لفاتورة حالتها الحالية: ' + invoice.status);
