@@ -135,6 +135,13 @@ function requirePaidAudience(audience) {
 
     if (audience === 'contractor' && req.user.role === 'contractor') {
       if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
+      // Keep the one-time first-tender creation/listing trial only. All other
+      // contractor workspace routes (files, uploads, submissions, editing,
+      // project services) require an active paid contractor subscription.
+      const path = String(req.path || '').replace(/\\/+$/, '') || '/';
+      const isFirstTenderTrialRoute = req.baseUrl === '/api/tenders' &&
+        (path === '/' || path === '') && ['GET','POST'].includes(req.method);
+      if (isFirstTenderTrialRoute) return next();
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول. يظل إنشاء العطاء الأول المجاني متاحاً ضمن حدوده فقط.'));
     }
 
