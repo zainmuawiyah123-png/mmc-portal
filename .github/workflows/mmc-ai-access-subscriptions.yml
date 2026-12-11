@@ -31,6 +31,7 @@ jobs:
           node --check src/routes/mmc-ai-access.js
           node --check src/routes/auth.js
           node --check src/routes/billing.js
+          node --check src/routes/mmc-ai-paypal.js
           node --check src/index.js
       - name: Run MMC AI access and existing project regression tests
         run: npm run test:mmc-ai-access
