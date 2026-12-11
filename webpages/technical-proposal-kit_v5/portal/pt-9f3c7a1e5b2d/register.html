@@ -177,7 +177,7 @@
   if(params.get('purpose')==='tenders'){roleSelect.value='tenders';}
   else if(params.get('role')==='buyer'){roleSelect.value='buyer';}
   else if(params.get('role')==='consultant'){roleSelect.value='consultant';}
-  else if(params.get('purpose')==='mmc_ai'){roleSelect.value='mmc_ai';}
+  else if(params.get('purpose')==='mmc_ai' && params.get('role')==='consultant'){roleSelect.value='consultant';}
   updateRoleIntro();
   verifyBtn.addEventListener('click',function(){
     var code=document.getElementById('otpCode').value.trim();
