@@ -170,11 +170,11 @@ router.get('/invoices', auth, wrap(async (req, res) => {
   res.json({ invoices: rows.map(shapeInvoice), count: rows.length });
 }));
 router.get('/invoices/:id', auth, wrap(async (req, res) => {
-  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
   res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id, audience)) });
 }));
 router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap(async (req, res) => {
-  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
   const invoice = ownInvoice(req, req.params.id, audience);
   if (!['pending', 'rejected'].includes(invoice.status)) throw E.conflict('لا يمكن رفع إيصال لفاتورة حالتها الحالية: ' + invoice.status);
   if (!req.file) throw E.badRequest('أرفق ملف الإيصال في الحقل receipt.');
