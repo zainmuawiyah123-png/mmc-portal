@@ -195,10 +195,16 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
    opportunities.forEach(o=>{
     const card=document.createElement('article');card.className='opportunity-card';
     const state=o.status==='open'?(en?'Open':'مفتوح'):(en?'Archived / closed':'منتهي / مغلق');
+    const noticeTitle=String(o.title||'');
+    const noticeKind=/ملحق|تعديل|amendment|addendum/i.test(noticeTitle)?(en?'Addendum / amendment':'ملحق / تعديل')
+     :/نتائج|التقييم|فتح العروض|results|evaluation|opening of bids/i.test(noticeTitle)?(en?'Evaluation / results':'نتائج / تقييم')
+     :/إحالة|ترسية|award|referral/i.test(noticeTitle)?(en?'Award / referral':'إحالة / ترسية')
+     :/دعوة|طرح العطاء|invitation to tender|tender invitation/i.test(noticeTitle)?(en?'Tender invitation':'دعوة عطاء')
+     :(en?'Notice':'إعلان');
     const countryLabel=(countryNames[o.country]||[o.country,o.country])[en?1:0];
     const sourceLabel=(sourceNames[o.sourceKey]||[o.sourceKey,o.sourceKey])[en?1:0];
     card.innerHTML = [
-     '<div class="opp-top"><span class="tag">'+state+' · '+esc(countryLabel)+'</span><span class="opp-source">'+esc(sourceLabel)+'</span></div>',
+     '<div class="opp-top"><span class="tag">'+state+' · '+esc(countryLabel)+'</span><span class="tag notice-kind">'+esc(noticeKind)+'</span><span class="opp-source">'+esc(sourceLabel)+'</span></div>',
      '<h3>'+esc(o.title)+'</h3>',
      '<p>'+esc(o.authority||(en?'Unspecified authority':'الجهة غير محددة'))+'</p>',
      '<div class="opp-meta"><span>'+(en?'No. ':'رقم: ')+esc(o.tenderNumber||(en?'Not specified':'غير محدد'))+'</span><span>'+(en?'Sector: ':'القطاع: ')+esc(o.sector||(en?'General':'عام'))+'</span></div>',
