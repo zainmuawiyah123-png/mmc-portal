@@ -144,33 +144,10 @@ function subscriptionRequiredResponse(res, context) {
 }
 
 function reserveTrial(context, opportunityId) {
-  if (!context || context.bypass) return { allowed: true, limited: false };
-  // The one-tender promotion is anonymous-only. A signed-in contractor must
-  // hold the separate Tender Directory entitlement; contractor plans never qualify.
-  if (context.user) return { allowed: false, limited: false, registeredRequiresSubscription: true };
-  if (context.trialOpportunityId && context.trialOpportunityId !== opportunityId) {
-    return { allowed: false, limited: true };
-  }
-  const db = getDB();
-  const reservation = db.transaction(() => {
-    const now = Math.floor(Date.now() / 1000);
-    db.prepare(`
-      DELETE FROM public_tender_download_trials
-      WHERE identity_key=? AND status='pending' AND created_at<?
-    `).run(context.identityKey, now - 600);
-    const insert = db.prepare(`
-      INSERT OR IGNORE INTO public_tender_download_trials
-        (identity_key, opportunity_id, status, created_at)
-      VALUES (?, ?, 'pending', ?)
-    `).run(context.identityKey, opportunityId, now);
-    const row = db.prepare('SELECT opportunity_id,status FROM public_tender_download_trials WHERE identity_key=?')
-      .get(context.identityKey);
-    if (!row || row.opportunity_id !== opportunityId) return { allowed: false, limited: true };
-    if (insert.changes) return { allowed: true, limited: true, newlyReserved: true };
-    return { allowed: true, limited: true, alreadyReserved: true, consumed: row.status === 'consumed' };
-  }).immediate();
-  if (!reservation.allowed) return reservation;
-  return reservation;
+  // Free browsing is public, but there is no anonymous or first-tender download.
+  // Only explicit admin/demo bypasses or an active plan with audience=tenders
+  // are accepted by accessContext(). Contractor workspace plans never qualify.
+  return { allowed: false, limited: false, requiresSubscription: true };
 }
 
 function commitTrialOnResponse(res, context, opportunityId) {
@@ -191,8 +168,8 @@ function trialLimitResponse(res) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(402).json({
     error: {
-      code: 'PUBLIC_TENDER_TRIAL_USED',
-      message: 'تنزيل مرفقات العطاءات يتطلب اشتراك دليل العطاءات المستقل بقيمة 10 دولارات شهرياً. اشتراك بوابة المقاول لا يشمل هذه الخدمة.',
+      code: 'TENDER_SUBSCRIPTION_REQUIRED',
+      message: 'تنزيل مرفقات العطاءات يتطلب اشتراك دليل العطاءات المستقل بقيمة 10 دولارات شهرياً. تصفح العطاءات متاح مجاناً، واشتراك بوابة المقاول لا يشمل التنزيل.',
       plan: 'tenders_10', price: 10, currency: 'USD',
       registrationUrl: REGISTRATION_URL
     }
