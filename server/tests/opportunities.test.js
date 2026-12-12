@@ -19,6 +19,16 @@ const { normalizeWorldBankNotice } = require('../src/lib/opportunity-sync');
 const { normalizeUNGMNotice, isDeadlineExpired } = require('../src/lib/ungm-sync');
 const { SOURCES: JORDAN_SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
+test('ASEZA official public tender page is registered with a strict official-host allowlist', () => {
+  const { SOURCES } = require('../src/lib/jordan-public-sources-sync');
+  const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
+  const source = SOURCES.find(item => item.key === 'aseza');
+  assert.ok(source);
+  assert.equal(source.url, 'https://www.aseza.jo/Ar/Modules/Tenders');
+  assert.equal(isAllowedPublicDocumentUrl('aseza','https://www.aseza.jo/Ar/TendersDetails/example'), true);
+  assert.equal(isAllowedPublicDocumentUrl('aseza','https://evil.example/tender.pdf'), false);
+});
+
 test('Jordan public source connectors use the current official tender pages', () => {
   const urls = Object.fromEntries(JORDAN_SOURCES.map(source => [source.key, source.url]));
   assert.equal(urls.jepco, 'https://www.jepco.com.jo/ar/Home/Tender-Invitation');
