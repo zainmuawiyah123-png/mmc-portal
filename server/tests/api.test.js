@@ -1966,3 +1966,35 @@ test('104 — توقيع PayPal غير الصحيح لا يفعّل اشتراك
     config.PAYPAL = originalConfig;
   }
 });
+
+
+test('105 — موافقة الحساب وحدها لا تفتح دليل العطاءات، والدفع لا يتجاوز تعليق الحساب', async () => {
+  const session = 'activation-gate-' + uniq();
+  const registered = await call(session, 'POST', '/api/auth/register', {
+    body: { name: 'اختبار بوابة التفعيل', email: session + '@t.com', password: 'Password123', role: 'contractor' }
+  });
+  assert.strictEqual(registered.status, 201, JSON.stringify(registered.data));
+  const userId = registered.data.user.id;
+  const db = getDB();
+
+  // Simulate a verified payment while the account is still pending admin review.
+  db.prepare("UPDATE users SET account_status='pending' WHERE id=?").run(userId);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source) VALUES (?,?,?,'active','manual')")
+    .run('sub_pending_admin_' + uniq(), userId, 'tenders_10');
+  const pendingWithPayment = await call(session, 'GET', '/api/opportunities/feed');
+  assert.strictEqual(pendingWithPayment.status, 403,
+    'a paid entitlement must not bypass pending account approval');
+
+  // Admin approval permits login, but must not grant paid directory access without payment.
+  db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(userId);
+  db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=?").run(userId);
+  const approvedWithoutPayment = await call(session, 'GET', '/api/opportunities/feed');
+  assert.strictEqual(approvedWithoutPayment.status, 403,
+    'admin approval alone must not unlock the paid tender directory');
+
+  // Only an active, matching paid entitlement after approval opens the directory.
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source) VALUES (?,?,?,'active','manual')")
+    .run('sub_approved_paid_' + uniq(), userId, 'tenders_10');
+  const approvedAndPaid = await call(session, 'GET', '/api/opportunities/feed');
+  assert.strictEqual(approvedAndPaid.status, 200, JSON.stringify(approvedAndPaid.data));
+});
