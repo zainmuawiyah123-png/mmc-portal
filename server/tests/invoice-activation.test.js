@@ -125,7 +125,7 @@ test('manual invoice approval requires account approval and a receipt, then crea
   const db = getDB();
 
   assert.equal(db.prepare('SELECT status FROM invoices WHERE id=?').get(invoiceId).status, 'pending');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'').get(customer.userId).n, 0,
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'").get(customer.userId).n, 0,
     'creating an invoice and uploading a receipt must not activate the service');
 
   // Payment receipt alone cannot activate an account that is still awaiting MMC approval.
@@ -133,7 +133,7 @@ test('manual invoice approval requires account approval and a receipt, then crea
   const blockedPending = await call('invoice-admin', 'POST', '/api/billing/admin/invoices/' + invoiceId + '/approve', { body: {} });
   assert.equal(blockedPending.status, 409);
   assert.equal(db.prepare('SELECT status FROM invoices WHERE id=?').get(invoiceId).status, 'pending');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'').get(customer.userId).n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'").get(customer.userId).n, 0);
 
   db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(customer.userId);
   const attempts = await Promise.all([1, 2].map(() =>
@@ -161,5 +161,5 @@ test('manual invoice approval cannot activate a paid invoice without its stored 
   const result = await call('invoice-admin', 'POST', '/api/billing/admin/invoices/' + invoiceId + '/approve', { body: {} });
   assert.equal(result.status, 409);
   assert.equal(getDB().prepare('SELECT status FROM invoices WHERE id=?').get(invoiceId).status, 'pending');
-  assert.equal(getDB().prepare('SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'').get(customer.userId).n, 0);
+  assert.equal(getDB().prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'").get(customer.userId).n, 0);
 });
