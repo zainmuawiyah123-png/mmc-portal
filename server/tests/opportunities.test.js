@@ -359,6 +359,7 @@ test('JONEPS starts from the official public invitation-list route with its menu
     const url = new URL(value);
     assert.equal(url.pathname, '/ep/invt/selectListTendInvitAL.do');
     assert.equal(url.searchParams.get('menuId'), 'EP03000000');
-    assert.equal(url.searchParams.get('noneMn'), null);
+    if (url.hostname === 'joneps.gov.jo') assert.equal(url.searchParams.get('noneMn'), 'Y');
+    else assert.equal(url.searchParams.has('noneMn'), false);
   }
 });
