@@ -4,8 +4,8 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
-const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do?menuId=EP03000000';
-const LIST_URL_FALLBACK='https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do?menuId=EP03000000';
+const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do?menuId=EP03000000&noneMn=Y';
+const LIST_URL_FALLBACK='https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do?menuId=EP03000000&noneMn=Y';
 const ALLOWED_HOSTS=new Set(['www.joneps.gov.jo','joneps.gov.jo']);
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function dateISO(value){
@@ -24,8 +24,8 @@ function extractPageUrls(html,maxPage=100){
   try{
    const url=new URL(match[1],LIST_URL);
    if(ALLOWED_HOSTS.has(url.hostname)&&url.protocol==='https:'&&url.pathname==='/ep/invt/selectListTendInvitAL.do'){
-    const menuId=new URL(LIST_URL).searchParams.get('menuId');
-    if(menuId&&!url.searchParams.has('menuId'))url.searchParams.set('menuId',menuId);
+    const routeParams=new URL(LIST_URL).searchParams;
+    for(const [key,value] of routeParams){if(!url.searchParams.has(key))url.searchParams.set(key,value);}
     found.set(url.toString(),number);
    }
   }catch(_){}
