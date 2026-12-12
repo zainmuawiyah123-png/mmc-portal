@@ -317,14 +317,15 @@ test('JONEPS retries the alternate official hostname after a primary connection 
   const html='<table><tr><td>2026-992</td><td>توريد معدات اختبار</td><td>وزارة الأشغال</td><td>توريد</td><td>01/12/2026</td><td>31/12/2099</td></tr></table>';
   const result=await require('../src/lib/joneps-sync').syncJONEPS({maxPages:1,fetchImpl:async(url)=>{
     calls.push(url);
-    if(url==='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do') throw new Error('network unreachable');
+    if(new URL(url).hostname==='www.joneps.gov.jo') throw new Error('network unreachable');
     return {ok:true,status:200,url,text:async()=>html};
   }});
   assert.equal(result.received,1);
-  assert.deepEqual(calls,[
-    'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
-    'https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
-  ]);
+  assert.equal(calls.length,2);
+  assert.equal(new URL(calls[0]).hostname,'www.joneps.gov.jo');
+  assert.equal(new URL(calls[1]).hostname,'joneps.gov.jo');
+  assert.equal(new URL(calls[0]).searchParams.get('menuId'),'EP03000000');
+  assert.equal(new URL(calls[1]).searchParams.get('menuId'),'EP03000000');
 });
 
 test('JONEPS refuses redirects outside both official hostnames', async () => {
@@ -358,6 +359,6 @@ test('JONEPS starts from the official public invitation-list route with its menu
     const url = new URL(value);
     assert.equal(url.pathname, '/ep/invt/selectListTendInvitAL.do');
     assert.equal(url.searchParams.get('menuId'), 'EP03000000');
-    assert.equal(url.searchParams.get('noneMn'), null);
+    assert.equal(url.searchParams.get('noneMn'), 'Y');
   }
 });
