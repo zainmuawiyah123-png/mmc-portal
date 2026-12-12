@@ -1850,6 +1850,7 @@ test('99B — حساب دليل العطاءات لا يدخل مساحة الم
   const db=getDB(), user=db.prepare('SELECT id FROM users WHERE email=?').get(email);
   const now=Math.floor(Date.now()/1000);
   db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
+  db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);
   const login=await call(session,'POST','/api/auth/login',{body:{email,password:'Password123'}});
   assert.strictEqual(login.status,200,JSON.stringify(login.data));
   assert.strictEqual((await call(session,'GET','/api/tenders')).status,403,'حساب دليل العطاءات لا يفتح مساحة المقاول');
