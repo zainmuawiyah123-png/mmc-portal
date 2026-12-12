@@ -184,13 +184,6 @@ function createApp() {
   });
 
 
-  app.use(express.static(WEB_ROOT, {
-    extensions: ['html'],
-    setHeaders: (res, filePath) => {
-      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
-    }
-  }));
-
   // ملفات التنزيل (Excel/PDF) فقط من مجلد documents — بقية ملفاته داخلية ولا تُخدم أبداً
   const DOCS_ROOT = config.DOCS_ROOT || path.resolve(config.ROOT, '..', 'documents');
   app.use('/documents', (req, res, next) => {
@@ -258,12 +251,13 @@ function createApp() {
   });
   app.get(['/bid', '/bid/', '/bid/index.html'], (req, res, next) => {
     const A = require('./lib/auth');
-    A.requireAuth(req, res, (err) => {
-      if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fbid%2F');
-      return A.requirePaidAudience('contractor')(req, res, (gateErr) => {
-        if (gateErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/upgrade.html?reason=subscription_required&next=%2Fbid%2F');
-        return sendFromWeb('bid/index.html', res, next);
-      });
+    // Contractor market browsing remains public. A signed-in Tender Directory
+    // account is routed to its own product and never enters Contractor pages.
+    return A.requireAuth(req, res, (authErr) => {
+      if (!authErr && req.user.role === 'contractor' && req.user.access_purpose === 'tenders') {
+        return res.redirect(302, '/tender-opportunities/');
+      }
+      return sendFromWeb('bid/index.html', res, next);
     });
   });
   app.get(['/admin', '/admin/', '/admin/index.html'], (req, res, next) => sendFromWeb('admin/index.html', res, next));
@@ -273,8 +267,32 @@ function createApp() {
   app.get(/^\/portal(\/.*)?$/, (req, res, next) => {
     let rel = req.path.replace(/^\/portal\/?/, '') || 'pt-9f3c7a1e5b2d/login.html';
     if (rel.endsWith('/')) rel += 'index.html';
-    sendFromWeb(path.join('portal', rel), res, next);
+
+    // Public auth pages and static assets remain reachable. Private pages require
+    // a session, and Tender Directory accounts are redirected to their own product.
+    const isPublicEntry = /(^|\/)(login|register)\.html$/i.test(rel);
+    const isAsset = /\.(?:css|js|png|jpe?g|svg|webp|ico|woff2?|ttf)$/i.test(rel);
+    if (isPublicEntry || isAsset) return sendFromWeb(path.join('portal', rel), res, next);
+
+    const A = require('./lib/auth');
+    return A.requireAuth(req, res, (authErr) => {
+      if (authErr) {
+        const nextPath = encodeURIComponent(req.originalUrl || '/portal/pt-9f3c7a1e5b2d/index.html');
+        return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=' + nextPath);
+      }
+      if (req.user.role === 'contractor' && req.user.access_purpose === 'tenders') {
+        return res.redirect(302, '/tender-opportunities/');
+      }
+      return sendFromWeb(path.join('portal', rel), res, next);
+    });
   });
+
+  app.use(express.static(WEB_ROOT, {
+    extensions: ['html'],
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    }
+  }));
 
   app.use(errorHandler);
   return app;
