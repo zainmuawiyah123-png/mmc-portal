@@ -163,3 +163,18 @@ test('manual invoice approval cannot activate a paid invoice without its stored 
   assert.equal(getDB().prepare('SELECT status FROM invoices WHERE id=?').get(invoiceId).status, 'pending');
   assert.equal(getDB().prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'").get(customer.userId).n, 0);
 });
+
+test('cancelled and refunded invoices cannot be manually approved', async () => {
+  await makeAdmin();
+  const customer = await register('invoice-closed-states', 'contractor');
+  const db = getDB();
+
+  for (const status of ['cancelled', 'refunded']) {
+    const invoiceId = await makeInvoice('invoice-closed-states');
+    db.prepare('UPDATE invoices SET status=? WHERE id=?').run(status, invoiceId);
+    const result = await call('invoice-admin', 'POST', '/api/billing/admin/invoices/' + invoiceId + '/approve', { body: {} });
+    assert.equal(result.status, 409, status + ' invoices must not be approvable');
+    assert.equal(db.prepare('SELECT status FROM invoices WHERE id=?').get(invoiceId).status, status);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'").get(customer.userId).n, 0);
+  }
+});
