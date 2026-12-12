@@ -55,7 +55,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), wrap(async 
   if(status && ['open','closed'].includes(status)){clauses.push('status=?');vals.push(status);}
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
   const rows=db.prepare('SELECT * FROM tender_opportunities WHERE '+clauses.join(' AND ')+' ORDER BY CASE status WHEN \'open\' THEN 0 ELSE 1 END, COALESCE(closing_at,\'9999\') ASC, imported_at DESC LIMIT 250').all(...vals);
-  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
+  const includeSourceLinks=TrialAccess.hasDirectoryAccess(req);
   res.setHeader('Cache-Control','private, max-age=60');
   res.json({opportunities:rows.map(r=>shape(r,includeSourceLinks)),count:rows.length});
 }));
