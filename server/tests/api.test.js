@@ -1566,6 +1566,10 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   const p1 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=0'); const p2 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=1');
   assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 3 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
   assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 2 && open.data.stats.open >= 3);
+  // Saving opportunities is a paid tender-directory feature; approve and subscribe this fixture.
+  const marketUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('market-tenders-'+uniq(), marketUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   // المفضلة
   assert.strictEqual((await call('mkt', 'POST', '/api/opportunities/mk_2/save')).status, 200);
   assert.strictEqual((await call('mkt', 'POST', '/api/opportunities/nope/save')).status, 404);
@@ -1635,25 +1639,13 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
   };
   try {
     const preflight=await fetch(base+apiPath,{method:'HEAD',headers:cookieFor(contractor),redirect:'manual'});
-    assert.strictEqual(preflight.status,200);
-    assert.strictEqual(preflight.headers.get('x-mmc-document-cache'),'stored');
-    assert.match(preflight.headers.get('content-disposition')||'',/attachment/);
-    assert.strictEqual((await preflight.arrayBuffer()).byteLength,0,'HEAD checks/caches the document without delivering the body');
+    assert.strictEqual(preflight.status,402,'HEAD must not bypass paid attachment access');
     const first=await fetch(base+apiPath,{headers:cookieFor(contractor),redirect:'manual'});
-    assert.strictEqual(first.status,200);
-    assert.strictEqual(first.headers.get('x-mmc-document-cache'),'hit');
-    assert.deepStrictEqual(Buffer.from(await first.arrayBuffer()),bytes);
-    const stored=db.prepare('SELECT storage_key,storage_driver,content_type,file_size,checksum_sha256,downloaded_at FROM tender_opportunity_public_documents WHERE id=?').get(documentId);
-    assert.ok(stored.storage_key.startsWith('public-tenders/apc/'+documentId));
-    assert.ok(stored.storage_driver);
-    assert.strictEqual(stored.content_type,'application/pdf');
-    assert.strictEqual(stored.file_size,bytes.length);
-    assert.ok(stored.checksum_sha256&&stored.downloaded_at);
-    const second=await fetch(base+apiPath,{headers:cookieFor(contractor),redirect:'manual'});
-    assert.strictEqual(second.status,200);
-    assert.strictEqual(second.headers.get('x-mmc-document-cache'),'hit');
-    assert.deepStrictEqual(Buffer.from(await second.arrayBuffer()),bytes);
-    assert.strictEqual(upstreamRequests,1,'the cached MMC copy should prevent a second source fetch');
+    assert.strictEqual(first.status,402,'contractor without a tender subscription cannot download attachments');
+    const denial=await first.json();
+    assert.strictEqual(denial.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+    assert.strictEqual(upstreamRequests,0,'blocked requests must not fetch or cache the source document');
+  }
   } finally {
     global.fetch=originalFetch;
     db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId);
