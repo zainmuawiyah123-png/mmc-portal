@@ -113,6 +113,14 @@ function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
 }
 function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function describeFetchFailure(error,url,attempt){
+ const cause=error&&error.cause||{};
+ let host='unknown';try{host=new URL(url).hostname;}catch(_){}
+ const code=cause.code||error.code||'NO_CODE';
+ const name=error.name||'Error';
+ const reason=name==='AbortError'?'timeout':code==='ENOTFOUND'||code==='EAI_AGAIN'?'dns':code==='CERT_HAS_EXPIRED'||code==='ERR_TLS_CERT_ALTNAME_INVALID'||code==='UNABLE_TO_VERIFY_LEAF_SIGNATURE'?'tls':code==='ECONNRESET'||code==='ECONNREFUSED'||code==='EHOSTUNREACH'?'connection':/^HTTP /.test(error.message||'')?'http':'unknown';
+ return 'FETCH_FAILURE host='+host+' reason='+reason+' code='+code+' name='+name+' attempt='+attempt+' message='+(error.message||String(error)).slice(0,160);
+}
 async function fetchHtml(url){
  let lastError;
  for(let attempt=0;attempt<2;attempt++){
@@ -122,7 +130,7 @@ async function fetchHtml(url){
    if(!r.ok)throw new Error('HTTP '+r.status);
    return await r.text();
   }catch(error){
-   lastError=error;
+   lastError=new Error(describeFetchFailure(error,url,attempt+1));
    if(attempt===0)await wait(350);
   }finally{clearTimeout(timer);}
  }

@@ -6,6 +6,12 @@
 const {getDB,uid}=require('../db');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
+function describeJonepsFetchFailure(error,url){
+ const cause=error&&error.cause||{};let host='unknown';try{host=new URL(url).hostname;}catch(_){}
+ const code=cause.code||error.code||'NO_CODE',name=error.name||'Error';
+ const reason=name==='AbortError'?'timeout':code==='ENOTFOUND'||code==='EAI_AGAIN'?'dns':code.startsWith('ERR_TLS')||code.includes('CERT')||code.includes('SSL')?'tls':code==='ECONNRESET'||code==='ECONNREFUSED'||code==='EHOSTUNREACH'?'connection':/^JONEPS returned HTTP /.test(error.message||'')?'http':'unknown';
+ return 'JONEPS_FETCH_FAILURE host='+host+' reason='+reason+' code='+code+' name='+name+' message='+(error.message||String(error)).slice(0,160);
+}
 function dateISO(value){
  const m=String(value||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
  if(!m)return null;
@@ -55,7 +61,8 @@ async function syncJONEPS({maxPages=100}={}){
    const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
    if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
    return await response.text();
-  }finally{clearTimeout(timer);}
+  }catch(error){throw new Error(describeJonepsFetchFailure(error,url));}
+  finally{clearTimeout(timer);}
  };
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
