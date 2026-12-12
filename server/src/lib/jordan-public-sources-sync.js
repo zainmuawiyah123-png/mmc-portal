@@ -13,6 +13,7 @@ const SOURCES=[
  {key:'sepco',name:'شركة السمرا لتوليد الكهرباء',url:'https://sepco.com.jo/en/tenders-news',country:'JO',authority:'شركة السمرا لتوليد الكهرباء'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
  {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/Ar/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
+ {key:'aseza_archive',name:'أرشيف عطاءات سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/Ar/Modules/ArchivedTenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'jppmc',name:'شركة تسويق المنتجات البترولية الأردنية',url:'https://jppmc.jo/bids?lang=en',country:'JO',authority:'شركة تسويق المنتجات البترولية الأردنية'},
  {key:'jordan_bromine',name:'شركة البرومين الأردنية',url:'https://www.jordanbromine.com/tenders/',country:'JO',authority:'شركة البرومين الأردنية'},
  {key:'memr',name:'وزارة الطاقة والثروة المعدنية',url:'https://www.memr.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية'},
@@ -195,7 +196,8 @@ async function syncOne(source){
   }
   return {added,updated,detailsReceived,documentsAdded};
  });
- return {...tx(items),received:items.length,normalized:items.length,source:source.key,sourceUrl:source.url};
+ const pageMatch=source.key.startsWith('aseza')?decode(html).match(/صفحة\s*1\s*من\s*(\d+)/i):null;
+ return {...tx(items),received:items.length,normalized:items.length,source:source.key,sourceUrl:source.url,...(pageMatch?{pagesAvailable:Number(pageMatch[1]),paginationStatus:Number(pageMatch[1])>1?'first-page-only':'single-page'}:{})};
 }
 async function syncGAM(){
  const source=SOURCES.find(x=>x.key==='gam');
