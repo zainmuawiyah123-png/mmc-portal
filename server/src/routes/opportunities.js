@@ -50,7 +50,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
 // offices + external notices (JONEPS, Arab Potash, World Bank, UNGM). Requires a signed-in user.
 const ymd = (days=0) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date(Date.now()+days*86400000));
 const MARKET_ROLES = ['contractor','admin'];
-router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
+router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
  const db=getDB(); refreshExpiredOpportunities(db);
  const me=req.user.id;
  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(me,'tenders');
