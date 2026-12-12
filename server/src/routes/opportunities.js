@@ -118,7 +118,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
    }));
  res.setHeader('Cache-Control','private, max-age=30');
- const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
+ const includeSourceLinks=TrialAccess.hasDirectoryAccess(req);
  res.json({opportunity:shape(row,includeSourceLinks),details,documents});
 }));
 
@@ -132,11 +132,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
  const context=TrialAccess.accessContext(req,res);
- // No free attachment allowance in the Tender Directory; only paid tender subscribers,
- // administrators, and the isolated demo presenter may download.
- if(context.user && !context.bypass) return TrialAccess.subscriptionRequiredResponse(res,context);
- const trial=TrialAccess.reserveTrial(context,req.params.id);
- if(!trial.allowed) return TrialAccess.trialLimitResponse(res);
+ if (!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
 
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
@@ -179,7 +175,6 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-MMC-Document-Cache',cacheState);
  res.setHeader('Cache-Control','private, no-store');
- TrialAccess.commitTrialOnResponse(res,context,req.params.id);
  res.send(buffer);
 }));
 
