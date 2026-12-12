@@ -96,7 +96,7 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  }
 });
 
-test('public tender attachments require paid subscription; admin and preview demo stay unrestricted',async()=>{
+test('all anonymous tender downloads require the paid subscription; admin and preview demo stay unrestricted',async()=>{
  const db=getDB();
  function seedOpportunity(id,number){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
@@ -136,13 +136,15 @@ test('public tender attachments require paid subscription; admin and preview dem
   rememberGuestCookies(response); return response;
  };
  const first=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
- assert.equal(first.status,200,'anonymous viewer gets the first tender attachment as the one-tender trial');
+ assert.equal(first.status,402,'anonymous visitors must subscribe before any attachment download');
+ const firstDenial=await first.json();
+ assert.equal(firstDenial.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
  const secondAttachment=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download');
- assert.equal(secondAttachment.status,200,'all attachments of the same first tender are included in the free trial');
+ assert.equal(secondAttachment.status,402,'a second attachment is also blocked without a Tender Directory subscription');
  const otherTender=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download');
- assert.equal(otherTender.status,402,'a different tender requires the independent USD 10 directory subscription');
- const otherDenial=await otherTender.json();
- assert.equal(otherDenial.error.code,'PUBLIC_TENDER_TRIAL_USED');
+ assert.equal(otherTender.status,402,'every tender download requires the independent USD 10 directory subscription');
+ const head=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{method:'HEAD',redirect:'manual'});
+ assert.equal(head.status,402,'HEAD preflight must enforce the same subscription gate');
 
  const adminId='test-public-download-admin';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
