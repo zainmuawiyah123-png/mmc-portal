@@ -283,7 +283,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
   document.getElementById('tenderAccountSession').hidden=false;
   const logout=document.getElementById('tenderLogout');logout.hidden=false;
   logout.addEventListener('click',()=>fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error('logout failed');location.replace('/')}).catch(()=>{logout.textContent=document.documentElement.lang==='en'?'Logout failed — retry':'فشل الخروج — أعد المحاولة';}));
-  if(user.role==='admin')document.getElementById('opp-admin').hidden=false;
+  if(me.user?.role==='admin'||user.role==='admin')document.getElementById('opp-admin').hidden=false;
  }).catch(()=>{});
  document.getElementById('oa-sync-ted').addEventListener('click',()=>runSourceAction('sync/ted','مزامنة عطاءات TED — الاتحاد الأوروبي'));
  document.getElementById('oa-sync-worldbank').addEventListener('click',async()=>{
