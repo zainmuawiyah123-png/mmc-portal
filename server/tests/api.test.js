@@ -1554,6 +1554,9 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   ins.run('mk_4', 'apc', 'm4', 'بلا موعد', 'APC', 'JO', 'M4', null, 'https://arabpotash.com/4', 'open', now - 10);
   const email = 'mkt' + uniq() + '@t.com';
   assert.strictEqual((await call('mkt', 'POST', '/api/auth/register', { body: { name: 'مقاول السوق', email, password: 'Password123', role: 'contractor' } })).status, 201);
+  // The feed correctly requires an admin-approved active account. This test exercises
+  // market sorting/favorites, so model the approval explicitly instead of bypassing auth.
+  db.prepare("UPDATE users SET account_status='active' WHERE email=?").run(email);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
   assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'المنتهي بالتاريخ لا يظهر ضمن المفتوحة، والترتيب بالأقرب إغلاقاً وبلا موعد آخراً');
