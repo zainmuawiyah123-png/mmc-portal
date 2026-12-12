@@ -25,7 +25,26 @@ test('Jordan public source connectors use the current official tender pages', ()
   assert.equal(urls.sepco, 'https://sepco.com.jo/en/tenders-news');
   assert.equal(urls.jppmc, 'https://jppmc.jo/bids?lang=en');
   assert.equal(urls.memr, 'https://www.memr.gov.jo/ar/modules/tenders');
+  assert.equal(urls.mwi, 'https://mwi.gov.jo/AR/Modules/Tenders');
+  assert.equal(urls.just, 'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx');
+  assert.equal(urls.aabu, 'https://www.aabu.edu.jo/en/departments/tenders/pages/default.aspx');
   assert.equal(urls.emrc, 'https://www.emrc.gov.jo/Ar/Modules/Tenders');
+});
+
+test('MWI and Jordan university tender sources parse public notices and reject off-domain documents', () => {
+  const { parseSource, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+  const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
+  const just = SOURCES.find(x => x.key === 'just');
+  const html = '<div><a href="/Units_and_offices/Tenders/2026/123.aspx">عطاء توريد أجهزة مختبر رقم 123/2026</a> تاريخ النشر 2026/12/01 آخر موعد 2026/12/20</div>';
+  const rows = parseSource(html, just, '2026-12-12');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].country, 'JO');
+  assert.equal(rows[0].authority, 'جامعة العلوم والتكنولوجيا الأردنية');
+  assert.equal(rows[0].closingAt, '2026-12-20');
+  assert.equal(isAllowedPublicDocumentUrl('just','https://www.just.edu.jo/tenders/notice.pdf'), true);
+  assert.equal(isAllowedPublicDocumentUrl('just','https://evil.example/notice.pdf'), false);
+  assert.equal(isAllowedPublicDocumentUrl('aabu','https://www.aabu.edu.jo/tenders/notice.pdf'), true);
+  assert.equal(isAllowedPublicDocumentUrl('aabu','https://evil.example/notice.pdf'), false);
 });
 
 test('JONEPS parser maps an official tender row and keeps its source on the JONEPS domain', () => {

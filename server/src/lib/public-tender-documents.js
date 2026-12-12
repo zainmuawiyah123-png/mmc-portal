@@ -18,6 +18,8 @@ const SOURCE_HOSTS = Object.freeze({
   jordan_bromine: ['jordanbromine.com'],
   memr: ['memr.gov.jo'],
   mwi: ['mwi.gov.jo'],
+  just: ['just.edu.jo'],
+  aabu: ['aabu.edu.jo'],
   emrc: ['emrc.gov.jo'],
   unicef_jo: ['unicef.org'],
   unhcr_jo: ['unhcr.org'],
