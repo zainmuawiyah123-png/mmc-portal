@@ -86,48 +86,6 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
-// Enforce the same one-tender free allowance in the authenticated directory.
-router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('contractor','admin'), wrap(async (req,res) => {
- const db=getDB();
- const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status
-   FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
-   WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
- if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
- if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) throw E.forbidden('هذا الملف ليس رابطاً عاماً من المصدر الرسمي.');
- const context=TrialAccess.accessContext(req,res);
- // Every viewer attachment requires an active tender subscription; only admin/demo bypass.
- if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
-	 const storageApi=require('../lib/storage');
-	 const storage=storageApi.getStorage();
-	 let buffer=null,mime=doc.content_type||'',filename='',cacheState='hit';
- if(doc.storage_key && doc.storage_key.startsWith('public-tenders/'+doc.source_key+'/')) {
-   try { buffer=await storage.get(doc.storage_key); } catch (_) { buffer=null; }
- }
-	 if(!buffer) {
-	   const fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
-	   buffer=fetched.buffer; mime=fetched.mime; cacheState='stored';
-   filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
-   try {
-     const key='public-tenders/'+doc.source_key+'/'+doc.id+fetched.extension;
-     const stored=await storage.put(key,buffer,{mime,originalName:filename});
-     db.prepare(`UPDATE tender_opportunity_public_documents SET storage_key=?,storage_driver=?,content_type=?,file_size=?,checksum_sha256=?,downloaded_at=unixepoch() WHERE id=?`)
-       .run(stored.key,stored.driver,mime,buffer.length,stored.checksum,doc.id);
-   } catch(err) { console.warn('[tender-doc] storage cache failed:',String(err.message||err).slice(0,160)); }
- } else {
-   try { filename=safeDocumentFilename(doc.label,doc.document_url,mime); } catch (_) { filename='tender-document'; }
- }
- const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-document';
- const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
- res.setHeader('Content-Type',mime||'application/octet-stream');
- res.setHeader('Content-Length',String(buffer.length));
-	 res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
-	 res.setHeader('X-Content-Type-Options','nosniff');
-	 res.setHeader('X-MMC-Document-Cache',cacheState);
-	 res.setHeader('Cache-Control','private, no-store');
- TrialAccess.commitTrialOnResponse(res,context,req.params.id);
- res.send(buffer);
-}));
-
 // Tender details and public document links are served inside MMC to signed-in contractors/admins.
 router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
@@ -161,7 +119,8 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  const context=TrialAccess.accessContext(req,res);
  // No free attachment allowance in the Tender Directory; only paid tender subscribers,
  // administrators, and the isolated demo presenter may download.
- if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
+ const trial=TrialAccess.reserveTrial(context,req.params.id);
+ if(!trial.allowed) return TrialAccess.trialLimitResponse(res);
 
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
