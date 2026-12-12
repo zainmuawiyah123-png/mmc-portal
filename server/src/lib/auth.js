@@ -124,6 +124,7 @@ function requirePaidContractorSubscription() {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
     if (req.user.role !== 'contractor') return next();
+    if (req.user.access_purpose === 'tenders') return next(E.forbidden('هذا الحساب مخصص لدليل العطاءات فقط، ولا يملك صلاحية مساحة المقاول.'));
     if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
     return next(E.forbidden('السماحية المجانية تتيح مسودة عطاء واحدة فقط. رفع الملفات أو عرضها أو تنزيلها يتطلب اشتراك مقاول مدفوعاً وفعّالاً.'));
   };
