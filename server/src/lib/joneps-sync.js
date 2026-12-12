@@ -52,7 +52,8 @@ function parseJonepsRows(html){
 }
 async function syncJONEPS({maxPages=100,fetchImpl=fetch}={}){
  const fetchPage=async url=>{
-  const candidates=url===LIST_URL?[LIST_URL,LIST_URL_FALLBACK]:[url];
+  const parsedUrl=new URL(url);
+  const candidates=[...new Set([url,...[...ALLOWED_HOSTS].map(host=>{const alternate=new URL(parsedUrl);alternate.hostname=host;return alternate.toString();})])];
   const errors=[];
   for(const candidate of candidates){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
