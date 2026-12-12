@@ -5,7 +5,7 @@ const express = require('express');
 const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
-const { SOURCE_HOSTS, isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
+const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
 const TrialAccess = require('../lib/public-tender-download-access');
 
@@ -24,7 +24,7 @@ function stripPublicDocumentLinks(value, sourceKey) {
   const clean = {};
   for (const [key, item] of Object.entries(value)) {
     const safe = stripPublicDocumentLinks(item, sourceKey);
-    if (safe !== undefined) clean[key] = safe;
+    if (safe !== undefined && !(Array.isArray(item) && safe.length === 0)) clean[key] = safe;
   }
   return clean;
 }
