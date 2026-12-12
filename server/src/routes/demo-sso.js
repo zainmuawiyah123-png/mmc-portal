@@ -270,7 +270,7 @@ router.post('/switch-contractor', A.requireAuth, wrap(async (req, res) => {
   }
   A.setSessionCookie(res, A.signToken(identity));
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, redirect: '/bid/' });
+  res.json({ ok: true, redirect: '/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor&demo=1' });
 }));
 
 // This issuer is enabled only on explicitly isolated preview environments.
