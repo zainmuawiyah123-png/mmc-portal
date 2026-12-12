@@ -252,7 +252,6 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
-  let trialContext = null;
   let doc = null;
   try {
     const db=getDB();
@@ -267,7 +266,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
 
-    // Public download entitlement only; leave all source fetching and storage logic intact.
+    // All public downloads require the independent Tender Directory subscription.
     const access = TrialAccess.accessContext(req, res);
     if (!TrialAccess.hasDocumentAccess(access)) return TrialAccess.subscriptionRequiredResponse(res, access);
 
@@ -282,8 +281,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
-    // The free tender is consumed only after the PDF response finishes successfully.
-        res.send(fetched.buffer);
+    res.send(fetched.buffer);
   } catch(err) {
     // TED may block server-to-server requests while the same official notice
     // remains accessible to a normal browser session. Send the user to TED's
@@ -292,9 +290,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
         err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
         isAllowedPublicDocumentUrl('ted', doc.document_url)) {
       res.setHeader('Cache-Control', 'no-store');
-      // The guest has used this tender opportunity; the external official source
-      // handles any vendor login or document-purchase requirement itself.
-            return res.redirect(302, doc.document_url);
+      // The subscriber may continue to the verified official source if relay is unavailable.
+      return res.redirect(302, doc.document_url);
     }
     next(err);
   }
