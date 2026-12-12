@@ -1822,9 +1822,9 @@ test('100 — تنزيل جميع المرفقات يتطلب اشتراك ال�
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run('sub_workspace_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
     const first=await call(session,'GET','/api/opportunities/'+opp1+'/documents/'+doc1+'/download');
-    assert.strictEqual(first.status,200,'التنزيل المجاني الأول متاح');
+    assert.strictEqual(first.status,402,'لا يوجد تنزيل مجاني أول للمشاهد');
     const blocked=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
-    assert.strictEqual(blocked.status,402,'باقة المقاول وحدها لا تفتح تنزيل عطاء آخر');
+    assert.strictEqual(blocked.status,402,'باقة المقاول وحدها لا تفتح تنزيل أي مرفق');
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run('sub_directory_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
     const paid=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
