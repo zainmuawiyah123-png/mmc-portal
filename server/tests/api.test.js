@@ -1675,7 +1675,7 @@ test('97 — تفاصيل العطاء تعيد رابط تنزيل داخليا
 });
 
 
-test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقات عطاء واحد فقط', async () => {
+test('98 — الزائر يشاهد جميع العطاءات ولا ينزّل أي مرفق دون اشتراك دليل العطاءات', async () => {
   const db = getDB();
   const token = 'guest-trial-' + uniq();
   const firstOpportunity = 'guest-opp-1-' + token;
@@ -1717,18 +1717,16 @@ test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقا
     return originalFetch(url, options);
   };
   try {
-    const first = await fetch(base + paths(firstOpportunity, firstDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    assert.strictEqual(first.status, 200);
-    rememberCookies(first);
-    assert.ok(guestCookies.size > 0, 'anonymous first-tender identity is saved in cookie');
-
-    // The anonymous first-tender trial includes all attachments for that same tender.
-    const viewed = await fetch(base + '/api/public/contractor/opportunities/' + secondOpportunity, { headers: { Cookie: cookieHeader() } });
-    assert.strictEqual(viewed.status, 200);
-    const secondAttachment = await fetch(base + paths(firstOpportunity, secondDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    assert.strictEqual(secondAttachment.status, 200);
-    const other = await fetch(base + paths(secondOpportunity, otherDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    assert.strictEqual(other.status, 402);
+    const viewedFirst = await fetch(base + '/api/public/contractor/opportunities/' + firstOpportunity);
+    const viewedSecond = await fetch(base + '/api/public/contractor/opportunities/' + secondOpportunity);
+    assert.strictEqual(viewedFirst.status, 200, 'anonymous visitor may view the first tender');
+    assert.strictEqual(viewedSecond.status, 200, 'anonymous visitor may view other tenders');
+    const first = await fetch(base + paths(firstOpportunity, firstDocument), { redirect: 'manual' });
+    assert.strictEqual(first.status, 402, 'no first-tender free download is allowed');
+    const secondAttachment = await fetch(base + paths(firstOpportunity, secondDocument), { redirect: 'manual' });
+    assert.strictEqual(secondAttachment.status, 402, 'all attachments require a paid directory subscription');
+    const other = await fetch(base + paths(secondOpportunity, otherDocument), { redirect: 'manual' });
+    assert.strictEqual(other.status, 402, 'all tender downloads require the paid directory subscription');
   } finally {
     global.fetch = originalFetch;
     db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?)').run(firstOpportunity, secondOpportunity);
