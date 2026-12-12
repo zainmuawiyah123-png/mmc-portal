@@ -1791,6 +1791,26 @@ test('73 — فواتير العطاءات منفصلة عن فواتير الم
     'تفعيل اشتراك العطاءات لا يبدّل الباقة الأساسية للمقاول');
 });
 
+test('105 — تأكيد البريد لا يفعّل حساب دليل العطاءات ولا ينشئ جلسة قبل موافقة MMC', async () => {
+  const session='tender-otp-pending-'+uniq();
+  const email=session+'@t.com';
+  const registered=await call(session,'POST','/api/auth/register',{
+    body:{name:'اختبار اعتماد دليل العطاءات',email,password:'Password123',role:'contractor',accessPurpose:'tenders'}
+  });
+  assert.strictEqual(registered.status,201,JSON.stringify(registered.data));
+  const userId=getDB().prepare('SELECT id FROM users WHERE email=?').get(email).id;
+  const now=Math.floor(Date.now()/1000), code='654321';
+  getDB().prepare('INSERT INTO email_verifications (user_id,email,code_hash,expires_at,attempts,last_sent_at,verified_at) VALUES (?,?,?,?,0,?,NULL)')
+    .run(userId,email,require('crypto').createHmac('sha256',require('../src/config').JWT_SECRET).update(userId+':'+code).digest('hex'),now+600,now);
+  const verified=await call(session,'POST','/api/auth/verify-email',{body:{email,code}});
+  assert.strictEqual(verified.status,200,JSON.stringify(verified.data));
+  assert.strictEqual(verified.data.accountStatus,'pending');
+  assert.strictEqual(getDB().prepare('SELECT account_status FROM users WHERE id=?').get(userId).account_status,'pending');
+  assert.strictEqual((await call(session,'GET','/api/auth/me')).status,401,'OTP confirmation must not create an authenticated session');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,401);
+  assert.strictEqual((await call(session,'POST','/api/billing/invoices',{body:{planKey:'tenders_10',audience:'tenders',billingCycle:'monthly',currency:'USD'}})).status,401);
+});
+
 test('99 — تصفح سوق العطاءات متاح دون اشتراك ولا يغيّر باقة مساحة المقاول', async () => {
   const session='audience-entitlement-'+uniq();
   const registered=await call(session,'POST','/api/auth/register',{body:{name:'اختبار استقلال السوق',email:session+'@t.com',password:'Password123',role:'contractor'}});
