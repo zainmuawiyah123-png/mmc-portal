@@ -11,7 +11,7 @@ const SOURCES=[
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jepco',name:'شركة الكهرباء الأردنية',url:'https://www.jepco.com.jo/ar/Home/Tender-Invitation',country:'JO',authority:'شركة الكهرباء الأردنية'},
  {key:'sepco',name:'شركة السمرا لتوليد الكهرباء',url:'https://sepco.com.jo/en/tenders-news',country:'JO',authority:'شركة السمرا لتوليد الكهرباء'},
- {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
+ {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
  {key:'jppmc',name:'شركة تسويق المنتجات البترولية الأردنية',url:'https://jppmc.jo/bids?lang=en',country:'JO',authority:'شركة تسويق المنتجات البترولية الأردنية'},
  {key:'jordan_bromine',name:'شركة البرومين الأردنية',url:'https://www.jordanbromine.com/tenders/',country:'JO',authority:'شركة البرومين الأردنية'},
  {key:'memr',name:'وزارة الطاقة والثروة المعدنية',url:'https://www.memr.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية'},
