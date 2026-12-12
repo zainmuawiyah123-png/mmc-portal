@@ -1849,8 +1849,13 @@ test('99B — حساب دليل العطاءات لا يدخل مساحة الم
   assert.strictEqual(registered.status,201);
   const db=getDB(), user=db.prepare('SELECT id FROM users WHERE email=?').get(email);
   const now=Math.floor(Date.now()/1000);
-  db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
-  db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);
+  const crypto=require('crypto'), config=require('../src/config'), code='654321';
+  const hash=crypto.createHmac('sha256',config.JWT_SECRET).update(user.id+':'+code).digest('hex');
+  db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(hash,now+600,user.id);
+  const verified=await call(session,'POST','/api/auth/verify-email',{body:{email,code}});
+  assert.strictEqual(verified.status,200,JSON.stringify(verified.data));
+  assert.strictEqual(verified.data.accountStatus,'pending');
+  db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id); // Simulate explicit MMC approval.
   const login=await call(session,'POST','/api/auth/login',{body:{email,password:'Password123'}});
   assert.strictEqual(login.status,200,JSON.stringify(login.data));
   assert.strictEqual((await call(session,'GET','/api/tenders')).status,403,'حساب دليل العطاءات لا يفتح مساحة المقاول');
