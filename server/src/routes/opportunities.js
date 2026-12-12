@@ -30,7 +30,7 @@ function refreshExpiredOpportunities(db=getDB(), now=Date.now()) {
 }
 
 // Authenticated directory: only published records; no account or internal tender fields.
-router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), wrap(async (req,res) => {
+router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
   const db=getDB(); refreshExpiredOpportunities(db);
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), status=clean(req.query.status,20), source=clean(req.query.source,80);
