@@ -129,7 +129,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
 }));
 
 // Tender details and public document links are served inside MMC to signed-in contractors/admins.
-router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res,next) => {
+router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
