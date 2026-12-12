@@ -29,7 +29,6 @@ var requestedAudience=params.get('audience');
 var audience=['tenders','consultant'].indexOf(requestedAudience)!==-1?requestedAudience:'contractor';
 var isTenders=audience==='tenders';
 var isConsultant=audience==='consultant';
-if(isConsultant){var cliqOption=$('#method').querySelector('option[value="cliq"]');if(cliqOption)cliqOption.remove();$('#method').value='paypal';}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function msg(el,value){if(el)el.textContent=value}
 if(isTenders){
@@ -44,7 +43,7 @@ if(isConsultant){
  document.title='اشتراك الاستشاري · MMC';
  $('#portalBrand').textContent='بوابة الاستشاري';
  $('#pageTitle').textContent='اشتراك بوابة الاستشاري';
- $('#pageIntro').textContent='اختر باقة الاستشاري وادفع عبر PayPal أو البطاقة البنكية إذا أتاحها PayPal.';
+ $('#pageIntro').textContent='اختر باقة الاستشاري وادفع عبر CliQ أو PayPal / البطاقة البنكية إذا أتاحها PayPal.';
  $('#back').href='/consultant/';$('#back').textContent='بوابة الاستشاري';
 }
 function showPlans(plans){
