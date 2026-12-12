@@ -1645,7 +1645,6 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
     const denial=await first.json();
     assert.strictEqual(denial.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
     assert.strictEqual(upstreamRequests,0,'blocked requests must not fetch or cache the source document');
-  }
   } finally {
     global.fetch=originalFetch;
     db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(opportunityId);
