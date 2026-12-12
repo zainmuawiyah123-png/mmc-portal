@@ -7,6 +7,20 @@ const TrialAccess = require('../lib/public-tender-download-access');
 const { audit } = require('../lib/audit');
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 
+// Imported tender details are untrusted. Strip allow-listed official document URLs
+// from every nested field so the official host cannot bypass MMC entitlement.
+function stripOfficialDocumentLinks(value, sourceKey) {
+  if (typeof value === 'string') return isAllowedPublicDocumentUrl(sourceKey, value) ? undefined : value;
+  if (Array.isArray(value)) return value.map(v => stripOfficialDocumentLinks(v, sourceKey)).filter(v => v !== undefined);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    const safe = stripOfficialDocumentLinks(item, sourceKey);
+    if (safe !== undefined) out[key] = safe;
+  }
+  return out;
+}
+
 const router = express.Router();
 const clean = (v, n=500) => String(v == null ? '' : v).trim().slice(0,n);
 const validUrl = (v) => {
@@ -94,6 +108,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
+ details = stripOfficialDocumentLinks(details, row.source_key);
  const documents=db.prepare(`SELECT id,label,availability,document_url,storage_key,content_type,file_size,downloaded_at
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
