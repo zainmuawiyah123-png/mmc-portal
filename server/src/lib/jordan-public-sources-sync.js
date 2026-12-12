@@ -15,7 +15,9 @@ const SOURCES=[
  {key:'jppmc',name:'شركة تسويق المنتجات البترولية الأردنية',url:'https://jppmc.jo/bids?lang=en',country:'JO',authority:'شركة تسويق المنتجات البترولية الأردنية'},
  {key:'jordan_bromine',name:'شركة البرومين الأردنية',url:'https://www.jordanbromine.com/tenders/',country:'JO',authority:'شركة البرومين الأردنية'},
  {key:'memr',name:'وزارة الطاقة والثروة المعدنية',url:'https://www.memr.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية'},
- {key:'mwi',name:'وزارة المياه والري',url:'https://mwi.gov.jo/AR/Modules/tenders',country:'JO',authority:'وزارة المياه والري'},
+ {key:'mwi',name:'وزارة المياه والري',url:'https://mwi.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة المياه والري'},
+ {key:'just',name:'جامعة العلوم والتكنولوجيا الأردنية',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',country:'JO',authority:'جامعة العلوم والتكنولوجيا الأردنية'},
+ {key:'aabu',name:'جامعة آل البيت',url:'https://www.aabu.edu.jo/en/departments/tenders/pages/default.aspx',country:'JO',authority:'جامعة آل البيت'},
  {key:'emrc',name:'هيئة تنظيم قطاع الطاقة والمعادن',url:'https://www.emrc.gov.jo/Ar/Modules/Tenders',country:'JO',authority:'هيئة تنظيم قطاع الطاقة والمعادن'},
  {key:'unicef_jo',name:'UNICEF Jordan',url:'https://www.unicef.org/jordan/supply-and-procurement',country:'JO',authority:'UNICEF Jordan'},
  {key:'unhcr_jo',name:'UNHCR Jordan',url:'https://www.unhcr.org/jo/get-involved/become-supplier',country:'JO',authority:'UNHCR Jordan'}
