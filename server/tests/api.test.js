@@ -97,6 +97,21 @@ function makeForm(files, extra = {}) {
 
 const uniq = () => Math.random().toString(36).slice(2, 9);
 
+function activatePaidContractor(userId) {
+  const db = getDB();
+  const now = Math.floor(Date.now() / 1000);
+  db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')").run(userId);
+  db.prepare("UPDATE users SET plan_key='starter', plan_started_at=? WHERE id=?").run(now, userId);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,'starter','active','test',?,NULL)")
+    .run('sub_test_paid_' + uniq(), userId, now);
+}
+
+function restoreFreeContractor(userId) {
+  const db = getDB();
+  db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience='contractor')").run(userId);
+  db.prepare("UPDATE users SET plan_key='free' WHERE id=?").run(userId);
+}
+
 /* ---------------- setup / teardown ---------------- */
 test.before(async () => {
   migrate(process.env.DB_PATH);
@@ -305,6 +320,7 @@ test('17 — حالة غير معروفة في التحديث تُرفض 422', a
 let fileA;
 
 test('18 — رفع ملف PDF يعمل ويعيد 201', async () => {
+  activatePaidContractor(userAId);
   const form = makeForm([{ name: 'arch-plan.pdf', content: 'PDF-FAKE-CONTENT-' + 'x'.repeat(200), type: 'application/pdf' }], { category: 'arch' });
   const r = await call('userA', 'POST', '/api/tenders/' + tenderA.id + '/files', { form });
   assert.strictEqual(r.status, 201, JSON.stringify(r.data));
@@ -379,7 +395,8 @@ test('26 — التصنيف غير المعروف يُحوَّل إلى other', 
    5) عزل المستخدمين — الأهم
    ========================================================== */
 test('27 — مستخدم آخر لا يقدر يقرأ عطاء غيره (404)', async () => {
-  await call('userC', 'POST', '/api/auth/register', { body: { name: 'مستخدم ج', email: 'c' + uniq() + '@test.com', password: 'Password123' } });
+  const userC = await call('userC', 'POST', '/api/auth/register', { body: { name: 'مستخدم ج', email: 'c' + uniq() + '@test.com', password: 'Password123' } });
+  activatePaidContractor(userC.data.user.id);
   const r = await call('userC', 'GET', '/api/tenders/' + tenderA.id);
   assert.strictEqual(r.status, 404, 'يجب إخفاء وجود العطاء بـ 404 لا 403');
   assert.strictEqual(r.data.error.code, 'NOT_FOUND');
@@ -455,6 +472,7 @@ test('37 — قائمة الطلبات تعيد الطلب', async () => {
    7) الباقة والاستهلاك
    ========================================================== */
 test('38 — الاستهلاك يعكس العطاءات والملفات الفعلية', async () => {
+  restoreFreeContractor(userAId);
   const r = await call('userA', 'GET', '/api/usage');
   assert.strictEqual(r.status, 200);
   assert.strictEqual(r.data.usage.tenders, 1);
@@ -601,7 +619,8 @@ test('53 — تسجيل بحقل شركة = null', async () => {
 
 test('54 — سلسلة كاملة كما تفعل الواجهة: إنشاء ثم رفع ثم حذف', async () => {
   const email = 'ui' + uniq() + '@test.com';
-  await call('ui', 'POST', '/api/auth/register', { body: { name: 'محاكاة الواجهة', email, password: 'Password123' } });
+  const registration = await call('ui', 'POST', '/api/auth/register', { body: { name: 'محاكاة الواجهة', email, password: 'Password123' } });
+  activatePaidContractor(registration.data.user.id);
 
   const created = await call('ui', 'POST', '/api/tenders', {
     body: { name: 'عمارة سكنية — محاكاة', authority: null, closing: null, notes: null }

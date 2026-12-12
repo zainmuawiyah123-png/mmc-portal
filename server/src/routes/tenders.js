@@ -40,8 +40,9 @@ function shape(t, stats) {
 router.get('/', wrap(async (req, res) => {
   const db = getDB();
   const { plan } = A.planAndUsage(req.user.id);
+  const freeDraftOnly = req.user.role === 'contractor' && plan.key === 'free';
   let rows;
-  if (req.user.role === 'contractor' && plan.key === 'free') {
+  if (freeDraftOnly) {
     const entitlement = db.prepare('SELECT first_tender_id FROM contractor_tender_entitlements WHERE user_id=?').get(req.user.id);
     rows = entitlement
       ? db.prepare('SELECT * FROM tenders WHERE user_id = ? AND id = ? ORDER BY updated_at DESC').all(req.user.id, entitlement.first_tender_id)
@@ -49,8 +50,9 @@ router.get('/', wrap(async (req, res) => {
   } else {
     rows = db.prepare('SELECT * FROM tenders WHERE user_id = ? ORDER BY updated_at DESC').all(req.user.id);
   }
-  const stats = fileStats(db, req.user.id);
-  res.json({ tenders: rows.map((t) => shape(t, stats.get(t.id))), count: rows.length });
+  const stats = freeDraftOnly ? new Map() : fileStats(db, req.user.id);
+  res.json({ tenders: rows.map((t) => shape(freeDraftOnly ? { ...t, status: 'new' } : t, stats.get(t.id))), count: rows.length,
+    freeDraftOnly, message: freeDraftOnly ? 'الباقة المجانية تتيح مسودة واحدة فقط، دون ملفات أو طلبات.' : undefined });
 }));
 
 /* ---------------- POST /api/tenders ---------------- */
@@ -101,18 +103,21 @@ router.get('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
   A.assertContractorTenderAccess(req.user, row.id);
   const db = getDB();
-  const files = db.prepare('SELECT * FROM files WHERE tender_id = ? ORDER BY uploaded_at DESC').all(row.id);
-  const requests = db.prepare('SELECT * FROM requests WHERE tender_id = ? ORDER BY created_at DESC').all(row.id);
+  const freeDraftOnly = req.user.role === 'contractor' && !A.hasActivePaidSubscription(req.user.id, 'contractor');
+  const files = freeDraftOnly ? [] : db.prepare('SELECT * FROM files WHERE tender_id = ? ORDER BY uploaded_at DESC').all(row.id);
+  const requests = freeDraftOnly ? [] : db.prepare('SELECT * FROM requests WHERE tender_id = ? ORDER BY created_at DESC').all(row.id);
   const bytes = files.reduce((a, f) => a + f.size, 0);
 
   res.json({
-    tender: shape(row, { count: files.length, bytes }),
+    tender: shape(freeDraftOnly ? { ...row, status: 'new' } : row, { count: files.length, bytes }),
     files: files.map((f) => ({
       id: f.id, name: f.name, category: f.category, size: f.size, mime: f.mime, uploadedAt: f.uploaded_at
     })),
     requests: requests.map((r) => ({
       id: r.id, kind: r.kind, text: r.text, status: r.status, createdAt: r.created_at
-    }))
+    })),
+    freeDraftOnly,
+    message: freeDraftOnly ? 'هذه مسودة مجانية واحدة. الملفات والطلبات والخدمات الأخرى تتطلب اشتراك مقاول مدفوعاً وفعّالاً.' : undefined
   });
 }));
 
@@ -121,6 +126,10 @@ router.patch('/:id', wrap(async (req, res) => {
   const row = A.ownTender(req, req.params.id);
   A.assertContractorTenderAccess(req.user, row.id);
   const body = parse(tenderUpdateSchema, req.body);
+  if (req.user.role === 'contractor' && !A.hasActivePaidSubscription(req.user.id, 'contractor') &&
+      body.status !== undefined && body.status !== 'new') {
+    throw E.forbidden('يمكن للحساب المجاني تعديل بيانات المسودة فقط؛ تغيير حالتها أو تجهيزها للتقديم يتطلب اشتراكاً مدفوعاً وفعّالاً.');
+  }
   const db = getDB();
 
   const sets = [];

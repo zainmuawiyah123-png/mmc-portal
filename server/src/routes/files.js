@@ -25,7 +25,7 @@ const router = express.Router();
 // ملاحظة: هذا الراوتر يُركَّب على /api مباشرة، لذا الحماية لكل مسار على حدة
 // وإلا التقط أي مسار /api غير معروف وأرجع 401 بدل 404.
 const auth = A.requireAuth;
-const paidContractor = A.requireContractorWorkspaceOrFirstTender();
+const paidContractor = A.requirePaidContractorSubscription();
 
 /** multer: الذاكرة أولاً ثم نكتب عبر المشغّل بعد التحقق */
 const upload = multer({
@@ -230,9 +230,7 @@ router.get('/storage/local', wrap(async (req, res) => {
     return res.status(403).json({ error: { code: 'ACCOUNT_INACTIVE', message: 'الحساب غير مفعّل.' } });
   }
   if (currentUser.role === 'contractor' && !A.hasActivePaidSubscription(currentUser.id, 'contractor')) {
-    if (!rec.tender_id) return res.status(403).json({ error: { code: 'SUBSCRIPTION_REQUIRED', message: 'يلزم اشتراك المقاول للوصول إلى هذا الملف.' } });
-    try { A.assertContractorTenderAccess(currentUser, rec.tender_id); }
-    catch (_) { return res.status(403).json({ error: { code: 'SUBSCRIPTION_REQUIRED', message: 'يلزم اشتراك المقاول للوصول إلى هذا الملف.' } }); }
+    return res.status(403).json({ error: { code: 'SUBSCRIPTION_REQUIRED', message: 'السماحية المجانية تتيح مسودة عطاء واحدة فقط، ولا تشمل عرض الملفات أو تنزيلها. يلزم اشتراك مقاول مدفوع وفعّال.' } });
   }
 
   if (!(await local.exists(key))) {

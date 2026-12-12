@@ -106,6 +106,17 @@
       '<p class="small">' + esc(T('رمز الخطأ: ', 'Error code: ')) + esc(err && err.code ? err.code : '—') + '</p></div>';
   }
 
+  function isFreeContractor() {
+    return !!(state.user && state.user.role === 'contractor' && state.plan && state.plan.key === 'free');
+  }
+  function freeDraftNotice() {
+    if (!isFreeContractor()) return '';
+    return '<div class="note warn free-draft-notice"><h4>' + T('حدّ الاستخدام المجاني', 'Free access limit') + '</h4><p>' +
+      T('تتيح الباقة المجانية إنشاء مسودة عطاء واحدة وتعديل بياناتها فقط. لا تشمل رفع الملفات أو عرضها أو تنزيلها، ولا إنشاء الطلبات أو عرضها. تبقى البيانات السابقة محفوظة ولا تظهر إلا بعد تفعيل اشتراك مقاول مدفوع وفعّال.',
+        'The free plan allows one tender draft and editing its details only. It does not include uploading, viewing or downloading files, or creating/viewing requests. Existing data is retained and becomes available only after an active paid contractor subscription.') +
+      '</p><a class="btn amber" href="upgrade.html">' + T('عرض الاشتراك المدفوع', 'View paid plans') + '</a></div>';
+  }
+
   /* ---------------- الجلسة ---------------- */
   function guard() {
     return API.me().then(function (data) {
@@ -166,10 +177,13 @@
     API.listTenders().then(function (data) {
       var tenders = data.tenders || [];
       var u = state.usage || { tenders: 0, tendersMax: 0, tendersPct: null, bytes: 0, bytesMax: null, bytesPct: null, files: 0, ready: 0, processing: 0 };
+      var freeDraftOnly = isFreeContractor();
 
       var st = document.getElementById('dashStats');
       if (st) {
-        st.innerHTML =
+        st.innerHTML = freeDraftOnly
+          ? statCard('accent', T('المسودة المجانية', 'Free draft'), u.tenders ? '1 / 1' : '0 / 1', T('عطاء واحد فقط', 'One tender only'))
+          :
           statCard('accent', T('إجمالي العطاءات', 'Total tenders'), u.tenders, T('من ', 'of ') + (u.tendersMax === null ? '∞' : u.tendersMax)) +
           statCard('teal', T('جاهزة للتقديم', 'Ready to submit'), u.ready, T('مخرجات مكتملة', 'outputs complete')) +
           statCard('blue', T('قيد المعالجة', 'In progress'), u.processing, T('بانتظار المعالجة', 'awaiting processing')) +
@@ -178,42 +192,43 @@
 
       var ub = document.getElementById('dashUsage');
       if (ub) {
-        ub.innerHTML =
+        ub.innerHTML = freeDraftOnly ? usageBar(T('المسودة المجانية', 'Free draft'), u.tenders, 1, u.tenders ? 100 : 0) :
           usageBar(T('العطاءات المستهلكة', 'Tenders used'), u.tenders, u.tendersMax, u.tendersPct) +
           usageBar(T('مساحة الرفع المستهلكة', 'Upload space used'), fmtBytes(u.bytes),
             u.bytesMax === null ? null : fmtBytes(u.bytesMax), u.bytesPct);
       }
 
       if (!tenders.length) {
-        host.innerHTML = emptyBox('📁', T('لا توجد عطاءات بعد', 'No tenders yet'),
-          T('ابدأ برفع مخططات ووثائق أول عطاء.', 'Start by uploading the drawings and documents for your first tender.'),
-          'upload.html', T('➕ رفع عطاء جديد', '➕ Upload a tender'));
+        host.innerHTML = freeDraftNotice() + emptyBox('📁', T('لا توجد مسودة بعد', 'No draft yet'),
+          freeDraftOnly ? T('أنشئ مسودة واحدة ببيانات العطاء فقط. لا ترفع ملفات أو ترسل طلبات قبل تفعيل الاشتراك المدفوع.', 'Create one draft with tender details only. Do not upload files or send requests before activating a paid subscription.') :
+            T('ابدأ بإضافة أول عطاء.', 'Start by adding your first tender.'),
+          'upload.html', freeDraftOnly ? T('إنشاء المسودة المجانية', 'Create free draft') : T('➕ عطاء جديد', '➕ New tender'));
         return;
       }
 
       var rows = tenders.map(function (t) {
-        var s = STATUS[t.status] || STATUS.new;
+        var s = STATUS[freeDraftOnly ? 'new' : t.status] || STATUS.new;
+        var edit = '<a class="btn sm light" href="upload.html?t=' + encodeURIComponent(t.id) + '">' +
+          T(freeDraftOnly ? 'تعديل المسودة' : 'رفع / تعديل', freeDraftOnly ? 'Edit draft' : 'Upload / edit') + '</a>';
+        var actions = freeDraftOnly ? edit :
+          '<a class="btn sm light" href="outputs.html?t=' + encodeURIComponent(t.id) + '">' + T('المخرجات', 'Outputs') + '</a> ' +
+          '<a class="btn sm light" href="upload.html?t=' + encodeURIComponent(t.id) + '">' + T('رفع', 'Upload') + '</a> ' +
+          '<button class="btn sm danger" data-del="' + esc(t.id) + '">' + T('حذف', 'Delete') + '</button>';
         return '<tr>' +
-          '<td><a href="outputs.html?t=' + encodeURIComponent(t.id) + '" style="font-weight:800">' + esc(t.name) + '</a>' +
+          '<td><a href="' + (freeDraftOnly ? 'upload.html' : 'outputs.html') + '?t=' + encodeURIComponent(t.id) + '" style="font-weight:800">' + esc(t.name) + '</a>' +
             '<div class="small">' + esc(t.authority || '—') + '</div></td>' +
           '<td class="c"><span class="badge ' + s.cls + '">' + T(s.ar, s.en) + '</span></td>' +
-          '<td class="n">' + t.fileCount + '</td>' +
-          '<td class="n">' + fmtBytes(t.bytes) + '</td>' +
+          (freeDraftOnly ? '' : '<td class="n">' + t.fileCount + '</td><td class="n">' + fmtBytes(t.bytes) + '</td>') +
           '<td class="small">' + fmtDate(t.updatedAt) + '</td>' +
-          '<td><div class="actions">' +
-            '<a class="btn sm light" href="outputs.html?t=' + encodeURIComponent(t.id) + '">' + T('المخرجات', 'Outputs') + '</a>' +
-            '<a class="btn sm light" href="upload.html?t=' + encodeURIComponent(t.id) + '">' + T('رفع', 'Upload') + '</a>' +
-            '<button class="btn sm danger" data-del="' + esc(t.id) + '">' + T('حذف', 'Delete') + '</button>' +
-          '</div></td></tr>';
+          '<td><div class="actions">' + actions + '</div></td></tr>';
       }).join('');
 
-      host.innerHTML =
+      host.innerHTML = freeDraftNotice() +
         '<table class="p-table"><thead><tr>' +
         '<th>' + T('المشروع / الجهة', 'Project / authority') + '</th>' +
         '<th class="c">' + T('الحالة', 'Status') + '</th>' +
-        '<th class="c">' + T('الملفات', 'Files') + '</th>' +
-        '<th class="c">' + T('الحجم', 'Size') + '</th>' +
-        '<th>' + T('آخر تحديث', 'Last update') + '</th>' +
+        (freeDraftOnly ? '' : '<th class="c">' + T('الملفات', 'Files') + '</th><th class="c">' + T('الحجم', 'Size') + '</th>') +
+        '<th>' + T('آخر تحديث', 'Last updated') + '</th>' +
         '<th>' + T('إجراءات', 'Actions') + '</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table>';
 
@@ -245,43 +260,83 @@
 
     var params = new URLSearchParams(location.search);
     var preTender = params.get('t');
+    var freeDraftOnly = isFreeContractor();
+
+    if (freeDraftOnly) {
+      var pageHead = document.querySelector('.p-head');
+      if (pageHead) pageHead.insertAdjacentHTML('afterend', freeDraftNotice());
+      var title = document.querySelector('.p-head h1');
+      var description = document.querySelector('.p-head p');
+      if (title) title.textContent = T('بيانات مسودة العطاء المجانية', 'Free tender draft details');
+      if (description) description.textContent = T('يمكنك إنشاء مسودة واحدة وتعديل بياناتها فقط. لا ترفع ملفات أو ترسل طلبات قبل تفعيل الاشتراك المدفوع.', 'Create one draft and edit its details only. Do not upload files or send requests before activating a paid subscription.');
+      var cards = document.querySelectorAll('.p-wrap .p-card');
+      if (cards[0]) {
+        var cardTitle = cards[0].querySelector('h2');
+        var cardSub = cards[0].querySelector('p.sub');
+        if (cardTitle) cardTitle.textContent = T('بيانات المسودة', 'Draft details');
+        if (cardSub) cardSub.textContent = T('أدخل معلومات أساسية عن العطاء. يمكنك تعديلها لاحقاً من دون رفع ملفات.', 'Enter basic tender information. You can edit it later without uploading files.');
+        var draftActions = document.createElement('div');
+        draftActions.className = 'btn-row';
+        draftActions.style.marginTop = '16px';
+        draftActions.innerHTML = '<button class="btn amber lg" id="saveDraftBtn" type="button">' + T('حفظ المسودة', 'Save draft') + '</button> <a class="btn light" href="index.html">' + T('رجوع للوحة التحكم', 'Back to dashboard') + '</a>';
+        cards[0].appendChild(draftActions);
+        draftActions.querySelector('#saveDraftBtn').addEventListener('click', saveAll);
+      }
+      var uploadCard = drop.closest('.p-card');
+      if (uploadCard) uploadCard.style.display = 'none';
+      var classificationNote = document.querySelector('.p-wrap > .note');
+      if (classificationNote) classificationNote.style.display = 'none';
+    }
 
     API.listTenders().then(function (data) {
       var sel = document.getElementById('tenderSel');
       if (sel) {
-        sel.innerHTML = '<option value="__new">' + T('➕ عطاء جديد', '➕ New tender') + '</option>' +
-          data.tenders.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>'; }).join('');
-        if (preTender && data.tenders.some(function (t) { return t.id === preTender; })) {
+        var savedTenders = data.tenders || [];
+        if (freeDraftOnly && savedTenders.length) {
+          sel.innerHTML = savedTenders.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>'; }).join('');
+          sel.value = preTender && savedTenders.some(function (t) { return t.id === preTender; }) ? preTender : savedTenders[0].id;
+          fillTender(sel.value);
+        } else {
+          sel.innerHTML = '<option value="__new">' + T(freeDraftOnly ? '➕ المسودة المجانية الوحيدة' : '➕ عطاء جديد', freeDraftOnly ? '➕ The one free draft' : '➕ New tender') + '</option>' +
+            savedTenders.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>'; }).join('');
+        }
+        if (!freeDraftOnly && preTender && savedTenders.some(function (t) { return t.id === preTender; })) {
           sel.value = preTender;
           fillTender(preTender);
         }
         sel.addEventListener('change', function () {
           if (sel.value === '__new') clearTenderFields(); else fillTender(sel.value);
         });
+        if (freeDraftOnly) {
+          var selectorField = sel.closest('.fld');
+          if (selectorField) selectorField.style.display = 'none';
+        }
       }
     }).catch(function (e) {
       if (e && e.redirected) return;
       toast(e.message, 'err');
     });
 
-    var input = document.getElementById('fileInput');
-    drop.addEventListener('click', function () { input.click(); });
-    ['dragenter', 'dragover'].forEach(function (ev) {
-      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
-    });
-    ['dragleave', 'drop'].forEach(function (ev) {
-      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
-    });
-    drop.addEventListener('drop', function (e) {
-      if (e.dataTransfer && e.dataTransfer.files) stage(Array.prototype.slice.call(e.dataTransfer.files));
-    });
-    input.addEventListener('change', function () {
-      stage(Array.prototype.slice.call(input.files));
-      input.value = '';
-    });
+    if (!freeDraftOnly) {
+      var input = document.getElementById('fileInput');
+      drop.addEventListener('click', function () { input.click(); });
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+      });
+      drop.addEventListener('drop', function (e) {
+        if (e.dataTransfer && e.dataTransfer.files) stage(Array.prototype.slice.call(e.dataTransfer.files));
+      });
+      input.addEventListener('change', function () {
+        stage(Array.prototype.slice.call(input.files));
+        input.value = '';
+      });
 
-    var saveBtn = document.getElementById('saveBtn');
-    if (saveBtn) saveBtn.addEventListener('click', saveAll);
+      var saveBtn = document.getElementById('saveBtn');
+      if (saveBtn) saveBtn.addEventListener('click', saveAll);
+    }
   }
 
   function fillTender(id) {
@@ -343,15 +398,16 @@
   }
 
   function saveAll() {
+    var freeDraftOnly = isFreeContractor();
     var name = getVal('fName');
     if (!name) { toast(T('أدخل اسم المشروع أولاً', 'Enter the project name first'), 'err'); return; }
-    if (!staged.length) { toast(T('لا توجد ملفات مرفوعة', 'No files staged'), 'err'); return; }
+    if (!freeDraftOnly && !staged.length) { toast(T('لا توجد ملفات مرفوعة', 'No files staged'), 'err'); return; }
 
     var sel = document.getElementById('tenderSel');
     var existing = sel && sel.value !== '__new' ? sel.value : null;
-    var btn = document.getElementById('saveBtn');
+    var btn = document.getElementById(freeDraftOnly ? 'saveDraftBtn' : 'saveBtn');
     btn.disabled = true;
-    btn.textContent = T('جارٍ الحفظ…', 'Saving…');
+    btn.textContent = T('جارٍ حفظ المسودة…', 'Saving draft…');
 
     var payload = {
       name: name, authority: getVal('fAuth') || null,
@@ -362,6 +418,11 @@
 
     tenderPromise.then(function (res) {
       var tid = res.tender.id;
+      if (freeDraftOnly) {
+        toast(T('تم حفظ المسودة. الملفات والطلبات تتطلب اشتراكاً مدفوعاً وفعّالاً.', 'Draft saved. Files and requests require an active paid subscription.'), 'ok');
+        setTimeout(function () { location.href = 'index.html'; }, 700);
+        return;
+      }
 
       // ملف واحد لكل طلب → تقدّم دقيق لكل ملف
       var chain = Promise.resolve();
@@ -388,7 +449,8 @@
       });
     }).catch(function (e) {
       btn.disabled = false;
-      updateSaveState();
+      if (freeDraftOnly) btn.textContent = T('حفظ المسودة', 'Save draft');
+      else updateSaveState();
       if (e.code === 'PLAN_LIMIT') {
         toast(T('وصلت لحد الباقة — رقِّ الباقة للمتابعة.', 'Plan limit reached — upgrade to continue.'), 'err');
       } else {
@@ -412,8 +474,8 @@
       var tenders = data.tenders || [];
       if (!tenders.length) {
         host.innerHTML = emptyBox('📄', T('لا توجد عطاءات', 'No tenders'),
-          T('ارفع عطاءً أولاً لتظهر مخرجاته هنا.', 'Upload a tender first.'),
-          'upload.html', T('رفع عطاء', 'Upload a tender'));
+          T('أنشئ مسودة عطاء أولاً.', 'Create a tender draft first.'),
+          'upload.html', T('إنشاء مسودة', 'Create draft'));
         var sel0 = document.getElementById('outSel');
         if (sel0) sel0.innerHTML = '';
         return;
@@ -438,6 +500,13 @@
     loading(host);
     return API.getTender(tid).then(function (d) {
       var t = d.tender, files = d.files || [];
+      if (isFreeContractor()) {
+        host.innerHTML = freeDraftNotice() + '<div class="p-card"><h2>' + esc(t.name) + ' · ' + T('مسودة', 'Draft') + '</h2>' +
+          '<p class="sub">' + esc(t.authority || '—') + (t.closing ? ' · ' + T('الإغلاق', 'Closing') + ': ' + esc(t.closing) : '') + '</p>' +
+          '<p>' + T('إنتاج المخرجات وملفات العطاء لا يدخلان ضمن السماحية المجانية.', 'Generating outputs and using tender files are not included in free access.') + '</p>' +
+          '<a class="btn amber" href="upload.html?t=' + encodeURIComponent(tid) + '">' + T('تعديل بيانات المسودة', 'Edit draft details') + '</a></div>';
+        return;
+      }
       var s = STATUS[t.status] || STATUS.new;
 
       var byCat = {};
@@ -525,6 +594,16 @@
     var params = new URLSearchParams(location.search);
     var tid = params.get('t');
     var listHost = document.getElementById('reqList');
+    if (isFreeContractor()) {
+      var form = document.getElementById('reqForm');
+      if (form) form.style.display = 'none';
+      var selector = document.getElementById('reqSel');
+      if (selector) selector.style.display = 'none';
+      if (listHost) listHost.innerHTML = freeDraftNotice() + '<div class="empty"><div class="ic">' + T('محدود', 'Limited') + '</div><b>' +
+        T('الطلبات تتطلب اشتراكاً مدفوعاً', 'Requests require a paid subscription') + '</b><p>' +
+        T('لا يمكن إنشاء طلب أو عرضه ضمن مسودة العطاء المجانية.', 'Requests cannot be created or viewed in the free tender draft.') + '</p></div>';
+      return;
+    }
 
     API.listTenders().then(function (data) {
       var tenders = data.tenders || [];

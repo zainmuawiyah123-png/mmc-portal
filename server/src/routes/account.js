@@ -12,6 +12,11 @@ const router = express.Router();
 // نفس السبب كما في files.js: حماية لكل مسار بدل router.use
 const auth = A.requireAuth;
 function isConsultingFirmMember(user) { return !!(user && user.role === 'consultant' && getDB().prepare("SELECT 1 FROM consulting_firm_members WHERE user_id=?").get(user.id)); }
+function requirePaidContractorRequests(user) {
+  if (user && user.role === 'contractor' && !A.hasActivePaidSubscription(user.id, 'contractor')) {
+    throw E.forbidden('المسودة المجانية لا تشمل إنشاء الطلبات أو عرضها. يلزم اشتراك مقاول مدفوع وفعّال لاستخدام هذه الخدمة.');
+  }
+}
 
 const shapeReq = (r) => ({
   id: r.id, tenderId: r.tender_id, kind: r.kind, text: r.text,
@@ -21,6 +26,7 @@ const shapeReq = (r) => ({
 /* ---------------- POST /api/tenders/:id/requests ---------------- */
 router.post('/tenders/:id/requests', auth, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  requirePaidContractorRequests(req.user);
   A.assertContractorTenderAccess(req.user, tender.id);
   const body = parse(requestCreateSchema, req.body);
   const db = getDB();
@@ -34,6 +40,7 @@ router.post('/tenders/:id/requests', auth, wrap(async (req, res) => {
 /* ---------------- GET /api/tenders/:id/requests ---------------- */
 router.get('/tenders/:id/requests', auth, wrap(async (req, res) => {
   const tender = A.ownTender(req, req.params.id);
+  requirePaidContractorRequests(req.user);
   A.assertContractorTenderAccess(req.user, tender.id);
   const rows = getDB().prepare('SELECT * FROM requests WHERE tender_id = ? ORDER BY created_at DESC').all(tender.id);
   res.json({ requests: rows.map(shapeReq), count: rows.length });
@@ -45,7 +52,10 @@ router.delete('/requests/:id', auth, wrap(async (req, res) => {
   const row = db.prepare('SELECT * FROM requests WHERE id = ?').get(req.params.id);
   if (!row || row.user_id !== req.user.id) throw E.notFound('الطلب غير موجود.');
   const tender = db.prepare('SELECT id FROM tenders WHERE id=?').get(row.tender_id);
-  if (tender) A.assertContractorTenderAccess(req.user, tender.id);
+  if (tender) {
+    requirePaidContractorRequests(req.user);
+    A.assertContractorTenderAccess(req.user, tender.id);
+  }
   db.prepare('DELETE FROM requests WHERE id = ?').run(row.id);
   res.json({ ok: true, message: 'تم حذف الطلب.' });
 }));

@@ -120,32 +120,12 @@ function hasPendingPaidActivation(userId, audience) {
   `).get(userId, audience);
 }
 
-function requireContractorWorkspaceOrFirstTender() {
+function requirePaidContractorSubscription() {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
     if (req.user.role !== 'contractor') return next();
     if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
-    try {
-      const db = getDB();
-      let tenderId = '';
-      const segments = String(req.path || '').split('/').filter(Boolean);
-      if (req.baseUrl === '/api' && segments.length === 3 && segments[0] === 'tenders' && segments[2] === 'files' && ['GET','POST'].includes(req.method)) {
-        tenderId = segments[1];
-      } else if (req.baseUrl === '/api' && segments.length >= 2 && segments[0] === 'files' &&
-          (segments.length === 2 || (segments.length === 3 && ['url','download'].includes(segments[2]))) &&
-          ['GET','DELETE'].includes(req.method)) {
-        const fileId = segments[1];
-        const file = db.prepare('SELECT id,user_id,tender_id FROM files WHERE id=?').get(fileId);
-        if (!file || file.user_id !== req.user.id || !file.tender_id) return next(E.notFound('الملف غير موجود.'));
-        tenderId = file.tender_id;
-      } else {
-        return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول.'));
-      }
-      const tender = db.prepare('SELECT id,user_id FROM tenders WHERE id=?').get(tenderId);
-      if (!tender || tender.user_id !== req.user.id) return next(E.notFound('العطاء غير موجود.'));
-      assertContractorTenderAccess(req.user, tenderId);
-      return next();
-    } catch (err) { return next(err); }
+    return next(E.forbidden('السماحية المجانية تتيح مسودة عطاء واحدة فقط. رفع الملفات أو عرضها أو تنزيلها يتطلب اشتراك مقاول مدفوعاً وفعّالاً.'));
   };
 }
 
@@ -167,29 +147,22 @@ function requirePaidAudience(audience) {
 
     if (audience === 'contractor' && req.user.role === 'contractor') {
       if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
-      // Keep the one-time first-tender creation/listing trial only. All other
-      // contractor workspace routes (files, uploads, submissions, editing,
-      // project services) require an active paid contractor subscription.
+      // The free contractor allowance is one draft only: create/list/read/edit
+      // that first tender. Files, requests, submissions and other services are paid.
       const firstTenderRootRoute = req.baseUrl === '/api/tenders' &&
         req.path === '/' && ['GET','POST'].includes(req.method);
       const firstTenderSegments = String(req.path || '').split('/').filter(Boolean);
       const firstTenderItemMatch = req.baseUrl === '/api/tenders' &&
-        firstTenderSegments.length === 1 && ['GET','PATCH','DELETE'].includes(req.method);
-      const firstTenderFilesMatch = req.baseUrl === '/api/tenders' &&
-        firstTenderSegments.length === 2 && firstTenderSegments[1] === 'files' &&
-        ['GET','POST'].includes(req.method);
-      const firstTenderRequestsMatch = req.baseUrl === '/api/tenders' &&
-        firstTenderSegments.length === 2 && firstTenderSegments[1] === 'requests' &&
-        ['GET','POST'].includes(req.method);
+        firstTenderSegments.length === 1 && ['GET','PATCH'].includes(req.method);
       if (firstTenderRootRoute) return next();
-      if (firstTenderItemMatch || firstTenderFilesMatch || firstTenderRequestsMatch) {
+      if (firstTenderItemMatch) {
         const tenderId = firstTenderSegments[0];
         const tender = getDB().prepare('SELECT id,user_id FROM tenders WHERE id=?').get(tenderId);
         if (!tender || tender.user_id !== req.user.id) return next(E.notFound('العطاء غير موجود.'));
         try { assertContractorTenderAccess(req.user, tenderId); return next(); }
         catch (err) { return next(err); }
       }
-      return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لاستخدام خدمات مساحة المقاول. يظل إنشاء العطاء الأول المجاني متاحاً ضمن حدوده فقط.'));
+      return next(E.forbidden('الباقة المجانية تسمح بإنشاء مسودة عطاء واحدة وتعديلها فقط، دون ملفات أو طلبات. يلزم اشتراك مقاول مدفوع وفعّال لاستخدام بقية خدمات مساحة المقاول.'));
     }
 
     const db = getDB();
@@ -299,6 +272,6 @@ function assertContractorTenderAccess(user, tenderId) {
 module.exports = {
   hashPassword, verifyPassword, signToken, verifyToken,
   setSessionCookie, clearSessionCookie, extractToken,
-  requireAuth, requireRole, requirePaidAudience, requireContractorWorkspaceOrFirstTender, hasActivePaidSubscription, hasPendingPaidActivation,
+  requireAuth, requireRole, requirePaidAudience, requirePaidContractorSubscription, hasActivePaidSubscription, hasPendingPaidActivation,
   ownTender, ownFile, loadUser, planAndUsage, expireIfDue, assertContractorTenderAccess
 };
