@@ -147,7 +147,7 @@ function reserveTrial(context, opportunityId) {
   // Free browsing is public, but there is no anonymous or first-tender download.
   // Only explicit admin/demo bypasses or an active plan with audience=tenders
   // are accepted by accessContext(). Contractor workspace plans never qualify.
-  return { allowed: false, limited: false, requiresSubscription: true };
+  return { allowed: !!(context && context.bypass), limited: false, requiresSubscription: !hasDocumentAccess(context) };
 }
 
 function commitTrialOnResponse(res, context, opportunityId) {
