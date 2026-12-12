@@ -190,11 +190,11 @@ test('registered contractors cannot use guest trial or contractor plans to acces
  const publicDownload=await fetch(base+'/api/public/contractor/opportunities/registered-gate-test/documents/registered-gate-doc/download',{headers,redirect:'manual'});
  assert.equal(publicDownload.status,402,'signed-in unpaid contractor cannot consume anonymous free trial');
  const feed=await fetch(base+'/api/opportunities/feed',{headers});
- assert.equal(feed.status,403,'contractor workspace plan cannot unlock directory feed');
+ assert.equal(feed.status,200,'directory browsing remains available without a paid directory subscription');
  const details=await fetch(base+'/api/opportunities/registered-gate-test',{headers});
- assert.equal(details.status,403,'contractor workspace plan cannot unlock directory details');
+ assert.equal(details.status,200,'published tender details remain browseable without a paid directory subscription');
  const internalDownload=await fetch(base+'/api/opportunities/registered-gate-test/documents/registered-gate-doc/download',{headers,redirect:'manual'});
- assert.equal(internalDownload.status,403,'contractor workspace plan cannot download through authenticated MMC route');
+ assert.equal(internalDownload.status,402,'contractor workspace plan cannot download through authenticated MMC route');
  db.prepare('DELETE FROM tender_opportunities WHERE id=?').run('registered-gate-test');
  db.prepare('DELETE FROM users WHERE id=?').run(userId);
 });
