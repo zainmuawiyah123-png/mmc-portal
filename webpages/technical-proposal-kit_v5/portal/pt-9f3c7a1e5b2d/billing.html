@@ -4,16 +4,15 @@
 <body>
 <div class="p-top"><div class="brand"><span class="mark">M</span><span><span id="portalBrand">بوابة المقاول</span><small>الاشتراكات والفواتير</small></span></div><div class="spacer"></div><a class="btn ghost" id="back" href="index.html">لوحة التحكم</a><button class="btn ghost" id="logout" type="button">خروج</button></div>
 <div class="p-wrap narrow">
-<div class="p-head"><div class="eyebrow">الاشتراكات والفوترة</div><h1 id="pageTitle">الاشتراك ورفع إيصال الدفع</h1><p id="pageIntro">أنشئ فاتورة، نفّذ التحويل، ثم ارفع الإيصال. ستفعّل الإدارة الباقة بعد المطابقة.</p></div>
+<div class="p-head"><div class="eyebrow">الاشتراكات والفوترة</div><h1 id="pageTitle">الاشتراك عبر PayPal</h1><p id="pageIntro">اختر الباقة وأكمل الاشتراك الآمن عبر PayPal أو البطاقة البنكية إذا أتاحها PayPal.</p></div>
 <div class="p-card" id="statusCard"><h2>حالة الاشتراك</h2><div id="currentStatus">جارٍ التحقق من الاشتراك…</div></div>
 <div class="p-card" id="invoiceCreateCard"><h2>إنشاء فاتورة</h2><form id="create">
 <div class="frow"><label for="plan">الباقة</label><select id="plan" required></select></div>
 <div class="frow"><label for="cycle">الدورة</label><select id="cycle"><option value="monthly">شهري</option><option value="annual">سنوي</option></select></div>
 <div class="frow"><label for="currency">العملة</label><select id="currency"><option value="USD">USD دولار</option><option value="SAR">SAR ريال سعودي</option><option value="AED">AED درهم إماراتي</option><option value="QAR">QAR ريال قطري</option><option value="BHD">BHD دينار بحريني</option><option value="OMR">OMR ريال عُماني</option><option value="JOD">JOD دينار أردني</option></select></div>
 <div class="frow"><label for="tin">الرقم الضريبي (اختياري)</label><input id="tin" inputmode="numeric" maxlength="12" placeholder="8–12 digits"></div>
-<div class="frow"><label for="method">طريقة الدفع</label><select id="method"><option value="paypal">PayPal / بطاقة بنكية</option><option value="cliq">CliQ (خيار ثانٍ)</option></select></div>
+<input id="method" type="hidden" value="paypal">
 <button class="btn amber" id="submitPayment" type="submit">إنشاء الفاتورة</button></form>
-<div class="note teal" id="box-cliq" data-pay-method="cliq" style="margin-top:16px">CliQ: <strong><span data-pay="cliq">…</span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
 <div class="note teal" id="box-paypal" style="margin-top:16px"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px"><img src="https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-mark-color.svg" alt="PayPal" style="width:46px;height:32px;object-fit:contain"><strong style="font-size:18px;color:#003087">PayPal</strong><span aria-label="Visa and Mastercard accepted when offered by PayPal" style="font-weight:700;color:#333">VISA&nbsp; · &nbsp;Mastercard</span></div>الدفع الآمن عبر PayPal. بعد الضغط على زر المتابعة ستنتقل إلى صفحة PayPal؛ إذا أتاح PayPal الدفع كضيف فستظهر إمكانية إدخال بيانات البطاقة هناك دون إنشاء حساب PayPal. ظهور هذا الخيار والبطاقات يعتمد على أهلية حساب PayPal والبلد والعملية.</div>
 </div>
 <div class="p-card" id="invoiceListCard"><h2>فواتيري</h2><div id="invoiceList">جارٍ تحميل الفواتير…</div></div>
@@ -114,7 +113,7 @@ $('#create').addEventListener('submit',function(ev){
 });
 function syncPaymentMethod(){
  var method=$('#method').value;
- $('#box-cliq').hidden=method!=='cliq';$('#box-paypal').hidden=method!=='paypal';
+ $('#box-paypal').hidden=false;
  var paypal=method==='paypal';
  $('#submitPayment').textContent=paypal?'المتابعة إلى PayPal':'إنشاء الفاتورة';
  if(paypal){$('#cycle').value='monthly';$('#currency').value='USD';}
@@ -125,7 +124,6 @@ function syncPaymentMethod(){
   $('#pageIntro').textContent='اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.';
  }
 }
-$('#method').addEventListener('change',syncPaymentMethod);
 syncPaymentMethod();
 $('#logout').addEventListener('click',function(){API.logout().finally(function(){location.href=isTenders?'/login.html':'login.html'})});
 if(params.get('paypal')==='cancel')alert('تم إلغاء عملية الدفع. لم يتم تفعيل أي اشتراك.');
