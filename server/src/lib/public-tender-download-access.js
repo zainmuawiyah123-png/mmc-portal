@@ -134,7 +134,7 @@ function subscriptionRequiredResponse(res, context) {
   return res.status(402).json({
     error: {
       code: 'TENDER_SUBSCRIPTION_REQUIRED',
-      message: 'تنزيل مرفقات دليل العطاءات يتطلب اشتراكاً مدفوعاً بقيمة 10 USD شهرياً. لا توجد مرفقات مجانية للمشاهدين.',
+      message: 'يمكنك تنزيل مرفقات عطاء واحد مجاناً. لمتابعة تنزيل مرفقات عطاءات أخرى، يلزم اشتراك دليل العطاءات بقيمة 10 USD شهرياً.',
       plan: 'tenders_10',
       price: 10,
       currency: 'USD',
