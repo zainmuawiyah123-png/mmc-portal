@@ -310,3 +310,25 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
   syncJPMCCurated({now:Date.parse('2026-12-24T09:00:00Z')});
   assert.equal(getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='jpmc' AND external_id='T2026/35 SH'").get().status,'closed');
 });
+
+
+test('JONEPS retries the alternate official hostname after a primary connection failure', async () => {
+  const calls=[];
+  const html='<table><tr><td>2026-992</td><td>توريد معدات اختبار</td><td>وزارة الأشغال</td><td>توريد</td><td>01/12/2026</td><td>31/12/2099</td></tr></table>';
+  const result=await require('../src/lib/joneps-sync').syncJONEPS({maxPages:1,fetchImpl:async(url)=>{
+    calls.push(url);
+    if(url==='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do') throw new Error('network unreachable');
+    return {ok:true,status:200,url,text:async()=>html};
+  }});
+  assert.equal(result.received,1);
+  assert.deepEqual(calls,[
+    'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
+    'https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
+  ]);
+});
+
+test('JONEPS refuses redirects outside both official hostnames', async () => {
+  await assert.rejects(()=>require('../src/lib/joneps-sync').syncJONEPS({maxPages:1,fetchImpl:async()=>({
+    ok:true,status:200,url:'https://evil.example/tenders',text:async()=>'<table></table>'
+  })}),/could not be reached/);
+});
