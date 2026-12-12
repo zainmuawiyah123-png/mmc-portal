@@ -332,3 +332,21 @@ test('JONEPS refuses redirects outside both official hostnames', async () => {
     ok:true,status:200,url:'https://evil.example/tenders',text:async()=>'<table></table>'
   })}),/could not be reached/);
 });
+
+
+test('JONEPS follows pagination windows until all pages are visited or the configured cap is reached', async () => {
+  const { syncJONEPS }=require('../src/lib/joneps-sync');
+  const calls=[];
+  const row=(id)=>'<table><tr><td>2026-'+id+'</td><td>توريد مواد '+id+'</td><td>وزارة الأشغال</td><td>توريد</td><td>01/12/2026</td><td>31/12/2099</td></tr></table>';
+  const fetchImpl=async(url)=>{
+    calls.push(url);
+    const page=Number(new URL(url).searchParams.get('page')||1);
+    const next=page<4?'<a href="/ep/invt/selectListTendInvitAL.do?page='+(page+1)+'">'+(page+1)+'</a>':'';
+    return {ok:true,status:200,url,text:async()=>row(page)+next};
+  };
+  const result=await syncJONEPS({maxPages:4,fetchImpl});
+  assert.equal(result.pagesFetched,4);
+  assert.equal(result.received,4);
+  assert.equal(new Set(calls).size,4);
+});
+
