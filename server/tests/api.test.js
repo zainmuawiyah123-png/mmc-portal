@@ -1711,15 +1711,15 @@ test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقا
   };
   try {
     const first = await fetch(base + paths(firstOpportunity, firstDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    assert.strictEqual(first.status, 402);
+    assert.strictEqual(first.status, 200);
     const firstDenial = await first.json();
-    assert.strictEqual(firstDenial.error.code, 'TENDER_SUBSCRIPTION_REQUIRED');
+    assert.ok(guestCookies.size > 0, 'anonymous first-tender identity is saved in cookie');
 
-    // Public tender notices remain viewable, but every attachment requires payment.
+    // The anonymous first-tender trial includes all attachments for that same tender.
     const viewed = await fetch(base + '/api/public/contractor/opportunities/' + secondOpportunity, { headers: { Cookie: cookieHeader() } });
     assert.strictEqual(viewed.status, 200);
     const secondAttachment = await fetch(base + paths(firstOpportunity, secondDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
-    assert.strictEqual(secondAttachment.status, 402);
+    assert.strictEqual(secondAttachment.status, 200);
     const other = await fetch(base + paths(secondOpportunity, otherDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
     assert.strictEqual(other.status, 402);
   } finally {
