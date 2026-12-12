@@ -1836,12 +1836,16 @@ test('100 — تنزيل جميع المرفقات يتطلب اشتراك ال�
   try{
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run('sub_workspace_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
+    const hiddenDetails=await call(session,'GET','/api/opportunities/'+opp1);
+    assert.strictEqual(hiddenDetails.status,403,'تفاصيل العطاء محجوبة قبل اشتراك دليل العطاءات');
     const first=await call(session,'GET','/api/opportunities/'+opp1+'/documents/'+doc1+'/download');
     assert.strictEqual(first.status,402,'لا يوجد تنزيل مجاني أول للمشاهد');
     const blocked=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
     assert.strictEqual(blocked.status,402,'باقة المقاول وحدها لا تفتح تنزيل أي مرفق');
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run('sub_directory_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
+    const visibleDetails=await call(session,'GET','/api/opportunities/'+opp2);
+    assert.strictEqual(visibleDetails.status,200,'اشتراك العطاءات يفتح تفاصيل الدليل');
     const paid=await call(session,'GET','/api/opportunities/'+opp2+'/documents/'+doc2+'/download');
     assert.strictEqual(paid.status,200,'اشتراك العطاءات يفتح التنزيل دون تغيير باقة المقاول');
   }finally{
