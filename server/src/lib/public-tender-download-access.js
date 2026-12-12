@@ -2,9 +2,7 @@
 
 // Access control for public opportunity attachments only.
 // This module deliberately does not fetch, cache, relay, or store source documents.
-const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const config = require('../config');
 const A = require('./auth');
 const { getDB } = require('../db');
 const { ALLOWED_EMAIL } = require('./demo-sso');
@@ -64,8 +62,7 @@ function accessContext(req, res) {
   if (isDemoPresenter(user)) return { bypass: 'demo-presenter', user };
   const now = Math.floor(Date.now() / 1000);
   if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
-  const identityKey = user ? 'user:' + user.id : guestIdentity(req, res);
-  return { bypass: null, user, identityKey, trialOpportunityId: '' };
+  return { bypass: null, user };
 }
 
 function hasDocumentAccess(context) {
