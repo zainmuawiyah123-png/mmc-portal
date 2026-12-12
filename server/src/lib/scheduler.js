@@ -116,7 +116,7 @@ async function runOpportunitySyncJob() {
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jpmc',()=>require('./jpmc-curated-sync').syncJPMCCurated());
-  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','aseza','aseza_archive']}));
+  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','aseza']}));
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
