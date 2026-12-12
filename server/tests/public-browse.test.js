@@ -96,7 +96,7 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
  }
 });
 
-test('public tender attachments require paid subscription; admin and preview demo stay unrestricted',async()=>{
+test('all anonymous tender downloads require the paid subscription; admin and preview demo stay unrestricted',async()=>{
  const db=getDB();
  function seedOpportunity(id,number){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
@@ -104,9 +104,18 @@ test('public tender attachments require paid subscription; admin and preview dem
   db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
     VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
  }
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,details_json)
+  VALUES('apc-detail-leak','apc','apc-leak','APC tender','Arab Potash','JO','https://arabpotash.com/tenders','open',?)`)
+  .run(JSON.stringify({attachments:[{label:'Tender book',url:'https://arabpotash.com/files/tender-book.pdf'}],officialLinks:['https://arabpotash.com/files/annex.pdf'],description:'Public notice'}));
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES('apc-detail-doc','apc-detail-leak','Tender book','https://arabpotash.com/files/tender-book.pdf','public-source-link')`).run();
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
- // Public details must not leak the upstream TED PDF URL or direct-link metadata.
+ // Public details must not leak upstream document URLs or direct-link metadata.
+ const apcDetail=await get('/api/public/contractor/opportunities/apc-detail-leak');
+ assert.equal(apcDetail.status,200);
+ assert.ok(!JSON.stringify(apcDetail.data.details).includes('arabpotash.com'),'APC source document URLs must not leak from raw details JSON');
+ assert.ok(apcDetail.data.documents.every(doc=>doc.downloadUrl===null || doc.downloadUrl.startsWith('/api/public/')),'only gated internal download routes may be exposed');
  const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
  assert.equal(detail.status,200);
  assert.ok(Array.isArray(detail.data.documents));
@@ -116,14 +125,26 @@ test('public tender attachments require paid subscription; admin and preview dem
  assert.ok(!JSON.stringify(detail.data.details).includes('officialLinks'));
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
   VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
- const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
- assert.equal(first.status,402,'anonymous viewers cannot download the first attachment for free');
- const firstDenied=await first.json();
- assert.equal(firstDenied.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
- const secondAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download');
- assert.equal(secondAttachment.status,402,'additional attachments also require a paid tender subscription');
- const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download');
- assert.equal(otherTender.status,402,'a different tender also requires a paid subscription');
+ const guestCookies = new Map();
+ const guestCookieHeader = () => Array.from(guestCookies.entries()).map(([k,v])=>k+'='+v).join('; ');
+ const rememberGuestCookies = response => {
+  const values = response.headers.getSetCookie ? response.headers.getSetCookie() : [response.headers.get('set-cookie')].filter(Boolean);
+  for (const value of values) { const pair=value.split(';')[0], eq=pair.indexOf('='); if(eq>0) guestCookies.set(pair.slice(0,eq),pair.slice(eq+1)); }
+ };
+ const downloadAsGuest = async path => {
+  const response=await fetch(base+path,{headers:guestCookies.size?{Cookie:guestCookieHeader()}: {},redirect:'manual'});
+  rememberGuestCookies(response); return response;
+ };
+ const first=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
+ assert.equal(first.status,402,'anonymous visitors must subscribe before any attachment download');
+ const firstDenial=await first.json();
+ assert.equal(firstDenial.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ const secondAttachment=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download');
+ assert.equal(secondAttachment.status,402,'a second attachment is also blocked without a Tender Directory subscription');
+ const otherTender=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download');
+ assert.equal(otherTender.status,402,'every tender download requires the independent USD 10 directory subscription');
+ const head=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{method:'HEAD',redirect:'manual'});
+ assert.equal(head.status,402,'HEAD preflight must enforce the same subscription gate');
 
  const adminId='test-public-download-admin';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
@@ -149,4 +170,33 @@ test('public tender attachments require paid subscription; admin and preview dem
   });
   assert.equal(demoOutsidePreview.status,200,'demo presenter remains exempt when the public directory is opened outside DEMO_MODE');
  } finally { demoConfig.DEMO_MODE=previousDemoMode; }
+ db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?,?)').run('apc-detail-leak','trial-tender-a','trial-tender-b');
+});
+
+
+test('registered contractors cannot use guest trial or contractor plans to access the paid Tender Directory', async () => {
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,details_json)
+  VALUES('registered-gate-test','apc','registered-gate-test','Gate test','APC','JO','https://arabpotash.com/tenders','open',?)`)
+  .run(JSON.stringify({attachments:[{url:'https://arabpotash.com/files/private.pdf'}]}));
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES('registered-gate-doc','registered-gate-test','Gate test PDF','https://arabpotash.com/files/private.pdf','public-source-link')`).run();
+ const userId='registered-unpaid-contractor';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Unpaid Contractor','contractor','JO','contractor_pro','active')`).run(userId,'unpaid-contractor@example.test');
+ const headers={Cookie:'tpkit_session='+signToken({id:userId,email:'unpaid-contractor@example.test'})};
+ const publicDetail=await fetch(base+'/api/public/contractor/opportunities/registered-gate-test',{headers});
+ assert.equal(publicDetail.status,200,'public listing/details remain browseable');
+ const publicBody=await publicDetail.json();
+ assert.ok(!JSON.stringify(publicBody.details).includes('arabpotash.com'),'official document URLs are stripped from public details');
+ const publicDownload=await fetch(base+'/api/public/contractor/opportunities/registered-gate-test/documents/registered-gate-doc/download',{headers,redirect:'manual'});
+ assert.equal(publicDownload.status,402,'signed-in unpaid contractor cannot consume anonymous free trial');
+ const feed=await fetch(base+'/api/opportunities/feed',{headers});
+ assert.equal(feed.status,200,'contractor plan does not block public directory browsing');
+ const details=await fetch(base+'/api/opportunities/registered-gate-test',{headers});
+ assert.equal(details.status,200,'contractor plan does not block tender details browsing');
+ const internalDownload=await fetch(base+'/api/opportunities/registered-gate-test/documents/registered-gate-doc/download',{headers,redirect:'manual'});
+ assert.equal(internalDownload.status,402,'contractor workspace plan cannot download through authenticated MMC route');
+ db.prepare('DELETE FROM tender_opportunities WHERE id=?').run('registered-gate-test');
+ db.prepare('DELETE FROM users WHERE id=?').run(userId);
 });

@@ -8,7 +8,28 @@ const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
 const TrialAccess = require('../lib/public-tender-download-access');
+
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
+
+// Imported source metadata is untrusted. Never expose a source-host URL from
+// the raw details JSON: all attachment access must pass through our gated route.
+function stripPublicDocumentLinks(value, sourceKey) {
+  if (typeof value === 'string') {
+    return isAllowedPublicDocumentUrl(sourceKey, value) ? undefined : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(item => stripPublicDocumentLinks(item, sourceKey)).filter(item => item !== undefined);
+  }
+  if (!value || typeof value !== 'object') return value;
+  const clean = {};
+  for (const [key, item] of Object.entries(value)) {
+    const safe = stripPublicDocumentLinks(item, sourceKey);
+    const urlField = /(?:url|link|href|document|attachment|file)/i.test(key);
+    if (safe !== undefined && !(urlField && (safe === '' || (Array.isArray(safe) && safe.length === 0)))) clean[key] = safe;
+  }
+  return clean;
+}
+
 
 router.get('/procurement/tenders', (req,res) => {
   const db=getDB();
@@ -162,11 +183,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
-  // TED's detail payload can also carry the canonical PDF URL in officialLinks.
-  // Keep non-document notice metadata, but never expose direct PDF links here.
-  if (String(row.source_key).toLowerCase() === 'ted' && details && typeof details === 'object') {
-    delete details.officialLinks;
-  }
+  // Strip source-host URLs recursively for every publisher, not only TED.
+  // This prevents raw APC/other publisher attachment URLs bypassing entitlement.
+  details = stripPublicDocumentLinks(details, row.source_key);
   // TED notice representations are not separate tender attachments. Use
   // the canonical PDF URL generated in the notice's official language.
   // This filters presentation only; stored historical rows are not deleted.
@@ -216,8 +235,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
-    const trialContext = TrialAccess.accessContext(req, res);
-    if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
+    const access = TrialAccess.accessContext(req, res);
+    if (!TrialAccess.hasDocumentAccess(access)) return TrialAccess.subscriptionRequiredResponse(res, access);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -233,7 +252,6 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
-  let trialContext = null;
   let doc = null;
   try {
     const db=getDB();
@@ -248,9 +266,9 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
 
-    // Public download entitlement only; leave all source fetching and storage logic intact.
-    trialContext = TrialAccess.accessContext(req, res);
-    if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
+    // All public downloads require the independent Tender Directory subscription.
+    const access = TrialAccess.accessContext(req, res);
+    if (!TrialAccess.hasDocumentAccess(access)) return TrialAccess.subscriptionRequiredResponse(res, access);
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
@@ -263,8 +281,6 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
-    // The free tender is consumed only after the PDF response finishes successfully.
-    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
     // TED may block server-to-server requests while the same official notice
@@ -274,9 +290,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
         err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
         isAllowedPublicDocumentUrl('ted', doc.document_url)) {
       res.setHeader('Cache-Control', 'no-store');
-      // The guest has used this tender opportunity; the external official source
-      // handles any vendor login or document-purchase requirement itself.
-      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+      // The subscriber may continue to the verified official source if relay is unavailable.
       return res.redirect(302, doc.document_url);
     }
     next(err);

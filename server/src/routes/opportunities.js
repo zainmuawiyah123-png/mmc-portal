@@ -7,6 +7,20 @@ const TrialAccess = require('../lib/public-tender-download-access');
 const { audit } = require('../lib/audit');
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
 
+// Imported tender details are untrusted. Strip allow-listed official document URLs
+// from every nested field so the official host cannot bypass MMC entitlement.
+function stripOfficialDocumentLinks(value, sourceKey) {
+  if (typeof value === 'string') return isAllowedPublicDocumentUrl(sourceKey, value) ? undefined : value;
+  if (Array.isArray(value)) return value.map(v => stripOfficialDocumentLinks(v, sourceKey)).filter(v => v !== undefined);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    const safe = stripOfficialDocumentLinks(item, sourceKey);
+    if (safe !== undefined) out[key] = safe;
+  }
+  return out;
+}
+
 const router = express.Router();
 const clean = (v, n=500) => String(v == null ? '' : v).trim().slice(0,n);
 const validUrl = (v) => {
@@ -30,7 +44,7 @@ function refreshExpiredOpportunities(db=getDB(), now=Date.now()) {
 }
 
 // Authenticated directory: only published records; no account or internal tender fields.
-router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
+router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), wrap(async (req,res) => {
   const db=getDB(); refreshExpiredOpportunities(db);
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), status=clean(req.query.status,20), source=clean(req.query.source,80);
@@ -41,7 +55,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
   if(status && ['open','closed'].includes(status)){clauses.push('status=?');vals.push(status);}
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
   const rows=db.prepare('SELECT * FROM tender_opportunities WHERE '+clauses.join(' AND ')+' ORDER BY CASE status WHEN \'open\' THEN 0 ELSE 1 END, COALESCE(closing_at,\'9999\') ASC, imported_at DESC LIMIT 250').all(...vals);
-  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
+  const includeSourceLinks=TrialAccess.hasDirectoryAccess(req);
   res.setHeader('Cache-Control','private, max-age=60');
   res.json({opportunities:rows.map(r=>shape(r,includeSourceLinks)),count:rows.length});
 }));
@@ -86,48 +100,6 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (r
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
-// Enforce the same one-tender free allowance in the authenticated directory.
-router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('contractor','admin'), wrap(async (req,res) => {
- const db=getDB();
- const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status
-   FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
-   WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
- if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
- if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) throw E.forbidden('هذا الملف ليس رابطاً عاماً من المصدر الرسمي.');
- const context=TrialAccess.accessContext(req,res);
- // Every viewer attachment requires an active tender subscription; only admin/demo bypass.
- if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
-	 const storageApi=require('../lib/storage');
-	 const storage=storageApi.getStorage();
-	 let buffer=null,mime=doc.content_type||'',filename='',cacheState='hit';
- if(doc.storage_key && doc.storage_key.startsWith('public-tenders/'+doc.source_key+'/')) {
-   try { buffer=await storage.get(doc.storage_key); } catch (_) { buffer=null; }
- }
-	 if(!buffer) {
-	   const fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
-	   buffer=fetched.buffer; mime=fetched.mime; cacheState='stored';
-   filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
-   try {
-     const key='public-tenders/'+doc.source_key+'/'+doc.id+fetched.extension;
-     const stored=await storage.put(key,buffer,{mime,originalName:filename});
-     db.prepare(`UPDATE tender_opportunity_public_documents SET storage_key=?,storage_driver=?,content_type=?,file_size=?,checksum_sha256=?,downloaded_at=unixepoch() WHERE id=?`)
-       .run(stored.key,stored.driver,mime,buffer.length,stored.checksum,doc.id);
-   } catch(err) { console.warn('[tender-doc] storage cache failed:',String(err.message||err).slice(0,160)); }
- } else {
-   try { filename=safeDocumentFilename(doc.label,doc.document_url,mime); } catch (_) { filename='tender-document'; }
- }
- const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-document';
- const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
- res.setHeader('Content-Type',mime||'application/octet-stream');
- res.setHeader('Content-Length',String(buffer.length));
-	 res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
-	 res.setHeader('X-Content-Type-Options','nosniff');
-	 res.setHeader('X-MMC-Document-Cache',cacheState);
-	 res.setHeader('Cache-Control','private, no-store');
- TrialAccess.commitTrialOnResponse(res,context,req.params.id);
- res.send(buffer);
-}));
-
 // Tender details and public document links are served inside MMC to signed-in contractors/admins.
 router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
@@ -136,6 +108,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
+ details = stripOfficialDocumentLinks(details, row.source_key);
  const documents=db.prepare(`SELECT id,label,availability,document_url,storage_key,content_type,file_size,downloaded_at
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
@@ -145,7 +118,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (re
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
    }));
  res.setHeader('Cache-Control','private, max-age=30');
- const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
+ const includeSourceLinks=TrialAccess.hasDirectoryAccess(req);
  res.json({opportunity:shape(row,includeSourceLinks),details,documents});
 }));
 
@@ -159,9 +132,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
  const context=TrialAccess.accessContext(req,res);
- // No free attachment allowance in the Tender Directory; only paid tender subscribers,
- // administrators, and the isolated demo presenter may download.
- if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
+ if (!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
 
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
@@ -204,7 +175,6 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-MMC-Document-Cache',cacheState);
  res.setHeader('Cache-Control','private, no-store');
- TrialAccess.commitTrialOnResponse(res,context,req.params.id);
  res.send(buffer);
 }));
 
