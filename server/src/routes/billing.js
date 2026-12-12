@@ -263,7 +263,9 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
   if (!customerAccount || customerAccount.account_status !== 'active') {
     throw E.conflict('لا يمكن تفعيل الاشتراك قبل اعتماد حساب العميل من إدارة MMC.');
   }
-  if (row.status === 'paid') throw E.conflict('الفاتورة معتمدة مسبقاً.');
+  if (!['pending', 'rejected'].includes(row.status)) {
+    throw E.conflict('لا يمكن اعتماد فاتورة إلا إذا كانت معلّقة أو مرفوضة وتحتاج إلى مراجعة جديدة.');
+  }
   if (!row.receipt_storage_key) throw E.conflict('لا يمكن الاعتماد قبل رفع إيصال التحويل.');
   const now = Math.floor(Date.now() / 1000);
   const days = row.billing_cycle === 'annual' ? 365 : 30;
