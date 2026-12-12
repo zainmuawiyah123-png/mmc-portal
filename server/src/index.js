@@ -253,10 +253,6 @@ function createApp() {
     const A = require('./lib/auth');
     A.requireAuth(req, res, (err) => {
       if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fbid%2F');
-      // Tender Directory subscribers must never enter the Contractor workspace.
-      if (req.user.role === 'contractor' && req.user.access_purpose === 'tenders') {
-        return res.redirect(302, '/tender-opportunities/');
-      }
       return A.requirePaidAudience('contractor')(req, res, (gateErr) => {
         if (gateErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/upgrade.html?reason=subscription_required&next=%2Fbid%2F');
         return sendFromWeb('bid/index.html', res, next);
