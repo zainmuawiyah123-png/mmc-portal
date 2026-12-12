@@ -5,6 +5,8 @@
   function all(k){return [].slice.call(document.querySelectorAll('[data-pay="'+k+'"]'));}
   function fill(k,v){all(k).forEach(function(el){el.textContent=v||missing;});}
   var paymentInfo=null;
+  var initialMethod=document.querySelector('#method');
+  if(initialMethod){var initialPaypal=initialMethod.querySelector('option[value="paypal"]');if(initialPaypal)initialPaypal.disabled=true;}
   function paypalReadyForSelection(info){
     var pp=info&&info.paypal;
     if(!pp||!pp.webhookConfigured)return false;
