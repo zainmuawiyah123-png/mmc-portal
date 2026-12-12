@@ -75,10 +75,7 @@ router.get('/plans', wrap(async (req, res) => {
     const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'tenders' ORDER BY sort_order").all();
     return res.json({ plans: rows.map(shapePlan), message: 'اشتراك العطاءات مستقل عن باقات المقاولين.' });
   }
-  if (aud === 'consultant') {
-    const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'consultant' ORDER BY sort_order").all();
-    return res.json({ plans: rows.map(shapePlan), message: 'باقات الاستشاري المستقلة.' });
-  }
+  if (aud === 'consultant') { const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'consultant' ORDER BY sort_order").all(); return res.json({ plans: rows.map(shapePlan), message: 'باقات الاستشاري المستقلة.' }); }
   const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
 }));
@@ -267,19 +264,26 @@ router.post('/admin/invoices/:id/approve', admin, wrap(async (req, res) => {
   if (!customerAccount || customerAccount.account_status !== 'active') {
     throw E.conflict('لا يمكن تفعيل الاشتراك قبل اعتماد حساب العميل من إدارة MMC.');
   }
-  if (row.status === 'paid') throw E.conflict('الفاتورة معتمدة مسبقاً.');
+  if (!['pending', 'rejected'].includes(row.status)) {
+    throw E.conflict('لا يمكن اعتماد فاتورة إلا إذا كانت معلّقة أو مرفوضة وتحتاج إلى مراجعة جديدة.');
+  }
   if (!row.receipt_storage_key) throw E.conflict('لا يمكن الاعتماد قبل رفع إيصال التحويل.');
   const now = Math.floor(Date.now() / 1000);
   const days = row.billing_cycle === 'annual' ? 365 : 30;
   const ends = now + days * 86400;
   const tx = db.transaction(() => {
+    // Atomically claim this reviewable invoice before creating entitlement.
+    // This prevents two concurrent admin approvals from issuing duplicate subscriptions.
+    const claimed = db.prepare("UPDATE invoices SET status='paid', paid_at=?, updated_at=unixepoch() WHERE id=? AND status IN ('pending','rejected') AND receipt_storage_key IS NOT NULL")
+      .run(now, row.id);
+    if (claimed.changes !== 1) throw E.conflict('تمت معالجة الفاتورة أو لم تعد مؤهلة للاعتماد.');
+
     const plan = db.prepare('SELECT audience FROM plans WHERE key=?').get(row.plan_key);
     const audience = plan?.audience || 'contractor';
     db.prepare("UPDATE subscriptions SET status='cancelled' WHERE user_id=? AND status='active' AND plan_key IN (SELECT key FROM plans WHERE audience=?)").run(row.user_id, audience);
     if (audience === 'contractor') db.prepare("UPDATE users SET plan_key=?, plan_started_at=? WHERE id=?").run(row.plan_key, now, row.user_id);
     db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
       .run(uid('sub_'), row.user_id, row.plan_key, 'active', 'manual', now, ends);
-    db.prepare("UPDATE invoices SET status='paid', paid_at=?, updated_at=unixepoch() WHERE id=?").run(now, row.id);
   });
   tx();
   audit({ action: 'billing_approve', entity: 'invoice', entityId: row.id, userId: req.user.id, ip: req.ip, detail: { customerId: row.user_id, plan: row.plan_key, endsAt: ends } });
