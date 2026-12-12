@@ -33,5 +33,9 @@ jobs:
         run: npm test
       - name: Run public browse, consulting, and market regression tests
         run: npm run test:all
+      - name: Install Poppler for MMC AI PDF regression tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
       - name: Run MMC AI regression tests
         run: npm run test:mmc-ai
