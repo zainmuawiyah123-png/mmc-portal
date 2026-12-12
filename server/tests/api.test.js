@@ -1796,17 +1796,20 @@ test('99 — تصفح سوق العطاءات متاح دون اشتراك ول�
   const registered=await call(session,'POST','/api/auth/register',{body:{name:'اختبار استقلال السوق',email:session+'@t.com',password:'Password123',role:'contractor'}});
   assert.strictEqual(registered.status,201,JSON.stringify(registered.data));
   const userId=registered.data.user.id, now=Math.floor(Date.now()/1000);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
-    'يمكن تصفح الفرص المنشورة قبل الاشتراك');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
+    'لا يمكن فتح دليل العطاءات قبل اشتراك العطاءات المدفوع');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_contractor_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
   getDB().prepare("UPDATE users SET plan_key='starter',plan_started_at=? WHERE id=?").run(now,userId);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200);
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
+    'باقة المقاول لا تفتح دليل العطاءات');
   assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
     'باقة مساحة المقاول تبقى ضمن نطاقها فقط');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_tenders_'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
   assert.strictEqual((await call(session,'GET','/api/billing/tenders/status')).data.activation,'active');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
+    'اشتراك دليل العطاءات وحده يفتح الدليل');
   assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
     'اشتراك دليل العطاءات لا يبدّل باقة مساحة المقاول');
 });
