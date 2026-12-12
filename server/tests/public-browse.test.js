@@ -104,9 +104,18 @@ test('public tender attachments require paid subscription; admin and preview dem
   db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
     VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
  }
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,details_json)
+  VALUES('apc-detail-leak','apc','apc-leak','APC tender','Arab Potash','JO','https://arabpotash.com/tenders','open',?)`)
+  .run(JSON.stringify({attachments:[{label:'Tender book',url:'https://arabpotash.com/files/tender-book.pdf'}],officialLinks:['https://arabpotash.com/files/annex.pdf'],description:'Public notice'}));
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES('apc-detail-doc','apc-detail-leak','Tender book','https://arabpotash.com/files/tender-book.pdf','public-source-link')`).run();
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
- // Public details must not leak the upstream TED PDF URL or direct-link metadata.
+ // Public details must not leak upstream document URLs or direct-link metadata.
+ const apcDetail=await get('/api/public/contractor/opportunities/apc-detail-leak');
+ assert.equal(apcDetail.status,200);
+ assert.ok(!JSON.stringify(apcDetail.data.details).includes('arabpotash.com'),'APC source document URLs must not leak from raw details JSON');
+ assert.ok(apcDetail.data.documents.every(doc=>doc.downloadUrl===null || doc.downloadUrl.startsWith('/api/public/')),'only gated internal download routes may be exposed');
  const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
  assert.equal(detail.status,200);
  assert.ok(Array.isArray(detail.data.documents));
@@ -117,13 +126,24 @@ test('public tender attachments require paid subscription; admin and preview dem
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
   VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
  const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
- assert.equal(first.status,402,'anonymous viewers cannot download the first attachment for free');
- const firstDenied=await first.json();
- assert.equal(firstDenied.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
- const secondAttachment=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download');
- assert.equal(secondAttachment.status,402,'additional attachments also require a paid tender subscription');
- const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download');
- assert.equal(otherTender.status,402,'a different tender also requires a paid subscription');
+ const guestCookies = new Map();
+ const guestCookieHeader = () => Array.from(guestCookies.entries()).map(([k,v])=>k+'='+v).join('; ');
+ const rememberGuestCookies = response => {
+  const values = response.headers.getSetCookie ? response.headers.getSetCookie() : [response.headers.get('set-cookie')].filter(Boolean);
+  for (const value of values) { const pair=value.split(';')[0], eq=pair.indexOf('='); if(eq>0) guestCookies.set(pair.slice(0,eq),pair.slice(eq+1)); }
+ };
+ const downloadAsGuest = async path => {
+  const response=await fetch(base+path,{headers:guestCookies.size?{Cookie:guestCookieHeader()}: {},redirect:'manual'});
+  rememberGuestCookies(response); return response;
+ };
+ const first=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
+ assert.equal(first.status,200,'anonymous viewer gets the first tender attachment as the one-tender trial');
+ const secondAttachment=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a-extra/download');
+ assert.equal(secondAttachment.status,200,'all attachments of the same first tender are included in the free trial');
+ const otherTender=await downloadAsGuest('/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download');
+ assert.equal(otherTender.status,402,'a different tender requires the independent USD 10 directory subscription');
+ const otherDenial=await otherTender.json();
+ assert.equal(otherDenial.error.code,'PUBLIC_TENDER_TRIAL_USED');
 
  const adminId='test-public-download-admin';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
