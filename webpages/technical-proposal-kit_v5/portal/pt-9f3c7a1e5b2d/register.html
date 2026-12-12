@@ -180,13 +180,12 @@
   verifyBtn.addEventListener('click',function(){
     var code=document.getElementById('otpCode').value.trim();
     verifyBtn.disabled=true;
-    API.verifyEmail({email:registeredEmail,code:code}).then(function(){
+    API.verifyEmail({email:registeredEmail,code:code}).then(function(result){
       otpPanel.hidden=true;
-      if(params.get('purpose')==='tenders'){
-        showAlert(T('تم تأكيد البريد بنجاح. سيتم تحويلك الآن إلى اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','Email verified. Redirecting to the USD 10/month Tender Directory subscription.'),'ok');
-        setTimeout(function(){location.replace('billing.html?audience=tenders');},350);
+      if(result && result.accountStatus==='active'){
+        showAlert(T('تم تأكيد البريد. حسابك معتمد ويمكنك تسجيل الدخول.','Email verified. Your account is approved; you can sign in.'),'ok');
       } else {
-        showAlert(T('تم تأكيد البريد بنجاح. طلب حسابك الآن قيد مراجعة MMC، وسيُفتح الدخول بعد اعتماد الإدارة.','Email verified. Your account is now pending MMC review; sign-in opens after administrator approval.'),'ok');
+        showAlert(T('تم تأكيد البريد الإلكتروني فقط. طلبك ما زال بانتظار موافقة إدارة MMC. لن يتم فتح أي بوابة أو خدمة قبل الموافقة.','Email verified only. Your request is still awaiting MMC administrator approval. No portal or service is opened before approval.'),'ok');
       }
     }).catch(function(err){showAlert(err.message||T('تعذّر التحقق من الرمز.','Could not verify the code.'),'err');})
       .finally(function(){verifyBtn.disabled=false;});
