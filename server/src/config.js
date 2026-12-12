@@ -121,6 +121,13 @@ config.PAYPAL = {
   clientId: v('PAYPAL_CLIENT_ID', ''),
   clientSecret: v('PAYPAL_CLIENT_SECRET', ''),
   planTenders10: v('PAYPAL_PLAN_TENDERS_10', ''),
+  plans: {
+    contractorStarter: v('PAYPAL_PLAN_CONTRACTOR_STARTER', ''),
+    contractorPro: v('PAYPAL_PLAN_CONTRACTOR_PRO', ''),
+    contractorEnterprise: v('PAYPAL_PLAN_CONTRACTOR_ENTERPRISE', ''),
+    consultant20: v('PAYPAL_PLAN_CONSULTANT_20', ''),
+    tenders10: v('PAYPAL_PLAN_TENDERS_10', '')
+  },
   webhookId: v('PAYPAL_WEBHOOK_ID', ''),
   publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\/+$/, '')
 };
