@@ -44,6 +44,7 @@ test('public browse feeds are readable without a session and return safe collect
  const sf=await get('/api/public/consulting/firm-tenders');
  assert.equal(p.status,200);assert.ok(Array.isArray(p.data.tenders));assert.equal(typeof p.data.count,'number');
  assert.equal(c.status,200);assert.ok(Array.isArray(c.data.opportunities));assert.equal(typeof c.data.count,'number');
+ assert.ok(c.data.opportunities.every(item=>item.sourceUrl==null&&item.applicationUrl==null),'anonymous opportunity feed must not expose official source/application URLs');
  assert.equal(s.status,200);assert.ok(Array.isArray(s.data.requests));assert.equal(typeof s.data.count,'number');
  assert.equal(sf.status,200);assert.ok(Array.isArray(sf.data.tenders));assert.equal(typeof sf.data.count,'number');
  // The contractor opportunities feed is intentionally not cacheable because it is a live market listing.
@@ -109,6 +110,8 @@ test('public tender attachments require paid subscription; admin and preview dem
  const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
  assert.equal(detail.status,200);
  assert.ok(Array.isArray(detail.data.documents));
+ assert.equal(detail.data.opportunity.sourceUrl,null,'anonymous tender detail must not expose the official notice URL');
+ assert.equal(detail.data.opportunity.applicationUrl,null,'anonymous tender detail must not expose the application URL');
  assert.ok(detail.data.documents.every(doc=>!Object.prototype.hasOwnProperty.call(doc,'officialUrl')));
  assert.ok(!JSON.stringify(detail.data.details).includes('officialLinks'));
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
