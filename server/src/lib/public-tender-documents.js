@@ -15,6 +15,7 @@ const SOURCE_HOSTS = Object.freeze({
   sepco: ['sepco.com.jo'],
   jprc: ['jopetrol.com.jo'],
   aseza: ['aseza.jo'],
+  aseza_archive: ['aseza.jo'],
   jppmc: ['jppmc.jo'],
   jordan_bromine: ['jordanbromine.com'],
   memr: ['memr.gov.jo'],
