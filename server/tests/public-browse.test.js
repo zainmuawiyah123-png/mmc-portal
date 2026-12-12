@@ -90,6 +90,15 @@ test('original portal screens and contractor market expose their intended public
  assert.match(s.data,/publicLoad/);assert.ok(s.data.includes('/api/public/consulting/requests'));
 });
 
+test('public tender directory requires a paid subscription for every document',async()=>{
+ const page=await get('/tender-opportunities/');
+ assert.equal(page.status,200);
+ assert.ok(page.data.includes('لا يوجد تنزيل مجاني لأول عطاء'));
+ assert.ok(page.data.includes('There is no free first download.'));
+ assert.ok(!page.data.includes('أول عطاء وتنزيل مرفقاته مجاناً'));
+ assert.ok(!page.data.includes('view one tender with its attachments for free'));
+});
+
 test('anonymous users cannot read award, purchase order, invoice, committee or contractor market APIs', async () => {
  for (const url of ['/api/project-finance/awards','/api/project-finance/purchase-orders','/api/project-finance/invoices','/api/committee/my-assignments','/api/opportunities/feed']) {
   const r=await get(url); assert.equal(r.status,401,'expected authentication for '+url);
