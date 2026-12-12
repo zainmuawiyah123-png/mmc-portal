@@ -95,8 +95,8 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) throw E.forbidden('هذا الملف ليس رابطاً عاماً من المصدر الرسمي.');
  const context=TrialAccess.accessContext(req,res);
- const access=TrialAccess.reserveTrial(context,req.params.id);
- if(!access.allowed) return TrialAccess.trialLimitResponse(res);
+ // Every viewer attachment requires an active tender subscription; only admin/demo bypass.
+ if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
 	 const storageApi=require('../lib/storage');
 	 const storage=storageApi.getStorage();
 	 let buffer=null,mime=doc.content_type||'',filename='',cacheState='hit';
