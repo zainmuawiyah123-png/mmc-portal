@@ -102,7 +102,8 @@ function createApp() {
   /* بيانات الدفع للعرض في الصفحات — عامة وبلا أسرار */
   app.get('/api/payment-info', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ payment: config.PAYMENT, ibanValid: config.PAYMENT_IBAN_VALID });
+    const paypalReadiness = require('./lib/paypal-readiness').getPayPalReadiness(config.PAYPAL);
+    res.json({ payment: config.PAYMENT, ibanValid: config.PAYMENT_IBAN_VALID, paypal: paypalReadiness });
   });
 
   app.use('/api/auth', authRoutes);
