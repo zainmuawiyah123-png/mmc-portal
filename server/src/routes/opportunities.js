@@ -159,8 +159,9 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
  const context=TrialAccess.accessContext(req,res);
- const access=TrialAccess.reserveTrial(context,req.params.id);
- if(!access.allowed) return TrialAccess.trialLimitResponse(res);
+ // No free attachment allowance in the Tender Directory; only paid tender subscribers,
+ // administrators, and the isolated demo presenter may download.
+ if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
 
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
