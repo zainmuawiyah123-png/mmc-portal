@@ -62,7 +62,7 @@ async function call(name, method, p, { body, form, headers } = {}) {
 
   // Simulate completion of the OTP step in the isolated test database.
   // The test then obtains a session through the normal login endpoint.
-  if (p === '/api/auth/register' && res.status === 201 && body?.email) {
+  if (p === '/api/auth/register' && res.status === 201 && body?.email && body?.accessPurpose !== 'tenders') {
     const db = getDB();
     const user = db.prepare('SELECT id FROM users WHERE email = ?').get(body.email);
     if (user) {
