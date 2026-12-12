@@ -260,10 +260,8 @@ function createApp() {
     const A = require('./lib/auth');
     A.requireAuth(req, res, (err) => {
       if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fbid%2F');
-      // /bid is the Tender Directory, not the contractor workspace.
-      // A contractor workspace plan or free first-draft allowance must never unlock it.
-      return A.requirePaidAudience('tenders')(req, res, (gateErr) => {
-        if (gateErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/upgrade.html?reason=tender_subscription_required&next=%2Fbid%2F');
+      return A.requirePaidAudience('contractor')(req, res, (gateErr) => {
+        if (gateErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/upgrade.html?reason=subscription_required&next=%2Fbid%2F');
         return sendFromWeb('bid/index.html', res, next);
       });
     });
