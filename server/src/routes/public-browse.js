@@ -24,7 +24,8 @@ function stripPublicDocumentLinks(value, sourceKey) {
   const clean = {};
   for (const [key, item] of Object.entries(value)) {
     const safe = stripPublicDocumentLinks(item, sourceKey);
-    if (safe !== undefined && !(Array.isArray(item) && safe.length === 0)) clean[key] = safe;
+    const urlField = /(?:url|link|href|document|attachment|file)/i.test(key);
+    if (safe !== undefined && !(urlField && (safe === '' || (Array.isArray(safe) && safe.length === 0)))) clean[key] = safe;
   }
   return clean;
 }
