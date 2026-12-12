@@ -1537,7 +1537,7 @@ test('92 — العطاءات الخارجية: للمقاول والمدير ف
   const mk = async (who, role) => { const e = who + uniq() + '@t.com'; const requestedRole = role === 'admin' ? 'buyer' : role; const r = await call(who, 'POST', '/api/auth/register', { body: { name: 'مستخدم ' + who, email: e, password: 'Password123', role: requestedRole } }); assert.strictEqual(r.status, 201, JSON.stringify(r.data)); if (role === 'admin') getDB().prepare("UPDATE users SET role='admin' WHERE email=?").run(e); };
   await mk('gb', 'buyer'); await mk('gc', 'contractor'); await mk('gs', 'consultant'); await mk('ga', 'admin');
   assert.strictEqual((await call('gb', 'GET', '/api/opportunities/feed')).status, 403, 'المشتري محجوب');
-  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 403, 'المقاول بلا اشتراك دليل العطاءات محجوب');
+  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 200, 'المقاول يستطيع تصفح العطاءات؛ التنزيل يتطلب اشتراك الدليل');
   const gcUser = getDB().prepare("SELECT id FROM users WHERE email LIKE 'gc%@t.com' ORDER BY rowid DESC LIMIT 1").get();
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('gc-tenders-'+uniq(), gcUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
