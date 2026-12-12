@@ -350,3 +350,14 @@ test('JONEPS follows pagination windows until all pages are visited or the confi
   assert.equal(new Set(calls).size,4);
 });
 
+
+
+test('JONEPS starts from the official public invitation-list route with its menu context', () => {
+  const { LIST_URL, LIST_URL_FALLBACK } = require('../src/lib/joneps-sync');
+  for (const value of [LIST_URL, LIST_URL_FALLBACK]) {
+    const url = new URL(value);
+    assert.equal(url.pathname, '/ep/invt/selectListTendInvitAL.do');
+    assert.equal(url.searchParams.get('menuId'), 'EP03000000');
+    assert.equal(url.searchParams.get('noneMn'), 'Y');
+  }
+});
