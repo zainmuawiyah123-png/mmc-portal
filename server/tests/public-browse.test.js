@@ -178,7 +178,7 @@ test('registered contractors cannot use guest trial or contractor plans to acces
   VALUES('registered-gate-test','apc','registered-gate-test','Gate test','APC','JO','https://arabpotash.com/tenders','open',?)`)
   .run(JSON.stringify({attachments:[{url:'https://arabpotash.com/files/private.pdf'}]}));
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
-  VALUES('registered-gate-doc','registered-gate-test','Gate test PDF','https://ted.europa.eu/en/notice/333333-2026/pdf','public-source-link')`).run();
+  VALUES('registered-gate-doc','registered-gate-test','Gate test PDF','https://arabpotash.com/files/private.pdf','public-source-link')`).run();
  const userId='registered-unpaid-contractor';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
   VALUES(?,?,'x','Unpaid Contractor','contractor','JO','contractor_pro','active')`).run(userId,'unpaid-contractor@example.test');
