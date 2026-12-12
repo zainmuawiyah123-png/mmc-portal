@@ -146,7 +146,8 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
-  const paymentMethod = 'paypal';
+  const paymentMethod = String(body.paymentMethod || 'cliq').toLowerCase();
+  if (paymentMethod !== 'cliq') throw E.validation('طريقة الفوترة اليدوية المتاحة هي CliQ فقط؛ استخدم مسار PayPal للدفع الإلكتروني.');
   const requestedAudience = ['tenders','contractor'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');
@@ -164,7 +165,7 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,due_at,notes,buyer_tax_number)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, invoiceNumber(), req.user.id, planKey, billingCycle, currency, amount,
     'pending', paymentMethod, Math.floor(Date.now() / 1000) + 7 * 86400, String(body.notes || '').slice(0, 1000) || null, buyerTax || null);
-  res.status(201).json({ invoice: shapeInvoice(invoiceQuery('WHERE i.id=?', [id])[0]), message: 'تم إنشاء الفاتورة. ارفع إيصال التحويل لإكمال الطلب.' });
+  res.status(201).json({ invoice: shapeInvoice(invoiceQuery('WHERE i.id=?', [id])[0]), message: 'تم إنشاء الفاتورة عبر CliQ. أرسل المبلغ إلى الاسم المستعار ثم ارفع الإيصال لإكمال الطلب.' });
 }));
 router.get('/invoices', auth, wrap(async (req, res) => {
   const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
