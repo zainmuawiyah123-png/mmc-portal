@@ -1,0 +1,28 @@
+name: Tender source regression tests
+on:
+  pull_request:
+    paths:
+      - 'server/src/lib/joneps-sync.js'
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/src/lib/iraq-itp-sync.js'
+      - 'server/src/lib/egypt-eoneps-*.js'
+      - 'server/src/lib/scheduler.js'
+      - 'server/tests/opportunities.test.js'
+      - 'server/tests/iraq-itp-sync.test.js'
+      - 'server/tests/egypt-eoneps-*.test.js'
+      - '.github/workflows/tender-source-regression.yml'
+jobs:
+  tender-source-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: node --test tests/opportunities.test.js tests/iraq-itp-sync.test.js tests/egypt-eoneps-public.test.js tests/egypt-eoneps-sync.test.js tests/ted-sync.test.js
