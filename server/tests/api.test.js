@@ -1801,7 +1801,7 @@ test('99 — تصفح سوق العطاءات متاح دون اشتراك ول�
     'اشتراك دليل العطاءات لا يبدّل باقة مساحة المقاول');
 });
 
-test('100 — تنزيل المرفقات يتطلب اشتراك العطاءات بعد التنزيل المجاني ولا تكفي باقة المقاول', async () => {
+test('100 — تنزيل جميع المرفقات يتطلب اشتراك العطاءات ولا تكفي باقة المقاول', async () => {
   const db=getDB(),session='download-audience-'+uniq(),token='download-isolation-'+uniq();
   const reg=await call(session,'POST','/api/auth/register',{body:{name:'اختبار تنزيل مستقل',email:session+'@t.com',password:'Password123',role:'contractor'}});
   assert.strictEqual(reg.status,201);
