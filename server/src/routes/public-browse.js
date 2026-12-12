@@ -236,6 +236,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
+    if (trialContext.user && !trialContext.bypass) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     const trial = TrialAccess.reserveTrial(trialContext, req.params.id);
     if (!trial.allowed) return TrialAccess.trialLimitResponse(res);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
@@ -270,6 +271,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
+    if (trialContext.user && !trialContext.bypass) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     const trial = TrialAccess.reserveTrial(trialContext, req.params.id);
     if (!trial.allowed) return TrialAccess.trialLimitResponse(res);
 
