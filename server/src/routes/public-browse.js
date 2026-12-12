@@ -104,7 +104,7 @@ router.get('/contractor/opportunities', (req,res) => {
   res.json({opportunities:rows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
-    closingAt:r.closing_at,sourceUrl:r.source_url,applicationUrl:r.application_url,
+    closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
   })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
@@ -195,7 +195,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,sourceUrl:row.source_url,applicationUrl:row.application_url,
+      closingAt:row.closing_at,sourceUrl:null,applicationUrl:null,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details,documents
