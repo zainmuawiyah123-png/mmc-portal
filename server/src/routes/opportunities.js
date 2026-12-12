@@ -87,7 +87,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
 }));
 
 // Enforce the same one-tender free allowance in the authenticated directory.
-router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('contractor','admin'), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
+router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole('contractor','admin'), wrap(async (req,res) => {
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
