@@ -1806,6 +1806,8 @@ test('100 — تنزيل جميع المرفقات يتطلب اشتراك ال�
   const reg=await call(session,'POST','/api/auth/register',{body:{name:'اختبار تنزيل مستقل',email:session+'@t.com',password:'Password123',role:'contractor'}});
   assert.strictEqual(reg.status,201);
   const userId=reg.data.user.id,now=Math.floor(Date.now()/1000);
+  // This test exercises paid entitlement after administrative approval.
+  db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(userId);
   const opp1='di-1-'+token,opp2='di-2-'+token,doc1='dd-1-'+token,doc2='dd-2-'+token;
   const url1='https://ted.europa.eu/docs/'+token+'-1.pdf',url2='https://ted.europa.eu/docs/'+token+'-2.pdf';
   const bytes=Buffer.from('%PDF-1.7\\nMMC tender entitlement test\\n');
