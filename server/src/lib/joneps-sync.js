@@ -70,10 +70,21 @@ async function syncJONEPS({maxPages=100,fetchImpl=fetch}={}){
   }
   throw new Error('JONEPS could not be reached on either official hostname: '+errors.join(' | '));
  };
- const firstHtml=await fetchPage(LIST_URL);
- const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
- const htmlPages=[firstHtml];
- for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
+ const pageLimit=Math.min(100,Math.max(1,Number(maxPages)||100));
+ const queue=[LIST_URL],queued=new Set(queue),visited=new Set(),htmlPages=[];
+ while(queue.length&&htmlPages.length<pageLimit){
+  const url=queue.shift();
+  if(visited.has(url))continue;
+  visited.add(url);
+  const html=await fetchPage(url);
+  htmlPages.push(html);
+  for(const nextUrl of extractPageUrls(html,pageLimit)){
+   if(!queued.has(nextUrl)&&!visited.has(nextUrl)&&queued.size<pageLimit){
+    queued.add(nextUrl);
+    queue.push(nextUrl);
+   }
+  }
+ }
  const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
  if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
  const db=getDB();
@@ -93,6 +104,6 @@ async function syncJONEPS({maxPages=100,fetchImpl=fetch}={}){
   }
   return {added,updated};
  });
- return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
+ return {...tx(notices),received:notices.length,normalized:notices.length,pagesFetched:htmlPages.length,source:'joneps',sourceUrl:LIST_URL};
 }
 module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,LIST_URL,LIST_URL_FALLBACK};
