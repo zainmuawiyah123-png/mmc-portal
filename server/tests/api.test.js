@@ -1576,9 +1576,9 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   // The feed correctly requires an admin-approved active account. This test exercises
   // market sorting/favorites, so model the approval explicitly instead of bypassing auth.
   db.prepare("UPDATE users SET account_status='active' WHERE email=?").run(email);
-  const marketUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  const feedUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
   db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
-    .run('market-feed-'+uniq(), marketUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
+    .run('market-feed-'+uniq(), feedUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
   assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'المنتهي بالتاريخ لا يظهر ضمن المفتوحة، والترتيب بالأقرب إغلاقاً وبلا موعد آخراً');
