@@ -1537,6 +1537,10 @@ test('92 — العطاءات الخارجية: للمقاول والمدير ف
   const mk = async (who, role) => { const e = who + uniq() + '@t.com'; const requestedRole = role === 'admin' ? 'buyer' : role; const r = await call(who, 'POST', '/api/auth/register', { body: { name: 'مستخدم ' + who, email: e, password: 'Password123', role: requestedRole } }); assert.strictEqual(r.status, 201, JSON.stringify(r.data)); if (role === 'admin') getDB().prepare("UPDATE users SET role='admin' WHERE email=?").run(e); };
   await mk('gb', 'buyer'); await mk('gc', 'contractor'); await mk('gs', 'consultant'); await mk('ga', 'admin');
   assert.strictEqual((await call('gb', 'GET', '/api/opportunities/feed')).status, 403, 'المشتري محجوب');
+  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 403, 'المقاول بلا اشتراك دليل العطاءات محجوب');
+  const gcUser = getDB().prepare("SELECT id FROM users WHERE email LIKE 'gc%@t.com' ORDER BY rowid DESC LIMIT 1").get();
+  getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('gc-tenders-'+uniq(), gcUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 200);
   assert.strictEqual((await call('gs', 'GET', '/api/opportunities/feed')).status, 403, 'الاستشاري محجوب');
   assert.strictEqual((await call('ga', 'GET', '/api/opportunities/feed')).status, 200);
@@ -1557,6 +1561,9 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   // The feed correctly requires an admin-approved active account. This test exercises
   // market sorting/favorites, so model the approval explicitly instead of bypassing auth.
   db.prepare("UPDATE users SET account_status='active' WHERE email=?").run(email);
+  const marketUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('market-tenders-'+uniq(), marketUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
   assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'المنتهي بالتاريخ لا يظهر ضمن المفتوحة، والترتيب بالأقرب إغلاقاً وبلا موعد آخراً');
@@ -1567,9 +1574,6 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 3 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
   assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 2 && open.data.stats.open >= 3);
   // Saving opportunities is a paid tender-directory feature; approve and subscribe this fixture.
-  const marketUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
-  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
-    .run('market-tenders-'+uniq(), marketUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   // المفضلة
   assert.strictEqual((await call('mkt', 'POST', '/api/opportunities/mk_2/save')).status, 200);
   assert.strictEqual((await call('mkt', 'POST', '/api/opportunities/nope/save')).status, 404);
@@ -1654,6 +1658,9 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
 test('97 — تفاصيل العطاء تعيد رابط تنزيل داخلياً للوثيقة الرسمية', async () => {
   const db=getDB(),token='doc-details-'+uniq(),opportunityId='detail-opp-'+token,documentId='detail-file-'+token,user='detail-contractor-'+uniq();
   await call(user,'POST','/api/auth/register',{body:{name:'مقاول تفاصيل',email:user+'@t.com',password:'Password123'}});
+  const detailUser=db.prepare('SELECT id FROM users WHERE email=?').get(user+'@t.com');
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('detail-tenders-'+uniq(),detailUser.id,'tenders_10','active','manual',Math.floor(Date.now()/1000),Math.floor(Date.now()/1000)+30*86400);
   db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language)
     VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'APC notice','Arab Potash','JO','https://arabpotash.com/EN/Modules/Tenders','open','en');
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
