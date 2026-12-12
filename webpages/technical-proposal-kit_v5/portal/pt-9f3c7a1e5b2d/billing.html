@@ -29,6 +29,7 @@ var requestedAudience=params.get('audience');
 var audience=['tenders','consultant'].indexOf(requestedAudience)!==-1?requestedAudience:'contractor';
 var isTenders=audience==='tenders';
 var isConsultant=audience==='consultant';
+if(isConsultant){var cliqOption=$('#method').querySelector('option[value="cliq"]');if(cliqOption)cliqOption.remove();$('#method').value='paypal';}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function msg(el,value){if(el)el.textContent=value}
 if(isTenders){
