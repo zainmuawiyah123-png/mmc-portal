@@ -235,10 +235,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
-    const trialContext = TrialAccess.accessContext(req, res);
-    if (trialContext.user && !trialContext.bypass) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
-    const trial = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!trial.allowed) return TrialAccess.trialLimitResponse(res);
+    const access = TrialAccess.accessContext(req, res);
+    if (!TrialAccess.hasDocumentAccess(access)) return TrialAccess.subscriptionRequiredResponse(res, access);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -270,10 +268,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     }
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
-    trialContext = TrialAccess.accessContext(req, res);
-    if (trialContext.user && !trialContext.bypass) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
-    const trial = TrialAccess.reserveTrial(trialContext, req.params.id);
-    if (!trial.allowed) return TrialAccess.trialLimitResponse(res);
+    const access = TrialAccess.accessContext(req, res);
+    if (!TrialAccess.hasDocumentAccess(access)) return TrialAccess.subscriptionRequiredResponse(res, access);
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
@@ -287,8 +283,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
     // The free tender is consumed only after the PDF response finishes successfully.
-    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
-    res.send(fetched.buffer);
+        res.send(fetched.buffer);
   } catch(err) {
     // TED may block server-to-server requests while the same official notice
     // remains accessible to a normal browser session. Send the user to TED's
@@ -299,8 +294,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       res.setHeader('Cache-Control', 'no-store');
       // The guest has used this tender opportunity; the external official source
       // handles any vendor login or document-purchase requirement itself.
-      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
-      return res.redirect(302, doc.document_url);
+            return res.redirect(302, doc.document_url);
     }
     next(err);
   }
