@@ -125,7 +125,6 @@ test('public tender attachments require paid subscription; admin and preview dem
  assert.ok(!JSON.stringify(detail.data.details).includes('officialLinks'));
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
   VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
- const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
  const guestCookies = new Map();
  const guestCookieHeader = () => Array.from(guestCookies.entries()).map(([k,v])=>k+'='+v).join('; ');
  const rememberGuestCookies = response => {
@@ -169,4 +168,5 @@ test('public tender attachments require paid subscription; admin and preview dem
   });
   assert.equal(demoOutsidePreview.status,200,'demo presenter remains exempt when the public directory is opened outside DEMO_MODE');
  } finally { demoConfig.DEMO_MODE=previousDemoMode; }
+ db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?,?)').run('apc-detail-leak','trial-tender-a','trial-tender-b');
 });
