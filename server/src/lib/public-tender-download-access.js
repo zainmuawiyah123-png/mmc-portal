@@ -145,6 +145,9 @@ function subscriptionRequiredResponse(res, context) {
 
 function reserveTrial(context, opportunityId) {
   if (!context || context.bypass) return { allowed: true, limited: false };
+  // The one-tender promotion is anonymous-only. A signed-in contractor must
+  // hold the separate Tender Directory entitlement; contractor plans never qualify.
+  if (context.user) return { allowed: false, limited: false, registeredRequiresSubscription: true };
   if (context.trialOpportunityId && context.trialOpportunityId !== opportunityId) {
     return { allowed: false, limited: true };
   }
@@ -189,7 +192,8 @@ function trialLimitResponse(res) {
   return res.status(402).json({
     error: {
       code: 'PUBLIC_TENDER_TRIAL_USED',
-      message: 'استخدمت التنزيل المجاني لعطاء واحد. سجّل المقاول واشترك لمتابعة تنزيل مرفقات العطاءات الأخرى.',
+      message: 'تنزيل مرفقات العطاءات يتطلب اشتراك دليل العطاءات المستقل بقيمة 10 دولارات شهرياً. اشتراك بوابة المقاول لا يشمل هذه الخدمة.',
+      plan: 'tenders_10', price: 10, currency: 'USD',
       registrationUrl: REGISTRATION_URL
     }
   });
