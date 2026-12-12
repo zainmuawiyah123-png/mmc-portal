@@ -4,17 +4,17 @@
 <body>
 <div class="p-top"><div class="brand"><span class="mark">M</span><span><span id="portalBrand">بوابة المقاول</span><small>الاشتراكات والفواتير</small></span></div><div class="spacer"></div><a class="btn ghost" id="back" href="index.html">لوحة التحكم</a><button class="btn ghost" id="logout" type="button">خروج</button></div>
 <div class="p-wrap narrow">
-<div class="p-head"><div class="eyebrow">الاشتراكات والفوترة</div><h1 id="pageTitle">الاشتراك ورفع إيصال الدفع</h1><p id="pageIntro">أنشئ فاتورة، نفّذ التحويل، ثم ارفع الإيصال. ستفعّل الإدارة الباقة بعد المطابقة.</p></div>
+<div class="p-head"><div class="eyebrow">الاشتراكات والفوترة</div><h1 id="pageTitle">الاشتراك وطرق الدفع</h1><p id="pageIntro">اختر CliQ أو PayPal. يبقى تفعيل الاشتراك مشروطاً بتأكيد الدفع.</p></div>
 <div class="p-card" id="statusCard"><h2>حالة الاشتراك</h2><div id="currentStatus">جارٍ التحقق من الاشتراك…</div></div>
 <div class="p-card" id="invoiceCreateCard"><h2>إنشاء فاتورة</h2><form id="create">
 <div class="frow"><label for="plan">الباقة</label><select id="plan" required></select></div>
 <div class="frow"><label for="cycle">الدورة</label><select id="cycle"><option value="monthly">شهري</option><option value="annual">سنوي</option></select></div>
 <div class="frow"><label for="currency">العملة</label><select id="currency"><option value="USD">USD دولار</option><option value="SAR">SAR ريال سعودي</option><option value="AED">AED درهم إماراتي</option><option value="QAR">QAR ريال قطري</option><option value="BHD">BHD دينار بحريني</option><option value="OMR">OMR ريال عُماني</option><option value="JOD">JOD دينار أردني</option></select></div>
 <div class="frow"><label for="tin">الرقم الضريبي (اختياري)</label><input id="tin" inputmode="numeric" maxlength="12" placeholder="8–12 digits"></div>
-<div class="frow"><label for="method">طريقة الدفع</label><select id="method"><option value="cliq">CliQ</option><option value="bank_transfer">حوالة بنكية</option></select></div>
-<button class="btn amber" type="submit">إنشاء الفاتورة</button></form>
-<div class="note teal" id="box-cliq" data-pay-method="cliq" style="margin-top:16px">CliQ: <strong><span data-pay="cliq">…</span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
-<div class="note teal" id="box-bank_transfer" data-pay-method="bank_transfer" style="margin-top:16px" hidden><span data-pay="bank">…</span> · IBAN: <strong dir="ltr"><span data-pay="iban">…</span><span data-pay="extra"></span></strong><br>اكتب رقم الفاتورة في وصف التحويل، ثم ارفع الإيصال.</div>
+<div class="frow"><label for="method">طريقة الدفع</label><select id="method"><option value="cliq">CliQ — الدفع عبر الاسم المستعار</option><option value="paypal">PayPal أو البطاقة الائتمانية</option></select></div>
+<button class="btn amber" id="submitPayment" type="submit">إنشاء الفاتورة</button></form>
+<div class="note teal" id="box-cliq" data-pay-method="cliq" style="margin-top:16px">CliQ<br>الاسم المستعار: <strong dir="ltr"><span data-pay="cliq">جارٍ تحميل الاسم المستعار…</span></strong><br>حوّل المبلغ إلى هذا الاسم المستعار، ثم أدخل مرجع التحويل وارفع الإيصال من قسم فواتيري. لا يتم التفعيل إلا بعد مراجعة الإدارة واعتماد الدفع.</div>
+<div class="note teal" id="box-paypal" style="margin-top:16px" hidden><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px"><img src="https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-mark-color.svg" alt="PayPal" style="width:46px;height:32px;object-fit:contain"><strong style="font-size:18px;color:#003087">PayPal</strong><span aria-label="Visa and Mastercard accepted when offered by PayPal" style="font-weight:700;color:#333">VISA&nbsp; · &nbsp;Mastercard</span></div>الدفع الآمن عبر PayPal. بعد الضغط على زر المتابعة ستنتقل إلى صفحة PayPal؛ إذا أتاح PayPal الدفع كضيف فستظهر إمكانية إدخال بيانات البطاقة هناك دون إنشاء حساب PayPal. ظهور هذا الخيار والبطاقات يعتمد على أهلية حساب PayPal والبلد والعملية.</div>
 </div>
 <div class="p-card" id="invoiceListCard"><h2>فواتيري</h2><div id="invoiceList">جارٍ تحميل الفواتير…</div></div>
 <div class="p-card" id="publicPlansCard" hidden><h2>الباقات المتاحة</h2><p id="loginPrompt"></p><div id="publicPlans">جارٍ تحميل الباقات…</div></div>
@@ -25,17 +25,26 @@
 'use strict';
 var $=function(s){return document.querySelector(s)};
 var params=new URLSearchParams(location.search);
-var audience=params.get('audience')==='tenders'?'tenders':'contractor';
+var requestedAudience=params.get('audience');
+var audience=['tenders','consultant'].indexOf(requestedAudience)!==-1?requestedAudience:'contractor';
 var isTenders=audience==='tenders';
+var isConsultant=audience==='consultant';
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function msg(el,value){if(el)el.textContent=value}
 if(isTenders){
  document.title='اشتراك دليل العطاءات · MMC';
  $('#portalBrand').textContent='بوابة العطاءات';
  $('#pageTitle').textContent='اشتراك دليل العطاءات';
- $('#pageIntro').textContent='اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.';
+ $('#pageIntro').textContent='اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. اختر CliQ أو PayPal / البطاقة.';
  $('#back').href='/tender-opportunities/';$('#back').textContent='سوق العطاءات';
- $('#method').insertAdjacentHTML('beforeend','<option value="paypal">PayPal — اشتراك تلقائي</option>');
+ // PayPal is already available as the primary payment method for this audience.
+}
+if(isConsultant){
+ document.title='اشتراك الاستشاري · MMC';
+ $('#portalBrand').textContent='بوابة الاستشاري';
+ $('#pageTitle').textContent='اشتراك بوابة الاستشاري';
+ $('#pageIntro').textContent='اختر باقة الاستشاري وادفع عبر CliQ أو PayPal / البطاقة البنكية إذا أتاحها PayPal.';
+ $('#back').href='/consultant/';$('#back').textContent='بوابة الاستشاري';
 }
 function showPlans(plans){
  var rows=plans||[];
@@ -72,16 +81,17 @@ function showPublicFallback(){
  }).catch(function(){msg($('#publicPlans'),'تعذر تحميل الباقات حالياً.')});
 }
 function verifyPaypalReturn(){
- if(!isTenders||params.get('paypal')!=='return')return;
+ if(params.get('paypal')!=='return')return;
  var card=document.createElement('div');card.className='p-card';
  card.innerHTML='<h2>التحقق من اشتراك PayPal</h2><p id="paypalStatus">عاد المتصفح من PayPal. ننتظر التأكيد الموثّق قبل فتح التنزيلات.</p>';
  $('.p-wrap').prepend(card);
  var tries=0;
  function poll(){
-  fetch('/api/billing/paypal/subscription-status',{credentials:'include',cache:'no-store'}).then(function(r){
+  var statusUrl=isTenders?'/api/billing/paypal/subscription-status':'/api/billing/paypal/plan-subscription-status?audience='+encodeURIComponent(audience);
+  fetch(statusUrl,{credentials:'include',cache:'no-store'}).then(function(r){
    if(!r.ok)throw new Error('status '+r.status);return r.json();
   }).then(function(data){
-   if(data.active){msg($('#paypalStatus'),'تم تأكيد الدفع وتفعيل اشتراك العطاءات. جارٍ فتح السوق…');location.replace('/tender-opportunities/');return;}
+   if(data.active){msg($('#paypalStatus'),isTenders?'تم تأكيد الدفع وتفعيل اشتراك العطاءات. جارٍ فتح السوق…':'تم تأكيد الدفع وتفعيل باقة المقاول: '+(data.planKey||'')+'.');if(isTenders)location.replace('/tender-opportunities/');return;}
    tries++;if(tries<12){msg($('#paypalStatus'),'لم يصل تأكيد الدفع بعد ('+tries+'/12). لن نفتح التنزيلات قبل التأكيد.');setTimeout(poll,5000);}
    else msg($('#paypalStatus'),'لم يصل تأكيد الدفع. لم يتم تفعيل الوصول؛ لا تعاود الدفع قبل مراجعة حالة الاشتراك.');
   }).catch(function(){tries++;if(tries<12)setTimeout(poll,5000);else msg($('#paypalStatus'),'تعذر التحقق من حالة PayPal. لم يتم تفعيل الوصول.');});
@@ -92,32 +102,41 @@ $('#create').addEventListener('submit',function(ev){
  ev.preventDefault();var method=$('#method').value;
  if(method==='paypal'){
   var btn=$('#create button[type=submit]');btn.disabled=true;
-  fetch('/api/billing/paypal/create-subscription',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({audience:'tenders'})})
+  var endpoint=isTenders?'/api/billing/paypal/create-subscription':'/api/billing/paypal/create-plan-subscription';
+  var payload=isTenders?{audience:'tenders'}:{planKey:$('#plan').value};
+  fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(payload)})
    .then(function(r){return r.json().then(function(data){if(!r.ok)throw new Error(data.error&&data.error.message||data.message||'تعذر بدء اشتراك PayPal');return data})})
    .then(function(data){if(!data.approvalUrl)throw new Error('لم يصل رابط الموافقة من PayPal');location.href=data.approvalUrl})
    .catch(function(err){alert(err.message);btn.disabled=false});return;
  }
- API.createInvoice({planKey:$('#plan').value,audience:audience,billingCycle:$('#cycle').value,currency:$('#currency').value,paymentMethod:method,buyerTaxNumber:$('#tin').value})
+ API.createInvoice({planKey:$('#plan').value,audience:audience,billingCycle:$('#cycle').value,currency:$('#currency').value,paymentMethod:'cliq',buyerTaxNumber:$('#tin').value})
   .then(loadInvoices).then(function(){alert('تم إنشاء الفاتورة. نفّذ التحويل ثم ارفع الإيصال.')}).catch(function(err){alert(err.message)});
 });
 function syncPaymentMethod(){
  var method=$('#method').value;
- $('#box-cliq').hidden=method!=='cliq';$('#box-bank_transfer').hidden=method!=='bank_transfer';
  var paypal=method==='paypal';
- if(paypal){$('#cycle').value='monthly';$('#currency').value='USD';}
+ $('#box-cliq').hidden=paypal;
+ $('#box-paypal').hidden=!paypal;
+ $('#submitPayment').textContent=paypal?'المتابعة إلى PayPal':'إنشاء فاتورة CliQ';
  $('#cycle').disabled=paypal;$('#currency').disabled=paypal;
- if(paypal){
-  $('#pageIntro').textContent='اشتراك دليل العطاءات عبر PayPal متاح شهرياً بالدولار الأمريكي (10 USD). لا يؤثر في باقة بوابة المقاول.';
- }else{
-  $('#pageIntro').textContent='اشتراك مستقل لمشاهدة العطاءات وتنزيل مرفقاتها. لا يتطلب شراء باقة بوابة المقاول.';
- }
+ if(paypal){$('#cycle').value='monthly';$('#currency').value='USD';}
+ $('#pageIntro').textContent=paypal
+  ? 'الدفع عبر PayPal، أو البطاقة الائتمانية إذا أتاح PayPal خيار الدفع كضيف في بلدك.'
+  : 'حوّل عبر CliQ إلى الاسم المستعار الظاهر أدناه، ثم ارفع إيصال الدفع للمراجعة.';
 }
-$('#method').addEventListener('change',syncPaymentMethod);
 syncPaymentMethod();
+$('#method').addEventListener('change',syncPaymentMethod);
 $('#logout').addEventListener('click',function(){API.logout().finally(function(){location.href=isTenders?'/login.html':'login.html'})});
-if(isTenders&&params.get('paypal')==='cancel')alert('تم إلغاء عملية الدفع. لم يتم تفعيل اشتراك العطاءات.');
+if(params.get('paypal')==='cancel')alert('تم إلغاء عملية الدفع. لم يتم تفعيل أي اشتراك.');
 verifyPaypalReturn();
 API.me().then(function(me){
+ // Admin accounts can review the billing page but must never be offered a contractor checkout.
+ if(me.user&&me.user.role==='admin'){
+  $('#currentStatus').textContent='أنت مسجّل الدخول بحساب مدير النظام. لا يمكن بدء اشتراك المقاول من حساب الإدارة. استخدم حساب مقاول مستقل لمتابعة الدفع.';
+  $('#invoiceCreateCard').hidden=true;
+  $('#invoiceListCard').hidden=true;
+  return;
+ }
  if(isTenders){
   return API.tendersBillingStatus().then(function(status){
    var sub=status.subscription;
@@ -127,7 +146,7 @@ API.me().then(function(me){
  }
  var plan=me.plan&&me.plan.plan;
  $('#currentStatus').textContent=plan?(plan.nameAr||plan.key)+' — '+(me.plan.subscription?'اشتراك فعّال':'لا يوجد اشتراك مدفوع فعّال'):'تم تسجيل الدخول.';
- return API.request('GET','/billing/plans?audience=contractor').then(function(data){showPlans(data.plans);return loadInvoices()});
+ return API.request('GET','/billing/plans?audience='+encodeURIComponent(audience)).then(function(data){showPlans(data.plans);return loadInvoices()});
 }).catch(function(err){
  if(err.status===401||err.status===403){showPublicFallback();return;}
  msg($('#currentStatus'),err.message);showPublicFallback();

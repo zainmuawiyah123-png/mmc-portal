@@ -73,7 +73,6 @@ router.get('/procurement/tenders/:id', (req,res) => {
 });
 
 router.get('/contractor/opportunities', (req,res) => {
-  if (!TrialAccess.hasDirectoryAccess(req)) return res.status(402).json({error:{code:'TENDER_SUBSCRIPTION_REQUIRED',message:'تصفح دليل العطاءات يتطلب اشتراكاً مدفوعاً وفعالاً.',plan:'tenders_10'}});
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const status=clean(req.query.status,20), source=clean(req.query.source,80), sector=clean(req.query.sector,80);
@@ -105,7 +104,7 @@ router.get('/contractor/opportunities', (req,res) => {
   res.json({opportunities:rows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
-    closingAt:r.closing_at,sourceUrl:r.source_url,applicationUrl:r.application_url,
+    closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
   })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
@@ -158,7 +157,6 @@ router.get('/consulting/firm-tenders', (req,res) => {
 
 
 router.get('/contractor/opportunities/:id', (req,res) => {
-  if (!TrialAccess.hasDirectoryAccess(req)) return res.status(402).json({error:{code:'TENDER_SUBSCRIPTION_REQUIRED',message:'عرض تفاصيل العطاءات يتطلب اشتراكاً مدفوعاً وفعالاً.',plan:'tenders_10'}});
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
@@ -197,7 +195,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,sourceUrl:row.source_url,applicationUrl:row.application_url,
+      closingAt:row.closing_at,sourceUrl:null,applicationUrl:null,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details,documents
@@ -219,7 +217,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
-    if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.trialLimitResponse(res);
+    if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
       String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
@@ -252,7 +250,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
-    if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.trialLimitResponse(res);
+    if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.

@@ -75,7 +75,7 @@ router.get('/plans', wrap(async (req, res) => {
     const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'tenders' ORDER BY sort_order").all();
     return res.json({ plans: rows.map(shapePlan), message: 'اشتراك العطاءات مستقل عن باقات المقاولين.' });
   }
-  if (aud === 'consultant') return res.json({ plans: [], consultantProfessional: { priceMonth: 20, currency: 'USD', billingCycle: 'monthly', available: false }, message: 'الباقة الأساسية للمكتب مجانية. الباقة الاحترافية بسعر 20 دولاراً شهرياً، وسيُفتح تفعيلها بعد اكتمال بوابة الفوترة المستقلة.' });
+  if (aud === 'consultant') { const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'consultant' ORDER BY sort_order").all(); return res.json({ plans: rows.map(shapePlan), message: 'باقات الاستشاري المستقلة.' }); }
   const rows = getDB().prepare("SELECT * FROM plans WHERE audience = 'contractor' AND key != 'free' ORDER BY sort_order").all();
   res.json({ plans: rows.map(shapePlan), buyerCoreFree: false });
 }));
@@ -137,14 +137,14 @@ router.post('/trial', auth, wrap(async (req, res) => {
 /* Contractor: create and view invoices */
 router.post('/invoices', auth, wrap(async (req, res) => {
   if (req.user.role === 'buyer') throw E.forbidden('لا تُصدر فواتير اشتراك لبوابة المشتريات؛ خدماتها الأساسية مجانية بالكامل.');
-  if (isConsultingFirmMember(req.user)) throw E.forbidden('فوترة المكاتب الاستشارية المستقلة لم تُفعّل بعد. لا يمكن استخدام باقات أو فواتير المقاولين.');
   const body = req.body || {};
   const planKey = String(body.planKey || '');
   if (planKey.startsWith('proc_')) throw E.forbidden('باقات المشتريات ملغاة؛ خدمات المشتريات الأساسية مجانية بالكامل.');
   const billingCycle = body.billingCycle === 'annual' ? 'annual' : 'monthly';
   const currency = String(body.currency || 'USD').toUpperCase();
-  const paymentMethod = ['bank_transfer', 'cliq', 'paypal'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
-  const requestedAudience = ['tenders','contractor'].includes(body.audience) ? body.audience : 'contractor';
+  const paymentMethod = String(body.paymentMethod || 'cliq').toLowerCase();
+  if (paymentMethod !== 'cliq') throw E.validation('طريقة الفوترة اليدوية المتاحة هي CliQ فقط؛ استخدم مسار PayPal للدفع الإلكتروني.');
+  const requestedAudience = ['tenders','contractor','consultant'].includes(body.audience) ? body.audience : 'contractor';
   if (!O.INVOICE_CURRENCIES.includes(currency)) throw E.validation('العملة غير مدعومة. المتاح: ' + O.INVOICE_CURRENCIES.join('، ') + ' (الدينار الكويتي بالدولار).');
   const buyerTax = String(body.buyerTaxNumber || '').replace(/\D/g, '');
   if (buyerTax && (buyerTax.length < 8 || buyerTax.length > 12)) throw E.validation('الرقم الضريبي للمشتري يجب أن يكون من 8 إلى 12 رقماً.');
@@ -161,20 +161,20 @@ router.post('/invoices', auth, wrap(async (req, res) => {
   db.prepare(`INSERT INTO invoices (id,invoice_number,user_id,plan_key,billing_cycle,currency,amount,status,payment_method,due_at,notes,buyer_tax_number)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, invoiceNumber(), req.user.id, planKey, billingCycle, currency, amount,
     'pending', paymentMethod, Math.floor(Date.now() / 1000) + 7 * 86400, String(body.notes || '').slice(0, 1000) || null, buyerTax || null);
-  res.status(201).json({ invoice: shapeInvoice(invoiceQuery('WHERE i.id=?', [id])[0]), message: 'تم إنشاء الفاتورة. ارفع إيصال التحويل لإكمال الطلب.' });
+  res.status(201).json({ invoice: shapeInvoice(invoiceQuery('WHERE i.id=?', [id])[0]), message: 'تم إنشاء الفاتورة عبر CliQ. أرسل المبلغ إلى الاسم المستعار ثم ارفع الإيصال لإكمال الطلب.' });
 }));
 router.get('/invoices', auth, wrap(async (req, res) => {
-  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
   if (audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('فواتير العطاءات غير متاحة لحساب المشتريات الأساسي.');
   const rows = invoiceQuery('WHERE i.user_id=? AND COALESCE(p.audience, \'contractor\')=?', [req.user.id, audience]);
   res.json({ invoices: rows.map(shapeInvoice), count: rows.length });
 }));
 router.get('/invoices/:id', auth, wrap(async (req, res) => {
-  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
   res.json({ invoice: shapeInvoice(ownInvoice(req, req.params.id, audience)) });
 }));
 router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap(async (req, res) => {
-  const audience = req.query.audience === 'tenders' ? 'tenders' : 'contractor';
+  const audience = ['tenders','consultant'].includes(req.query.audience) ? req.query.audience : 'contractor';
   const invoice = ownInvoice(req, req.params.id, audience);
   if (!['pending', 'rejected'].includes(invoice.status)) throw E.conflict('لا يمكن رفع إيصال لفاتورة حالتها الحالية: ' + invoice.status);
   if (!req.file) throw E.badRequest('أرفق ملف الإيصال في الحقل receipt.');
@@ -196,7 +196,7 @@ router.post('/invoices/:id/receipt', auth, receiptUpload.single('receipt'), wrap
 /* Admin: review, download, approve and reject */
 router.get('/admin/invoices', admin, wrap(async (req, res) => {
   const status = String(req.query.status || '').trim();
-  const audience = ['tenders','contractor'].includes(String(req.query.audience || '')) ? String(req.query.audience) : '';
+  const audience = ['tenders','contractor','consultant'].includes(String(req.query.audience || '')) ? String(req.query.audience) : '';
   const clauses = [], params = [];
   if (status && ['pending','paid','rejected','cancelled','refunded'].includes(status)) { clauses.push('i.status=?'); params.push(status); }
   if (audience) { clauses.push('p.audience=?'); params.push(audience); }
