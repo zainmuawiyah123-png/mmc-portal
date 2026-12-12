@@ -62,7 +62,7 @@ async function call(name, method, p, { body, form, headers } = {}) {
 
   // Simulate completion of the OTP step in the isolated test database.
   // The test then obtains a session through the normal login endpoint.
-  if (p === '/api/auth/register' && res.status === 201 && body?.email) {
+  if (p === '/api/auth/register' && res.status === 201 && body?.email && body?.accessPurpose !== 'tenders') {
     const db = getDB();
     const user = db.prepare('SELECT id FROM users WHERE email = ?').get(body.email);
     if (user) {
@@ -1556,7 +1556,7 @@ test('92 — العطاءات الخارجية: للمقاول والمدير ف
   const mk = async (who, role) => { const e = who + uniq() + '@t.com'; const requestedRole = role === 'admin' ? 'buyer' : role; const r = await call(who, 'POST', '/api/auth/register', { body: { name: 'مستخدم ' + who, email: e, password: 'Password123', role: requestedRole } }); assert.strictEqual(r.status, 201, JSON.stringify(r.data)); if (role === 'admin') getDB().prepare("UPDATE users SET role='admin' WHERE email=?").run(e); };
   await mk('gb', 'buyer'); await mk('gc', 'contractor'); await mk('gs', 'consultant'); await mk('ga', 'admin');
   assert.strictEqual((await call('gb', 'GET', '/api/opportunities/feed')).status, 403, 'المشتري محجوب');
-  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 200);
+  assert.strictEqual((await call('gc', 'GET', '/api/opportunities/feed')).status, 403, 'المقاول بلا اشتراك دليل العطاءات محجوب');
   assert.strictEqual((await call('gs', 'GET', '/api/opportunities/feed')).status, 403, 'الاستشاري محجوب');
   assert.strictEqual((await call('ga', 'GET', '/api/opportunities/feed')).status, 200);
   assert.strictEqual((await call('nobody', 'GET', '/api/opportunities/feed')).status, 401);
@@ -1576,6 +1576,9 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
   // The feed correctly requires an admin-approved active account. This test exercises
   // market sorting/favorites, so model the approval explicitly instead of bypassing auth.
   db.prepare("UPDATE users SET account_status='active' WHERE email=?").run(email);
+  const feedUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('market-feed-'+uniq(), feedUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
   assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'المنتهي بالتاريخ لا يظهر ضمن المفتوحة، والترتيب بالأقرب إغلاقاً وبلا موعد آخراً');
@@ -1678,6 +1681,12 @@ test('97 — تفاصيل العطاء تعيد رابط تنزيل داخليا
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?,?,?,?,?)`).run(documentId,opportunityId,'Tender PDF','https://arabpotash.com/docs/'+token+'.pdf','public-source-link');
   try {
+    assert.strictEqual((await call(user,'GET','/api/opportunities/'+opportunityId)).status,403,
+      'تفاصيل دليل العطاءات محجوبة قبل الاشتراك المدفوع');
+    const userId=db.prepare('SELECT id FROM users WHERE email=?').get(user+'@t.com').id;
+    const now=Math.floor(Date.now()/1000);
+    db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+      .run('detail-tenders-'+uniq(),userId,'tenders_10','active','manual',now,now+30*86400);
     const result=await call(user,'GET','/api/opportunities/'+opportunityId);
     assert.strictEqual(result.status,200,JSON.stringify(result.data));
     assert.strictEqual(result.data.opportunity.id,opportunityId);
@@ -1791,17 +1800,18 @@ test('73 — فواتير العطاءات منفصلة عن فواتير الم
     'تفعيل اشتراك العطاءات لا يبدّل الباقة الأساسية للمقاول');
 });
 
-test('99 — تصفح سوق العطاءات متاح دون اشتراك ولا يغيّر باقة مساحة المقاول', async () => {
+test('99 — تصفح سوق العطاءات يتطلب اشتراكه المستقل ولا تفتحه باقة المقاول', async () => {
   const session='audience-entitlement-'+uniq();
   const registered=await call(session,'POST','/api/auth/register',{body:{name:'اختبار استقلال السوق',email:session+'@t.com',password:'Password123',role:'contractor'}});
   assert.strictEqual(registered.status,201,JSON.stringify(registered.data));
   const userId=registered.data.user.id, now=Math.floor(Date.now()/1000);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
-    'يمكن تصفح الفرص المنشورة قبل الاشتراك');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
+    'التسجيل وحده لا يفتح دليل العطاءات');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
     .run('sub_contractor_'+uniq(),userId,'starter','active','manual',now,now+30*86400);
   getDB().prepare("UPDATE users SET plan_key='starter',plan_started_at=? WHERE id=?").run(now,userId);
-  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200);
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,
+    'باقة المقاول لا تفتح دليل العطاءات');
   assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
     'باقة مساحة المقاول تبقى ضمن نطاقها فقط');
   getDB().prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
@@ -1809,6 +1819,51 @@ test('99 — تصفح سوق العطاءات متاح دون اشتراك ول�
   assert.strictEqual((await call(session,'GET','/api/billing/tenders/status')).data.activation,'active');
   assert.strictEqual((await call(session,'GET','/api/auth/me')).data.plan.plan.key,'starter',
     'اشتراك دليل العطاءات لا يبدّل باقة مساحة المقاول');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,
+    'اشتراك العطاءات المدفوع وحده يفتح دليل العطاءات');
+});
+
+
+
+test('99A — تأكيد بريد حساب دليل العطاءات لا يفعّل الحساب ولا ينشئ جلسة', async () => {
+  const session='tender-otp-pending-'+uniq(), email=session+'@t.com', code='654321';
+  const registered=await call(session,'POST','/api/auth/register',{body:{name:'حساب دليل العطاءات',email,password:'Password123',role:'contractor',accessPurpose:'tenders'}});
+  assert.strictEqual(registered.status,201);
+  const db=getDB(), user=db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  const now=Math.floor(Date.now()/1000);
+  const crypto=require('crypto'), config=require('../src/config');
+  const hash=crypto.createHmac('sha256',config.JWT_SECRET).update(user.id+':'+code).digest('hex');
+  db.prepare("UPDATE users SET account_status='pending' WHERE id=?").run(user.id);
+  db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(hash,now+600,user.id);
+  const verified=await call(session,'POST','/api/auth/verify-email',{body:{email,code}});
+  assert.strictEqual(verified.status,200,JSON.stringify(verified.data));
+  assert.strictEqual(verified.data.accountStatus,'pending');
+  assert.strictEqual(db.prepare('SELECT account_status FROM users WHERE id=?').get(user.id).account_status,'pending');
+  assert.ok(!cookies[session],'تأكيد البريد لا يصدر جلسة دخول');
+  assert.strictEqual((await call(session,'POST','/api/auth/login',{body:{email,password:'Password123'}})).status,403);
+});
+
+test('99B — حساب دليل العطاءات لا يدخل مساحة المقاول حتى بعد اعتماد الإدارة، واشتراكه لا يفتحها', async () => {
+  const session='tender-only-isolation-'+uniq(), email=session+'@t.com';
+  const registered=await call(session,'POST','/api/auth/register',{body:{name:'مستخدم دليل فقط',email,password:'Password123',role:'contractor',accessPurpose:'tenders'}});
+  assert.strictEqual(registered.status,201);
+  const db=getDB(), user=db.prepare('SELECT id FROM users WHERE email=?').get(email);
+  const now=Math.floor(Date.now()/1000);
+  const crypto=require('crypto'), config=require('../src/config'), code='654321';
+  const hash=crypto.createHmac('sha256',config.JWT_SECRET).update(user.id+':'+code).digest('hex');
+  db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(hash,now+600,user.id);
+  const verified=await call(session,'POST','/api/auth/verify-email',{body:{email,code}});
+  assert.strictEqual(verified.status,200,JSON.stringify(verified.data));
+  assert.strictEqual(verified.data.accountStatus,'pending');
+  db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id); // Simulate explicit MMC approval.
+  const login=await call(session,'POST','/api/auth/login',{body:{email,password:'Password123'}});
+  assert.strictEqual(login.status,200,JSON.stringify(login.data));
+  assert.strictEqual((await call(session,'GET','/api/tenders')).status,403,'حساب دليل العطاءات لا يفتح مساحة المقاول');
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,403,'الموافقة لا تفتح دليل العطاءات دون الدفع');
+  db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
+    .run('tender-only-sub-'+uniq(),user.id,'tenders_10','active','test',now,now+30*86400);
+  assert.strictEqual((await call(session,'GET','/api/opportunities/feed')).status,200,'الاشتراك المدفوع يفتح دليل العطاءات');
+  assert.strictEqual((await call(session,'GET','/api/tenders')).status,403,'اشتراك دليل العطاءات لا يمنح مساحة المقاول');
 });
 
 test('100 — تنزيل جميع المرفقات يتطلب اشتراك العطاءات ولا تكفي باقة المقاول', async () => {

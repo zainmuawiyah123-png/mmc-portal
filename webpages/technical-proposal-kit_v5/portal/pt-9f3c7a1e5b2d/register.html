@@ -166,7 +166,7 @@
     countrySelect.value='JO';
   }
   function updateRoleIntro(){
-    if(roleSelect.value==='tenders' || params.get('purpose')==='tenders') intro.textContent=T('لمتابعة العطاءات، يمكنك استخدام بريدك الشخصي أو الرسمي. مشاهدة العطاء الأول ومرفقاته مجانية، ثم يتطلب الاستمرار اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','For tender follow-up, use a personal or company email. The first tender and its attachments are free; continued access requires the USD 10/month Tender Directory subscription.');
+    if(roleSelect.value==='tenders' || params.get('purpose')==='tenders') intro.textContent=T('لمتابعة العطاءات، يمكنك استخدام بريدك الشخصي أو الرسمي. يخضع الحساب لمراجعة MMC، ولا تتيح الموافقة وحدها العطاءات أو التنزيلات؛ يلزم اشتراك دليل العطاءات المدفوع بقيمة 10 دولارات شهرياً.','For tender follow-up, use a personal or company email. MMC approval is required, and approval alone does not unlock listings or downloads; an active USD 10/month Tender Directory subscription is also required.');
     else if(roleSelect.value==='buyer') intro.textContent=T('بوابة المشتريات مجانية للجهات الرسمية، ويشترط استخدام البريد الرسمي للجهة مع مراجعة وتوثيق الحساب.','The procurement portal is free for official entities. An official organization email and verification are required.');
     else if(roleSelect.value==='consultant') intro.textContent=T('يُراجع الحساب والملف القانوني للمكتب قبل تفعيل خدمات السوق. الباقة الاحترافية 20 دولاراً شهرياً عند إتاحتها. يمكن استخدام البريد الرسمي أو الشخصي.','The account and legal firm profile are reviewed before marketplace access. Professional plan: USD 20/month when enabled. Company or personal email is accepted.');
     else intro.textContent=T('سيُراجع حساب الشركة قبل التفعيل. يمكن للمقاول استخدام البريد الرسمي أو الشخصي، وتخضع خدمات السوق لمراجعة الحساب والاشتراك المعتمد.','The contractor account is reviewed before activation. Company or personal email is accepted; marketplace services require the applicable subscription.');
@@ -183,8 +183,7 @@
     API.verifyEmail({email:registeredEmail,code:code}).then(function(){
       otpPanel.hidden=true;
       if(params.get('purpose')==='tenders'){
-        showAlert(T('تم تأكيد البريد بنجاح. سيتم تحويلك الآن إلى اشتراك دليل العطاءات بقيمة 10 دولارات شهرياً.','Email verified. Redirecting to the USD 10/month Tender Directory subscription.'),'ok');
-        setTimeout(function(){location.replace('billing.html?audience=tenders');},350);
+        showAlert(T('تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC. لن تُفتح العطاءات أو التنزيلات أو بوابة المقاول قبل الاعتماد والاشتراك المدفوع.','Email verified. Your request is now pending MMC approval. Tender listings, downloads and the contractor portal remain locked until approval and the required paid subscription.'),'ok');
       } else {
         showAlert(T('تم تأكيد البريد بنجاح. طلب حسابك الآن قيد مراجعة MMC، وسيُفتح الدخول بعد اعتماد الإدارة.','Email verified. Your account is now pending MMC review; sign-in opens after administrator approval.'),'ok');
       }

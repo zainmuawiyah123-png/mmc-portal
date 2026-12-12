@@ -120,7 +120,6 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   });
   tx();
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-  if (body.accessPurpose === 'tenders') require('../lib/public-tender-download-access').bindGuestTrialToUser(req, id);
 
   // Notify MMC administration once for each successfully created account.
   // The notification is independent of OTP and does not change the pending status.
@@ -194,17 +193,9 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Tender-directory registrations are self-service: verified email activates the account
-  // so the user can immediately create the separate tender subscription invoice.
-  if (user.access_purpose === 'tenders') {
-    db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
-    const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
-    A.setSessionCookie(res, A.signToken(fresh));
-    require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
-    return res.json({ verified: true, accountStatus: 'active', accessPurpose: 'tenders',
-      message: 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.' });
-  }
-  res.json({ verified: true, accountStatus: 'pending', accessPurpose: null,
+  // Email verification confirms ownership only. It must never approve or activate
+  // a Tender Directory account; every portal requires the explicit MMC review step.
+  res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
     message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
 }));
 
