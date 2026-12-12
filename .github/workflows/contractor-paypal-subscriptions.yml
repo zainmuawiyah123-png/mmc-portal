@@ -29,5 +29,9 @@ jobs:
           node --check src/routes/billing.js
           node --check src/migrate.js
           node --check src/index.js
-      - name: Run API regression tests
+      - name: Run API and invoice regression tests
         run: npm test
+      - name: Run public browse, consulting, and market regression tests
+        run: npm run test:all
+      - name: Run MMC AI regression tests
+        run: npm run test:mmc-ai
