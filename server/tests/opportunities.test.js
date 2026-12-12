@@ -25,6 +25,11 @@ test('ASEZA official public tender page is registered with a strict official-hos
   const source = SOURCES.find(item => item.key === 'aseza');
   assert.ok(source);
   assert.equal(source.url, 'https://www.aseza.jo/Ar/Modules/Tenders');
+  const archive = SOURCES.find(item => item.key === 'aseza_archive');
+  assert.ok(archive);
+  assert.equal(archive.url, 'https://aseza.jo/Ar/Modules/ArchivedTenders');
+  assert.equal(isAllowedPublicDocumentUrl('aseza_archive','https://aseza.jo/Ar/TendersDetails/example'), true);
+  assert.equal(isAllowedPublicDocumentUrl('aseza_archive','https://evil.example/tender.pdf'), false);
   assert.equal(isAllowedPublicDocumentUrl('aseza','https://www.aseza.jo/Ar/TendersDetails/example'), true);
   assert.equal(isAllowedPublicDocumentUrl('aseza','https://evil.example/tender.pdf'), false);
 });
