@@ -170,3 +170,31 @@ test('public tender attachments require paid subscription; admin and preview dem
  } finally { demoConfig.DEMO_MODE=previousDemoMode; }
  db.prepare('DELETE FROM tender_opportunities WHERE id IN (?,?,?)').run('apc-detail-leak','trial-tender-a','trial-tender-b');
 });
+
+
+test('registered contractors cannot use guest trial or contractor plans to access the paid Tender Directory', async () => {
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,details_json)
+  VALUES('registered-gate-test','apc','registered-gate-test','Gate test','APC','JO','https://arabpotash.com/tenders','open',?)`)
+  .run(JSON.stringify({attachments:[{url:'https://arabpotash.com/files/private.pdf'}]}));
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES('registered-gate-doc','registered-gate-test','Gate test PDF','https://ted.europa.eu/en/notice/333333-2026/pdf','public-source-link')`).run();
+ const userId='registered-unpaid-contractor';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Unpaid Contractor','contractor','JO','contractor_pro','active')`).run(userId,'unpaid-contractor@example.test');
+ const headers={Cookie:'tpkit_session='+signToken({id:userId,email:'unpaid-contractor@example.test'})};
+ const publicDetail=await fetch(base+'/api/public/contractor/opportunities/registered-gate-test',{headers});
+ assert.equal(publicDetail.status,200,'public listing/details remain browseable');
+ const publicBody=await publicDetail.json();
+ assert.ok(!JSON.stringify(publicBody.details).includes('arabpotash.com'),'official document URLs are stripped from public details');
+ const publicDownload=await fetch(base+'/api/public/contractor/opportunities/registered-gate-test/documents/registered-gate-doc/download',{headers,redirect:'manual'});
+ assert.equal(publicDownload.status,402,'signed-in unpaid contractor cannot consume anonymous free trial');
+ const feed=await fetch(base+'/api/opportunities/feed',{headers});
+ assert.equal(feed.status,403,'contractor workspace plan cannot unlock directory feed');
+ const details=await fetch(base+'/api/opportunities/registered-gate-test',{headers});
+ assert.equal(details.status,403,'contractor workspace plan cannot unlock directory details');
+ const internalDownload=await fetch(base+'/api/opportunities/registered-gate-test/documents/registered-gate-doc/download',{headers,redirect:'manual'});
+ assert.equal(internalDownload.status,403,'contractor workspace plan cannot download through authenticated MMC route');
+ db.prepare('DELETE FROM tender_opportunities WHERE id=?').run('registered-gate-test');
+ db.prepare('DELETE FROM users WHERE id=?').run(userId);
+});
