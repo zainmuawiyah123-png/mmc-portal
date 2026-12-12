@@ -50,7 +50,7 @@ function extractToken(req) {
 
 function loadUser(id) {
   return getDB().prepare(
-    'SELECT id, email, name, company, role, country, plan_key, plan_started_at, created_at, last_login_at, account_status FROM users WHERE id = ?'
+    'SELECT id, email, name, company, role, country, access_purpose, plan_key, plan_started_at, created_at, last_login_at, account_status FROM users WHERE id = ?'
   ).get(id);
 }
 
@@ -144,6 +144,12 @@ function requirePaidAudience(audience) {
 
     // The contractor workspace subscription must never gate the buyer/procurement portal.
     if (audience === 'contractor' && req.user.role !== 'contractor') return next();
+
+    // A Tender Directory registration shares the contractor database role only
+    // for account compatibility; it is not entitled to the contractor workspace.
+    if (audience === 'contractor' && req.user.role === 'contractor' && req.user.access_purpose === 'tenders') {
+      return next(E.forbidden('هذا الحساب مخصص لدليل العطاءات فقط. لا يمنح صلاحية دخول مساحة المقاول أو تجربتها المجانية.'));
+    }
 
     if (audience === 'contractor' && req.user.role === 'contractor') {
       if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
