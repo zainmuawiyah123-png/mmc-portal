@@ -194,18 +194,15 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Tender-directory registrations are self-service: verified email activates the account
-  // so the user can immediately create the separate tender subscription invoice.
-  if (user.access_purpose === 'tenders') {
-    db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
-    const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
-    A.setSessionCookie(res, A.signToken(fresh));
-    require('../lib/public-tender-download-access').bindGuestTrialToUser(req, user.id);
-    return res.json({ verified: true, accountStatus: 'active', accessPurpose: 'tenders',
-      message: 'تم تأكيد البريد وتفعيل حساب متابعة العطاءات. انتقل الآن لإكمال الاشتراك.' });
-  }
-  res.json({ verified: true, accountStatus: 'pending', accessPurpose: null,
-    message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
+  // Email verification confirms ownership only. It must never approve an account,
+  // create a session, or grant access to a paid audience. MMC approval is a separate
+  // explicit administrator action for every registration purpose.
+  res.json({
+    verified: true,
+    accountStatus: user.account_status || 'pending',
+    accessPurpose: user.access_purpose || null,
+    message: 'تم تأكيد البريد الإلكتروني فقط. طلبك ما زال بانتظار مراجعة وموافقة إدارة MMC.'
+  });
 }));
 
 /* ---------------- POST /api/auth/resend-verification ---------------- */
