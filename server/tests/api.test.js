@@ -1712,7 +1712,7 @@ test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقا
   try {
     const first = await fetch(base + paths(firstOpportunity, firstDocument), { headers: { Cookie: cookieHeader() }, redirect: 'manual' });
     assert.strictEqual(first.status, 200);
-    const firstDenial = await first.json();
+    rememberCookies(first);
     assert.ok(guestCookies.size > 0, 'anonymous first-tender identity is saved in cookie');
 
     // The anonymous first-tender trial includes all attachments for that same tender.
