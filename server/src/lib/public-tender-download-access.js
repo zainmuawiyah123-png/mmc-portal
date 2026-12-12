@@ -105,6 +105,13 @@ function activeTenderSubscription(user, now) {
   `).get(user.id, now);
 }
 
+function hasDirectoryAccess(req) {
+  const user = requestUser(req);
+  if (user && user.role === 'admin') return true;
+  if (isDemoPresenter(user)) return true;
+  return activeTenderSubscription(user, Math.floor(Date.now() / 1000));
+}
+
 function accessContext(req, res) {
   const user = requestUser(req);
   if (user && user.role === 'admin') return { bypass: 'admin', user };
@@ -189,6 +196,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, hasDocumentAccess, subscriptionRequiredResponse, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
+  accessContext, hasDirectoryAccess, hasDocumentAccess, subscriptionRequiredResponse, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
   trialLimitResponse, REGISTRATION_URL, USED_TRIAL_COOKIE
 };
