@@ -54,7 +54,8 @@
     /* لا نعرض ولا نسمح باختيار طريقة دفع لم تُضبط بياناتها في الخادم. */
     [].forEach.call(document.querySelectorAll('[data-pay-method="cliq"]'),function(el){el.hidden=!p.cliqAlias;});
     [].forEach.call(document.querySelectorAll('[data-pay-method="bank_transfer"]'),function(el){el.hidden=!p.iban;});
-    [].forEach.call(document.querySelectorAll('[data-pay-method="paypal"]'),function(el){el.hidden=!p.paypalEmail;});
+    /* PayPal checkout uses API credentials + plan + webhook; a display email is optional. */
+    [].forEach.call(document.querySelectorAll('[data-pay-method="paypal"]'),function(el){el.hidden=!paypalReadyForSelection(d);});
     syncAvailableMethods(p,paypalReadyForSelection(d));
   }).catch(function(){
     ['bank','iban','cliq','paypal'].forEach(function(k){fill(k,'');});
