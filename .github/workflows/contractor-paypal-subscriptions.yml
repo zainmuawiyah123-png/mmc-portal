@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/contractor-paypal-subscriptions-clean
+      - feature/paypal-plus-cliq-dual-payment
   pull_request:
     branches:
       - main
