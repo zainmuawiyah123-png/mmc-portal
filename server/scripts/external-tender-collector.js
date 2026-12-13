@@ -43,7 +43,7 @@ async function main() {
   try {
     const requestedKeys = String(process.env.COLLECTOR_SOURCE_KEYS || 'ideco,ssc,freetender_jo')
       .split(',').map((key) => key.trim()).filter(Boolean);
-    const allowedKeys = new Set(['ideco','ssc','freetender_jo']);
+    const allowedKeys = new Set(['ideco','ssc','freetender_jo','modee']);
     const sourceKeys = requestedKeys.filter((key) => allowedKeys.has(key));
     if (!sourceKeys.length || sourceKeys.length !== requestedKeys.length) {
       throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo.');
