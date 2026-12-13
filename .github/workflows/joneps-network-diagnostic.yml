@@ -11,23 +11,30 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: DNS lookup
+      - name: Compare DNS answers from independent resolvers
         run: |
+          set +e
           date -u
-          getent ahostsv4 www.joneps.gov.jo || true
-      - name: Test hostname TCP and HTTPS
+          getent ahostsv4 www.joneps.gov.jo
+          curl -sS --connect-timeout 5 --max-time 10 'https://dns.google/resolve?name=www.joneps.gov.jo&type=A'
+          echo
+          curl -sS --connect-timeout 5 --max-time 10 -H 'accept: application/dns-json' 'https://cloudflare-dns.com/dns-query?name=www.joneps.gov.jo&type=A'
+          echo
+      - name: Test official hostnames and HTTP ports
         run: |
           set +e
-          timeout 15 bash -c 'cat < /dev/null > /dev/tcp/www.joneps.gov.jo/443'
-          echo "hostname_tcp_exit=$?"
-          curl -Iv --connect-timeout 10 --max-time 20 https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do
-          echo "hostname_curl_exit=$?"
-      - name: Test resolved IPv4 with hostname SNI
+          for host in www.joneps.gov.jo joneps.gov.jo; do
+            echo "=== $host HTTPS ==="
+            curl -Iv --connect-timeout 8 --max-time 12 "https://$host/"
+            echo "https_exit=$?"
+            echo "=== $host HTTP ==="
+            curl -Iv --connect-timeout 8 --max-time 12 "http://$host/"
+            echo "http_exit=$?"
+          done
+      - name: Test known JONEPS endpoint with hostname SNI
         run: |
           set +e
-          timeout 15 bash -c 'cat < /dev/null > /dev/tcp/193.188.74.247/443'
-          echo "ipv4_tcp_exit=$?"
-          curl -Iv --resolve www.joneps.gov.jo:443:193.188.74.247 --connect-timeout 10 --max-time 20 https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do
-          echo "ipv4_sni_curl_exit=$?"
+          curl -Iv --resolve www.joneps.gov.jo:443:193.188.74.247 --connect-timeout 8 --max-time 12 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
+          echo "known_ipv4_https_exit=$?"
