@@ -85,9 +85,10 @@ async function main() {
       updated += Number(body.updated)||0;
       sent += Number(body.received)||0;
     }
+    const sourceCounts = Object.fromEntries(sourceKeys.map((key) => [key, records.filter((row) => row.sourceKey === key).length]));
     console.log(JSON.stringify({
       collector:'complete', cycleOk:!!(cycle&&cycle.ok), cycleFailed:cycle&&cycle.failed||[],
-      localRecords:rows.length, eligibleRecords:records.length, sent, added, updated,
+      sourceCounts, localRecords:rows.length, eligibleRecords:records.length, sent, added, updated,
       filtered:rows.length-records.length
     }));
     if (cycle && cycle.failed && cycle.failed.length) process.exitCode=2;
