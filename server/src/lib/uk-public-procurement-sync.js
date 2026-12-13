@@ -109,7 +109,7 @@ function saveRows(sourceKey, notices) {
   });
   return tx(notices);
 }
-async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
+async function getJson(url, { attempts=5, timeoutMs=60000, retryDelayMs=3000 }={}) {
   let lastError;
   const maxAttempts=Math.max(1,attempts);
   for(let attempt=1;attempt<=maxAttempts;attempt++){
@@ -124,7 +124,7 @@ async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
         const retryHeader=response.headers.get('retry-after');
         const retrySeconds=retryHeader&&/^\d+$/.test(retryHeader)?Number(retryHeader):0;
         const retryDateMs=retryHeader&&!retrySeconds?Date.parse(retryHeader):NaN;
-        const waitMs=retrySeconds>0?Math.min(60000,retrySeconds*1000):Number.isFinite(retryDateMs)?Math.min(60000,Math.max(1000,retryDateMs-Date.now())):Math.min(45000,3000*Math.pow(2,attempt-1));
+        const waitMs=retrySeconds>0?Math.min(60000,retrySeconds*1000):Number.isFinite(retryDateMs)?Math.min(60000,Math.max(1000,retryDateMs-Date.now())):Math.min(45000,retryDelayMs*Math.pow(2,attempt-1));
         await new Promise(resolve=>setTimeout(resolve,waitMs));
         continue;
       }
@@ -133,7 +133,7 @@ async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
       lastError=err;
       const retryable=err.name==='AbortError'||/fetch failed|network|socket|timeout/i.test(err.message||'');
       if(!retryable||attempt===maxAttempts)throw err;
-      await new Promise(resolve=>setTimeout(resolve,Math.min(45000,3000*Math.pow(2,attempt-1))));
+      await new Promise(resolve=>setTimeout(resolve,Math.min(45000,retryDelayMs*Math.pow(2,attempt-1))));
     }finally{clearTimeout(timer);}
   }
   throw lastError||new Error('UK public feed request failed');
@@ -208,7 +208,7 @@ async function syncPublicContractsScotland({months=3}={}) {
       url.searchParams.set('dateFrom',dateFrom);
       url.searchParams.set('noticeType',String(noticeType));
       url.searchParams.set('outputType','0');
-      const payload=await getJson(url,{attempts:1,timeoutMs:20000});
+      const payload=await getJson(url,{attempts:3,timeoutMs:20000});
       releases.push(...unpackPackages(payload));
     }
   }
@@ -236,4 +236,4 @@ async function syncSell2Wales({months=3}={}) {
   const counts=saveRows('sell2wales',normalized);
   return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:Math.min(6,Math.max(1,months))};
 }
-module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
+module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,getJson,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
