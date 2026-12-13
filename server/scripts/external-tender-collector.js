@@ -9,18 +9,26 @@ function validateTargetUrl(value) {
   }
   if (target.protocol !== 'https:') throw new Error('PORTAL_URL must use HTTPS.');
   const host = target.hostname.toLowerCase();
-  if (host === 'mmc-portal-1.onrender.com' || host === 'mmc-portal.onrender.com') {
-    throw new Error('Refusing to send collector test data to a production MMC portal.');
+  const productionHosts = new Set(['mmc-portal-1.onrender.com']);
+  if (productionHosts.has(host) && process.env.ALLOW_PRODUCTION_TARGET !== 'true') {
+    throw new Error('Production target requires ALLOW_PRODUCTION_TARGET=true.');
+  }
+  if (host === 'mmc-portal.onrender.com') {
+    throw new Error('Refusing to send collector data to an unapproved legacy production host.');
   }
   const normalized = target.toString();
   return normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
 }
 
 async function main() {
-  if (!process.env.INGEST_TOKEN) {
-    throw new Error('PORTAL_URL and INGEST_TOKEN must be configured as workflow secrets/variables.');
-  }
   const portalUrl = validateTargetUrl(process.env.PORTAL_URL);
+  const isProductionTarget = new URL(portalUrl).hostname === 'mmc-portal-1.onrender.com';
+  const bearerToken = isProductionTarget ? process.env.OIDC_TOKEN : process.env.INGEST_TOKEN;
+  if (!bearerToken) {
+    throw new Error(isProductionTarget
+      ? 'OIDC_TOKEN is required for the production target.'
+      : 'INGEST_TOKEN is required for an isolated test target.');
+  }
   const config = require('../src/config');
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
@@ -74,7 +82,7 @@ async function main() {
     for (let i=0;i<records.length;i+=10) {
       const response = await fetch(new URL('/api/ingest/tenders/batch',portalUrl),{
         method:'POST',
-        headers:{'content-type':'application/json','authorization':'Bearer '+process.env.INGEST_TOKEN},
+        headers:{'content-type':'application/json','authorization':'Bearer '+bearerToken},
         body:JSON.stringify({records:records.slice(i,i+10)})
       });
       const body = await response.json().catch(()=>({}));
