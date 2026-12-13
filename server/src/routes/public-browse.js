@@ -255,7 +255,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
     const fetched = await downloadPublicDocument(doc.source_key, doc.document_url);
-    const filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
+    const filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime,fetched.contentDisposition);
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
     res.setHeader('Content-Type',fetched.mime||'application/octet-stream');
