@@ -111,7 +111,8 @@ async function runOpportunitySyncJob() {
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
-  // Jordan official authorities used instead of JONEPS in this isolated rollout.
+  // Keep the existing JONEPS connector active alongside the additional Jordanian sources.
+  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
   await runSource('gtd',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gtd'],fetchDetails:false}));
   await runSource('gpd-archive',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gpd'],fetchDetails:false}));
   await runSource('aseza',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['aseza'],fetchDetails:false}));
