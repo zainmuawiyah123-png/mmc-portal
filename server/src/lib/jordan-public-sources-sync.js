@@ -218,6 +218,8 @@ async function syncJordanPublicSources(options={}){
   for(const [key,result] of batch)results[key]=result;
  }
  const values=Object.values(results);
- return {source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),failed:values.filter(r=>!r.ok).length};
+ const failed=values.filter(r=>!r.ok).length;
+ const succeeded=values.length-failed;
+ return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
 module.exports={SOURCES,parseGAM,parseSource,syncOne,syncGAM,syncJordanPublicSources};
