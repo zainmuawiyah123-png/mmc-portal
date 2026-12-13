@@ -60,6 +60,7 @@ jobs:
           OPPORTUNITY_SYNC_ENABLED: 'false'
           PORTAL_URL: ${{ vars.MMC_PORTAL_URL }}
           INGEST_TOKEN: ${{ secrets.MMC_INGEST_TOKEN }}
+          COLLECTOR_SOURCE_KEYS: ideco,ssc,freetender_jo
         run: |
           test "${PORTAL_URL%/}" = "https://mmc-tender-sync-isolated-test.onrender.com"
           test -n "$INGEST_TOKEN"
