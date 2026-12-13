@@ -43,8 +43,9 @@ async function main() {
     cycle = await syncJordanPublicSources({ includeKeys: sourceKeys, fetchDetails: false });
     const db = getDB();
     const rows = db.prepare(`SELECT * FROM tender_opportunities
-      WHERE status IN ('open','closed','cancelled')
-      ORDER BY source_key, external_id`).all();
+      WHERE source_key IN (${sourceKeys.map(() => '?').join(',')})
+        AND status IN ('open','closed','cancelled')
+      ORDER BY source_key, external_id`).all(...sourceKeys);
     const docs = db.prepare(`SELECT opportunity_id,label,document_url
       FROM tender_opportunity_public_documents ORDER BY opportunity_id,document_url`).all();
     const byOpportunity = new Map();
