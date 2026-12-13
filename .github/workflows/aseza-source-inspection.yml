@@ -34,11 +34,11 @@ jobs:
                       raw = response.read()
                       html = raw.decode(response.headers.get_content_charset() or 'utf-8', errors='replace')
                       patterns = {
-                          'title': r'<title[^>]*>(.*?)</title>',
-                          'forms': r'<form\\b[^>]*>',
-                          'pagination': r'.{0,100}(?:pagination|pager|page-link|__doPostBack|Page\\$|page=|صفحة).{0,160}',
-                          'scripts': r'<script[^>]+src=["\\']([^"\\']+)["\\']',
-                          'documents': r'<a\\b[^>]*href=["\\']([^"\\']+\\.(?:pdf|docx?|xlsx?|zip)(?:[?#][^"\\']*)?)["\\']'
+                          'title': r"<title[^>]*>(.*?)</title>",
+                          'forms': r"<form\\b[^>]*>",
+                          'pagination': r".{0,100}(?:pagination|pager|page-link|__doPostBack|Page\\$|page=|صفحة).{0,160}",
+                          'scripts': r'<script[^>]+src="([^"]+)"',
+                          'documents': r'<a\\b[^>]*href="([^"]+\\.(?:pdf|docx?|xlsx?|zip)(?:[?#][^"]*)?)"'
                       }
                       result = {
                           'status': response.status,
