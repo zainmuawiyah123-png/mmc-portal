@@ -4,6 +4,8 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
+// Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
+require('node:dns').setDefaultResultOrder('ipv4first');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function dateISO(value){
@@ -53,7 +55,7 @@ async function syncJONEPS({maxPages=100,retryDelayMs=2000}={}){
   const host=new URL(url).hostname;
   let lastError;
   for(let attempt=1;attempt<=3;attempt++){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
    try{
     const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
     if(!response.ok){
