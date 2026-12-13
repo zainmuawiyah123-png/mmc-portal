@@ -1,0 +1,74 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+async function main() {
+  if (!process.env.PORTAL_URL || !process.env.INGEST_TOKEN) {
+    throw new Error('PORTAL_URL and INGEST_TOKEN must be configured as workflow secrets/variables.');
+  }
+  const config = require('../src/config');
+  const { migrate } = require('../src/migrate');
+  const { getDB, closeDB } = require('../src/db');
+  const { runOpportunitySyncCycle } = require('../src/lib/scheduler');
+  const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
+
+  fs.mkdirSync(path.dirname(config.DB_PATH), { recursive:true });
+  const migrated = migrate(config.DB_PATH);
+  migrated.close();
+
+  let cycle;
+  try {
+    cycle = await runOpportunitySyncCycle();
+    const db = getDB();
+    const rows = db.prepare(`SELECT * FROM tender_opportunities
+      WHERE status IN ('open','closed','cancelled')
+      ORDER BY source_key, external_id`).all();
+    const docs = db.prepare(`SELECT opportunity_id,label,document_url
+      FROM tender_opportunity_public_documents ORDER BY opportunity_id,document_url`).all();
+    const byOpportunity = new Map();
+    for (const doc of docs) {
+      const list = byOpportunity.get(doc.opportunity_id) || [];
+      list.push({label:doc.label,url:doc.document_url});
+      byOpportunity.set(doc.opportunity_id,list);
+    }
+    const records = rows.filter((row) =>
+      isAllowedPublicDocumentUrl(row.source_key,row.source_url)
+    ).map((row) => ({
+      sourceKey:row.source_key, externalId:row.external_id, title:row.title,
+      authority:row.authority, country:row.country, sector:row.sector,
+      tenderNumber:row.tender_number, summary:row.summary,
+      publishedAt:row.published_at, closingAt:row.closing_at,
+      sourceUrl:row.source_url, applicationUrl:row.application_url,
+      status:row.status, language:row.language,
+      details:row.details_json ? JSON.parse(row.details_json) : null,
+      documents:(byOpportunity.get(row.id)||[]).filter((doc) =>
+        isAllowedPublicDocumentUrl(row.source_key,doc.url)
+      ).slice(0,30)
+    }));
+
+    let added=0, updated=0, sent=0;
+    for (let i=0;i<records.length;i+=50) {
+      const response = await fetch(new URL('/api/ingest/tenders/batch',process.env.PORTAL_URL),{
+        method:'POST',
+        headers:{'content-type':'application/json','authorization':'Bearer '+process.env.INGEST_TOKEN},
+        body:JSON.stringify({records:records.slice(i,i+50)})
+      });
+      const body = await response.json().catch(()=>({}));
+      if (!response.ok || body.ok !== true) {
+        throw new Error('MMC ingestion rejected batch '+(Math.floor(i/50)+1)+': HTTP '+response.status+' '+JSON.stringify(body).slice(0,500));
+      }
+      added += Number(body.added)||0;
+      updated += Number(body.updated)||0;
+      sent += Number(body.received)||0;
+    }
+    console.log(JSON.stringify({
+      collector:'complete', cycleOk:!!(cycle&&cycle.ok), cycleFailed:cycle&&cycle.failed||[],
+      localRecords:rows.length, eligibleRecords:records.length, sent, added, updated,
+      filtered:rows.length-records.length
+    }));
+    if (cycle && cycle.failed && cycle.failed.length) process.exitCode=2;
+  } finally {
+    closeDB();
+  }
+}
+main().catch((err)=>{ console.error('[collector] failed:',err.message); process.exitCode=1; });
