@@ -150,6 +150,33 @@ function parseIDECO(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
+
+function parseMODEE(html,source,today=new Date().toISOString().slice(0,10)){
+ const items=[],seen=new Set();
+ for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
+  const row=m[0];
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  // MoDEE's live listing columns are: tender number, title, status,
+  // last date to buy documents, bid submission deadline, opening date,
+  // details link, subscription marker.
+  if(cells.length<7||!/^\s*\d/.test(cells[0])||/رقم العطاء|tender/i.test(cells[0]))continue;
+  const number=cells[0].trim(),title=cells[1].trim(),sourceStatus=cells[2].trim();
+  // Column 4 is the submission deadline. Do not substitute purchase/opening dates.
+  const closingAt=dateISO(cells[4]);
+  if(!title||!closingAt||seen.has(number))continue;
+  const detail=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
+   .find(a=>a.url&&/تفاصيل|details/i.test(a.label));
+  if(!detail)continue;
+  seen.add(number);
+  // The listing does not expose a publication date; column 3 is the document-purchase deadline.
+  const publishedAt=null;
+  const cancelled=/ملغي|ملغاة|cancelled|canceled/i.test(sourceStatus);
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'إعلان رسمي من وزارة الاقتصاد الرقمي والريادة | آخر موعد لإيداع العروض: '+closingAt,publishedAt,closingAt,sourceUrl:detail.url,applicationUrl:null,status:cancelled?'cancelled':(closingAt<today?'closed':'open'),language:'ar'});
+ }
+ return items;
+}
+
 function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
  const items=[],seen=new Set();
  for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
@@ -165,6 +192,7 @@ function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
 }
 function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
  if(source.key==='ideco'){const parsed=parseIDECO(html,source,today);return parsed.length?parsed:parseGenericSource(html,source,today);}
+ if(source.key==='modee')return parseMODEE(html,source,today);
  if(source.key==='ssc')return parseSSC(html,source,today);
  if(source.key==='freetender_jo')return parseFreeTender(html,source,today);
  if(source.key==='gtd')return parseGTD(html,source,today);
@@ -284,11 +312,11 @@ async function syncOne(source,options={}){
  // Keep dated historical records closed; never promote an undated notice to open.
  const items=source.archivedOnly
   ? parsedItems.map(item=>({...item,status:'closed'}))
-  : parsedItems.filter(item=>Boolean(item.closingAt)).map(item=>({...item,status:item.closingAt>=today?'open':'closed'}));
+  : parsedItems.filter(item=>Boolean(item.closingAt)).map(item=>({...item,status:item.status==='cancelled'?'cancelled':(item.closingAt>=today?'open':'closed')}));
  const undated=parsedItems.length-items.length;
  if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
- const detailItems=options.fetchDetails===false?[]:items;
+ const detailItems=source.key==='modee'?items:(options.fetchDetails===false?[]:items.filter(item=>source.key!=='ssc'&&item.sourceUrl&&item.sourceUrl!==source.url));
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
@@ -348,4 +376,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseSSC,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};

@@ -41,12 +41,12 @@ async function main() {
 
   let cycle;
   try {
-    const requestedKeys = String(process.env.COLLECTOR_SOURCE_KEYS || 'ideco,ssc,freetender_jo')
+    const requestedKeys = String(process.env.COLLECTOR_SOURCE_KEYS || 'ideco,ssc,freetender_jo,modee')
       .split(',').map((key) => key.trim()).filter(Boolean);
-    const allowedKeys = new Set(['ideco','ssc','freetender_jo']);
+    const allowedKeys = new Set(['ideco','ssc','freetender_jo','modee']);
     const sourceKeys = requestedKeys.filter((key) => allowedKeys.has(key));
     if (!sourceKeys.length || sourceKeys.length !== requestedKeys.length) {
-      throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo.');
+      throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo,modee.');
     }
     cycle = await syncJordanPublicSources({ includeKeys: sourceKeys, fetchDetails: false });
     const db = getDB();
