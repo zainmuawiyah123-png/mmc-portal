@@ -34,3 +34,29 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.equal((source.match(/addJob\('opportunity-sync',/g) || []).length, 1);
 });
+
+test('partial country-feed failures are not recorded as group success', () => {
+  const normalized = scheduler.normalizeOpportunitySourceResult({
+    sources: { jepco: { ok: true, added: 2 }, sepco: { ok: false, error: 'HTTP 503' } },
+    failed: 1
+  });
+  assert.equal(normalized.ok, false);
+  assert.deepEqual(normalized.failedSources, ['sepco']);
+  assert.match(normalized.error, /sepco/);
+});
+
+test('curated snapshots are skipped rather than reported as live source success', () => {
+  const normalized = scheduler.normalizeOpportunitySourceResult({
+    ok: true, added: 0, updated: 1, snapshotOnly: true, verifiedAt: '2026-11-07'
+  });
+  assert.equal(normalized.ok, false);
+  assert.equal(normalized.skipped, true);
+  assert.match(normalized.error, /not a live source refresh/);
+});
+
+test('fully successful live source remains successful', () => {
+  const normalized = scheduler.normalizeOpportunitySourceResult({
+    ok: true, added: 3, updated: 4, received: 7
+  });
+  assert.equal(normalized.ok, true);
+});
