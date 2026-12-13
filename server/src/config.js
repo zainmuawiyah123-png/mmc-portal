@@ -100,6 +100,7 @@ const config = {
   /** فحص الاشتراكات المنتهية يومياً — افتراضي 03:00 بتوقيت المنطقة */
   SUBSCRIPTION_EXPIRY_CRON: v('SUBSCRIPTION_EXPIRY_CRON', '0 3 * * *'),
   OPPORTUNITY_SYNC_ENABLED: v('OPPORTUNITY_SYNC_ENABLED', 'false') === 'true',
+  INGEST_TOKEN: v('INGEST_TOKEN', ''),
   UNGM_ACCESS_TOKEN: v('UNGM_ACCESS_TOKEN', ''),
   IRAQ_ITP_SYNC_ENABLED: v('IRAQ_ITP_SYNC_ENABLED', 'false') === 'true',
   IRAQ_ITP_API_URL: v('IRAQ_ITP_API_URL', 'https://api.itp.iq/api/bus/tenders/get'),
