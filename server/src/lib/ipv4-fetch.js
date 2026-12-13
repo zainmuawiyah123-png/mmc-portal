@@ -43,7 +43,8 @@ function fetchHtmlIPv4(input, options = {}) {
         family: 4,
         headers,
         servername: url.hostname,
-        timeout: timeoutMs
+        timeout: timeoutMs,
+        insecureHTTPParser: options.insecureHTTPParser === true
       }, (response) => {
         const status = response.statusCode || 0;
         const location = response.headers.location;
