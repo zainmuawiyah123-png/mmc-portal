@@ -11,7 +11,7 @@ function claims(overrides = {}) {
     aud: 'mmc-tender-ingest',
     repository: 'zainmuawiyah123-png/mmc-portal',
     ref: 'refs/heads/main',
-    workflow_ref: '.github/workflows/external-tender-collector.yml@refs/heads/main',
+    workflow_ref: 'zainmuawiyah123-png/mmc-portal/.github/workflows/external-tender-collector.yml@refs/heads/main',
     event_name: 'schedule',
     iat: now,
     exp: now + 300,
