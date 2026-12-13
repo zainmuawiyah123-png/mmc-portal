@@ -153,20 +153,20 @@ function parseIDECO(html,source,today=new Date().toISOString().slice(0,10)){
 
 function parseMODEE(html,source,today=new Date().toISOString().slice(0,10)){
  const items=[],seen=new Set();
- for(const m of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+ for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=m[0];
-  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
-  if(cells.length<5||!/\\d/.test(cells[0])||/رقم العطاء|tender/i.test(cells[0]))continue;
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<5||!/\d/.test(cells[0])||/رقم العطاء|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
   const closingAt=dateISO(cells[4])||dateISO(cells[3])||dateISO(cells[5]);
   if(!title||!closingAt||seen.has(number))continue;
-  const detail=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+  const detail=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
    .find(a=>a.url&&/تفاصيل|details/i.test(a.label));
   if(!detail)continue;
   seen.add(number);
   const publishedAt=dateISO(cells[3])||null;
-  items.push({id:source.key+':'+number.replace(/\\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'إعلان رسمي من وزارة الاقتصاد الرقمي والريادة | آخر موعد لإيداع العروض: '+closingAt,publishedAt,closingAt,sourceUrl:detail.url,applicationUrl:null,status:closingAt<today?'closed':'open',language:'ar'});
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'إعلان رسمي من وزارة الاقتصاد الرقمي والريادة | آخر موعد لإيداع العروض: '+closingAt,publishedAt,closingAt,sourceUrl:detail.url,applicationUrl:null,status:closingAt<today?'closed':'open',language:'ar'});
  }
  return items;
 }
