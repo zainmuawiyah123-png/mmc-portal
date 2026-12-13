@@ -61,12 +61,17 @@ function parseJprc(html,source,today=new Date().toISOString().slice(0,10)){
 }
 function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
  const items=[],seen=new Set();
- for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
-  const cells=[...m[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
-  if(cells.length<2||!/\d/.test(cells[0])||/رقم المناقصة|tender/i.test(cells[0]))continue;
+ for(const m of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+  const row=m[0],cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<2||!/\\d/.test(cells[0])||/رقم المناقصة|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
   if(!title||seen.has(number))continue;seen.add(number);
-  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'كفالة الدخول: '+(cells[2]||'غير مذكورة')+' | ثمن نسخة الدخول: '+(cells[3]||'غير مذكور'),publishedAt:null,closingAt:null,sourceUrl:source.url,applicationUrl:null,status:'open',language:'ar'});
+  const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const detailUrl=links.map(a=>allowedUrl(a[1],source.url)).find(Boolean);
+  const rowText=decode(row);
+  const dates=[...rowText.matchAll(/(?:20\\d{2}[\\/-]\\d{1,2}[\\/-]\\d{1,2}|\\d{1,2}[\\/-]\\d{1,2}[\\/-]20\\d{2}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\\s+20\\d{2})/gi)].map(x=>dateISO(x[0])).filter(Boolean);
+  const closing=dates.length?dates[dates.length-1]:null;
+  items.push({id:source.key+':'+number.replace(/\\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'كفالة الدخول: '+(cells[2]||'غير مذكورة')+' | ثمن نسخة الدخول: '+(cells[3]||'غير مذكور'),publishedAt:dates.length>1?dates[0]:null,closingAt:closing,sourceUrl:detailUrl||source.url,applicationUrl:null,status:closing&&closing<today?'closed':'open',language:'ar'});
  }
  return items;
 }
