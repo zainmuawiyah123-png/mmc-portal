@@ -60,7 +60,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const limit=Math.min(Math.max(parseInt(req.query.limit,10)||24,1),60), offset=Math.max(parseInt(req.query.offset,10)||0,0);
  const today=ymd(0);
  // العطاء مفتوح إذا لم يحن تاريخ إغلاقه، حتى لو لم تُحدَّث حالته بعد في المزامنة
- const OPEN="status IN ('open','closed') AND (closing_at IS NULL OR closing_at>=?) AND (source_key NOT IN ('gtd','gpd','aseza') OR (status='open' AND closing_at IS NOT NULL))";
+ const OPEN="status IN ('open','closed') AND (closing_at IS NULL OR closing_at>=?) AND (source_key NOT IN ('gtd','gpd','aseza','adc','mpwh','mola','modee','jrms','ideco','freetender_jo') OR (status='open' AND closing_at IS NOT NULL))";
  const cl=["status IN ('open','closed')"], vals=[];
  if(state==='open'){cl.push('('+OPEN+')');vals.push(today);} else {cl.push("(status='closed' OR closing_at<?)");vals.push(today);}
  if(source){cl.push('source_key=?');vals.push(source);}
