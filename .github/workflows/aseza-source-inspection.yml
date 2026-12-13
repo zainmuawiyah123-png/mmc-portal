@@ -1,0 +1,47 @@
+name: ASEZA official source inspection
+on:
+  push:
+    branches:
+      - feature/aseza-official-tenders-2026-12-13
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect official ASEZA listing and archive
+        run: |
+          node <<'NODE'
+          const urls = [
+            'https://www.aseza.jo/Ar/Modules/Tenders',
+            'https://aseza.jo/AR/Modules/ArchivedTenders'
+          ];
+          for (const url of urls) {
+            console.log('\\n=== ' + url + ' ===');
+            try {
+              const response = await fetch(url, {
+                headers: {
+                  'user-agent': 'Mozilla/5.0 (compatible; MMC-Tender-Source-Inspection/1.0)',
+                  'accept': 'text/html,application/xhtml+xml'
+                },
+                signal: AbortSignal.timeout(20000)
+              });
+              const html = await response.text();
+              console.log(JSON.stringify({
+                status: response.status,
+                finalUrl: response.url,
+                contentType: response.headers.get('content-type'),
+                bytes: Buffer.byteLength(html),
+                title: (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1] || null,
+                forms: [...html.matchAll(/<form\\b[^>]*>/gi)].map(x => x[0]).slice(0, 10),
+                pagination: [...html.matchAll(/.{0,100}(?:pagination|pager|page-link|__doPostBack|Page\\$|page=|صفحة).{0,160}/gi)].map(x => x[0]).slice(0, 30),
+                scripts: [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(x => x[1]).slice(0, 30),
+                details: [...html.matchAll(/<a\\b[^>]*href=["']([^"']*(?:TenderDetails|TendersDetails)[^"']*)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0, 15).map(x => ({href:x[1],label:x[2].replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,160)})),
+                documents: [...html.matchAll(/<a\\b[^>]*href=["']([^"']+\\.(?:pdf|docx?|xlsx?|zip)(?:[?#][^"']*)?)["'][^>]*>/gi)].slice(0, 20).map(x => x[1])
+              }, null, 2));
+            } catch (error) {
+              console.log(JSON.stringify({error:error.name, message:error.message}));
+            }
+          }
+          NODE
