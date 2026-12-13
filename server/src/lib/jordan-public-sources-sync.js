@@ -96,7 +96,8 @@ function parseASEZA(html,source,today=new Date().toISOString().slice(0,10)){
   const cancelled=/(?:إلغاء العطاء|الغاء العطاء|تم إلغاء|ملغى|ملغي|cancelled|canceled)/i.test(plain);
   const archive=source.key==='aseza_archive'||/(?:إحالة العطاء|قرار الإحالة|نتائج فتح العروض|نتائج التقييم|تمت الإحالة|awarded|award decision)/i.test(plain);
   const status=cancelled?'cancelled':(archive||(closing&&closing<today)?'closed':'open');
-  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:plain.slice(0,2500),publishedAt:dates.length>1?dates[0]:null,closingAt:closing,sourceUrl:recordUrl,applicationUrl:null,status,language:'ar'});
+  const documentLinks=doc?[{label:doc.label||'وثيقة العطاء',url:doc.url,availability:'public-source-link'}]:[];
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:plain.slice(0,2500),publishedAt:dates.length>1?dates[0]:null,closingAt:closing,sourceUrl:recordUrl,applicationUrl:null,status,language:'ar',documentLinks});
  }
  return items;
 }
@@ -176,6 +177,7 @@ function extractNoticeDetails(html,source,item){
  const scope=pick([/(?:scope\s*of\s*work|description\s*of\s*works|نطاق\s*الأعمال|موضوع\s*العطاء)\s*[:：-]?\s*([^|]{2,1800})/i]);
  const method=pick([/(?:submission\s*method|how\s*to\s*submit|طريقة\s*التقديم)\s*[:：-]?\s*([^|]{2,600})/i]);
  const docs=[],seen=new Set();
+ for(const doc of (Array.isArray(item.documentLinks)?item.documentLinks:[])){try{const u=new URL(doc.url,item.sourceUrl);if(isAllowedPublicDocumentUrl(source.key,u.toString())&&!seen.has(u.toString())){seen.add(u.toString());docs.push({label:String(doc.label||'وثيقة العطاء').slice(0,180),url:u.toString(),availability:'public-source-link'});}}catch(_){}}
  for(const a of raw.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   const label=decode(a[2]).slice(0,180),href=a[1];
   if(!label&&!/[.](?:pdf|docx?|xlsx?|zip|rar)(?:$|[?#])/i.test(href))continue;
