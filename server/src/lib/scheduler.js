@@ -107,6 +107,8 @@ async function runOpportunitySyncJob() {
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
+  // Run MoDEE first so its official documents are not held behind slower public feeds.
+  await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('gam',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
@@ -117,8 +119,6 @@ async function runOpportunitySyncJob() {
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jpmc',()=>require('./jpmc-curated-sync').syncJPMCCurated());
   await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc']}));
-  // MoDEE requires its tender-detail pages to be fetched so official PDF/XLSX attachments are stored in MMC.
-  await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
@@ -164,10 +164,12 @@ async function runOpportunitySyncCycle() {
   }
   opportunityCycleRunning = true;
   try {
-    const uk = await runUKOpportunitySyncJob();
+    // Run general/Jordan sources first; MoDEE is prioritized within that job.
+    // Slow UK retries must not delay the Jordan ministry document feed.
     const general = await runOpportunitySyncJob();
-    const failed = [...(uk.failed || []).map((x) => 'uk:' + x), ...(general.failed || [])];
-    return { ok: failed.length === 0, partial: failed.length > 0, failed, uk, general };
+    const uk = await runUKOpportunitySyncJob();
+    const failed = [...(general.failed || []), ...(uk.failed || []).map((x) => 'uk:' + x)];
+    return { ok: failed.length === 0, partial: failed.length > 0, failed, general, uk };
   } finally {
     opportunityCycleRunning = false;
   }
@@ -209,7 +211,7 @@ function startScheduler() {
   }
   if (config.OPPORTUNITY_SYNC_ENABLED) {
     addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON,()=>{
-      console.log('[scheduler] بدء دورة مزامنة العطاءات (بريطانيا ثم بقية المصادر)...');
+      console.log('[scheduler] بدء دورة مزامنة العطاءات (مصادر الأردن أولاً ثم بريطانيا)...');
       runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة مزامنة العطاءات:',e.message));
     });
     // تشغيل أولي واحد ومتسلسل بعد الإقلاع؛ يمنع تداخل مجموعتي المصادر.
