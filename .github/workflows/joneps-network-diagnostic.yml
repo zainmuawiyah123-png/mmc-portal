@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/secure-external-tender-ingest-2026-12-13
+      - diagnostic/joneps-alt-network-2026-12-13
 
 permissions:
   contents: read
