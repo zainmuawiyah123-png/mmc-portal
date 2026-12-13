@@ -180,13 +180,13 @@ async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||fetchHtml;
  let html=await requestHtml(source.url);
  if(source.discoverTenderAdLinks){
-  const links=[...String(html).matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
-   .filter(m=>/tenders?\\s*ads|إعلانات\\s*العطاءات|إعلانات\\s*المناقصات/i.test(decode(m[2])))
+  const links=[...String(html).matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+   .filter(m=>/tenders?\s*ads|إعلانات\s*العطاءات|إعلانات\s*المناقصات/i.test(decode(m[2])))
    .map(m=>allowedUrl(m[1],source.url)).filter(Boolean);
   const unique=[...new Set(links)];
   if(!unique.length)throw new Error('Official GPD page loaded, but tender-ad page links were not discoverable; no records imported.');
   const pages=await Promise.all(unique.map(async url=>({url,html:await requestHtml(url)})));
-  html=pages.map(p=>p.html).join('\\n');
+  html=pages.map(p=>p.html).join('\n');
  }
  const items=parseSource(html,source);
  if(!items.length)throw new Error('Official page loaded but no tender records were confidently parsed; no database changes were made.');
