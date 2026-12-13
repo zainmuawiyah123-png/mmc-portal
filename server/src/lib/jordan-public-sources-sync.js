@@ -61,17 +61,17 @@ function parseJprc(html,source,today=new Date().toISOString().slice(0,10)){
 }
 function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
  const items=[],seen=new Set();
- for(const m of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
-  const row=m[0],cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
-  if(cells.length<2||!/\\d/.test(cells[0])||/رقم المناقصة|tender/i.test(cells[0]))continue;
+ for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
+  const row=m[0],cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<2||!/\d/.test(cells[0])||/رقم المناقصة|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
   if(!title||seen.has(number))continue;seen.add(number);
-  const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
   const detailUrl=links.map(a=>allowedUrl(a[1],source.url)).find(Boolean);
   const rowText=decode(row);
-  const dates=[...rowText.matchAll(/(?:20\\d{2}[\\/-]\\d{1,2}[\\/-]\\d{1,2}|\\d{1,2}[\\/-]\\d{1,2}[\\/-]20\\d{2}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\\s+20\\d{2})/gi)].map(x=>dateISO(x[0])).filter(Boolean);
+  const dates=[...rowText.matchAll(/(?:20\d{2}[\/-]\d{1,2}[\/-]\d{1,2}|\d{1,2}[\/-]\d{1,2}[\/-]20\d{2}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})/gi)].map(x=>dateISO(x[0])).filter(Boolean);
   const closing=dates.length?dates[dates.length-1]:null;
-  items.push({id:source.key+':'+number.replace(/\\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'كفالة الدخول: '+(cells[2]||'غير مذكورة')+' | ثمن نسخة الدخول: '+(cells[3]||'غير مذكور'),publishedAt:dates.length>1?dates[0]:null,closingAt:closing,sourceUrl:detailUrl||source.url,applicationUrl:null,status:closing&&closing<today?'closed':'open',language:'ar'});
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'كفالة الدخول: '+(cells[2]||'غير مذكورة')+' | ثمن نسخة الدخول: '+(cells[3]||'غير مذكور'),publishedAt:dates.length>1?dates[0]:null,closingAt:closing,sourceUrl:detailUrl||source.url,applicationUrl:null,status:closing&&closing<today?'closed':'open',language:'ar'});
  }
  return items;
 }
@@ -156,9 +156,11 @@ function extractNoticeDetails(html,source,item){
   if(docs.length>=30)break;
  }
  const title=pick([/(?:tender\s*(?:title|name)|عنوان\s*العطاء|موضوع\s*العطاء)\s*[:：-]?\s*([^|]{8,300})/i])||item.title;
+ const closingRaw=pick([/(?:closing\s*(?:date|deadline)|submission\s*deadline|تاريخ\s*الاغلاق|تاريخ\s*الإغلاق|اخر\s*موعد\s*للتقديم|آخر\s*موعد\s*للتقديم)\s*[:：-]?\s*([^|]{2,80})/i]);
+ const closingAt=dateISO(closingRaw)||item.closingAt||null;
  return {
   title,tenderNumber:item.tenderNumber||null,authority:source.authority,
-  publishedAt:item.publishedAt||null,closingAt:item.closingAt||null,
+  publishedAt:item.publishedAt||null,closingAt,
   bondAmount:bond,bondType:bond?(/bank|بنك|مصرف/i.test(bond)?'كفالة بنكية':null):null,
   documentFee:fee,eligibility:qualification,scope,submissionMethod:method,
   description:plain,fullText:plain,detailSourceUrl:item.sourceUrl,
@@ -188,7 +190,9 @@ async function syncOne(source){
   for(const n of rows){
    const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
    const opportunityId=old?old.id:uid('opp_'),detail=detailById.get(n.id)||null;
-   upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
+   const closingAt=detail?.closingAt||n.closingAt;
+   const status=closingAt&&closingAt<new Date().toISOString().slice(0,10)?'closed':n.status;
+   upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
    if(detail){
     detailsReceived++;
     const ins=db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
