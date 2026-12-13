@@ -366,3 +366,20 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(migration.includes('tender_opportunity_public_documents'));
   assert.ok(migration.includes('details_json'));
 });
+
+
+test('PR122 — single GET download flow validates the PDF without a HEAD preflight', () => {
+  assert.doesNotMatch(tenderDirectory, /method:\\s*['"]HEAD['"]/);
+  assert.match(tenderDirectory, /method:\\s*['"]GET['"]/);
+  assert.match(tenderDirectory, /%PDF-/);
+  assert.match(tenderDirectory, /data-source-key/);
+});
+
+test('PR122 — Content-Disposition filename extensions are parsed safely', () => {
+  const documents = require('../src/lib/public-tender-documents');
+  assert.equal(documents.dispositionExtension("attachment; filename*=UTF-8''notice%20file.pdf"), '.pdf');
+  assert.equal(documents.dispositionExtension('attachment; filename="notice.PDF"'), '.pdf');
+  assert.equal(documents.dispositionExtension('attachment; filename=notice.pdf'), '.pdf');
+  assert.equal(documents.fileInfo('https://arabpotash.com/download?id=7', 'application/octet-stream', 'apc', 'attachment; filename="notice.pdf"').ext, '.pdf');
+  assert.equal(documents.dispositionExtension('attachment; filename="notice.exe"'), '');
+});
