@@ -16,7 +16,7 @@ const SOURCES=[
  {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
  {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان'},
  {key:'mola',name:'وزارة الإدارة المحلية - العطاءات المطروحة',url:'https://mola.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الإدارة المحلية'},
- {key:'modee',name:'وزارة الاقتصاد الرقمي والريادة - العطاءات المتقدمة',url:'https://modee.gov.jo/AR/modules/advancedtenders',country:'JO',authority:'وزارة الاقتصاد الرقمي والريادة'},
+ {key:'modee',name:'وزارة الاقتصاد الرقمي والريادة - العطاءات المتقدمة',url:'https://modee.gov.jo/AR/modules/advancedtenders',country:'JO',authority:'وزارة الاقتصاد الرقمي والريادة',fetchDetailsByDefault:true},
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'ideco',name:'شركة كهرباء محافظة إربد - العطاءات المتاحة',url:'https://ideco.com.jo/ideconewsite/Tenders?type=1',country:'JO',authority:'شركة كهرباء محافظة إربد'},
  {key:'ssc',name:'المؤسسة العامة للضمان الاجتماعي - العطاءات المطروحة',url:'https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/',country:'JO',authority:'المؤسسة العامة للضمان الاجتماعي'},
@@ -288,10 +288,10 @@ async function syncOne(source,options={}){
  const undated=parsedItems.length-items.length;
  if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
- const detailItems=options.fetchDetails===false?[]:items;
+ const detailItems=options.fetchDetails===false&&!source.fetchDetailsByDefault?[]:items;
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
-   if(!item.sourceUrl||(item.sourceUrl===source.url&&!source.fetchDetailsFromListing))return {id:item.id,details:null};
+   if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
    try{
     const detailHtml=await requestHtml(item.sourceUrl);
     return {id:item.id,details:extractNoticeDetails(detailHtml,source,item)};
