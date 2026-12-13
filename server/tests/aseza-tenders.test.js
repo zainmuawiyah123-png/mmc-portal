@@ -21,7 +21,7 @@ test('ASEZA parser captures official tender links, notice numbers and amendment/
   assert.equal(rows[0].authority, source.authority);
   assert.equal(rows[0].sourceUrl, 'https://www.aseza.jo/Ar/Modules/TenderDetails?id=39');
   assert.equal(rows[0].documentLinks.length, 1);
-  assert.match(rows[0].documentLinks[0].url, /دعوة_عطاء\\.pdf$/);
+  assert.match(decodeURIComponent(new URL(rows[0].documentLinks[0].url).pathname), /دعوة_عطاء\\.pdf$/);
 });
 
 test('ASEZA parser retains result and amendment notices as source-linked records', () => {
