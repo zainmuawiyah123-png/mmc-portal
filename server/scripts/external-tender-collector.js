@@ -55,7 +55,7 @@ async function main() {
       });
       const body = await response.json().catch(()=>({}));
       if (!response.ok || body.ok !== true) {
-        throw new Error('MMC ingestion rejected batch '+(Math.floor(i/50)+1)+': HTTP '+response.status+' '+JSON.stringify(body).slice(0,500));
+        throw new Error('MMC ingestion rejected batch '+(Math.floor(i/10)+1)+': HTTP '+response.status+' '+JSON.stringify(body).slice(0,500));
       }
       added += Number(body.added)||0;
       updated += Number(body.updated)||0;
