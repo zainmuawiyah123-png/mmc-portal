@@ -201,21 +201,6 @@ test('UNGM curated FAO notice respects its 23:59 deadline and shares the existin
   assert.equal(rows[0].status, 'closed');
 });
 
-const { parseGAM } = require('../src/lib/jordan-public-sources-sync');
-test('GAM live parser captures official detail links and row dates without inventing deadlines', () => {
-  const source = JORDAN_SOURCES.find(item => item.key === 'gam');
-  const html = '<table><tr><th>رقم العطاء</th><th>الموضوع</th></tr>'
-    + '<tr><td>GAM-2026-77</td><td>صيانة طرق</td><td>100 دينار</td><td>50 دينار</td><td>01/12/2026</td><td>31/12/2026</td><td><a href="/adlocaltendersdetails.aspx?id=77">التفاصيل</a></td></tr></table>';
-  const [row] = parseGAM(html, source, '2026-12-13');
-  assert.ok(row);
-  assert.equal(row.tenderNumber, 'GAM-2026-77');
-  assert.equal(row.publishedAt, '2026-12-01');
-  assert.equal(row.closingAt, '2026-12-31');
-  assert.equal(row.sourceUrl, 'https://gamtenders.gov.jo/adlocaltendersdetails.aspx?id=77');
-  const noDates = parseGAM('<table><tr><td>GAM-2026-78</td><td>توريد مواد</td></tr></table>', source);
-  assert.equal(noDates[0].closingAt, null);
-});
-
 test('GAM parser extracts explicit official dates and rejects missing deadlines', () => {
   const { parseGAM } = require('../src/lib/jordan-public-sources-sync');
   const source = JORDAN_SOURCES.find(item => item.key === 'gam');
