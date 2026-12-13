@@ -345,8 +345,8 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('data-doc-download'));
   assert.ok(tenderDirectory.includes('Download via MMC (official TED file)'));
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
-  assert.doesNotMatch(tenderDirectory, /method:\\s*['"]HEAD['"]/);
-  assert.match(tenderDirectory, /method:\\s*['"]GET['"]/);
+  assert.doesNotMatch(tenderDirectory, /method:\s*['"]HEAD['"]/);
+  assert.match(tenderDirectory, /method:\s*['"]GET['"]/);
   assert.ok(tenderDirectory.includes('response.status===402') === false);
   assert.ok(tenderDirectory.includes('URL.createObjectURL(blob)'));
   assert.ok(tenderDirectory.includes('response.arrayBuffer()'));
