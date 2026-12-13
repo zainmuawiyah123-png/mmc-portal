@@ -62,6 +62,7 @@ async function main() {
     }));
 
     if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');
+    let added=0, updated=0, sent=0;
     for (let i=0;i<records.length;i+=10) {
       const response = await fetch(new URL('/api/ingest/tenders/batch',portalUrl),{
         method:'POST',
