@@ -52,7 +52,15 @@ async function syncJONEPS({maxPages=100}={}){
  const fetchPage=async url=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
   try{
-   const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+   let response;
+   try {
+    response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+   } catch(error) {
+    const host=new URL(url).hostname;
+    if(error.name==='AbortError')throw new Error('JONEPS request timed out after 20000ms; host='+host);
+    const cause=error.cause||{};
+    throw new Error('JONEPS network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(cause.code||cause.errno||'unknown')+'; cause='+(cause.message||error.message||'unknown').slice(0,180));
+   }
    if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
    return await response.text();
   }finally{clearTimeout(timer);}
