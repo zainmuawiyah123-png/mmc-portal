@@ -121,6 +121,7 @@ async function runOpportunitySyncJob() {
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:false}));
   await runSource('jrms',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['jrms'],fetchDetails:false}));
   await runSource('ideco',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['ideco'],fetchDetails:false}));
+  await runSource('ssc',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['ssc'],fetchDetails:false}));
   await runSource('freetender-jordan',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['freetender_jo'],fetchDetails:false}));
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
