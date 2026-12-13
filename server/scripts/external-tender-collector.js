@@ -24,7 +24,7 @@ async function main() {
   const config = require('../src/config');
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
-  const { runOpportunitySyncCycle } = require('../src/lib/scheduler');
+  const { syncJordanPublicSources } = require('../src/lib/jordan-public-sources-sync');
   const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
 
   fs.mkdirSync(path.dirname(config.DB_PATH), { recursive:true });
@@ -33,7 +33,14 @@ async function main() {
 
   let cycle;
   try {
-    cycle = await runOpportunitySyncCycle();
+    const requestedKeys = String(process.env.COLLECTOR_SOURCE_KEYS || 'ideco,ssc,freetender_jo')
+      .split(',').map((key) => key.trim()).filter(Boolean);
+    const allowedKeys = new Set(['ideco','ssc','freetender_jo']);
+    const sourceKeys = requestedKeys.filter((key) => allowedKeys.has(key));
+    if (!sourceKeys.length || sourceKeys.length !== requestedKeys.length) {
+      throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo.');
+    }
+    cycle = await syncJordanPublicSources({ includeKeys: sourceKeys, fetchDetails: false });
     const db = getDB();
     const rows = db.prepare(`SELECT * FROM tender_opportunities
       WHERE status IN ('open','closed','cancelled')
