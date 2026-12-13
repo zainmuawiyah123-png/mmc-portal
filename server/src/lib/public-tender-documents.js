@@ -15,6 +15,7 @@ const SOURCE_HOSTS = Object.freeze({
   modee: ['modee.gov.jo','www.modee.gov.jo'],
   jrms: ['jrms.jaf.mil.jo'],
   ideco: ['ideco.com.jo','www.ideco.com.jo'],
+  ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
   freetender_jo: ['freetender.net','www.freetender.net'],
   amman: ['gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo'],
