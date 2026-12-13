@@ -316,7 +316,7 @@ async function syncOne(source,options={}){
  const undated=parsedItems.length-items.length;
  if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
- const detailItems=options.fetchDetails===false?[]:items.filter(item=>source.key==='modee'||(source.key!=='ssc'&&item.sourceUrl&&item.sourceUrl!==source.url));
+ const detailItems=source.key==='modee'?items:(options.fetchDetails===false?[]:items.filter(item=>source.key!=='ssc'&&item.sourceUrl&&item.sourceUrl!==source.url));
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
