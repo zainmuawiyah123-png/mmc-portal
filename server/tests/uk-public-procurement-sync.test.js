@@ -94,3 +94,21 @@ test('Find a Tender falls back to the official portal when release ID is not a n
   assert.equal(row.sourceUrl,'https://www.find-tender.service.gov.uk/');
 });
 
+
+test('UK public feed retries transient connection failures before returning JSON', async () => {
+  const { getJson } = require('../src/lib/uk-public-procurement-sync');
+  const originalFetch = global.fetch;
+  let calls = 0;
+  global.fetch = async () => {
+    calls++;
+    if (calls === 1) throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('temporary socket failure'), { code: 'ECONNRESET' }) });
+    return { ok: true, json: async () => ({ notices: [] }) };
+  };
+  try {
+    const result = await getJson('https://example.invalid/notices', { attempts: 2, timeoutMs: 100, retryDelayMs: 1 });
+    assert.deepEqual(result, { notices: [] });
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
