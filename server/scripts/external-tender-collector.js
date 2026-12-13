@@ -12,14 +12,15 @@ function validateTargetUrl(value) {
   if (host === 'mmc-portal-1.onrender.com' || host === 'mmc-portal.onrender.com') {
     throw new Error('Refusing to send collector test data to a production MMC portal.');
   }
-  return target.toString().replace(/\\/$/, '');
+  const normalized = target.toString();
+  return normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
 }
 
 async function main() {
   if (!process.env.INGEST_TOKEN) {
     throw new Error('PORTAL_URL and INGEST_TOKEN must be configured as workflow secrets/variables.');
   }
-  const portalUrl = validateTargetUrl(process.env.PORTAL_URL);\n  const config = require('../src/config');
+  const portalUrl = validateTargetUrl(process.env.PORTAL_URL);
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
   const { runOpportunitySyncCycle } = require('../src/lib/scheduler');
@@ -59,7 +60,7 @@ async function main() {
       ).slice(0,30)
     }));
 
-    if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');\n\n    let added=0, updated=0, sent=0;
+    if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');
     for (let i=0;i<records.length;i+=10) {
       const response = await fetch(new URL('/api/ingest/tenders/batch',portalUrl),{
         method:'POST',
