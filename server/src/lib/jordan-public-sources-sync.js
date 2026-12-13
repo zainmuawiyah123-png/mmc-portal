@@ -94,8 +94,8 @@ function parseASEZA(html,source,today=new Date().toISOString().slice(0,10)){
   if(seen.has(external))continue;seen.add(external);
   const id=source.key+':'+(number?number.replace(/\s+/g,''):BufferlessHash(external));
   const cancelled=/(?:إلغاء العطاء|الغاء العطاء|تم إلغاء|ملغى|ملغي|cancelled|canceled)/i.test(plain);
-  const archive=source.key==='aseza_archive'||/(?:إحالة العطاء|قرار الإحالة|نتائج فتح العروض|نتائج التقييم|تمت الإحالة|awarded|award decision)/i.test(plain);
-  const status=cancelled?'cancelled':(archive||(closing&&closing<today)?'closed':'open');
+  const completed=/(?:إحالة العطاء|قرار الإحالة|نتائج فتح العروض|نتائج التقييم|تمت الإحالة|تم فتح العروض|awarded|award decision|tender awarded|تاريخ الإحالة)/i.test(plain);
+  const status=cancelled?'cancelled':(completed||(closing&&closing<today)?'closed':'open');
   const documentLinks=doc?[{label:doc.label||'وثيقة العطاء',url:doc.url,availability:'public-source-link'}]:[];
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:plain.slice(0,2500),publishedAt:dates.length>1?dates[0]:null,closingAt:closing,sourceUrl:recordUrl,applicationUrl:null,status,language:'ar',documentLinks});
  }
