@@ -22,7 +22,8 @@ test('IDECO official document link is retained and persisted for in-platform dow
  const row=getDB().prepare("SELECT id FROM tender_opportunities WHERE source_key='ideco' AND external_id='ideco:88/2026'").get();
  assert.ok(row);
  const doc=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=?').get(row.id);
- assert.equal(doc.document_url,'https://ideco.com.jo/uploads/tender-88.pdf');
+ assert.equal(new URL(doc.document_url).origin,new URL(source.url).origin);
+ assert.equal(new URL(doc.document_url).pathname,'/uploads/tender-88.pdf');
  assert.equal(doc.availability,'public-source-link');
 });
 
