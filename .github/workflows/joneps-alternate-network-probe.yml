@@ -1,0 +1,48 @@
+name: JONEPS alternate network probe
+
+on:
+  push:
+    branches:
+      - diagnostic/joneps-alt-network-2026-12-13
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: DNS records from system and public resolvers
+        run: |
+          set +e
+          for host in www.joneps.gov.jo joneps.gov.jo; do
+            echo "===== DNS $host ====="
+            getent ahosts "$host"
+            dig +time=3 +tries=1 A "$host" @1.1.1.1
+            dig +time=3 +tries=1 AAAA "$host" @1.1.1.1
+            dig +time=3 +tries=1 A "$host" @8.8.8.8
+            dig +time=3 +tries=1 AAAA "$host" @8.8.8.8
+          done
+      - name: Test plain HTTP and HTTPS ports
+        run: |
+          set +e
+          for host in www.joneps.gov.jo joneps.gov.jo; do
+            echo "===== TCP $host:80 ====="
+            timeout 10 bash -c "cat < /dev/null > /dev/tcp/$host/80"
+            echo "tcp80_exit=$?"
+            echo "===== TCP $host:443 ====="
+            timeout 10 bash -c "cat < /dev/null > /dev/tcp/$host/443"
+            echo "tcp443_exit=$?"
+            echo "===== HTTP $host ====="
+            curl -sSIL --connect-timeout 8 --max-time 15 "http://$host/"
+            echo "http_exit=$?"
+            echo "===== HTTPS $host ====="
+            curl -sSIL --connect-timeout 8 --max-time 15 "https://$host/"
+            echo "https_exit=$?"
+          done
+      - name: TLS handshake against known JONEPS IPv4
+        run: |
+          set +e
+          timeout 12 openssl s_client -connect 193.188.74.247:443 -servername www.joneps.gov.jo -brief </dev/null
+          echo "tls_handshake_exit=$?"
