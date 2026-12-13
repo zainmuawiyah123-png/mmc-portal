@@ -4,8 +4,8 @@
  * Only public notice metadata is imported; no logins, bid submissions or paywalls are bypassed.
  */
 const {getDB,uid}=require('../db');
+const {fetchHtmlIPv4}=require('./ipv4-fetch');
 // Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
-require('node:dns').setDefaultResultOrder('ipv4first');
 const {isAllowedPublicDocumentUrl}=require('./public-tender-documents');
 const SOURCES=[
  {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
@@ -120,7 +120,7 @@ async function fetchHtml(url){
  for(let attempt=0;attempt<3;attempt++){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
   try{
-   const r=await fetch(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000});
    if(!r.ok)throw new Error('HTTP '+r.status);
    return await r.text();
   }catch(error){
