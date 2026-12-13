@@ -188,10 +188,11 @@ async function syncOne(source){
  const tx=db.transaction(rows=>{
   let added=0,updated=0,detailsReceived=0,documentsAdded=0;
   for(const n of rows){
-   const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
+   const old=db.prepare('SELECT id,closing_at,status FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
    const opportunityId=old?old.id:uid('opp_'),detail=detailById.get(n.id)||null;
-   const closingAt=detail?.closingAt||n.closingAt;
-   const status=closingAt&&closingAt<new Date().toISOString().slice(0,10)?'closed':n.status;
+   // A temporarily missing date on the source must not erase a previously verified deadline or reopen a closed tender.
+   const closingAt=detail?.closingAt||n.closingAt||old?.closing_at||null;
+   const status=closingAt?(closingAt<new Date().toISOString().slice(0,10)?'closed':'open'):(old?.status||n.status);
    upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
    if(detail){
     detailsReceived++;
