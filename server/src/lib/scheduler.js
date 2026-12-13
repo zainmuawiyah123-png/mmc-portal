@@ -111,7 +111,11 @@ async function runOpportunitySyncJob() {
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
-  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
+  // Jordan official authorities used instead of JONEPS in this isolated rollout.
+  await runSource('gtd',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gtd'],fetchDetails:false}));
+  await runSource('gpd-medicines-archive',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gpd_medicines'],fetchDetails:false}));
+  await runSource('gpd-supplies-archive',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gpd_supplies'],fetchDetails:false}));
+  await runSource('aseza',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['aseza'],fetchDetails:false}));
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
