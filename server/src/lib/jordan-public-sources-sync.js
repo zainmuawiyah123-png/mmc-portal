@@ -162,7 +162,7 @@ function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
  return items;
 }
 function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
- if(source.key==='ideco')return parseIDECO(html,source,today);
+ if(source.key==='ideco'){const parsed=parseIDECO(html,source,today);return parsed.length?parsed:parseGenericSource(html,source,today);}
  if(source.key==='ssc')return parseSSC(html,source,today);
  if(source.key==='freetender_jo')return parseFreeTender(html,source,today);
  if(source.key==='gtd')return parseGTD(html,source,today);
@@ -220,7 +220,7 @@ async function fetchHtml(url){
  for(let attempt=0;attempt<3;attempt++){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
   try{
-   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000});
+   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo')});
    if(!r.ok)throw new Error('HTTP '+r.status);
    return await r.text();
   }catch(error){
