@@ -39,4 +39,21 @@ test('SSC official PDF in tender listing is retained and persisted', async()=>{
  assert.equal(doc.availability,'public-source-link');
 });
 
+
+test('MoDEE tender detail PDF and XLSX attachments are retained for MMC download', async()=>{
+ const source=SOURCES.find(x=>x.key==='modee');
+ assert.ok(source);
+ const listing='<table><tr><th>رقم</th><th>العطاء</th><th>الحالة</th><th>شراء</th><th>إيداع</th><th>فتح</th><th>التفاصيل</th></tr><tr><td>88/ح ك/2099</td><td>توريد أنظمة اختبار</td><td>مفتوح</td><td>30/12/2099</td><td>31/12/2099</td><td>31/12/2099</td><td><a href="/Ar/TendersAdvancedDetails/test-notice">التفاصيل</a></td></tr></table>';
+ const detail='<h2>توريد أنظمة اختبار</h2><a href="/ebv4.0/root_storage/ar/eb_tenders/invitation.pdf">دعوة العطاء.pdf</a><a href="/ebv4.0/root_storage/ar/eb_tenders/schedule.xlsx">جدول الكميات.xlsx</a>';
+ const result=await syncOne(source,{fetchHtml:async url=>url===source.url?listing:detail});
+ assert.equal(result.documentsAdded,2);
+ const row=getDB().prepare("SELECT id FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:88/حك/2099'").get();
+ assert.ok(row);
+ const docs=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY document_url').all(row.id);
+ assert.equal(docs.length,2);
+ assert.ok(docs.some(d=>d.document_url.endsWith('/invitation.pdf')));
+ assert.ok(docs.some(d=>d.document_url.endsWith('/schedule.xlsx')));
+ assert.ok(docs.every(d=>d.availability==='public-source-link'));
+});
+
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
