@@ -217,7 +217,7 @@ test('OPP-18 — تعطل مصدر عطاءات لا يمنع تشغيل بقي�
   assert.ok(scheduler.includes("await runSource('gtd'"));
   assert.ok(scheduler.includes("await runSource('gpd-archive'"));
   assert.ok(scheduler.includes("await runSource('aseza'"));
-  assert.ok(!scheduler.includes("await runSource('joneps'"));
+  assert.ok(scheduler.includes("await runSource('joneps'"));
   assert.ok(scheduler.includes("await runSource('worldbank'"));
   assert.ok(scheduler.includes('partial:failed.length>0'));
 });
