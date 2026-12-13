@@ -40,3 +40,23 @@ test('SSC official PDF in tender listing is retained and persisted', async()=>{
 });
 
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
+
+
+test('MoDEE official notice detail PDFs and XLSX are retained for MMC downloads', async()=>{
+ const source=SOURCES.find(x=>x.key==='modee');
+ assert.ok(source);
+ const listing='<ul><li><a href="/Ar/TendersAdvancedDetails/ssc-25">إعلان عطاء رقم 25/2026 لإعادة هندسة الإجراءات</a><span>تاريخ الإغلاق: 31/12/2099</span></li></ul>';
+ const detail='<h1>عطاء رقم 25/2026</h1><a href="/ebv4.0/root_storage/ar/eb_tenders/signed_notice.pdf">Signed tender notice PDF</a><a href="/ebv4.0/root_storage/ar/eb_tenders/evaluation.xlsx">معايير التقييم XLSX</a>';
+ const requested=[];
+ const result=await syncOne(source,{fetchHtml:async url=>{requested.push(url);return requested.length===1?listing:detail;}});
+ assert.equal(result.received,1);
+ assert.equal(result.documentsAdded,2);
+ assert.equal(requested.length,2);
+ const row=getDB().prepare("SELECT id FROM tender_opportunities WHERE source_key='modee' AND external_id LIKE 'modee:%'").get();
+ assert.ok(row);
+ const docs=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY document_url').all(row.id);
+ assert.equal(docs.length,2);
+ assert.ok(docs.every(doc=>doc.availability==='public-source-link'));
+ assert.ok(docs.some(doc=>doc.document_url.endsWith('/signed_notice.pdf')));
+ assert.ok(docs.some(doc=>doc.document_url.endsWith('/evaluation.xlsx')));
+});
