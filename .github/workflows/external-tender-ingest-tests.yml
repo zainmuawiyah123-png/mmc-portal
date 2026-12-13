@@ -1,0 +1,32 @@
+name: External tender ingestion tests
+on:
+  pull_request:
+    paths:
+      - 'server/src/routes/tender-ingest.js'
+      - 'server/src/lib/public-tender-documents.js'
+      - 'server/scripts/external-tender-collector.js'
+      - 'server/tests/tender-ingest.test.js'
+      - 'server/tests/jordan-public-sources-sync.test.js'
+      - 'server/package.json'
+      - '.github/workflows/external-tender-ingest-tests.yml'
+permissions:
+  contents: read
+jobs:
+  ingestion-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        working-directory: server
+        run: npm ci
+      - name: Syntax-check external collector
+        working-directory: server
+        run: node --check scripts/external-tender-collector.js
+      - name: Run server test suite
+        working-directory: server
+        run: npm run test:all
