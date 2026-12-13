@@ -348,6 +348,7 @@ module.exports = {
   isAllowedPublicDocumentUrl,
   urlExtension,
   fileInfo,
+  dispositionExtension,
   safeDocumentFilename,
   downloadPublicDocument
 };
