@@ -28,7 +28,7 @@ test('IDECO official document link is retained and persisted for in-platform dow
 
 test('SSC official PDF in tender listing is retained and persisted', async()=>{
  const source=SOURCES.find(x=>x.key==='ssc');
- const html='<table><tr><th>No</th><th>Title</th><th>Publish</th><th>Purchase</th><th>Submission</th></tr><tr><td>SSC-88-2026</td><td>توريد أجهزة</td><td>01/12/2026</td><td>10/12/2026</td><td>31/12/2099</td><td><a href="/wp-content/uploads/ssc-88.pdf">وثيقة العطاء PDF</a></td></tr></table>';
+ const html='<table><tr><th>No</th><th>Title</th><th>Publish</th><th>Purchase</th><th>Submission</th></tr><tr><td>SSC-88-2026</td><td><a href="/wp-content/uploads/ssc-88.pdf">توريد أجهزة - وثيقة العطاء PDF</a></td><td>01/12/2026</td><td>10/12/2026</td><td>31/12/2099</td></tr></table>';
  const result=await syncOne(source,{fetchDetails:false,fetchHtml:async()=>html});
  assert.equal(result.documentsAdded,1);
  const row=getDB().prepare("SELECT id FROM tender_opportunities WHERE source_key='ssc' AND external_id='ssc:SSC-88-2026'").get();
