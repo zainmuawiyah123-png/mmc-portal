@@ -7,6 +7,7 @@ on:
       - 'server/src/routes/public-browse.js'
       - 'server/tests/project-finance-ui.test.js'
       - 'server/tests/public-browse.test.js'
+      - 'server/tests/public-tender-live.integration.test.js'
       - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
       - '.github/workflows/pr122-download-regression.yml'
   workflow_dispatch:
