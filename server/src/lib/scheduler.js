@@ -162,8 +162,9 @@ async function runOpportunitySyncCycle() {
   }
   opportunityCycleRunning = true;
   try {
-    const uk = await runUKOpportunitySyncJob();
+    // Run the general/Jordan feeds first so a slow UK connector cannot delay the Jordan diagnostics.
     const general = await runOpportunitySyncJob();
+    const uk = await runUKOpportunitySyncJob();
     const failed = [...(uk.failed || []).map((x) => 'uk:' + x), ...(general.failed || [])];
     return { ok: failed.length === 0, partial: failed.length > 0, failed, uk, general };
   } finally {
