@@ -82,21 +82,21 @@ function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
 }
 function parseGTD(html,source,today=new Date().toISOString().slice(0,10)){
  const items=[],seen=new Set();
- for(const m of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+ for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=m[0];
-  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
-  if(cells.length<4||!/\\d/.test(cells[0])||/رقم العطاء|tender/i.test(cells[0]))continue;
-  const number=(cells[0].match(/[0-9]+\\s*\\/\\s*20[0-9]{2}/)||[])[0]||cells[0].trim();
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<4||!/\d/.test(cells[0])||/رقم العطاء|tender/i.test(cells[0]))continue;
+  const number=(cells[0].match(/[0-9]+\s*\/\s*20[0-9]{2}/)||[])[0]||cells[0].trim();
   const title=cells[1].trim();
   const publishedAt=dateISO(cells[2]);
   const closingAt=dateISO(cells[3]);
   if(!title||!number||!closingAt)continue;
-  const id=source.key+':'+number.replace(/\\s+/g,'');
+  const id=source.key+':'+number.replace(/\s+/g,'');
   if(seen.has(id))continue;
   seen.add(id);
-  const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
   const detailLink=links.map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/تفاصيل|details/i.test(a.label));
-  const announcement=links.map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/\\.pdf(?:$|[?#])/i.test(a.url));
+  const announcement=links.map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/\.pdf(?:$|[?#])/i.test(a.url));
   const sourceUrl=detailLink?.url||announcement?.url||source.url;
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'تاريخ الطرح: '+(publishedAt||'غير مذكور')+' | آخر موعد للإيداع: '+closingAt, publishedAt,closingAt,sourceUrl,applicationUrl:null,status:closingAt<today?'closed':'open',language:'ar'});
  }
