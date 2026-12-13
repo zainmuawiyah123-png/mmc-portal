@@ -3,7 +3,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'server/src/lib/github-actions-oidc.js'\n      - 'server/src/routes/tender-ingest.js'
+      - 'server/src/lib/github-actions-oidc.js'
+      - 'server/src/lib/github-actions-oidc.js'
+      - 'server/src/routes/tender-ingest.js'
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/src/lib/ipv4-fetch.js'
       - 'server/src/lib/public-tender-documents.js'
@@ -21,6 +23,7 @@ on:
       - 'server/scripts/external-tender-collector.js'
       - 'server/src/config.js'
       - 'server/src/index.js'
+      - 'server/tests/github-actions-oidc.test.js'
 permissions:
   contents: read
 jobs:
@@ -40,7 +43,8 @@ jobs:
       - name: Syntax checks
         working-directory: server
         run: |
-          node --check src/lib/github-actions-oidc.js\n          node --check src/routes/tender-ingest.js
+          node --check src/lib/github-actions-oidc.js
+          node --check src/routes/tender-ingest.js
           node --check src/lib/jordan-public-sources-sync.js
           node --check src/lib/ipv4-fetch.js
           node --check scripts/external-tender-collector.js
