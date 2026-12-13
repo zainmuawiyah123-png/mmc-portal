@@ -236,8 +236,10 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
      const response=await fetch(link.href,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/pdf,application/x-pdf,application/octet-stream'}});
      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
      if(!response.ok||contentType==='application/json'){
-      let detail='';try{const payload=await response.json();detail=payload?.error?.message||payload?.message||payload?.error?.code||'';}catch(_){}
-      setStatus((en?'Download failed: ':'فشل التنزيل: ')+(detail||('HTTP '+response.status)));
+      let detail='',code='';try{const payload=await response.json();detail=payload?.error?.message||payload?.message||payload?.error?.code||'';code=String(payload?.error?.code||payload?.code||'');}catch(_){}
+      const subscriptionRequired=response.status===402||code==='TENDER_SUBSCRIPTION_REQUIRED'||/اشتراكاً مدفوعاً|paid tender directory subscription/i.test(detail);
+      if(subscriptionRequired){setStatus(en?'Downloading tender documents requires an active paid Tender Directory subscription ($10/month).':'تنزيل وثائق العطاء يتطلب اشتراكاً مدفوعاً وفعالاً في دليل العطاءات بقيمة 10 دولارات شهرياً.');return;}
+      setStatus((en?'Unable to download: ':'تعذّر تنزيل الوثيقة: ')+(detail||('HTTP '+response.status)));
       return;
      }
      if(!['application/pdf','application/x-pdf','application/octet-stream','binary/octet-stream'].includes(contentType)){
