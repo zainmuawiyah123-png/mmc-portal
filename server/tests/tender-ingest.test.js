@@ -9,7 +9,8 @@ const express = require('express');
 const config = require('../src/config');
 const { migrate } = require('../src/migrate');
 const { getDB, closeDB } = require('../src/db');
-const { router, normalizeRecord, safeEqual } = require('../src/routes/tender-ingest');\nconst { validateTargetUrl } = require('../scripts/external-tender-collector');
+const { router, normalizeRecord, safeEqual } = require('../src/routes/tender-ingest');
+const { validateTargetUrl } = require('../scripts/external-tender-collector');
 
 test('external tender ingestion validates required identifiers and source keys', () => {
   assert.throws(() => normalizeRecord({sourceKey:'unknown',externalId:'1',title:'A',sourceUrl:'https://example.com'}), /Unsupported sourceKey/);
