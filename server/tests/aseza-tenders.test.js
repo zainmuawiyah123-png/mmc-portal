@@ -20,6 +20,8 @@ test('ASEZA parser captures official tender links, notice numbers and amendment/
   assert.equal(rows[0].country, 'JO');
   assert.equal(rows[0].authority, source.authority);
   assert.equal(rows[0].sourceUrl, 'https://www.aseza.jo/Ar/Modules/TenderDetails?id=39');
+  assert.equal(rows[0].documentLinks.length, 1);
+  assert.match(rows[0].documentLinks[0].url, /دعوة_عطاء\\.pdf$/);
 });
 
 test('ASEZA parser retains result and amendment notices as source-linked records', () => {
@@ -30,4 +32,12 @@ test('ASEZA parser retains result and amendment notices as source-linked records
   assert.equal(rows.length, 1);
   assert.match(rows[0].title, /نتائج التقييم الفني/);
   assert.match(rows[0].sourceUrl, /^https:\/\/aseza\.jo\//);
+});
+
+test('ASEZA cancelled notices remain cancelled even with a future deadline', () => {
+  const source = { key: 'aseza', url: 'https://www.aseza.jo/Ar/Modules/Tenders', authority: 'سلطة منطقة العقبة الاقتصادية الخاصة' };
+  const html = `<article><h3>إلغاء العطاء رقم 45/هـ/2026</h3><p>تم إلغاء العطاء. آخر موعد سابق 2026/12/30</p><a href='/Ar/Modules/TenderDetails?id=45'>التفاصيل</a></article>`;
+  const rows = parseSource(html, source, '2026-12-13');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'cancelled');
 });
