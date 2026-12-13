@@ -118,18 +118,15 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url){
  let lastError;
  for(let attempt=0;attempt<3;attempt++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
   try{
    const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000});
    if(!r.ok)throw new Error('HTTP '+r.status);
    return await r.text();
   }catch(error){
    const host=new URL(url).hostname;
-   if(error.name==='AbortError')lastError=new Error('Request timed out after 18000ms; host='+host);
-   else {
-    const cause=error.cause||{};
-    lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(cause.code||cause.errno||'unknown')+'; cause='+(cause.message||error.message||'unknown').slice(0,180));
-   }
+   const cause=error.cause||{};
+   lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
    if(attempt===0)await wait(350);
   }finally{clearTimeout(timer);}
  }
