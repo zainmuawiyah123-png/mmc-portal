@@ -41,3 +41,14 @@ test('ASEZA cancelled notices remain cancelled even with a future deadline', () 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].status, 'cancelled');
 });
+
+
+test('ASEZA archive amendments are not automatically marked closed without completion evidence', () => {
+  const source = { key: 'aseza_archive', url: 'https://aseza.jo/AR/Modules/ArchivedTenders', authority: 'سلطة منطقة العقبة الاقتصادية الخاصة' };
+  const html = `
+    <li><a href="/Ar/Modules/TenderDetails?id=52">ملحق رقم 2 للعطاء 52/هـ/2026 – تمديد الموعد النهائي 2026/12/28</a></li>`;
+  const rows = parseSource(html, source, '2026-12-13');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'open');
+  assert.equal(rows[0].closingAt, '2026-12-28');
+});
