@@ -6,7 +6,7 @@ const config = require('../config');
 const { SOURCE_HOSTS, isAllowedPublicDocumentUrl } = require('../lib/public-tender-documents');
 
 const router = express.Router();
-const SOURCES = new Set(Object.keys(SOURCE_HOSTS));
+const SOURCES = new Set(['ideco', 'ssc', 'freetender_jo']);
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 function safeEqual(a, b) {
   const left = Buffer.from(String(a || ''), 'utf8');
