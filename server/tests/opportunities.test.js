@@ -310,3 +310,23 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
   syncJPMCCurated({now:Date.parse('2026-12-24T09:00:00Z')});
   assert.equal(getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='jpmc' AND external_id='T2026/35 SH'").get().status,'closed');
 });
+
+test('JONEPS retries transient network connection failures and preserves the real cause', async () => {
+  const originalFetch = global.fetch;
+  let calls = 0;
+  global.fetch = async () => {
+    calls++;
+    throw Object.assign(new TypeError('fetch failed'), {
+      cause: Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT' })
+    });
+  };
+  try {
+    await assert.rejects(
+      require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, retryDelayMs: 1 }),
+      /UND_ERR_CONNECT_TIMEOUT/
+    );
+    assert.equal(calls, 3, 'JONEPS must retry twice after the first failed connection');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
