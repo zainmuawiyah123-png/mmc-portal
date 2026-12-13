@@ -29,8 +29,10 @@ test('opportunity source sync can run without enabling backup or subscription sc
 test('UK and general tender feeds run in one serialized cycle', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
   assert.ok(source.includes('let opportunityCycleRunning = false'));
-  assert.ok(source.includes('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes('const general = await runOpportunitySyncJob()'));
+  assert.ok(source.includes('const uk = await runUKOpportunitySyncJob()'));
+  assert.ok(source.indexOf("runSource('modee'") < source.indexOf("runSource('gam'"));
+  assert.ok(source.indexOf('const general = await runOpportunitySyncJob()') < source.indexOf('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
   const syncSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
@@ -40,4 +42,11 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(syncSource.includes("source.key==='modee'?fetchHtmlModee:fetchHtml"));
   assert.ok(transportSource.includes('options.family === null ? undefined : (options.family || 4)'));
   assert.equal((source.match(/addJob\('opportunity-sync',/g) || []).length, 1);
+});
+
+
+test('startup does not launch a duplicate tender sync when the scheduler owns the initial cycle', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
+  assert.ok(source.includes('if (!config.OPPORTUNITY_SYNC_ENABLED)'));
+  assert.ok(source.includes('const general = await scheduler.runOpportunitySyncJob()'));
 });
