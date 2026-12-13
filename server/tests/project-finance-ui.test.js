@@ -347,7 +347,7 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
   assert.doesNotMatch(tenderDirectory, /method:\s*['"]HEAD['"]/);
   assert.match(tenderDirectory, /method:\s*['"]GET['"]/);
-  assert.ok(tenderDirectory.includes('response.status===402') === false);
+  assert.ok(tenderDirectory.includes('response.status===402'));
   assert.ok(tenderDirectory.includes('URL.createObjectURL(blob)'));
   assert.ok(tenderDirectory.includes('response.arrayBuffer()'));
   assert.ok(tenderDirectory.includes('credentials:\'same-origin\''));
