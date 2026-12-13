@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/secure-external-tender-ingest-2026-12-13
+      - feature/jordan-tender-ingest-isolated-2026-12-13
     paths:
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/scripts/external-tender-collector.js'
