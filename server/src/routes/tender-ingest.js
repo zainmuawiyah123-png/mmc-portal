@@ -93,12 +93,24 @@ function upsertIngestBatch(db, records) {
   return tx(records);
 }
 
-router.post('/batch', (req, res) => {
-  const expected = config.INGEST_TOKEN;
-  if (!expected) return res.status(503).json({ ok:false, error:'ingestion is not configured' });
+const { verifyGitHubActionsToken } = require('../lib/github-actions-oidc');
+
+router.post('/batch', async (req, res) => {
   const auth = String(req.get('authorization') || '');
   const supplied = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!safeEqual(supplied, expected)) return res.status(401).json({ ok:false, error:'unauthorized' });
+  if (config.IS_PROD) {
+    let verified = false;
+    try {
+      verified = await verifyGitHubActionsToken(supplied);
+    } catch (_) {
+      verified = false;
+    }
+    if (!verified) return res.status(401).json({ ok:false, error:'unauthorized' });
+  } else {
+    const expected = config.INGEST_TOKEN;
+    if (!expected) return res.status(503).json({ ok:false, error:'ingestion is not configured' });
+    if (!safeEqual(supplied, expected)) return res.status(401).json({ ok:false, error:'unauthorized' });
+  }
   if (!req.body || !Array.isArray(req.body.records) || req.body.records.length < 1 || req.body.records.length > 100) {
     return res.status(400).json({ ok:false, error:'records must contain 1 to 100 items' });
   }
