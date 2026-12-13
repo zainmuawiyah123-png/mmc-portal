@@ -9,7 +9,7 @@ const express = require('express');
 const config = require('../src/config');
 const { migrate } = require('../src/migrate');
 const { getDB, closeDB } = require('../src/db');
-const { router, normalizeRecord, safeEqual } = require('../src/routes/tender-ingest');
+const { router, normalizeRecord, safeEqual } = require('../src/routes/tender-ingest');\nconst { validateTargetUrl } = require('../scripts/external-tender-collector');
 
 test('external tender ingestion validates required identifiers and source keys', () => {
   assert.throws(() => normalizeRecord({sourceKey:'unknown',externalId:'1',title:'A',sourceUrl:'https://example.com'}), /Unsupported sourceKey/);
@@ -100,4 +100,12 @@ test('HTTP ingestion writes to isolated SQLite, deduplicates, preserves cancella
     config.INGEST_TOKEN = oldToken;
     fs.rmSync(dir,{recursive:true,force:true});
   }
+});
+
+test('collector refuses production MMC URLs and non-HTTPS targets', () => {
+  assert.throws(() => validateTargetUrl('https://mmc-portal-1.onrender.com'), /production MMC portal/);
+  assert.throws(() => validateTargetUrl('https://mmc-portal.onrender.com'), /production MMC portal/);
+  assert.throws(() => validateTargetUrl('http://mmc-test.example'), /HTTPS/);
+  assert.equal(validateTargetUrl('https://mmc-tender-sync-isolated-test.onrender.com'), 'https://mmc-tender-sync-isolated-test.onrender.com');
+  assert.throws(() => validateTargetUrl(''), /valid HTTPS URL/);
 });
