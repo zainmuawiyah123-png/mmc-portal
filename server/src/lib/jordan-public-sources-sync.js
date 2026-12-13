@@ -8,10 +8,11 @@ const {fetchHtmlIPv4}=require('./ipv4-fetch');
 // Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
 const {isAllowedPublicDocumentUrl}=require('./public-tender-documents');
 const SOURCES=[
- {key:'gtd',name:'دائرة العطاءات الحكومية',url:'https://gtd.gov.jo/ar/tenders/new',country:'JO',authority:'دائرة العطاءات الحكومية'},
- {key:'gpd_medicines',name:'دائرة المشتريات الحكومية - عطاءات الأدوية (أرشيف)',url:'https://gpd.gov.jo/Ar/Pages/MedicinesTenders',country:'JO',authority:'دائرة المشتريات الحكومية - عطاءات الأدوية',archivedOnly:true},
- {key:'gpd_supplies',name:'دائرة المشتريات الحكومية - عطاءات اللوازم (أرشيف)',url:'https://gpd.gov.jo/Ar/Pages/SuppliesTenders',country:'JO',authority:'دائرة المشتريات الحكومية - عطاءات اللوازم',archivedOnly:true},
- {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/Ar/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
+ {key:'gtd',name:'دائرة العطاءات الحكومية - قيد الطرح',url:'https://gtd.gov.jo/ar/tenders/new',country:'JO',authority:'دائرة العطاءات الحكومية'},
+ {key:'gtd_results',name:'دائرة العطاءات الحكومية - نتائج الفتح',url:'https://gtd.gov.jo/ar/tenders/results',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
+ {key:'gtd_referrals',name:'دائرة العطاءات الحكومية - الإحالات المبدئية',url:'https://gtd.gov.jo/ar/tenders/assgined',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
+ {key:'gpd',name:'دائرة المشتريات الحكومية - إعلانات الأدوية واللوازم (سجلات منشورة)',url:'https://www.gpd.gov.jo/Default/EN/',country:'JO',authority:'دائرة المشتريات الحكومية',discoverTenderAdLinks:true,archivedOnly:true},
+ {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/AR/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
@@ -177,7 +178,17 @@ function extractNoticeDetails(html,source,item){
 }
 async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||fetchHtml;
- const html=await requestHtml(source.url),items=parseSource(html,source);
+ let html=await requestHtml(source.url);
+ if(source.discoverTenderAdLinks){
+  const links=[...String(html).matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+   .filter(m=>/tenders?\\s*ads|إعلانات\\s*العطاءات|إعلانات\\s*المناقصات/i.test(decode(m[2])))
+   .map(m=>allowedUrl(m[1],source.url)).filter(Boolean);
+  const unique=[...new Set(links)];
+  if(!unique.length)throw new Error('Official GPD page loaded, but tender-ad page links were not discoverable; no records imported.');
+  const pages=await Promise.all(unique.map(async url=>({url,html:await requestHtml(url)})));
+  html=pages.map(p=>p.html).join('\\n');
+ }
+ const items=parseSource(html,source);
  if(!items.length)throw new Error('Official page loaded but no tender records were confidently parsed; no database changes were made.');
  const detailById=new Map();
  const detailItems=options.fetchDetails===false?[]:items;
