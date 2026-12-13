@@ -55,7 +55,7 @@ async function syncJONEPS({maxPages=100,retryDelayMs=2000}={}){
   const host=new URL(url).hostname;
   let lastError;
   for(let attempt=1;attempt<=3;attempt++){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('JONEPS connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
    try{
     const response=await fetchHtmlIPv4(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000});
     if(!response.ok){
@@ -67,9 +67,7 @@ async function syncJONEPS({maxPages=100,retryDelayMs=2000}={}){
     }
    }catch(error){
     const cause=error.cause||{};
-    lastError=error.name==='AbortError'
-      ? new Error('JONEPS request timed out after 20000ms; host='+host)
-      : new Error('JONEPS network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(cause.code||cause.errno||'unknown')+'; cause='+(cause.message||error.message||'unknown').slice(0,180));
+    lastError=new Error('JONEPS network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
     if(attempt===3)throw lastError;
    }finally{clearTimeout(timer);}
    await new Promise(resolve=>setTimeout(resolve,Math.max(0,retryDelayMs)*attempt));
