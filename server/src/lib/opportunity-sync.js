@@ -57,7 +57,7 @@ async function syncWorldBank({rows=100,offset=0,pages=5}={}) {
     ON CONFLICT(source_key,external_id) DO UPDATE SET
     title=excluded.title,authority=excluded.authority,country=excluded.country,sector=excluded.sector,
     tender_number=excluded.tender_number,summary=excluded.summary,published_at=excluded.published_at,
-    closing_at=excluded.closing_at,source_url=excluded.source_url,status=excluded.status,
+    closing_at=excluded.closing_at,source_url=excluded.source_url,status=CASE WHEN tender_opportunities.status='cancelled' THEN 'cancelled' ELSE excluded.status END,
     language=excluded.language,updated_at=unixepoch()`);
   const tx=db.transaction(items=>{
     let added=0,updated=0;
