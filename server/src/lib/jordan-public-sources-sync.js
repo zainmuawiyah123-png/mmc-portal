@@ -8,6 +8,10 @@ const {fetchHtmlIPv4}=require('./ipv4-fetch');
 // Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
 const {isAllowedPublicDocumentUrl}=require('./public-tender-documents');
 const SOURCES=[
+ {key:'gtd',name:'دائرة العطاءات الحكومية',url:'https://gtd.gov.jo/ar/tenders/new',country:'JO',authority:'دائرة العطاءات الحكومية'},
+ {key:'gpd_medicines',name:'دائرة المشتريات الحكومية - عطاءات الأدوية (أرشيف)',url:'https://gpd.gov.jo/Ar/Pages/MedicinesTenders',country:'JO',authority:'دائرة المشتريات الحكومية - عطاءات الأدوية',archivedOnly:true},
+ {key:'gpd_supplies',name:'دائرة المشتريات الحكومية - عطاءات اللوازم (أرشيف)',url:'https://gpd.gov.jo/Ar/Pages/SuppliesTenders',country:'JO',authority:'دائرة المشتريات الحكومية - عطاءات اللوازم',archivedOnly:true},
+ {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/Ar/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
@@ -73,6 +77,13 @@ function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
  return items;
 }
 function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
+ if(source.archivedOnly){
+  const archived=parseGenericSource(html,source,today);
+  return archived.map(item=>({...item,status:'closed',summary:'[سجل تاريخي/مؤرشف — ليس إعلاناً حالياً] '+item.summary}));
+ }
+ return parseGenericSource(html,source,today);
+}
+function parseGenericSource(html,source,today=new Date().toISOString().slice(0,10)){
  if(source.key==='gam')return parseGAM(html,source,today);
  if(source.key==='jprc')return parseJprc(html,source,today);
  const blocks=candidateBlocks(html),items=[],seen=new Set();
