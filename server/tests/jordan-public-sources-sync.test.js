@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {syncJordanPublicSources, SOURCES} = require('../src/lib/jordan-public-sources-sync');
+const {syncJordanPublicSources, SOURCES, parseFreeTender} = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan public source group reports partial failures instead of false success', async () => {
   const attempted = [];
@@ -23,4 +23,19 @@ test('Jordan public source group reports partial failures instead of false succe
   assert.equal(result.partial, true);
   assert.equal(result.failed, 2);
   assert.equal(result.succeeded, 0);
+});
+
+test('FreeTender parser imports only Jordan notices with verified closing dates', () => {
+  const source = SOURCES.find((entry) => entry.key === 'freetender_jo');
+  const raw = JSON.stringify({items:[
+    {id:'https://freetender.net/tender/jordan-test-1',url:'https://freetender.net/tender/jordan-test-1',title:'Jordan road maintenance',date_published:'2026-12-10',_tender:{country:'JO',buyer:'Jordan authority',sector:'construction',closing_date:'2026-12-20T12:00:00+03:00'}},
+    {id:'https://freetender.net/tender/other-country',url:'https://freetender.net/tender/other-country',title:'Other country',_tender:{country:'SA',closing_date:'2026-12-20'}},
+    {id:'https://freetender.net/tender/no-deadline',url:'https://freetender.net/tender/no-deadline',title:'No deadline',_tender:{country:'JO'}}
+  ]});
+  const items = parseFreeTender(raw, source, '2026-12-13');
+  assert.equal(items.length, 1);
+  assert.equal(items[0].country, 'JO');
+  assert.equal(items[0].closingAt, '2026-12-20');
+  assert.equal(items[0].status, 'open');
+  assert.match(items[0].summary, /FreeTender/);
 });
