@@ -163,7 +163,11 @@ function parseMODEE(html,source,today=new Date().toISOString().slice(0,10)){
   const number=cells[0].trim(),title=cells[1].trim(),sourceStatus=cells[2].trim();
   // Column 4 is the submission deadline. Do not substitute purchase/opening dates.
   const closingAt=dateISO(cells[4]);
-  if(!title||!closingAt||seen.has(number))continue;
+  const cancelled=/ملغي|ملغاة|cancelled|canceled/i.test(sourceStatus);
+  const explicitlyOpen=/مفتوح|مطروح|ساري|open|active/i.test(sourceStatus);
+  // Some live MoDEE notices are explicitly marked open but have no submission
+  // deadline in the listing. Keep them visible without inventing a date.
+  if(!title||(!closingAt&&!cancelled&&!explicitlyOpen)||seen.has(number))continue;
   const detail=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
    .find(a=>a.url&&/تفاصيل|details/i.test(a.label));
@@ -171,8 +175,7 @@ function parseMODEE(html,source,today=new Date().toISOString().slice(0,10)){
   seen.add(number);
   // The listing does not expose a publication date; column 3 is the document-purchase deadline.
   const publishedAt=null;
-  const cancelled=/ملغي|ملغاة|cancelled|canceled/i.test(sourceStatus);
-  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'إعلان رسمي من وزارة الاقتصاد الرقمي والريادة | آخر موعد لإيداع العروض: '+closingAt,publishedAt,closingAt,sourceUrl:detail.url,applicationUrl:null,status:cancelled?'cancelled':(closingAt<today?'closed':'open'),language:'ar'});
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'إعلان رسمي من وزارة الاقتصاد الرقمي والريادة | آخر موعد لإيداع العروض: '+(closingAt||'غير معلن في صفحة القائمة'),publishedAt,closingAt,sourceUrl:detail.url,applicationUrl:null,status:cancelled?'cancelled':(closingAt&&closingAt<today?'closed':'open'),language:'ar'});
  }
  return items;
 }
@@ -329,7 +332,7 @@ async function syncOne(source,options={}){
  // Keep dated historical records closed; never promote an undated notice to open.
  const items=source.archivedOnly
   ? parsedItems.map(item=>({...item,status:'closed'}))
-  : parsedItems.filter(item=>Boolean(item.closingAt)).map(item=>({...item,status:item.status==='cancelled'?'cancelled':(item.closingAt>=today?'open':'closed')}));
+  : parsedItems.filter(item=>Boolean(item.closingAt)||(source.key==='modee'&&item.status==='open')).map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt&&source.key==='modee'?'open':(item.closingAt>=today?'open':'closed'))}));
  const undated=parsedItems.length-items.length;
  if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
