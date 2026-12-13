@@ -291,7 +291,7 @@ async function syncOne(source,options={}){
  const detailItems=options.fetchDetails===false?[]:items;
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
-   if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
+   if(!item.sourceUrl||(item.sourceUrl===source.url&&!source.fetchDetailsFromListing))return {id:item.id,details:null};
    try{
     const detailHtml=await requestHtml(item.sourceUrl);
     return {id:item.id,details:extractNoticeDetails(detailHtml,source,item)};
