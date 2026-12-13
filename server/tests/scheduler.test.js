@@ -34,3 +34,10 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.equal((source.match(/addJob\('opportunity-sync',/g) || []).length, 1);
 });
+
+test('server startup delegates the only initial tender sync to the serialized scheduler', () => {
+  const startup = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
+  assert.ok(startup.includes('require(\'./lib/scheduler\').startScheduler()'));
+  assert.ok(!startup.includes('scheduler.runOpportunitySyncJob()'));
+  assert.ok(!startup.includes('scheduler.runUKOpportunitySyncJob()'));
+});
