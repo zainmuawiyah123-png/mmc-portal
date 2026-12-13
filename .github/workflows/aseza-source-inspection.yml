@@ -24,7 +24,7 @@ jobs:
               'https://aseza.jo/AR/Modules/ArchivedTenders'
             ];
             for (const url of urls) {
-              console.log('\\n=== ' + url + ' ===');
+              console.log('SOURCE ' + url);
               try {
                 const response = await fetch(url, {
                   headers: {
@@ -34,20 +34,20 @@ jobs:
                   signal: AbortSignal.timeout(20000)
                 });
                 const html = await response.text();
+                const extract = (re, limit=20) => Array.from(html.matchAll(re)).slice(0,limit).map(x=>x[0]);
                 console.log(JSON.stringify({
                   status: response.status,
                   finalUrl: response.url,
                   contentType: response.headers.get('content-type'),
                   bytes: Buffer.byteLength(html),
-                  title: (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1] || null,
-                  forms: [...html.matchAll(/<form\\b[^>]*>/gi)].map(x => x[0]).slice(0, 10),
-                  pagination: [...html.matchAll(/.{0,100}(?:pagination|pager|page-link|__doPostBack|Page\\$|page=|صفحة).{0,160}/gi)].map(x => x[0]).slice(0, 30),
-                  scripts: [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(x => x[1]).slice(0, 30),
-                  details: [...html.matchAll(/<a\\b[^>]*href=["']([^"']*(?:TenderDetails|TendersDetails)[^"']*)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0, 15).map(x => ({href:x[1],label:x[2].replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,160)})),
-                  documents: [...html.matchAll(/<a\\b[^>]*href=["']([^"']+\\.(?:pdf|docx?|xlsx?|zip)(?:[?#][^"']*)?)["'][^>]*>/gi)].slice(0, 20).map(x => x[1])
+                  forms: extract(/<form\\b[^>]*>/gi,10),
+                  pagination: extract(/.{0,100}(?:pagination|pager|page-link|__doPostBack|Page\\$|page=|صفحة).{0,160}/gi,30),
+                  scripts: [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].slice(0,30).map(x=>x[1]),
+                  details: [...html.matchAll(/<a\\b[^>]*href=["']([^"']*(?:TenderDetails|TendersDetails)[^"']*)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0,15).map(x=>({href:x[1],label:x[2].replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,160)})),
+                  documents: [...html.matchAll(/<a\\b[^>]*href=["']([^"']+\\.(?:pdf|docx?|xlsx?|zip)(?:[?#][^"']*)?)["'][^>]*>/gi)].slice(0,20).map(x=>x[1])
                 }, null, 2));
               } catch (error) {
-                console.log(JSON.stringify({error:error.name, message:error.message}));
+                console.log(JSON.stringify({error:error.name,message:error.message}));
               }
             }
           })().catch(error => { console.error(error); process.exitCode = 1; });
