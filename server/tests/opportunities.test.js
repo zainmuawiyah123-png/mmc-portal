@@ -21,10 +21,10 @@ const { SOURCES: JORDAN_SOURCES } = require('../src/lib/jordan-public-sources-sy
 
 test('registers exactly one hardened tender document download handler', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
-  const handlers = source.match(/router\\.get\\('\\/:id\\/documents\\/:documentId\\/download'/g) || [];
+  const handlers = source.match(/router\.get\('\/:id\/documents\/:documentId\/download'/g) || [];
   assert.equal(handlers.length, 1, 'duplicate Express route handlers can shadow the hardened download path');
   assert.match(source, /action:'opportunity_document_download'/, 'the active download handler must audit successful downloads');
-  assert.match(source, /buffer\\.length>require\\('../config'\\)\\.MAX_FILE_BYTES/, 'cached downloads must enforce the configured file-size limit');
+  assert.match(source, /buffer\.length>require\('../config'\)\.MAX_FILE_BYTES/, 'cached downloads must enforce the configured file-size limit');
 });
 
 test('Jordan public source connectors use the current official tender pages', () => {
