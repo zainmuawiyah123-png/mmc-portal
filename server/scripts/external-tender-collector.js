@@ -21,6 +21,7 @@ async function main() {
     throw new Error('PORTAL_URL and INGEST_TOKEN must be configured as workflow secrets/variables.');
   }
   const portalUrl = validateTargetUrl(process.env.PORTAL_URL);
+  const config = require('../src/config');
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
   const { runOpportunitySyncCycle } = require('../src/lib/scheduler');
