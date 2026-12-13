@@ -9,6 +9,7 @@ const SOURCE_HOSTS = Object.freeze({
   apc: ['arabpotash.com'],
   ideco: ['ideco.com.jo','www.ideco.com.jo'],
   ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
+  modee: ['modee.gov.jo','www.modee.gov.jo'],
   freetender_jo: ['freetender.net','www.freetender.net'],
   amman: ['gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo'],
