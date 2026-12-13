@@ -2,11 +2,24 @@
 const fs = require('fs');
 const path = require('path');
 
+function validateTargetUrl(value) {
+  let target;
+  try { target = new URL(String(value || '')); } catch (_) {
+    throw new Error('PORTAL_URL must be a valid HTTPS URL for an isolated test target.');
+  }
+  if (target.protocol !== 'https:') throw new Error('PORTAL_URL must use HTTPS.');
+  const host = target.hostname.toLowerCase();
+  if (host === 'mmc-portal-1.onrender.com' || host === 'mmc-portal.onrender.com') {
+    throw new Error('Refusing to send collector test data to a production MMC portal.');
+  }
+  return target.toString().replace(/\\/$/, '');
+}
+
 async function main() {
-  if (!process.env.PORTAL_URL || !process.env.INGEST_TOKEN) {
+  if (!process.env.INGEST_TOKEN) {
     throw new Error('PORTAL_URL and INGEST_TOKEN must be configured as workflow secrets/variables.');
   }
-  const config = require('../src/config');
+  const portalUrl = validateTargetUrl(process.env.PORTAL_URL);\n  const config = require('../src/config');
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
   const { runOpportunitySyncCycle } = require('../src/lib/scheduler');
@@ -46,9 +59,9 @@ async function main() {
       ).slice(0,30)
     }));
 
-    let added=0, updated=0, sent=0;
+    if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');\n\n    let added=0, updated=0, sent=0;
     for (let i=0;i<records.length;i+=10) {
-      const response = await fetch(new URL('/api/ingest/tenders/batch',process.env.PORTAL_URL),{
+      const response = await fetch(new URL('/api/ingest/tenders/batch',portalUrl),{
         method:'POST',
         headers:{'content-type':'application/json','authorization':'Bearer '+process.env.INGEST_TOKEN},
         body:JSON.stringify({records:records.slice(i,i+10)})
@@ -71,4 +84,7 @@ async function main() {
     closeDB();
   }
 }
-main().catch((err)=>{ console.error('[collector] failed:',err.message); process.exitCode=1; });
+if (require.main === module) {
+  main().catch((err)=>{ console.error('[collector] failed:',err.message); process.exitCode=1; });
+}
+module.exports = { validateTargetUrl };
