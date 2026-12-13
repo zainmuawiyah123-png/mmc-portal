@@ -139,22 +139,19 @@ test('APC detail parser extracts public attachments only from the official Arab 
 });
 
 test('JONEPS sync deduplicates by source and tender ID while updating a closed tender', async () => {
-  const originalFetch = global.fetch;
   const makePage = (title, deadline) => '<table><tr><td>2026-991</td><td>' + title + '</td><td>أمانة عمّان الكبرى</td><td>أشغال</td><td>01/11/2026</td><td>' + deadline + '</td></tr></table>';
   let html = makePage('تأهيل طريق تجريبي', '31/12/2099');
-  global.fetch = async () => ({ ok: true, status: 200, text: async () => html });
+  const fetchHtml = async () => ({ ok: true, status: 200, text: async () => html });
   try {
-    const first = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1 });
+    const first = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchHtml });
     assert.deepEqual([first.added, first.updated, first.received], [1, 0, 1]);
     html = makePage('تأهيل طريق تجريبي — تحديث', '01/01/2020');
-    const second = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1 });
+    const second = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchHtml });
     assert.deepEqual([second.added, second.updated, second.received], [0, 1, 1]);
     const rows = getDB().prepare("SELECT title,status FROM tender_opportunities WHERE source_key='joneps' AND external_id='2026-991'").all();
     assert.equal(rows.length, 1, 'the same external notice must not create a duplicate');
     assert.equal(rows[0].title, 'تأهيل طريق تجريبي — تحديث');
     assert.equal(rows[0].status, 'closed', 'a passed closing date must update the existing status');
-  } finally {
-    global.fetch = originalFetch;
   }
 });
 
@@ -312,9 +309,8 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
 });
 
 test('JONEPS retries transient network connection failures and preserves the real cause', async () => {
-  const originalFetch = global.fetch;
   let calls = 0;
-  global.fetch = async () => {
+  const fetchHtml = async () => {
     calls++;
     throw Object.assign(new TypeError('fetch failed'), {
       cause: Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT' })
@@ -322,11 +318,9 @@ test('JONEPS retries transient network connection failures and preserves the rea
   };
   try {
     await assert.rejects(
-      require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, retryDelayMs: 1 }),
+      require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, retryDelayMs: 1, fetchHtml }),
       /UND_ERR_CONNECT_TIMEOUT/
     );
     assert.equal(calls, 3, 'JONEPS must retry twice after the first failed connection');
-  } finally {
-    global.fetch = originalFetch;
   }
 });
