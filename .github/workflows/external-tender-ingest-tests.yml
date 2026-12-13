@@ -30,3 +30,34 @@ jobs:
       - name: Run server test suite
         working-directory: server
         run: npm run test:all
+
+  isolated-collector:
+    needs: ingestion-tests
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/secure-external-tender-ingest-2026-12-13'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Collect and send only to the isolated Render test service
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DB_PATH: /tmp/mmc-external-collector.sqlite
+          BACKUP_DIR: /tmp/mmc-external-collector-backups
+          UPLOAD_DIR: /tmp/mmc-external-collector-uploads
+          SCHEDULER_ENABLED: 'false'
+          OPPORTUNITY_SYNC_ENABLED: 'false'
+          PORTAL_URL: ${{ vars.MMC_PORTAL_URL }}
+          INGEST_TOKEN: ${{ secrets.MMC_INGEST_TOKEN }}
+        run: |
+          test "$PORTAL_URL" = "https://mmc-tender-sync-isolated-test.onrender.com"
+          test -n "$INGEST_TOKEN"
+          node scripts/external-tender-collector.js
