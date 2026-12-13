@@ -28,3 +28,6 @@ jobs:
       - name: Test public tender download and access regressions
         working-directory: server
         run: node --test tests/project-finance-ui.test.js tests/public-browse.test.js
+      - name: Live official TED PDF download integration
+        working-directory: server
+        run: node --test tests/public-tender-live.integration.test.js
