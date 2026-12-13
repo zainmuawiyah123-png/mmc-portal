@@ -1,0 +1,30 @@
+name: PR122 public tender download regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/public-tender-documents.js'
+      - 'server/src/routes/public-browse.js'
+      - 'server/tests/project-finance-ui.test.js'
+      - 'server/tests/public-browse.test.js'
+      - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
+      - '.github/workflows/pr122-download-regression.yml'
+  workflow_dispatch:
+jobs:
+  download-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Test public tender download and access regressions
+        working-directory: server
+        run: node --test tests/project-finance-ui.test.js tests/public-browse.test.js
