@@ -19,6 +19,8 @@ const SOURCE_HOSTS = Object.freeze({
   memr: ['memr.gov.jo'],
   mwi: ['mwi.gov.jo'],
   emrc: ['emrc.gov.jo'],
+  aseza: ['aseza.jo'],
+  aseza_archive: ['aseza.jo'],
   unicef_jo: ['unicef.org'],
   unhcr_jo: ['unhcr.org'],
   joneps: ['joneps.gov.jo'],

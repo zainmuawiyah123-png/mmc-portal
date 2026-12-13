@@ -1,0 +1,54 @@
+name: ASEZA official source inspection
+on:
+  push:
+    branches:
+      - feature/aseza-official-tenders-2026-12-13
+  pull_request:
+    paths:
+      - '.github/workflows/aseza-source-inspection.yml'
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/src/lib/public-tender-documents.js'
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Inspect official ASEZA listing and archive
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, re
+          urls = [
+              'https://www.aseza.jo/Ar/Modules/Tenders',
+              'https://aseza.jo/AR/Modules/ArchivedTenders'
+          ]
+          for url in urls:
+              print('\\n=== ' + url + ' ===', flush=True)
+              req = urllib.request.Request(url, headers={
+                  'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Source-Inspection/1.0)',
+                  'Accept': 'text/html,application/xhtml+xml'
+              })
+              try:
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      raw = response.read()
+                      html = raw.decode(response.headers.get_content_charset() or 'utf-8', errors='replace')
+                      patterns = {
+                          'title': r"<title[^>]*>(.*?)</title>",
+                          'forms': r"<form\\b[^>]*>",
+                          'pagination': r".{0,100}(?:pagination|pager|page-link|__doPostBack|Page\\$|page=|صفحة).{0,160}",
+                          'scripts': r'<script[^>]+src="([^"]+)"',
+                          'documents': r'<a\\b[^>]*href="([^"]+\\.(?:pdf|docx?|xlsx?|zip)(?:[?#][^"]*)?)"'
+                      }
+                      result = {
+                          'status': response.status,
+                          'final_url': response.geturl(),
+                          'content_type': response.headers.get('Content-Type'),
+                          'bytes': len(raw)
+                      }
+                      for key, pattern in patterns.items():
+                          result[key] = re.findall(pattern, html, re.I | re.S)[:30]
+                      print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+              except Exception as exc:
+                  print(json.dumps({'error': type(exc).__name__, 'message': str(exc)}, ensure_ascii=False), flush=True)
+          PY

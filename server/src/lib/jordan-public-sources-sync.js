@@ -17,6 +17,8 @@ const SOURCES=[
  {key:'memr',name:'وزارة الطاقة والثروة المعدنية',url:'https://www.memr.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية'},
  {key:'mwi',name:'وزارة المياه والري',url:'https://mwi.gov.jo/AR/Modules/tenders',country:'JO',authority:'وزارة المياه والري'},
  {key:'emrc',name:'هيئة تنظيم قطاع الطاقة والمعادن',url:'https://www.emrc.gov.jo/Ar/Modules/Tenders',country:'JO',authority:'هيئة تنظيم قطاع الطاقة والمعادن'},
+ {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة – العطاءات الحالية',url:'https://www.aseza.jo/Ar/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
+ {key:'aseza_archive',name:'سلطة منطقة العقبة الاقتصادية الخاصة – أرشيف العطاءات',url:'https://aseza.jo/AR/Modules/ArchivedTenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'unicef_jo',name:'UNICEF Jordan',url:'https://www.unicef.org/jordan/supply-and-procurement',country:'JO',authority:'UNICEF Jordan'},
  {key:'unhcr_jo',name:'UNHCR Jordan',url:'https://www.unhcr.org/jo/get-involved/become-supplier',country:'JO',authority:'UNHCR Jordan'}
 ];
@@ -70,9 +72,39 @@ function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
+function parseASEZA(html,source,today=new Date().toISOString().slice(0,10)){
+ const items=[],seen=new Set(),base=source.url;
+ for(const block of candidateBlocks(html)){
+  const plain=decode(block);
+  if(!/(?:عطاء|مناقصة|tender|bid|إعلان|اعلان|نتائج|إحالة|ملحق|تعديل)/i.test(plain))continue;
+  const anchors=[...String(block).matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+  const detail=anchors.map(a=>({url:allowedUrl(a[1],base),label:decode(a[2]),raw:a[1]}))
+   .find(a=>a.url&&!/[.](?:pdf|docx?|xlsx?|zip|rar|jpg|png)(?:$|[?#])/i.test(a.url)&&!/(?:تحميل|تنزيل|وثائق|مرفق|download|attachment)/i.test(a.label));
+  const doc=anchors.map(a=>({url:allowedUrl(a[1],base),label:decode(a[2]),raw:a[1]}))
+   .find(a=>a.url&&(/[.](?:pdf|docx?|xlsx?|zip|rar)(?:$|[?#])/i.test(a.url)||/(?:تحميل|تنزيل|وثائق|مرفق|download|attachment|كراسة)/i.test(a.label)));
+  const heading=(String(block).match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i)||[])[1];
+  const title=decode(heading)||((detail&&detail.label.length>8)?detail.label:plain.slice(0,280));
+  if(!title||title.length<8)continue;
+  const number=(plain.match(/(?:رقم\s*(?:العطاء)?\s*[:：#-]?\s*|(?:tender|bid)\s*(?:no\.?|number|#)?\s*[:：#-]?\s*)[（(]?([A-Z0-9٠-٩\u0600-\u06FF][A-Z0-9٠-٩\u0600-\u06FF\/-]{2,})/i)||[])[1]||null;
+  const dates=[...plain.matchAll(/(?:20\d{2}[\/-]\d{1,2}[\/-]\d{1,2}|\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/g)].map(m=>dateISO(m[0])).filter(Boolean);
+  const closingMatch=plain.match(/(?:آخر\s*موعد|موعد\s*(?:تقديم|الإغلاق|الاغلاق)|closing\s*date|deadline)[^0-9]{0,35}(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2}|\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/i);
+  const closing=closingMatch?dateISO(closingMatch[1]):(dates.length?dates[dates.length-1]:null);
+  const recordUrl=(detail&&detail.url)||((doc&&doc.url)||base);
+  const external=number||recordUrl+'|'+title;
+  if(seen.has(external))continue;seen.add(external);
+  const id=source.key+':'+(number?number.replace(/\s+/g,''):BufferlessHash(external));
+  const cancelled=/(?:إلغاء العطاء|الغاء العطاء|تم إلغاء|ملغى|ملغي|cancelled|canceled)/i.test(plain);
+  const completed=/(?:إحالة العطاء|قرار الإحالة|نتائج فتح العروض|نتائج التقييم|تمت الإحالة|تم فتح العروض|awarded|award decision|tender awarded|تاريخ الإحالة)/i.test(plain);
+  const status=cancelled?'cancelled':(completed||(closing&&closing<today)?'closed':'open');
+  const documentLinks=doc?[{label:doc.label||'وثيقة العطاء',url:doc.url,availability:'public-source-link'}]:[];
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:plain.slice(0,2500),publishedAt:dates.length>1?dates[0]:null,closingAt:closing,sourceUrl:recordUrl,applicationUrl:null,status,language:'ar',documentLinks});
+ }
+ return items;
+}
 function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
  if(source.key==='gam')return parseGAM(html,source,today);
  if(source.key==='jprc')return parseJprc(html,source,today);
+ if(source.key==='aseza'||source.key==='aseza_archive')return parseASEZA(html,source,today);
  const blocks=candidateBlocks(html),items=[],seen=new Set();
  const consume=(block,baseUrl)=>{
   const plain=decode(block);if(plain.length<18||plain.length>12000)return;
@@ -145,6 +177,7 @@ function extractNoticeDetails(html,source,item){
  const scope=pick([/(?:scope\s*of\s*work|description\s*of\s*works|نطاق\s*الأعمال|موضوع\s*العطاء)\s*[:：-]?\s*([^|]{2,1800})/i]);
  const method=pick([/(?:submission\s*method|how\s*to\s*submit|طريقة\s*التقديم)\s*[:：-]?\s*([^|]{2,600})/i]);
  const docs=[],seen=new Set();
+ for(const doc of (Array.isArray(item.documentLinks)?item.documentLinks:[])){try{const u=new URL(doc.url,item.sourceUrl);if(isAllowedPublicDocumentUrl(source.key,u.toString())&&!seen.has(u.toString())){seen.add(u.toString());docs.push({label:String(doc.label||'وثيقة العطاء').slice(0,180),url:u.toString(),availability:'public-source-link'});}}catch(_){}}
  for(const a of raw.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   const label=decode(a[2]).slice(0,180),href=a[1];
   if(!label&&!/[.](?:pdf|docx?|xlsx?|zip|rar)(?:$|[?#])/i.test(href))continue;
@@ -220,4 +253,4 @@ async function syncJordanPublicSources(options={}){
  const values=Object.values(results);
  return {source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),failed:values.filter(r=>!r.ok).length};
 }
-module.exports={SOURCES,parseGAM,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,parseGAM,parseASEZA,parseSource,syncOne,syncGAM,syncJordanPublicSources};
