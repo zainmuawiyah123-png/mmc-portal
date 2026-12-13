@@ -1,0 +1,40 @@
+name: MMC external tender collector
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/secure-external-tender-ingest-2026-12-13
+    paths:
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/scripts/external-tender-collector.js'
+permissions:
+  contents: read
+concurrency:
+  group: mmc-external-tender-collector
+  cancel-in-progress: false
+jobs:
+  collect-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Collect public tenders and push batches to MMC
+        working-directory: server
+        env:
+          NODE_ENV: test
+          DB_PATH: /tmp/mmc-external-collector.sqlite
+          BACKUP_DIR: /tmp/mmc-external-collector-backups
+          UPLOAD_DIR: /tmp/mmc-external-collector-uploads
+          SCHEDULER_ENABLED: 'false'
+          OPPORTUNITY_SYNC_ENABLED: 'false'
+          PORTAL_URL: ${{ vars.MMC_PORTAL_URL }}
+          INGEST_TOKEN: ${{ secrets.MMC_INGEST_TOKEN }}
+        run: node scripts/external-tender-collector.js
