@@ -4,8 +4,24 @@
  * Only public notice metadata is imported; no logins, bid submissions or paywalls are bypassed.
  */
 const {getDB,uid}=require('../db');
+const {fetchHtmlIPv4}=require('./ipv4-fetch');
+// Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
 const {isAllowedPublicDocumentUrl}=require('./public-tender-documents');
 const SOURCES=[
+ {key:'gtd',name:'دائرة العطاءات الحكومية - قيد الطرح',url:'https://gtd.gov.jo/AR/Modules/TendersUnderOffering',country:'JO',authority:'دائرة العطاءات الحكومية'},
+ {key:'gtd_results',name:'دائرة العطاءات الحكومية - نتائج الفتح',url:'https://gtd.gov.jo/AR/Modules/TendersOpeningResults',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
+ {key:'gtd_referrals',name:'دائرة العطاءات الحكومية - الإحالات المبدئية',url:'https://gtd.gov.jo/AR/Modules/TendersReferrals',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
+ {key:'gpd',name:'دائرة المشتريات الحكومية - أرشيف العطاءات فقط (الحالي على JONEPS)',url:'https://www.gpd.gov.jo/Default/EN/',country:'JO',authority:'دائرة المشتريات الحكومية',discoverTenderAdLinks:true,archivedOnly:true},
+ {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/EN/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
+ {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
+ {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان'},
+ {key:'mola',name:'وزارة الإدارة المحلية - العطاءات المطروحة',url:'https://mola.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الإدارة المحلية'},
+ {key:'modee',name:'وزارة الاقتصاد الرقمي والريادة - العطاءات المتقدمة',url:'https://modee.gov.jo/AR/modules/advancedtenders',country:'JO',authority:'وزارة الاقتصاد الرقمي والريادة'},
+ {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
+ {key:'ideco',name:'شركة كهرباء محافظة إربد - العطاءات المتاحة',url:'https://ideco.com.jo/ideconewsite/Tenders?type=1',country:'JO',authority:'شركة كهرباء محافظة إربد'},
+ {key:'ssc',name:'المؤسسة العامة للضمان الاجتماعي - العطاءات المطروحة',url:'https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/',country:'JO',authority:'المؤسسة العامة للضمان الاجتماعي'},
+
+ {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
  {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
@@ -29,6 +45,8 @@ const dateISO=s=>{
  if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
  m=v.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+(\d{4})/i);
  if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0,3).toLowerCase())+1;return m[3]+'-'+String(n).padStart(2,'0')+'-'+m[1].padStart(2,'0');}
+ m=v.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})/i);
+ if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].slice(0,3).toLowerCase())+1;return m[3]+'-'+String(n).padStart(2,'0')+'-'+m[2].padStart(2,'0');}
  return null;
 };
 function allowedUrl(raw,base){
@@ -70,7 +88,93 @@ function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
+function parseGTD(html,source,today=new Date().toISOString().slice(0,10)){
+ const items=[],seen=new Set();
+ for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
+  const row=m[0];
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<4||!/\d/.test(cells[0])||/رقم العطاء|tender/i.test(cells[0]))continue;
+  const number=(cells[0].match(/[0-9]+\s*\/\s*20[0-9]{2}/)||[])[0]||cells[0].trim();
+  const title=cells[1].trim();
+  const publishedAt=dateISO(cells[2]);
+  const closingAt=dateISO(cells[3]);
+  if(!title||!number||!closingAt)continue;
+  const id=source.key+':'+number.replace(/\s+/g,'');
+  if(seen.has(id))continue;
+  seen.add(id);
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+  const detailLink=links.map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/تفاصيل|details/i.test(a.label));
+  const announcement=links.map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/\.pdf(?:$|[?#])/i.test(a.url));
+  const sourceUrl=detailLink?.url||announcement?.url||source.url;
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'تاريخ الطرح: '+(publishedAt||'غير مذكور')+' | آخر موعد للإيداع: '+closingAt, publishedAt,closingAt,sourceUrl,applicationUrl:null,status:closingAt<today?'closed':'open',language:'ar'});
+ }
+ return items;
+}
+function parseFreeTender(raw,source,today=new Date().toISOString().slice(0,10)){
+ let payload;
+ try{payload=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){throw new Error('FreeTender returned invalid JSON');}
+ const feedItems=Array.isArray(payload?.items)?payload.items:[];
+ const items=[],seen=new Set();
+ for(const entry of feedItems){
+  const tender=entry&&entry._tender||{};
+  if(String(tender.country||entry.country||'').toUpperCase()!=='JO')continue;
+  const closingAt=dateISO(tender.closing_date);
+  if(!closingAt)continue;
+  const title=decode(entry.title||entry.content_text||'');
+  const link=allowedUrl(entry.url||entry.id,'https://freetender.net/');
+  if(!title||!link)continue;
+  const id=String(entry.id||link);
+  if(seen.has(id))continue;seen.add(id);
+  const publishedAt=dateISO(entry.date_published||'');
+  const buyer=decode(tender.buyer||'مصدر الجهة غير محدد');
+  const sector=decode(tender.sector||'');
+  const summary='بيانات مجمعة من FreeTender؛ الجهة: '+buyer+(sector?' | القطاع: '+sector:'')+' | آخر موعد: '+closingAt+' | يجب مراجعة الإعلان الأصلي قبل التقديم.';
+  items.push({id:'freetender_jo:'+id,title:title.slice(0,300),authority:buyer,country:'JO',sector:sector||null,tenderNumber:null,summary:summary.slice(0,2500),publishedAt,closingAt,sourceUrl:'https://freetender.net/',applicationUrl:link,status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+ }
+ return items;
+}
+function parseIDECO(html,source,today=new Date().toISOString().slice(0,10)){
+ const raw=String(html||''),heads=[...raw.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)],items=[],seen=new Set();
+ for(let i=0;i<heads.length;i++){
+  const title=decode(heads[i][1]);if(!/(?:tender|RFI|request for information|call\s*-?\s*off contract)/i.test(title))continue;
+  const start=heads[i].index||0,end=i+1<heads.length?(heads[i+1].index||raw.length):Math.min(raw.length,start+5000);
+  const block=raw.slice(start,end),plain=decode(block);
+  const closingMatch=plain.match(/(?:closing\s*date\s*(?:till|:)?\s*)((?:\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})|(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+20\d{2})|(?:20\d{2}[/-]\d{1,2}[/-]\d{1,2})|(?:\d{1,2}[/-]\d{1,2}[/-]20\d{2}))/i);
+  const closingAt=closingMatch?dateISO(closingMatch[1]):null;if(!closingAt)continue;
+  const no=(title.match(/(?:no\.?\s*)(\d{1,4})\s*[-/]\s*(20\d{2})/i)||title.match(/(\d{1,4})\s*[-/]\s*(20\d{2})/));
+  const tenderNumber=no?no[1]+'/'+no[2]:null;
+  const key=tenderNumber||title.toLowerCase();if(seen.has(key))continue;seen.add(key);
+  const doc=[...block.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/تحميل نسخة عطاء|download tender/i.test(a.label));
+  items.push({id:source.key+':'+key.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber,summary:'آخر موعد للتقديم: '+closingAt+(doc?' | وثائق العطاء متاحة من صفحة الجهة الرسمية.':''),publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:doc?.url||null,status:closingAt<today?'closed':'open',language:'en'});
+ }
+ return items;
+}
+function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
+ const items=[],seen=new Set();
+ for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
+  const row=m[0],cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<5||!/\d/.test(cells[0])||/رقم العطاء|tender/i.test(cells[0]))continue;
+  const number=cells[0].trim(),title=cells[1].trim(),publishedAt=dateISO(cells[2]),closingAt=dateISO(cells[cells.length-1]);
+  if(!title||!closingAt||seen.has(number))continue;seen.add(number);
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
+  const officialDoc=links.find(a=>/\.pdf(?:$|[?#])/i.test(a.url));
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'تاريخ الطرح: '+(publishedAt||'غير محدد')+' | آخر موعد لشراء النسخة: '+(dateISO(cells[cells.length-2])||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt,publishedAt,closingAt,sourceUrl:officialDoc?.url||source.url,applicationUrl:null,status:closingAt<today?'closed':'open',language:'ar'});
+ }
+ return items;
+}
 function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
+ if(source.key==='ideco'){const parsed=parseIDECO(html,source,today);return parsed.length?parsed:parseGenericSource(html,source,today);}
+ if(source.key==='ssc')return parseSSC(html,source,today);
+ if(source.key==='freetender_jo')return parseFreeTender(html,source,today);
+ if(source.key==='gtd')return parseGTD(html,source,today);
+ if(source.archivedOnly){
+  const archived=parseGenericSource(html,source,today);
+  return archived.map(item=>({...item,status:'closed',summary:'[سجل تاريخي/مؤرشف — ليس إعلاناً حالياً] '+item.summary}));
+ }
+ return parseGenericSource(html,source,today);
+}
+function parseGenericSource(html,source,today=new Date().toISOString().slice(0,10)){
  if(source.key==='gam')return parseGAM(html,source,today);
  if(source.key==='jprc')return parseJprc(html,source,today);
  const blocks=candidateBlocks(html),items=[],seen=new Set();
@@ -115,14 +219,16 @@ function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charC
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url){
  let lastError;
- for(let attempt=0;attempt<2;attempt++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+ for(let attempt=0;attempt<3;attempt++){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
   try{
-   const r=await fetch(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo')});
    if(!r.ok)throw new Error('HTTP '+r.status);
    return await r.text();
   }catch(error){
-   lastError=error;
+   const host=new URL(url).hostname;
+   const cause=error.cause||{};
+   lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
    if(attempt===0)await wait(350);
   }finally{clearTimeout(timer);}
  }
@@ -160,15 +266,34 @@ function extractNoticeDetails(html,source,item){
   extractionStatus:'public-page-extracted',documents:docs
  };
 }
-async function syncOne(source){
- const html=await fetchHtml(source.url),items=parseSource(html,source);
- if(!items.length)throw new Error('Official page loaded but no tender records were confidently parsed; no database changes were made.');
+async function syncOne(source,options={}){
+ const requestHtml=options.fetchHtml||fetchHtml;
+ let html=await requestHtml(source.url);
+ if(source.discoverTenderAdLinks){
+  const links=[...String(html).matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+   .filter(m=>/tenders?\s*ads|إعلانات\s*العطاءات|إعلانات\s*المناقصات/i.test(decode(m[2])))
+   .map(m=>allowedUrl(m[1],source.url)).filter(Boolean);
+  const unique=[...new Set(links)];
+  if(!unique.length)throw new Error('Official GPD page loaded, but tender-ad page links were not discoverable; no records imported.');
+  const pages=await Promise.all(unique.map(async url=>({url,html:await requestHtml(url)})));
+  html=pages.map(p=>p.html).join('\n');
+ }
+ const today=new Date().toISOString().slice(0,10);
+ const parsedItems=parseSource(html,source,today);
+ // A notice is not eligible for the live directory unless its closing date was explicitly parsed.
+ // Keep dated historical records closed; never promote an undated notice to open.
+ const items=source.archivedOnly
+  ? parsedItems.map(item=>({...item,status:'closed'}))
+  : parsedItems.filter(item=>Boolean(item.closingAt)).map(item=>({...item,status:item.closingAt>=today?'open':'closed'}));
+ const undated=parsedItems.length-items.length;
+ if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
- for(let i=0;i<items.length;i+=4){
-  const batch=await Promise.all(items.slice(i,i+4).map(async item=>{
+ const detailItems=options.fetchDetails===false?[]:items;
+ for(let i=0;i<detailItems.length;i+=4){
+  const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
    try{
-    const detailHtml=await fetchHtml(item.sourceUrl);
+    const detailHtml=await requestHtml(item.sourceUrl);
     return {id:item.id,details:extractNoticeDetails(detailHtml,source,item)};
    }catch(_){return {id:item.id,details:null};}
   }));
@@ -177,7 +302,7 @@ async function syncOne(source){
  const db=getDB(),upsert=db.prepare(`INSERT INTO tender_opportunities
  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
  VALUES (@rowId,@sourceKey,@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language,@detailsJson)
- ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,country=excluded.country,sector=excluded.sector,tender_number=excluded.tender_number,summary=excluded.summary,published_at=COALESCE(excluded.published_at,tender_opportunities.published_at),closing_at=COALESCE(excluded.closing_at,tender_opportunities.closing_at),source_url=excluded.source_url,status=excluded.status,language=excluded.language,details_json=COALESCE(excluded.details_json,tender_opportunities.details_json),updated_at=unixepoch()`);
+ ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,country=excluded.country,sector=excluded.sector,tender_number=excluded.tender_number,summary=excluded.summary,published_at=COALESCE(excluded.published_at,tender_opportunities.published_at),closing_at=COALESCE(excluded.closing_at,tender_opportunities.closing_at),source_url=excluded.source_url,status=CASE WHEN tender_opportunities.status='cancelled' THEN 'cancelled' ELSE excluded.status END,language=excluded.language,details_json=COALESCE(excluded.details_json,tender_opportunities.details_json),updated_at=unixepoch()`);
  const tx=db.transaction(rows=>{
   let added=0,updated=0,detailsReceived=0,documentsAdded=0;
   for(const n of rows){
@@ -207,12 +332,15 @@ async function syncJordanPublicSources(options={}){
   ? SOURCES.filter(source=>options.includeKeys.includes(source.key)) : SOURCES;
  for(let i=0;i<selected.length;i+=4){
   const batch=await Promise.all(selected.slice(i,i+4).map(async source=>{
-   try{return [source.key,{ok:true,...await syncOne(source)}];}
-   catch(e){return [source.key,{ok:false,error:(e.message||String(e)).slice(0,240)}];}
+   console.log('[jordan-public] بدء '+source.key+' '+source.url);
+   try{const result=await syncOne(source,{fetchDetails:options.fetchDetails,fetchHtml:options.fetchHtml});console.log('[jordan-public] انتهاء '+source.key+' OK '+JSON.stringify(result));return [source.key,{ok:true,...result}];}
+   catch(e){console.log('[jordan-public] انتهاء '+source.key+' ERROR '+(e.message||String(e)));return [source.key,{ok:false,error:(e.message||String(e)).slice(0,240)}];}
   }));
   for(const [key,result] of batch)results[key]=result;
  }
  const values=Object.values(results);
- return {source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),failed:values.filter(r=>!r.ok).length};
+ const failed=values.filter(r=>!r.ok).length;
+ const succeeded=values.length-failed;
+ return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,parseGAM,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseSSC,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};

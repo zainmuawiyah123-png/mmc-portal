@@ -29,6 +29,7 @@ const projectFinanceRoutes = require('./routes/project-finance');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
 const postAwardAttachmentRoutes = require('./routes/post-award-attachments');
 const opportunitiesRoutes = require('./routes/opportunities');
+const tenderIngestRoutes = require('./routes/tender-ingest').router;
 const consultingRoutes = require('./routes/consulting');
 const mmcAiRoutes = require('./routes/mmc-ai');
 const mmcAiDocumentRoutes = require('./routes/mmc-ai-documents');
@@ -119,6 +120,7 @@ function createApp() {
   app.use('/api/post-award', postAwardFormsRoutes);
   app.use('/api/post-award', postAwardAttachmentRoutes);
   app.use('/api/opportunities', opportunitiesRoutes);
+  app.use('/api/ingest/tenders', tenderIngestRoutes);
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/mmc-ai', mmcAiRoutes);

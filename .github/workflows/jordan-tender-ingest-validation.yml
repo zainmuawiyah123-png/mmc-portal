@@ -1,0 +1,54 @@
+name: Jordan tender ingestion validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/github-actions-oidc.js'
+      - 'server/src/lib/github-actions-oidc.js'
+      - 'server/src/routes/tender-ingest.js'
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/src/lib/ipv4-fetch.js'
+      - 'server/src/lib/public-tender-documents.js'
+      - 'server/scripts/external-tender-collector.js'
+      - 'server/src/config.js'
+      - 'server/src/index.js'
+      - 'server/tests/**'
+  push:
+    branches:
+      - feature/jordan-tender-ingest-isolated-2026-12-13
+    paths:
+      - 'server/src/routes/tender-ingest.js'
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/src/lib/ipv4-fetch.js'
+      - 'server/scripts/external-tender-collector.js'
+      - 'server/src/config.js'
+      - 'server/src/index.js'
+      - 'server/tests/github-actions-oidc.test.js'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        working-directory: server
+        run: npm ci
+      - name: Syntax checks
+        working-directory: server
+        run: |
+          node --check src/lib/github-actions-oidc.js
+          node --check src/routes/tender-ingest.js
+          node --check src/lib/jordan-public-sources-sync.js
+          node --check src/lib/ipv4-fetch.js
+          node --check scripts/external-tender-collector.js
+          node --check src/index.js
+      - name: Server regression suite
+        working-directory: server
+        run: npm test
