@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const ISSUER = 'https://token.actions.githubusercontent.com';
 const AUDIENCE = 'mmc-tender-ingest';
 const REPOSITORY = 'zainmuawiyah123-png/mmc-portal';
-const WORKFLOW = '.github/workflows/external-tender-collector.yml';
+const WORKFLOW = 'zainmuawiyah123-png/mmc-portal/.github/workflows/external-tender-collector.yml';
 let jwksCache = { expiresAt: 0, keys: [] };
 
 function decodeSegment(segment) {
