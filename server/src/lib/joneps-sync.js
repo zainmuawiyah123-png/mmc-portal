@@ -48,22 +48,31 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100}={}){
+async function syncJONEPS({maxPages=100,retryDelayMs=2000}={}){
  const fetchPage=async url=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{
-   let response;
-   try {
-    response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
-   } catch(error) {
-    const host=new URL(url).hostname;
-    if(error.name==='AbortError')throw new Error('JONEPS request timed out after 20000ms; host='+host);
+  const host=new URL(url).hostname;
+  let lastError;
+  for(let attempt=1;attempt<=3;attempt++){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+   try{
+    const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+    if(!response.ok){
+     const error=new Error('JONEPS returned HTTP '+response.status+'; host='+host);
+     if(!(response.status===408||response.status===425||response.status===429||response.status>=500)||attempt===3)throw error;
+     lastError=error;
+    }else{
+     return await response.text();
+    }
+   }catch(error){
     const cause=error.cause||{};
-    throw new Error('JONEPS network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(cause.code||cause.errno||'unknown')+'; cause='+(cause.message||error.message||'unknown').slice(0,180));
-   }
-   if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
-   return await response.text();
-  }finally{clearTimeout(timer);}
+    lastError=error.name==='AbortError'
+      ? new Error('JONEPS request timed out after 20000ms; host='+host)
+      : new Error('JONEPS network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(cause.code||cause.errno||'unknown')+'; cause='+(cause.message||error.message||'unknown').slice(0,180));
+    if(attempt===3)throw lastError;
+   }finally{clearTimeout(timer);}
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,retryDelayMs)*attempt));
+  }
+  throw lastError||new Error('JONEPS request failed; host='+host);
  };
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
