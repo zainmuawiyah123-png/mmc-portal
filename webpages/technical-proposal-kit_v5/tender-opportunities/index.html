@@ -225,13 +225,11 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     const setStatus=message=>{if(status)status.textContent=message;};
     link.setAttribute('aria-busy','true');
     try{
-     // TED can fall back to its official cross-origin URL. Use one browser GET
-     // navigation there; for same-origin relays, fetch one GET and validate bytes.
-     if(String(link.dataset.sourceKey||'').toLowerCase()==='ted'){
-      setStatus(en?'Opening the secure official TED download...':'جارٍ فتح التنزيل الرسمي الآمن من TED...');
-      window.location.assign(link.href);
-      return;
-     }
+     // Check the MMC download endpoint first so a 402 subscription response
+     // can be shown clearly. If TED blocks the server relay and the browser fetch
+     // cannot read its cross-origin redirect, fall back to the endpoint's official
+     // TED navigation response in the catch handler below.
+     const isTed=String(link.dataset.sourceKey||'').toLowerCase()==='ted';
      setStatus(en?'Downloading and validating PDF...':'جارٍ تنزيل الملف والتحقق من سلامته...');
      const response=await fetch(link.href,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/pdf,application/x-pdf,application/octet-stream'}});
      const contentType=String(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
@@ -266,7 +264,12 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
      window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
      setStatus(en?'PDF downloaded and validated.':'تم تنزيل ملف PDF والتحقق من سلامته.');
     }catch(error){
-     setStatus(en?'Download failed. Please try again.':'تعذّر التنزيل. يرجى المحاولة مجدداً.');
+     if(isTed){
+      setStatus(en?'Opening the official TED download...':'جارٍ فتح التنزيل الرسمي من TED...');
+      window.location.assign(link.href);
+      return;
+     }
+     setStatus(en?'Unable to download. Please try again.':'تعذّر تنزيل الوثيقة. يرجى المحاولة مجدداً.');
     }finally{link.removeAttribute('aria-busy');}
    }));
 
