@@ -61,6 +61,6 @@ jobs:
           PORTAL_URL: ${{ vars.MMC_PORTAL_URL }}
           INGEST_TOKEN: ${{ secrets.MMC_INGEST_TOKEN }}
         run: |
-          test "$PORTAL_URL" = "https://mmc-tender-sync-isolated-test.onrender.com"
+          test "${PORTAL_URL%/}" = "https://mmc-tender-sync-isolated-test.onrender.com"
           test -n "$INGEST_TOKEN"
           node scripts/external-tender-collector.js
