@@ -134,7 +134,7 @@ function parseFreeTender(raw,source,today=new Date().toISOString().slice(0,10)){
 function parseIDECO(html,source,today=new Date().toISOString().slice(0,10)){
  const raw=String(html||''),heads=[...raw.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)],items=[],seen=new Set();
  for(let i=0;i<heads.length;i++){
-  const title=decode(heads[i][1]);if(!/(?:tender|request for information|call\s*-?\s*off contract)/i.test(title))continue;
+  const title=decode(heads[i][1]);if(!/(?:tender|RFI|request for information|call\s*-?\s*off contract)/i.test(title))continue;
   const start=heads[i].index||0,end=i+1<heads.length?(heads[i+1].index||raw.length):Math.min(raw.length,start+5000);
   const block=raw.slice(start,end),plain=decode(block);
   const closingMatch=plain.match(/(?:closing\s*date\s*(?:till|:)?\s*)(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2}|20\d{2}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2})/i);
