@@ -19,7 +19,7 @@ test('ASEZA parser captures official tender links, notice numbers and amendment/
   assert.equal(rows[0].closingAt, '2026-12-22');
   assert.equal(rows[0].country, 'JO');
   assert.equal(rows[0].authority, source.authority);
-  assert.equal(rows[0].sourceUrl, 'https://www.aseza.jo/EBV4.0/Root_Storage/AR/EB_Tenders/2026/39/دعوة_عطاء.pdf');
+  assert.equal(rows[0].sourceUrl, 'https://www.aseza.jo/Ar/Modules/TenderDetails?id=39');
 });
 
 test('ASEZA parser retains result and amendment notices as source-linked records', () => {
