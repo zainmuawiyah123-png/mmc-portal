@@ -163,7 +163,7 @@ function saveTEDRows(notices){
  title=excluded.title,authority=excluded.authority,country=excluded.country,sector=excluded.sector,
  tender_number=excluded.tender_number,summary=excluded.summary,published_at=excluded.published_at,
  closing_at=excluded.closing_at,source_url=excluded.source_url,application_url=excluded.application_url,
- status=excluded.status,language=excluded.language,details_json=excluded.details_json,updated_at=unixepoch()`);
+ status=CASE WHEN tender_opportunities.status='cancelled' THEN 'cancelled' ELSE excluded.status END,language=excluded.language,details_json=excluded.details_json,updated_at=unixepoch()`);
  const addDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
  (id,opportunity_id,label,document_url,availability)
  VALUES (@id,@opportunityId,@label,@url,'public-source-link')
