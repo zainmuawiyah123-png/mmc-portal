@@ -115,6 +115,9 @@ async function runOpportunitySyncJob() {
   await runSource('gtd',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gtd'],fetchDetails:false}));
   await runSource('gpd-archive',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gpd'],fetchDetails:false}));
   await runSource('aseza',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['aseza'],fetchDetails:false}));
+  await runSource('adc',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['adc'],fetchDetails:false}));
+  await runSource('mpwh',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['mpwh'],fetchDetails:false}));
+  await runSource('freetender-jordan',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['freetender_jo'],fetchDetails:false}));
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
