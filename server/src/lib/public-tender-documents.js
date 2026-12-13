@@ -88,14 +88,14 @@ function urlExtension(rawUrl) {
 
 function dispositionExtension(value = '') {
   const raw = String(value || '');
-  const encoded = raw.match(/filename\\*\\s*=\\s*UTF-8''([^;]+)/i);
-  const quoted = raw.match(/filename\\s*=\\s*"([^"]+)"/i);
-  const plain = raw.match(/filename\\s*=\\s*([^;]+)/i);
+  const encoded = raw.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  const quoted = raw.match(/filename\s*=\s*"([^"]+)"/i);
+  const plain = raw.match(/filename\s*=\s*([^;]+)/i);
   const match = encoded || quoted || plain;
   if (!match) return '';
   let name = match[1].trim().replace(/^["']|["']$/g, '');
   try { name = decodeURIComponent(name); } catch (_) {}
-  const extMatch = name.match(/\\.([a-z0-9]{1,8})$/i);
+  const extMatch = name.match(/\.([a-z0-9]{1,8})$/i);
   const ext = extMatch ? '.' + extMatch[1].toLowerCase() : '';
   return ALLOWED_EXTENSIONS.has(ext) ? ext : '';
 }
@@ -128,7 +128,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentDisposition = '')
 function safeDocumentFilename(label, rawUrl, rawMime = '') {
   const info = fileInfo(rawUrl, rawMime);
   let base = String(label || 'وثيقة العطاء').trim();
-  base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 100).trim();
+  base = base.replace(/[\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 100).trim();
   base = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
   if (!base || /^(download|attachment|file|document)$/i.test(base)) base = 'وثيقة العطاء';
   return base + info.ext;
