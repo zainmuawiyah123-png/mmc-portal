@@ -85,7 +85,7 @@ function parseASEZA(html,source,today=new Date().toISOString().slice(0,10)){
   const heading=(String(block).match(/<h[1-6]\\b[^>]*>([\\s\\S]*?)<\\/h[1-6]>/i)||[])[1];
   const title=decode(heading)||((detail&&detail.label.length>8)?detail.label:plain.slice(0,280));
   if(!title||title.length<8)continue;
-  const number=(plain.match(/(?:رقم\\s*(?:العطاء)?\\s*[:：#-]?\\s*|(?:tender|bid)\\s*(?:no\\.?|number|#)?\\s*[:：#-]?\\s*)[（(]?([A-Z0-9٠-٩][A-Z0-9٠-٩\\/-]{2,})/i)||[])[1]||null;
+  const number=(plain.match(/(?:رقم\\s*(?:العطاء)?\\s*[:：#-]?\\s*|(?:tender|bid)\\s*(?:no\\.?|number|#)?\\s*[:：#-]?\\s*)[（(]?([A-Z0-9٠-٩\\u0600-\\u06FF][A-Z0-9٠-٩\\u0600-\\u06FF\\/-]{2,})/i)||[])[1]||null;
   const dates=[...plain.matchAll(/(?:20\\d{2}[\\/-]\\d{1,2}[\\/-]\\d{1,2}|\\d{1,2}[\\/-]\\d{1,2}[\\/-]20\\d{2})/g)].map(m=>dateISO(m[0])).filter(Boolean);
   const closingMatch=plain.match(/(?:آخر\\s*موعد|موعد\\s*(?:تقديم|الإغلاق|الاغلاق)|closing\\s*date|deadline)[^0-9]{0,35}(20\\d{2}[\\/-]\\d{1,2}[\\/-]\\d{1,2}|\\d{1,2}[\\/-]\\d{1,2}[\\/-]20\\d{2})/i);
   const closing=closingMatch?dateISO(closingMatch[1]):(dates.length?dates[dates.length-1]:null);
