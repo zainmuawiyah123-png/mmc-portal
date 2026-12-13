@@ -50,14 +50,14 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100,retryDelayMs=2000}={}){
+async function syncJONEPS({maxPages=100,retryDelayMs=2000,fetchHtml=fetchHtmlIPv4}={}){
  const fetchPage=async url=>{
   const host=new URL(url).hostname;
   let lastError;
   for(let attempt=1;attempt<=3;attempt++){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('JONEPS connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
    try{
-    const response=await fetchHtmlIPv4(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,traceLabel:'JONEPS attempt '+attempt});
+    const response=await fetchHtml(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,traceLabel:'JONEPS attempt '+attempt});
     if(!response.ok){
      const error=new Error('JONEPS returned HTTP '+response.status+'; host='+host);
      if(!(response.status===408||response.status===425||response.status===429||response.status>=500)||attempt===3)throw error;
