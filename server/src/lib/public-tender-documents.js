@@ -86,10 +86,24 @@ function urlExtension(rawUrl) {
   }
 }
 
-function fileInfo(rawUrl, rawMime = '', sourceKey = '') {
+function dispositionExtension(value = '') {
+  const raw = String(value || '');
+  const encoded = raw.match(/filename\\*\\s*=\\s*UTF-8''([^;]+)/i);
+  const quoted = raw.match(/filename\\s*=\\s*"([^"]+)"/i);
+  const plain = raw.match(/filename\\s*=\\s*([^;]+)/i);
+  const match = encoded || quoted || plain;
+  if (!match) return '';
+  let name = match[1].trim().replace(/^["']|["']$/g, '');
+  try { name = decodeURIComponent(name); } catch (_) {}
+  const extMatch = name.match(/\\.([a-z0-9]{1,8})$/i);
+  const ext = extMatch ? '.' + extMatch[1].toLowerCase() : '';
+  return ALLOWED_EXTENSIONS.has(ext) ? ext : '';
+}
+
+function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentDisposition = '') {
   const mime = String(rawMime || '').split(';')[0].trim().toLowerCase();
   const fromMime = MIME_EXT[mime] || '';
-  const fromUrl = urlExtension(rawUrl);
+  const fromUrl = urlExtension(rawUrl) || dispositionExtension(contentDisposition);
   // For TED's /pdf endpoint, URL format is authoritative only as a candidate;
   // the response body is verified against the PDF signature before returning.
   if (String(sourceKey).toLowerCase() === 'ted' && fromUrl === '.pdf') {
@@ -226,7 +240,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         }
         throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد TED صفحة HTML بدلاً من ملف PDF.');
       }
-      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey);
+      const contentDisposition = response.headers.get('content-disposition') || '';\n      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey, contentDisposition);
       const declaredLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
         await cancelBody(response);
