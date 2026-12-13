@@ -79,6 +79,24 @@ function runSubscriptionExpiryJob() {
 }
 
 
+function normalizeOpportunitySourceResult(result = {}) {
+  const sources = result && result.sources && typeof result.sources === 'object' ? result.sources : null;
+  const failedSources = sources
+    ? Object.entries(sources).filter(([, value]) => value && value.ok === false).map(([key]) => key)
+    : [];
+  const failedCount = Math.max(Number(result.failed) || 0, failedSources.length);
+  if (result.snapshotOnly === true) {
+    return { ...result, ok: false, skipped: true,
+      error: result.error || 'Manual snapshot only; this is not a live source refresh.' };
+  }
+  if (result.ok === false || failedCount > 0) {
+    const detail = failedSources.length ? failedSources.join(', ') : failedCount + ' nested source(s)';
+    return { ...result, ok: false, failedSources,
+      error: result.error || (failedCount > 0 ? 'One or more feeds failed: ' + detail : 'Source sync failed.') };
+  }
+  return { ...result, ok: true };
+}
+
 function persistOpportunitySync(source, startedAt, result) {
   try {
     const { getDB, uid } = require('../db');
@@ -102,8 +120,16 @@ async function runOpportunitySyncJob() {
   const runSource=async(name,fn)=>{
     const sourceStarted=Date.now();
     console.log('[scheduler] بدء المصدر '+name);
-    try { results[name]={ok:true,...await fn()}; }
-    catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
+    try {
+      results[name]=normalizeOpportunitySourceResult(await fn());
+      // Preserve per-feed health for grouped country connectors instead of
+      // recording a partially failed group as one successful source.
+      if (results[name].sources && typeof results[name].sources === 'object') {
+        for (const [childName, childResult] of Object.entries(results[name].sources)) {
+          persistOpportunitySync(childName,sourceStarted,normalizeOpportunitySourceResult(childResult));
+        }
+      }
+    } catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
@@ -239,4 +265,4 @@ function schedulerStatus() {
     active: _jobs.length > 0, running: _jobs.length, lastRun: _lastRun };
 }
 
-module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, persistOpportunitySync };
+module.exports = { startScheduler, stopScheduler, schedulerStatus, runBackupJob, runSubscriptionExpiryJob, runOpportunitySyncJob, runUKOpportunitySyncJob, runOpportunitySyncCycle, persistOpportunitySync, normalizeOpportunitySourceResult };
