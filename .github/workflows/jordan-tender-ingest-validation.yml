@@ -13,6 +13,7 @@ on:
       - 'server/src/config.js'
       - 'server/src/index.js'
       - 'server/tests/**'
+      - '.github/workflows/jordan-tender-ingest-validation.yml'
   push:
     branches:
       - feature/jordan-tender-ingest-isolated-2026-12-13
@@ -52,3 +53,6 @@ jobs:
       - name: Server regression suite
         working-directory: server
         run: npm test
+      - name: Jordan public document regression tests
+        working-directory: server
+        run: node --test tests/jordan-public-documents.test.js

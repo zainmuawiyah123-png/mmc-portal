@@ -146,7 +146,7 @@ function parseIDECO(html,source,today=new Date().toISOString().slice(0,10)){
   const key=tenderNumber||title.toLowerCase();if(seen.has(key))continue;seen.add(key);
   const doc=[...block.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
     .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/تحميل نسخة عطاء|download tender/i.test(a.label));
-  items.push({id:source.key+':'+key.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber,summary:'آخر موعد للتقديم: '+closingAt+(doc?' | وثائق العطاء متاحة من صفحة الجهة الرسمية.':''),publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:doc?.url||null,status:closingAt<today?'closed':'open',language:'en'});
+  items.push({id:source.key+':'+key.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber,summary:'آخر موعد للتقديم: '+closingAt+(doc?' | وثائق العطاء متاحة من صفحة الجهة الرسمية.':''),publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:doc?.url||null,documents:doc?[{label:doc.label||'وثائق العطاء',url:doc.url}]:[],status:closingAt<today?'closed':'open',language:'en'});
  }
  return items;
 }
@@ -159,7 +159,7 @@ function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
   if(!title||!closingAt||seen.has(number))continue;seen.add(number);
   const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
   const officialDoc=links.find(a=>/\.pdf(?:$|[?#])/i.test(a.url));
-  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'تاريخ الطرح: '+(publishedAt||'غير محدد')+' | آخر موعد لشراء النسخة: '+(dateISO(cells[cells.length-2])||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt,publishedAt,closingAt,sourceUrl:officialDoc?.url||source.url,applicationUrl:null,status:closingAt<today?'closed':'open',language:'ar'});
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'تاريخ الطرح: '+(publishedAt||'غير محدد')+' | آخر موعد لشراء النسخة: '+(dateISO(cells[cells.length-2])||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt,publishedAt,closingAt,sourceUrl:officialDoc?.url||source.url,applicationUrl:null,documents:officialDoc?[{label:officialDoc.label||'وثيقة الإعلان',url:officialDoc.url}]:[],status:closingAt<today?'closed':'open',language:'ar'});
  }
  return items;
 }
@@ -309,11 +309,16 @@ async function syncOne(source,options={}){
    const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
    const opportunityId=old?old.id:uid('opp_'),detail=detailById.get(n.id)||null;
    upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
-   if(detail){
-    detailsReceived++;
+   if(detail) detailsReceived++;
+   const documentCandidates=[...(Array.isArray(n.documents)?n.documents:[]),...((detail&&Array.isArray(detail.documents))?detail.documents:[])];
+   if(documentCandidates.length){
     const ins=db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
       VALUES (?,?,?,?,?) ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,availability=excluded.availability`);
-    detail.documents.forEach(doc=>{ins.run(uid('oppdoc_'),opportunityId,doc.label,doc.url,doc.availability);documentsAdded++;});
+    for(const doc of documentCandidates){
+     if(!doc||!isAllowedPublicDocumentUrl(source.key,doc.url))continue;
+     ins.run(uid('oppdoc_'),opportunityId,String(doc.label||'وثيقة العطاء').slice(0,240),doc.url,'public-source-link');
+     documentsAdded++;
+    }
    }
    if(old)updated++;else added++;
   }
