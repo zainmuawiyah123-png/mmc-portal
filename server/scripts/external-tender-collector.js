@@ -48,7 +48,7 @@ async function main() {
     if (!sourceKeys.length || sourceKeys.length !== requestedKeys.length) {
       throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo,modee.');
     }
-    cycle = await syncJordanPublicSources({ includeKeys: sourceKeys, fetchDetails: true });
+    cycle = await syncJordanPublicSources({ includeKeys: sourceKeys, fetchDetails: false });
     const db = getDB();
     const rows = db.prepare(`SELECT * FROM tender_opportunities
       WHERE source_key IN (${sourceKeys.map(() => '?').join(',')})
