@@ -10,6 +10,8 @@ function fetchHtmlIPv4(input, options = {}) {
   const signal = options.signal;
   const timeoutMs = Number(options.timeoutMs) || 30000;
   const maxRedirects = 5;
+  const traceLabel = options.traceLabel || '';
+  const trace = (message) => { if (traceLabel) console.log('[net-trace] ' + traceLabel + ' ' + message); };
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -35,6 +37,7 @@ function fetchHtmlIPv4(input, options = {}) {
       let url;
       try { url = new URL(rawUrl); } catch (e) { return finishError(e); }
       if (url.protocol !== 'https:') return finishError(new Error('Only HTTPS source URLs are allowed'));
+      let phase = 'dns';
       const request = https.request(url, {
         method: 'GET',
         family: 4,
@@ -67,13 +70,21 @@ function fetchHtmlIPv4(input, options = {}) {
         });
       });
       req = request;
-      request.on('timeout', () => { const error = Object.assign(new Error('IPv4 HTTPS socket inactivity timeout after ' + timeoutMs + 'ms'), { code: 'ETIMEDOUT' }); request.destroy(error); finishError(error); });
+      request.on('socket', socket => {
+        trace('socket assigned host=' + url.hostname);
+        socket.on('lookup', (error, address, family) => { phase = error ? 'dns-error' : 'dns-resolved'; trace('lookup phase=' + phase + ' address=' + (address || '-') + ' family=' + (family || '-') + ' code=' + (error && error.code || '-')); });
+        socket.on('connect', () => { phase = 'tcp-connected'; trace('tcp connected host=' + url.hostname); });
+        socket.on('secureConnect', () => { phase = 'tls-established'; trace('TLS established host=' + url.hostname); });
+      });
+      request.on('response', response => { phase = 'http-response'; trace('HTTP response status=' + response.statusCode + ' host=' + url.hostname); });
+      request.on('timeout', () => { const error = Object.assign(new Error('IPv4 HTTPS socket inactivity timeout after ' + timeoutMs + 'ms; phase=' + phase + '; remote=' + (request.socket && request.socket.remoteAddress || '-')), { code: 'ETIMEDOUT', phase }); trace('timeout phase=' + phase); request.destroy(error); finishError(error); });
       request.on('error', finishError);
       request.end();
     };
 
     timer = setTimeout(() => {
-      const error = Object.assign(new Error('IPv4 HTTPS connection timed out after ' + timeoutMs + 'ms'), { code: 'ETIMEDOUT' });
+      const error = Object.assign(new Error('IPv4 HTTPS total deadline exceeded after ' + timeoutMs + 'ms; phase=' + (req && req.socket && req.socket.encrypted ? 'tls-or-http' : 'connect-or-dns') + '; remote=' + (req && req.socket && req.socket.remoteAddress || '-')), { code: 'ETIMEDOUT' });
+      trace('total deadline exceeded ' + error.message);
       if (req) req.destroy(error);
       finishError(error);
     }, timeoutMs);
