@@ -7,6 +7,9 @@ const MAX_REDIRECTS = 3;
 const REQUEST_TIMEOUT_MS = 25000;
 const SOURCE_HOSTS = Object.freeze({
   apc: ['arabpotash.com'],
+  ideco: ['ideco.com.jo','www.ideco.com.jo'],
+  ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
+  freetender_jo: ['freetender.net','www.freetender.net'],
   amman: ['gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo'],
   jpmc: ['jpmc.com.jo'],
