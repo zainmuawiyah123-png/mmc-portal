@@ -245,22 +245,39 @@ function parseGenericSource(html,source,today=new Date().toISOString().slice(0,1
 }
 function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function fetchHtml(url){
+async function fetchHtml(url,options={}){
  let lastError;
- for(let attempt=0;attempt<3;attempt++){
+ const attempts=Number(options.attempts)||3;
+ for(let attempt=0;attempt<attempts;attempt++){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
   try{
-   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo')});
+   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family:Object.hasOwn(options,'family')?options.family:4});
    if(!r.ok)throw new Error('HTTP '+r.status);
    return await r.text();
   }catch(error){
    const host=new URL(url).hostname;
    const cause=error.cause||{};
    lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
-   if(attempt===0)await wait(350);
+   if(attempt+1<attempts)await wait(Number(options.retryDelayMs)||350);
   }finally{clearTimeout(timer);}
  }
  throw lastError;
+}
+async function fetchHtmlModee(url){
+ const failures=[];
+ // Try the established IPv4 route first, then let Node select the available address family.
+ for(const family of [4,null]){
+  try{
+   const html=await fetchHtml(url,{family,attempts:1});
+   console.log('[modee-net] اتصال ناجح عبر '+(family===null?'اختيار DNS تلقائي':'IPv4')+' host='+new URL(url).hostname);
+   return html;
+  }catch(error){
+   failures.push((family===null?'auto':'IPv4')+': '+String(error.message||error).slice(0,220));
+   console.warn('[modee-net] فشل الاتصال عبر '+(family===null?'اختيار DNS تلقائي':'IPv4')+' host='+new URL(url).hostname+' '+String(error.message||error).slice(0,220));
+   if(family!==null)await wait(1200);
+  }
+ }
+ throw new Error('MoDEE network failure after IPv4 and automatic address-family attempts; '+failures.join(' | '));
 }
 function extractNoticeDetails(html,source,item){
  const raw=String(html||''),plain=decode(raw).slice(0,20000);
@@ -295,7 +312,7 @@ function extractNoticeDetails(html,source,item){
  };
 }
 async function syncOne(source,options={}){
- const requestHtml=options.fetchHtml||fetchHtml;
+ const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
  let html=await requestHtml(source.url);
  if(source.discoverTenderAdLinks){
   const links=[...String(html).matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]

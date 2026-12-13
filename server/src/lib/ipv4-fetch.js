@@ -40,7 +40,8 @@ function fetchHtmlIPv4(input, options = {}) {
       let phase = 'dns';
       const request = https.request(url, {
         method: 'GET',
-        family: 4,
+        // null leaves address-family selection to Node's resolver (IPv4/IPv6).
+        family: options.family === null ? undefined : (options.family || 4),
         headers,
         servername: url.hostname,
         timeout: timeoutMs,
@@ -78,13 +79,13 @@ function fetchHtmlIPv4(input, options = {}) {
         socket.on('secureConnect', () => { phase = 'tls-established'; trace('TLS established host=' + url.hostname); });
       });
       request.on('response', response => { phase = 'http-response'; trace('HTTP response status=' + response.statusCode + ' host=' + url.hostname); });
-      request.on('timeout', () => { const error = Object.assign(new Error('IPv4 HTTPS socket inactivity timeout after ' + timeoutMs + 'ms; phase=' + phase + '; remote=' + (request.socket && request.socket.remoteAddress || '-')), { code: 'ETIMEDOUT', phase }); trace('timeout phase=' + phase); request.destroy(error); finishError(error); });
+      request.on('timeout', () => { const error = Object.assign(new Error('HTTPS socket inactivity timeout after ' + timeoutMs + 'ms; phase=' + phase + '; remote=' + (request.socket && request.socket.remoteAddress || '-')), { code: 'ETIMEDOUT', phase }); trace('timeout phase=' + phase); request.destroy(error); finishError(error); });
       request.on('error', finishError);
       request.end();
     };
 
     timer = setTimeout(() => {
-      const error = Object.assign(new Error('IPv4 HTTPS total deadline exceeded after ' + timeoutMs + 'ms; phase=' + (req && req.socket && req.socket.encrypted ? 'tls-or-http' : 'connect-or-dns') + '; remote=' + (req && req.socket && req.socket.remoteAddress || '-')), { code: 'ETIMEDOUT' });
+      const error = Object.assign(new Error('HTTPS total deadline exceeded after ' + timeoutMs + 'ms; phase=' + (req && req.socket && req.socket.encrypted ? 'tls-or-http' : 'connect-or-dns') + '; remote=' + (req && req.socket && req.socket.remoteAddress || '-')), { code: 'ETIMEDOUT' });
       trace('total deadline exceeded ' + error.message);
       if (req) req.destroy(error);
       finishError(error);
