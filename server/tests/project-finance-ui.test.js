@@ -316,8 +316,12 @@ test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC 
   const route = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
   assert.ok(market.includes("var detailPath=(role==='guest'?'/public/contractor/opportunities/':'/opportunities/')+encodeURIComponent(id);API.request('GET',detailPath)"));
   assert.ok(market.includes('data-market-doc'));
-  assert.ok(market.includes("method:'HEAD'"));
-  assert.ok(market.includes("window.location.href=link.href"));
+  assert.ok(market.includes("method:'GET'"));
+  assert.ok(market.includes("response.arrayBuffer()"));
+  assert.ok(market.includes("URL.createObjectURL(blob)"));
+  assert.ok(market.includes("response.status===402") || market.includes("response.status===402"));
+  assert.ok(market.includes("window.location.assign(link.href)"));
+  assert.doesNotMatch(market, /method:\s*['"]HEAD['"]/);
   assert.ok(market.includes('data.documents||[]'));
   const publicBrowse = fs.readFileSync(path.join(__dirname, '../src/routes/public-browse.js'), 'utf8');
   assert.ok(publicBrowse.includes("router.head('/contractor/opportunities/:id/documents/:documentId/download'"));
