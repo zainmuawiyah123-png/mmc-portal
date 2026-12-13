@@ -47,11 +47,11 @@ async function main() {
     }));
 
     let added=0, updated=0, sent=0;
-    for (let i=0;i<records.length;i+=50) {
+    for (let i=0;i<records.length;i+=10) {
       const response = await fetch(new URL('/api/ingest/tenders/batch',process.env.PORTAL_URL),{
         method:'POST',
         headers:{'content-type':'application/json','authorization':'Bearer '+process.env.INGEST_TOKEN},
-        body:JSON.stringify({records:records.slice(i,i+50)})
+        body:JSON.stringify({records:records.slice(i,i+10)})
       });
       const body = await response.json().catch(()=>({}));
       if (!response.ok || body.ok !== true) {
