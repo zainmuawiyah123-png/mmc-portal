@@ -13,6 +13,9 @@ const SOURCES=[
  {key:'gtd_referrals',name:'دائرة العطاءات الحكومية - الإحالات المبدئية',url:'https://gtd.gov.jo/AR/Modules/TendersReferrals',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
  {key:'gpd',name:'دائرة المشتريات الحكومية - أرشيف العطاءات فقط (الحالي على JONEPS)',url:'https://www.gpd.gov.jo/Default/EN/',country:'JO',authority:'دائرة المشتريات الحكومية',discoverTenderAdLinks:true,archivedOnly:true},
  {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/EN/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
+ {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
+ {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان'},
+ {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
  {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
@@ -99,7 +102,31 @@ function parseGTD(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
+function parseFreeTender(raw,source,today=new Date().toISOString().slice(0,10)){
+ let payload;
+ try{payload=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){throw new Error('FreeTender returned invalid JSON');}
+ const feedItems=Array.isArray(payload?.items)?payload.items:[];
+ const items=[],seen=new Set();
+ for(const entry of feedItems){
+  const tender=entry&&entry._tender||{};
+  if(String(tender.country||entry.country||'').toUpperCase()!=='JO')continue;
+  const closingAt=dateISO(tender.closing_date);
+  if(!closingAt)continue;
+  const title=decode(entry.title||entry.content_text||'');
+  const link=allowedUrl(entry.url||entry.id,'https://freetender.net/');
+  if(!title||!link)continue;
+  const id=String(entry.id||link);
+  if(seen.has(id))continue;seen.add(id);
+  const publishedAt=dateISO(entry.date_published||'');
+  const buyer=decode(tender.buyer||'مصدر الجهة غير محدد');
+  const sector=decode(tender.sector||'');
+  const summary='بيانات مجمعة من FreeTender؛ الجهة: '+buyer+(sector?' | القطاع: '+sector:'')+' | آخر موعد: '+closingAt+' | يجب مراجعة الإعلان الأصلي قبل التقديم.';
+  items.push({id:'freetender_jo:'+id,title:title.slice(0,300),authority:buyer,country:'JO',sector:sector||null,tenderNumber:null,summary:summary.slice(0,2500),publishedAt,closingAt,sourceUrl:link,applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+ }
+ return items;
+}
 function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
+ if(source.key==='freetender_jo')return parseFreeTender(html,source,today);
  if(source.key==='gtd')return parseGTD(html,source,today);
  if(source.archivedOnly){
   const archived=parseGenericSource(html,source,today);
@@ -276,4 +303,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,parseGAM,parseGTD,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,parseGAM,parseGTD,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
