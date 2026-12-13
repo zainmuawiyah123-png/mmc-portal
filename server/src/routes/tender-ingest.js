@@ -3,15 +3,10 @@ const express = require('express');
 const crypto = require('crypto');
 const { getDB, uid } = require('../db');
 const config = require('../config');
-const { isAllowedPublicDocumentUrl } = require('../lib/public-tender-documents');
+const { SOURCE_HOSTS, isAllowedPublicDocumentUrl } = require('../lib/public-tender-documents');
 
 const router = express.Router();
-const SOURCES = new Set([
-  'gam','austender','vendorpanel-australia','joneps','apc','jprc','nepco','jpmc',
-  'jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','iraq-itp',
-  'egypt-eoneps','worldbank','ted','ungm','findatender','contractsfinder',
-  'pcs','sell2wales','aseza','aseza_archive','bahrain','unicef_jo','unhcr_jo'
-]);
+const SOURCES = new Set(Object.keys(SOURCE_HOSTS));
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 function safeEqual(a, b) {
   const left = Buffer.from(String(a || ''), 'utf8');
@@ -37,6 +32,8 @@ function normalizeRecord(input) {
   if (!['open','closed','cancelled','draft'].includes(status)) throw new Error('Invalid status');
   const language = clean(input.language || 'ar', 8).toLowerCase();
   if (!/^[a-z]{2,8}(-[a-z0-9]{2,8})?$/.test(language)) throw new Error('Invalid language');
+  const sourceUrl = validHttps(input.sourceUrl, 'sourceUrl');
+  if (!isAllowedPublicDocumentUrl(sourceKey, sourceUrl)) throw new Error('Source host is not allowed for source ' + sourceKey);
   const docs = Array.isArray(input.documents) ? input.documents : [];
   if (docs.length > 30) throw new Error('Too many documents for one record');
   const documents = docs.map((doc) => {
@@ -52,7 +49,7 @@ function normalizeRecord(input) {
     summary: clean(input.summary, 5000) || null,
     publishedAt: input.publishedAt ? clean(input.publishedAt, 40) : null,
     closingAt: input.closingAt ? clean(input.closingAt, 40) : null,
-    sourceUrl: validHttps(input.sourceUrl, 'sourceUrl'),
+    sourceUrl,
     applicationUrl: input.applicationUrl ? validHttps(input.applicationUrl, 'applicationUrl') : null,
     details: input.details && typeof input.details === 'object' && !Array.isArray(input.details) ? input.details : null,
     documents
