@@ -24,8 +24,9 @@ function fetchHtmlIPv4(input, options = {}) {
       reject(error);
     };
     const onAbort = () => {
-      if (req) req.destroy(Object.assign(new Error('Request aborted'), { name: 'AbortError' }));
-      finishError(Object.assign(new Error('Request aborted'), { name: 'AbortError' }));
+      const reason = signal && signal.reason instanceof Error ? signal.reason : Object.assign(new Error('Request aborted'), { name: 'AbortError' });
+      if (req) req.destroy(reason);
+      finishError(reason);
     };
     if (signal?.aborted) return onAbort();
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
@@ -66,14 +67,15 @@ function fetchHtmlIPv4(input, options = {}) {
         });
       });
       req = request;
-      request.on('timeout', () => request.destroy(new Error('IPv4 HTTPS request timed out after ' + timeoutMs + 'ms')));
+      request.on('timeout', () => { const error = Object.assign(new Error('IPv4 HTTPS socket inactivity timeout after ' + timeoutMs + 'ms'), { code: 'ETIMEDOUT' }); request.destroy(error); finishError(error); });
       request.on('error', finishError);
       request.end();
     };
 
     timer = setTimeout(() => {
-      if (req) req.destroy(new Error('IPv4 HTTPS connection timed out after ' + timeoutMs + 'ms'));
-      finishError(new Error('IPv4 HTTPS connection timed out after ' + timeoutMs + 'ms'));
+      const error = Object.assign(new Error('IPv4 HTTPS connection timed out after ' + timeoutMs + 'ms'), { code: 'ETIMEDOUT' });
+      if (req) req.destroy(error);
+      finishError(error);
     }, timeoutMs);
     requestUrl(input, maxRedirects);
   });
