@@ -134,6 +134,21 @@ test('public tender attachments require paid subscription; admin and preview dem
  const otherTender=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download');
  assert.equal(otherTender.status,402,'a different tender also requires a paid subscription');
 
+ // Seed a paid Tender Directory subscriber entirely inside this isolated test DB.
+ // No real account, payment, or admin-dashboard activation is required.
+ const paidUserId='test-public-download-paid-contractor';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Paid Test Contractor','contractor','JO','tenders_10','active')`).run(paidUserId,'paid-contractor@example.test');
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at)
+  VALUES(?,?,'tenders_10','active','test',unixepoch(),unixepoch()+86400)`).run('test-paid-tender-subscription',paidUserId);
+ const paid=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{
+  headers:{Cookie:'tpkit_session='+signToken({id:paidUserId,email:'paid-contractor@example.test'})}
+ });
+ assert.equal(paid.status,200,'active paid Tender Directory subscriber can download the tender PDF');
+ assert.match(paid.headers.get('content-type')||'',/application\/pdf/);
+ const paidBytes=Buffer.from(await paid.arrayBuffer());
+ assert.ok(paidBytes.subarray(0,5).equals(Buffer.from('%PDF-')),'subscriber receives actual PDF bytes');
+
  const adminId='test-public-download-admin';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
   VALUES(?,?,'x','Test Admin','admin','JO','free','active')`).run(adminId,'download-admin@example.test');
