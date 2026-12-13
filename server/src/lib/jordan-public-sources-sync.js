@@ -188,8 +188,15 @@ async function syncOne(source,options={}){
   const pages=await Promise.all(unique.map(async url=>({url,html:await requestHtml(url)})));
   html=pages.map(p=>p.html).join('\n');
  }
- const items=parseSource(html,source);
- if(!items.length)throw new Error('Official page loaded but no tender records were confidently parsed; no database changes were made.');
+ const today=new Date().toISOString().slice(0,10);
+ const parsedItems=parseSource(html,source,today);
+ // A notice is not eligible for the live directory unless its closing date was explicitly parsed.
+ // Keep dated historical records closed; never promote an undated notice to open.
+ const items=source.archivedOnly
+  ? parsedItems.map(item=>({...item,status:'closed'}))
+  : parsedItems.filter(item=>Boolean(item.closingAt)).map(item=>({...item,status:item.closingAt>=today?'open':'closed'}));
+ const undated=parsedItems.length-items.length;
+ if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
  const detailItems=options.fetchDetails===false?[]:items;
  for(let i=0;i<detailItems.length;i+=4){
