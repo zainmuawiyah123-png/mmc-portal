@@ -240,7 +240,8 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         }
         throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد TED صفحة HTML بدلاً من ملف PDF.');
       }
-      const contentDisposition = response.headers.get('content-disposition') || '';\n      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey, contentDisposition);
+      const contentDisposition = response.headers.get('content-disposition') || '';
+      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey, contentDisposition);
       const declaredLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
         await cancelBody(response);
