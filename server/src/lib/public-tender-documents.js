@@ -125,8 +125,8 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentDisposition = '')
   return { mime: mime && MIME_EXT[mime] ? mime : (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'), ext };
 }
 
-function safeDocumentFilename(label, rawUrl, rawMime = '') {
-  const info = fileInfo(rawUrl, rawMime);
+function safeDocumentFilename(label, rawUrl, rawMime = '', contentDisposition = '') {
+  const info = fileInfo(rawUrl, rawMime, '', contentDisposition);
   let base = String(label || 'وثيقة العطاء').trim();
   base = base.replace(/[\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 100).trim();
   base = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
