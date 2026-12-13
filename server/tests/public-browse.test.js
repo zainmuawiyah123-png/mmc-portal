@@ -17,7 +17,7 @@ const {closeDB,getDB}=require('../src/db');
 const {signToken}=require('../src/lib/auth');
 const demoConfig=require('../src/config');
 const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
-let server,base;
+let server,base,tedResponseMode='pdf';
 const originalFetch=global.fetch;
 async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
 test.before(async()=>{
@@ -29,6 +29,7 @@ test.before(async()=>{
  global.fetch=async (input,options)=>{
   const url=String(input);
   if(new URL(url).hostname==='ted.europa.eu'){
+   if(tedResponseMode==='challenge') return new Response('<html>TED browser verification</html>',{status:202,headers:{'Content-Type':'text/html'}});
    const pdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
    return new Response(pdf,{status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(pdf.length)}});
   }
@@ -148,6 +149,17 @@ test('public tender attachments require paid subscription; admin and preview dem
  assert.match(paid.headers.get('content-type')||'',/application\/pdf/);
  const paidBytes=Buffer.from(await paid.arrayBuffer());
  assert.ok(paidBytes.subarray(0,5).equals(Buffer.from('%PDF-')),'subscriber receives actual PDF bytes');
+
+ // If TED responds with its anti-bot HTML page, MMC must send the already-authorized
+ // subscriber to the exact official TED document URL. Anonymous viewers were denied above.
+ tedResponseMode='challenge';
+ const tedFallback=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
+  headers:{Cookie:'tpkit_session='+signToken({id:paidUserId,email:'paid-contractor@example.test'})},
+  redirect:'manual'
+ });
+ assert.equal(tedFallback.status,302,'TED anti-bot response triggers official-source navigation fallback');
+ assert.equal(tedFallback.headers.get('location'),'https://ted.europa.eu/en/notice/222222-2026/pdf','fallback preserves the exact official TED PDF URL');
+ tedResponseMode='pdf';
 
  const adminId='test-public-download-admin';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
