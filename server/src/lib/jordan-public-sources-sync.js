@@ -165,7 +165,8 @@ function extractNoticeDetails(html,source,item){
  };
 }
 async function syncOne(source,options={}){
- const html=await fetchHtml(source.url),items=parseSource(html,source);
+ const requestHtml=options.fetchHtml||fetchHtml;
+ const html=await requestHtml(source.url),items=parseSource(html,source);
  if(!items.length)throw new Error('Official page loaded but no tender records were confidently parsed; no database changes were made.');
  const detailById=new Map();
  const detailItems=options.fetchDetails===false?[]:items;
@@ -173,7 +174,7 @@ async function syncOne(source,options={}){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
    try{
-    const detailHtml=await fetchHtml(item.sourceUrl);
+    const detailHtml=await requestHtml(item.sourceUrl);
     return {id:item.id,details:extractNoticeDetails(detailHtml,source,item)};
    }catch(_){return {id:item.id,details:null};}
   }));
