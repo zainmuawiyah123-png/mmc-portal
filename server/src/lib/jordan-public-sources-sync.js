@@ -122,7 +122,12 @@ async function fetchHtml(url){
    if(!r.ok)throw new Error('HTTP '+r.status);
    return await r.text();
   }catch(error){
-   lastError=error;
+   const host=new URL(url).hostname;
+   if(error.name==='AbortError')lastError=new Error('Request timed out after 18000ms; host='+host);
+   else {
+    const cause=error.cause||{};
+    lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(cause.code||cause.errno||'unknown')+'; cause='+(cause.message||error.message||'unknown').slice(0,180));
+   }
    if(attempt===0)await wait(350);
   }finally{clearTimeout(timer);}
  }
