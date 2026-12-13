@@ -12,7 +12,7 @@ process.env.BACKUP_DIR=path.join(TMP,'backups');
 const {migrate}=require('../src/migrate');
 const {getDB,closeDB}=require('../src/db');
 migrate(process.env.DB_PATH);
-const {syncOne,SOURCES}=require('../src/lib/jordan-public-sources-sync');
+const {syncOne,SOURCES,parseMODEE}=require('../src/lib/jordan-public-sources-sync');
 
 test('IDECO official document link is retained and persisted for in-platform download', async()=>{
  const source=SOURCES.find(x=>x.key==='ideco');
@@ -39,6 +39,15 @@ test('SSC official PDF in tender listing is retained and persisted', async()=>{
  assert.equal(doc.availability,'public-source-link');
 });
 
+
+
+test('MoDEE canceled status is preserved instead of being relabeled closed',()=>{
+ const source=SOURCES.find(x=>x.key==='modee');
+ const html='<table><tr><td>35/ح ك/2026</td><td>تجديد اعتمادية الايزو 27001 وتقييم المخاطر</td><td>ملغي</td><td>2026/08/17</td><td>2026/08/17</td><td>2026/08/17</td><td><a href="/Ar/TendersAdvancedDetails/test-canceled">التفاصيل</a></td><td></td></tr></table>';
+ const items=parseMODEE(html,source,'2026-12-13');
+ assert.equal(items.length,1);
+ assert.equal(items[0].status,'cancelled');
+});
 
 test('MoDEE live listing columns and detail PDF/XLSX attachments are parsed for MMC download', async()=>{
  const source=SOURCES.find(x=>x.key==='modee');
