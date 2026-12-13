@@ -369,8 +369,8 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
 
 
 test('PR122 — single GET download flow validates the PDF without a HEAD preflight', () => {
-  assert.doesNotMatch(tenderDirectory, /method:\\s*['"]HEAD['"]/);
-  assert.match(tenderDirectory, /method:\\s*['"]GET['"]/);
+  assert.doesNotMatch(tenderDirectory, /method:\s*['"]HEAD['"]/);
+  assert.match(tenderDirectory, /method:\s*['"]GET['"]/);
   assert.match(tenderDirectory, /%PDF-/);
   assert.match(tenderDirectory, /data-source-key/);
 });
