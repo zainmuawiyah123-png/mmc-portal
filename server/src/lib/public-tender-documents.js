@@ -228,29 +228,25 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let current = new URL(String(rawUrl));
-  // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.
+  // Normalize the PDF viewer alias, but preserve the XML endpoint.
   if (String(sourceKey).toLowerCase() === 'ted') {
-    current.pathname = current.pathname.replace(/\/pdfs?\/?$/i, '/pdf');
+    current.pathname = current.pathname.replace(/\\/pdfs?\\/?$/i, '/pdf');
   }
   let tedEmptyRetries = 0;
   let tedAcceptedRetries = 0;
-  // TED's public PDF rendition service can briefly return HTTP 202 while its
-  // renderer is preparing the notice. Retry the same official URL a few times;
-  // never treat an empty 202 body as a downloadable document.
-  // TED exposes both unsigned (/pdf) and signed (/pdfs) direct links.
-  // If one representation returns an empty CMS response, try the other format
-  // and the English rendition before reporting DOCUMENT_EMPTY.
   const tedFallbackUrls = [];
   if (String(sourceKey).toLowerCase() === 'ted') {
-    const match = current.pathname.match(/^\/([a-z]{2})\/notice\/([^/]+)\/(pdf|pdfs)$/i);
+    const match = current.pathname.match(/^\\/([a-z]{2})\\/notice\\/([^/]+)\\/(pdf|pdfs|xml)$/i);
     if (match) {
       const [, language, publicationNumber, format] = match;
-      const otherFormat = format.toLowerCase() === 'pdf' ? 'pdfs' : 'pdf';
-      for (const candidate of [
-        `https://ted.europa.eu/${language}/notice/${publicationNumber}/${otherFormat}`,
-        `https://ted.europa.eu/en/notice/${publicationNumber}/pdf`,
-        `https://ted.europa.eu/en/notice/${publicationNumber}/pdfs`
-      ]) {
+      const candidates = format.toLowerCase() === 'xml'
+        ? [`https://ted.europa.eu/en/notice/${publicationNumber}/xml`]
+        : [
+            `https://ted.europa.eu/${language}/notice/${publicationNumber}/${format.toLowerCase() === 'pdf' ? 'pdfs' : 'pdf'}`,
+            `https://ted.europa.eu/en/notice/${publicationNumber}/pdf`,
+            `https://ted.europa.eu/en/notice/${publicationNumber}/pdfs`
+          ];
+      for (const candidate of candidates) {
         if (candidate !== current.toString() && !tedFallbackUrls.includes(candidate)) tedFallbackUrls.push(candidate);
       }
     }
@@ -320,18 +316,24 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       }
 
       const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (String(sourceKey).toLowerCase() === 'ted' && responseMime &&
-          !['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download'].includes(responseMime)) {
+      const tedIsXml = String(sourceKey).toLowerCase() === 'ted' && /\\/xml\\/?$/i.test(current.pathname);
+      const tedAllowedMimes = tedIsXml
+        ? ['application/xml', 'text/xml', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download']
+        : ['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream', 'application/download', 'application/x-download', 'application/force-download'];
+      if (String(sourceKey).toLowerCase() === 'ted' && responseMime && !tedAllowedMimes.includes(responseMime)) {
         await cancelBody(response);
         if (moveToTedFallback()) {
-          console.warn('[public-document] TED endpoint returned non-PDF content; trying official PDF endpoint', JSON.stringify({
+          console.warn('[public-document] TED endpoint returned unexpected content; trying official alternate representation', JSON.stringify({
             status: response.status, contentType: responseMime, url: current.origin + current.pathname
           }));
           redirects--;
           continue;
         }
-        throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد TED صفحة HTML بدلاً من ملف PDF.');
+        throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', tedIsXml
+          ? 'أعاد TED صفحة HTML بدلاً من ملف XML.'
+          : 'أعاد TED صفحة HTML بدلاً من ملف PDF.');
       }
+
       const declaredMime = response.headers.get('content-type') || '';
       const normalizedMime = declaredMime.split(';')[0].trim().toLowerCase();
       const genericBinaryMime = [
