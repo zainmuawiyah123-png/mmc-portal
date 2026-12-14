@@ -142,4 +142,17 @@ test('MOEHRD paginated listings import notices from all configured pages',async(
  assert.ok(getDB().prepare("SELECT id FROM tender_opportunities WHERE source_key='moehrd' AND external_id='moehrd:EDU-2/2099'").get());
 });
 
+
+test('GAM tender rows retain public attachment links for MMC downloads',()=>{
+ const source=SOURCES.find(x=>x.key==='gam');
+ assert.ok(source);
+ const html='<table><tr><th>رقم المناقصة</th><th>اسم المناقصة</th><th>كفالة الدخول</th><th>ثمن النسخة</th></tr><tr><td>1325/2/2026</td><td>إبرام عقد سنوي لطباعة وتركيب لوحات إعلانات</td><td>حسب الشروط</td><td>25 دينار</td><td><a href="/uploads/1325-notice.pdf">تنزيل الإعلان</a><a href="/uploads/1325-docs.zip">وثائق العطاء</a></td></tr></table>';
+ const {parseGAM}=require('../src/lib/jordan-public-sources-sync');
+ const items=parseGAM(html,source);
+ assert.equal(items.length,1);
+ assert.equal(items[0].documents.length,2);
+ assert.equal(items[0].documents[0].url,'https://gamtenders.gov.jo/uploads/1325-notice.pdf');
+ assert.equal(items[0].documents[1].url,'https://gamtenders.gov.jo/uploads/1325-docs.zip');
+});
+
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
