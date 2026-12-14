@@ -67,7 +67,7 @@ test('legacy TED notice without saved link restores MMC PDF download and streams
   headers:{Cookie:'tpkit_session='+signToken({id:adminId,email:'ted-download-admin@example.test'})}
  });
  assert.equal(response.status,200);
- assert.match(response.headers.get('content-type')||'','application/pdf');
+ assert.ok((response.headers.get('content-type')||'').includes('application/pdf'));
  const bytes=Buffer.from(await response.arrayBuffer());
  assert.ok(bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
  assert.ok(bytes.length>20);
