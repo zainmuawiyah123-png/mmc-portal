@@ -71,7 +71,7 @@ test('APC downloader transport headers diagnostic', async () => {
 test('TED public Search API resolves official notice and format links', async () => {
   const body = {
     query: 'publication-number = 564613-2023',
-    fields: ['publication-number', 'links'],
+    fields: ['publication-number', 'notice-content', 'notice-type', 'title', 'links'],
     limit: 1,
     page: 1,
     scope: 'ALL',
