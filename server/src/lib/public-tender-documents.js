@@ -258,7 +258,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
 
       const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (String(sourceKey).toLowerCase() === 'ted' && responseMime &&
-          !['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream'].includes(responseMime)) {
+          !['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download'].includes(responseMime)) {
         await cancelBody(response);
         if (moveToTedFallback()) {
           console.warn('[public-document] TED endpoint returned non-PDF content; trying official PDF endpoint', JSON.stringify({
