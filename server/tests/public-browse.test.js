@@ -267,7 +267,7 @@ test('paid Tender Directory subscriber downloads a public attachment through the
    headers:{Cookie:'tpkit_session='+signToken({id:userId,email})}
   });
  assert.equal(response.status,200,'an active tenders_10 subscriber must not receive 402/403');
- assert.match(response.headers.get('content-type')||'',/application\\/pdf/i);
+ assert.ok(String(response.headers.get('content-type')||'').toLowerCase().includes('application/pdf'), 'subscriber download must return PDF MIME');
  const bytes=Buffer.from(await response.arrayBuffer());
  assert.ok(bytes.length>20 && bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
 });
