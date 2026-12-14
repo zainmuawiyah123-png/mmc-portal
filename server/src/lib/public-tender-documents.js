@@ -87,7 +87,7 @@ const MIME_EXT = Object.freeze({
 });
 const ALLOWED_EXTENSIONS = new Set([
   '.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.gif', '.png', '.webp', '.tif', '.tiff',
-  '.xlsx', '.xls', '.csv', '.xml', '.docx', '.doc', '.ppt', '.pptx', '.odt', '.ods', '.odp', '.rtf', '.txt', '.zip'
+  '.xlsx', '.xls', '.csv', '.xml', '.html', '.docx', '.doc', '.ppt', '.pptx', '.odt', '.ods', '.odp', '.rtf', '.txt', '.zip'
 ]);
 
 function appError(status, code, message) {
@@ -113,6 +113,7 @@ function urlExtension(rawUrl) {
     const pathname = decodeURIComponent(parsed.pathname).toLowerCase();
     const host = parsed.hostname.toLowerCase();
     if ((host === 'ted.europa.eu' || host.endsWith('.ted.europa.eu')) && /\/(?:pdf|pdfs)\/?$/.test(pathname)) return '.pdf';
+    if ((host === 'ted.europa.eu' || host.endsWith('.ted.europa.eu')) && /\/html\/?$/.test(pathname)) return '.html';
     const match = pathname.match(/\.([a-z0-9]{1,8})$/);
     if (!match) return '';
     const ext = '.' + match[1];
@@ -124,6 +125,19 @@ function urlExtension(rawUrl) {
 
 function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   const mime = String(rawMime || '').split(';')[0].trim().toLowerCase();
+  const tedHtmlEndpoint = String(sourceKey).toLowerCase() === 'ted' && /\/html\/?$/i.test(new URL(rawUrl).pathname);
+  if (tedHtmlEndpoint) {
+    const publicationNumber = new URL(rawUrl).pathname.match(/\/notice\/([^/]+)\/html\/?$/i)?.[1] || '';
+    const html = Buffer.isBuffer(contentBuffer) ? contentBuffer.subarray(0, 1024 * 1024).toString('utf8').replace(/^\uFEFF/, '') : '';
+    const hasHtmlRoot = /^\s*(?:<!doctype\s+html|<html)(?:\s|>)/i.test(html);
+    const hasNoticeNumber = !!publicationNumber && html.includes(decodeURIComponent(publicationNumber));
+    const challengePage = /captcha|cloudflare|cf-chl-|checking your browser|verification required|access denied|request blocked/i.test(html);
+    const htmlMime = ['text/html', 'application/xhtml+xml', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download'].includes(mime);
+    if (!Buffer.isBuffer(contentBuffer) || !hasHtmlRoot || !hasNoticeNumber || challengePage || !htmlMime) {
+      throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'لم يُرجع TED نسخة HTML رسمية صالحة للإشعار؛ قد تكون الاستجابة صفحة تحقق أو محتوى غير مكتمل.');
+    }
+    return { mime: 'text/html', ext: '.html' };
+  }
   const fromMime = MIME_EXT[mime] || '';
   const fromUrl = urlExtension(rawUrl);
   // For TED's /pdf endpoint, URL format is authoritative only as a candidate;
@@ -218,8 +232,8 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   return { mime: (mime && MIME_EXT[mime]) ? mime : (sniffedMime || (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream')), ext };
 }
 
-function safeDocumentFilename(label, rawUrl, rawMime = '') {
-  const info = fileInfo(rawUrl, rawMime);
+function safeDocumentFilename(label, rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
+  const info = fileInfo(rawUrl, rawMime, sourceKey, contentBuffer);
   let base = String(label || 'وثيقة العطاء').trim();
   base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').replace(/\.{2,}/g, '-').slice(0, 100).trim();
   base = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
@@ -344,9 +358,12 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       // Distinguish TED's official XML rendition from the PDF renderer response.
       const tedIsXml = String(sourceKey).toLowerCase() === 'ted' && /\/xml\/?$/i.test(current.pathname);
+      const tedIsHtml = String(sourceKey).toLowerCase() === 'ted' && /\/html\/?$/i.test(current.pathname);
       const tedAllowedMimes = tedIsXml
         ? ['application/xml', 'text/xml', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download']
-        : ['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream', 'application/download', 'application/x-download', 'application/force-download'];
+        : tedIsHtml
+          ? ['text/html', 'application/xhtml+xml', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download']
+          : ['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream', 'application/download', 'application/x-download', 'application/force-download'];
       if (String(sourceKey).toLowerCase() === 'ted' && responseMime && !tedAllowedMimes.includes(responseMime)) {
         await cancelBody(response);
         if (moveToTedFallback()) {
@@ -367,7 +384,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         'application/octet-stream', 'binary/octet-stream', 'application/binary',
         'application/download', 'application/x-download', 'application/force-download'
       ].includes(normalizedMime);
-      const preliminaryType = genericBinaryMime ? null : fileInfo(current.toString(), declaredMime, sourceKey);
+      const preliminaryType = genericBinaryMime || tedIsHtml ? null : fileInfo(current.toString(), declaredMime, sourceKey);
       const declaredLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
         await cancelBody(response);
@@ -466,7 +483,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         buffer,
         mime: type.mime,
         extension: type.ext,
-        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime),
+        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime, sourceKey, buffer),
         finalUrl: current.toString()
       };
     }
