@@ -336,6 +336,16 @@ async function fetchHtmlModee(url){
  }
  throw new Error('MoDEE network failure after IPv4 and automatic address-family attempts; '+failures.join(' | '));
 }
+function extractClosingDate(html){
+ const plain=decode(String(html||''));
+ const date='(\\d{4}[/-]\\d{1,2}[/-]\\d{1,2}|\\d{1,2}[/-]\\d{1,2}[/-]\\d{4}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\\s+\\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4})';
+ const patterns=[
+  new RegExp('(?:آخر\\s*موعد(?:\\s*(?:لتقديم\\s*العروض|لإيداع\\s*العروض|للتقديم))?|تاريخ\\s*الإغلاق|تاريخ\\s*الاغلاق|تاريخ\\s*الاقفال|موعد\\s*الإغلاق|موعد\\s*تقديم\\s*العروض)\\s*[:：-]?\\s*'+date,'i'),
+  new RegExp('(?:closing\\s*date|submission\\s*deadline|deadline|due\\s*date)\\s*[:：-]?\\s*'+date,'i')
+ ];
+ for(const pattern of patterns){const match=plain.match(pattern);if(match){const parsed=dateISO(match[1]);if(parsed)return parsed;}}
+ return null;
+}
 function extractNoticeDetails(html,source,item){
  const raw=String(html||''),plain=decode(raw).slice(0,20000);
  const pick=(patterns)=>{
@@ -361,7 +371,7 @@ function extractNoticeDetails(html,source,item){
  const title=pick([/(?:tender\s*(?:title|name)|عنوان\s*العطاء|موضوع\s*العطاء)\s*[:：-]?\s*([^|]{8,300})/i])||item.title;
  return {
   title,tenderNumber:item.tenderNumber||null,authority:source.authority,
-  publishedAt:item.publishedAt||null,closingAt:item.closingAt||null,
+  publishedAt:item.publishedAt||null,closingAt:item.closingAt||extractClosingDate(raw),
   bondAmount:bond,bondType:bond?(/bank|بنك|مصرف/i.test(bond)?'كفالة بنكية':null):null,
   documentFee:fee,eligibility:qualification,scope,submissionMethod:method,
   description:plain,fullText:plain,detailSourceUrl:item.sourceUrl,
@@ -393,16 +403,17 @@ async function syncOne(source,options={}){
  }
  const today=new Date().toISOString().slice(0,10);
  const parsedItems=parseSource(html,source,today);
- // A notice is not eligible for the live directory unless its closing date was explicitly parsed.
- // Keep dated historical records closed; never promote an undated notice to open.
- const items=source.archivedOnly
+ // GAM is a current tender-listing page whose table omits deadlines; fetch each
+ // official detail page before deciding whether a notice has a verifiable deadline.
+ // Never infer a deadline from the listing date or mark an undated notice open.
+ const candidates=source.archivedOnly
   ? parsedItems.map(item=>({...item,status:'closed'}))
-  : parsedItems.filter(item=>Boolean(item.closingAt)||(source.key==='modee'&&item.status==='open')).map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt&&source.key==='modee'?'open':(item.closingAt>=today?'open':'closed'))}));
- const undated=parsedItems.length-items.length;
- if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
- if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
+  : parsedItems.filter(item=>Boolean(item.closingAt)||(source.key==='modee'&&item.status==='open')||source.key==='gam');
+ const undated=parsedItems.length-candidates.length;
+ if(!candidates.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
+ if(!candidates.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+parsedItems.length);
  const detailById=new Map();
- const detailItems=source.key==='modee'?items:(options.fetchDetails===false?[]:items.filter(item=>source.key!=='ssc'&&item.sourceUrl&&item.sourceUrl!==source.url));
+ const detailItems=source.key==='modee'?candidates:(options.fetchDetails===false?[]:candidates.filter(item=>source.key!=='ssc'&&item.sourceUrl&&item.sourceUrl!==source.url));
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
@@ -413,6 +424,13 @@ async function syncOne(source,options={}){
   }));
   batch.forEach(x=>{if(x.details)detailById.set(x.id,x.details);});
  }
+ const items=candidates.map(item=>{
+  const detail=detailById.get(item.id)||null;
+  const closingAt=item.closingAt||detail?.closingAt||null;
+  if(!source.archivedOnly&&!closingAt&&!(source.key==='modee'&&item.status==='open'))return null;
+  return {...item,closingAt,status:source.archivedOnly?'closed':(item.status==='cancelled'?'cancelled':(!closingAt&&source.key==='modee'?'open':(closingAt&&closingAt>=today?'open':'closed')))};
+ }).filter(Boolean);
+ if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+parsedItems.length);
  const db=getDB(),upsert=db.prepare(`INSERT INTO tender_opportunities
  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
  VALUES (@rowId,@sourceKey,@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language,@detailsJson)
