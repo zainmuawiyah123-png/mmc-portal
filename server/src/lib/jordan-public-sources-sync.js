@@ -478,6 +478,7 @@ async function syncJordanPublicSources(options={}){
  const values=Object.values(results);
  const failed=values.filter(r=>!r.ok).length;
  const succeeded=values.length-failed;
- return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
+ const error=failed?Object.entries(results).filter(([,r])=>!r.ok).map(([key,r])=>key+': '+String(r.error||'unknown source error').slice(0,240)).join(' | '):null;
+  return {ok:failed===0,partial:failed>0,error,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
 module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseFreeTender,parseSource,fetchHtml,syncOne,syncGAM,syncJordanPublicSources};
