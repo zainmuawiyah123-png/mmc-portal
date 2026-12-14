@@ -217,7 +217,7 @@ function parseGenericSource(html,source,today=new Date().toISOString().slice(0,1
 }
 function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function fetchHtml(url){
+async function fetchHtml(url,{fetchImpl=fetchHtmlIPv4}={}){
  let lastError;
  const host=new URL(url).hostname;
  // Try one pinned IPv4 connection, then the OS-selected address family.
@@ -226,7 +226,7 @@ async function fetchHtml(url){
   const timeoutMs=12000;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source '+route.label+' deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+1000);
   try{
-   const r=await fetchHtmlIPv4(url,{family:route.family,headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,insecureHTTPParser:host.endsWith('ssc.gov.jo'),traceLabel:'Jordan '+route.label+' '+host});
+   const r=await fetchImpl(url,{family:route.family,headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,insecureHTTPParser:host.endsWith('ssc.gov.jo'),traceLabel:'Jordan '+route.label+' '+host});
    if(!r.ok)throw new Error('HTTP '+r.status+'; host='+host+'; route='+route.label);
    return await r.text();
   }catch(error){
@@ -345,4 +345,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseSSC,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseSSC,parseFreeTender,parseSource,fetchHtml,syncOne,syncGAM,syncJordanPublicSources};
