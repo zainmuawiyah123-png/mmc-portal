@@ -120,13 +120,26 @@ test('MOEHRD current tender listing imports metadata and public attachment links
  assert.equal(doc.availability,'public-source-link');
 });
 
-test('MOA official source can be empty without failing all source synchronization',async()=>{
+test('MOA official tender detail links import current notices into MMC',async()=>{
  const source=SOURCES.find(x=>x.key==='moa');
- assert.ok(source&&source.allowEmpty);
- const result=await syncOne(source,{fetchHtml:async()=>'<html><body><h1>Currently Offered Tenders</h1><p>No tenders currently listed.</p></body></html>'});
- assert.equal(result.ok,undefined);
- assert.equal(result.empty,true);
- assert.equal(result.received,0);
+ assert.ok(source);
+ const html='<div><a href="/Ar/TendersDetails/991">عطاء صيانة مباني وزارة الزراعة 15/12/2099</a></div>';
+ const result=await syncOne(source,{fetchHtml:async()=>html});
+ assert.equal(result.received,1);
+ const row=getDB().prepare("SELECT id,title,closing_at FROM tender_opportunities WHERE source_key='moa' AND external_id='moa:991'").get();
+ assert.ok(row);
+ assert.match(row.title,/عطاء صيانة مباني وزارة الزراعة/);
+ assert.equal(row.closing_at,'2099-12-15');
+});
+
+test('MOEHRD paginated listings import notices from all configured pages',async()=>{
+ const source=SOURCES.find(x=>x.key==='moehrd');
+ const row=n=>'<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>ثمن النسخة</th><th>تاريخ الإعلان</th><th>آخر موعد</th><th>الوثائق</th></tr><tr><td>EDU-'+n+'/2099</td><td>صيانة مدارس حكومية '+n+'</td><td>25 دينار</td><td>2026/12/01</td><td>2099/12/30</td><td></td></tr></table>';
+ const calls=[];
+ const result=await syncOne(source,{fetchDetails:false,fetchHtml:async url=>{calls.push(url);return row(new URL(url).searchParams.get('page'));}});
+ assert.equal(calls.length,10);
+ assert.equal(result.received,10);
+ assert.ok(getDB().prepare("SELECT id FROM tender_opportunities WHERE source_key='moehrd' AND external_id='moehrd:EDU-2/2099'").get());
 });
 
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
