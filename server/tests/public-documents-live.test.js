@@ -2,6 +2,53 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-live-documents-'));
+process.env.NODE_ENV = 'test';
+process.env.DB_PATH = path.join(TMP, 'test.db');
+process.env.UPLOAD_DIR = path.join(TMP, 'uploads');
+process.env.JWT_SECRET = 'mmc-live-documents-test-secret';
+process.env.DEMO_MODE = 'true';
+process.env.BCRYPT_ROUNDS = '4';
+const { migrate } = require('../src/migrate');
+const { createApp } = require('../src/index');
+const { closeDB, getDB } = require('../src/db');
+const { signToken } = require('../src/lib/auth');
+let server, base, adminCookie;
+test.before(async () => {
+  migrate(process.env.DB_PATH);
+  const adminId = 'live-public-documents-admin';
+  getDB().prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+    VALUES(?,?,'x','Live Test Admin','admin','JO','free','active')`)
+    .run(adminId, 'live-public-documents-admin@example.test');
+  adminCookie = 'tpkit_session=' + signToken({ id: adminId, email: 'live-public-documents-admin@example.test' });
+  const app = createApp();
+  await new Promise(resolve => {
+    server = app.listen(0, '127.0.0.1', () => {
+      base = 'http://127.0.0.1:' + server.address().port;
+      resolve();
+    });
+  });
+});
+async function seedAndDownloadThroughRoute(sourceKey, externalId, url) {
+  const db = getDB();
+  const id = 'live-route-' + externalId;
+  const docId = 'live-doc-' + externalId;
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
+    VALUES(?,?,?,?,?,'open')`).run(id, sourceKey, externalId, 'Live route ' + externalId, url);
+  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+    VALUES(?,?,?,?,'public-source-link')`).run(docId, id, 'Official public document', url);
+  return fetch(base + '/api/public/contractor/opportunities/' + encodeURIComponent(id) +
+    '/documents/' + encodeURIComponent(docId) + '/download', { headers: { Cookie: adminCookie } });
+}
+test.after(async () => {
+  if (server) await new Promise(resolve => server.close(resolve));
+  closeDB();
+  fs.rmSync(TMP, { recursive: true, force: true });
+});
+
 
 // Live smoke tests exercise the same downloader used by the MMC attachment
 // route. Paid or supplier-restricted tender packs are deliberately excluded.
@@ -12,6 +59,34 @@ test('APC official shareholder-announcement PDF downloads through MMC', async ()
   assert.ok(result.buffer.subarray(0, 1024).includes(Buffer.from('%PDF-')));
   assert.equal(result.extension, '.pdf');
   assert.equal(result.mime, 'application/pdf');
+});
+
+
+test('APC shareholder-announcement PDF streams through the actual MMC HTTP download route', async () => {
+  const url = 'https://www.arabpotash.com/EBV4.0/Root_Storage/EN/EB_List_Page/ENGLISH_Invite.pdf';
+  const response = await seedAndDownloadThroughRoute('apc', 'live-apc-shareholder-announcement', url);
+  assert.equal(response.status, 200, 'actual MMC download route must return the APC document');
+  assert.match(response.headers.get('content-type') || '', /application\\/pdf/i);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.ok(bytes.length > 1000);
+  assert.ok(bytes.subarray(0, 1024).includes(Buffer.from('%PDF-')));
+});
+
+test('TED official PDF streams through the actual MMC HTTP download route when TED serves it', async (t) => {
+  const url = 'https://ted.europa.eu/en/notice/564613-2023/pdf';
+  const probe = await fetch(url, {
+    headers: { Accept: 'application/pdf,*/*;q=0.8', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' }
+  });
+  if (probe.status === 202) {
+    await probe.body?.cancel();
+    t.skip('TED edge returned HTTP 202 with an empty response from this CI network; route-level TED download must be checked from the Render runtime');
+    return;
+  }
+  await probe.body?.cancel();
+  const response = await seedAndDownloadThroughRoute('ted', '564613-2023', url);
+  assert.equal(response.status, 200, 'actual MMC route must stream the TED PDF when publicly served');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.ok(bytes.length > 1000 && bytes.subarray(0, 1024).includes(Buffer.from('%PDF-')));
 });
 
 test('TED official notice PDF downloads through MMC when TED serves the document', async (t) => {
