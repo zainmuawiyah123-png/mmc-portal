@@ -155,4 +155,20 @@ test('GAM tender rows retain public attachment links for MMC downloads',()=>{
  assert.equal(items[0].documents[1].url,'https://gamtenders.gov.jo/uploads/1325-docs.zip');
 });
 
+
+test('FreeTender aggregator feed never scrapes its homepage into per-notice attachments',async()=>{
+ const source=SOURCES.find(x=>x.key==='freetender_jo');
+ assert.ok(source);
+ const payload={items:[{id:'https://freetender.net/tender/123',title:'Public tender notice with a future deadline',date_published:'2026-12-01',_tender:{country:'JO',closing_date:'2099-12-31',buyer:'Public authority'}}]};
+ const result=await syncOne(source,{fetchHtml:async()=>JSON.stringify(payload)});
+ assert.equal(result.received,1);
+ assert.equal(result.detailsReceived,0);
+ assert.equal(result.documentsAdded,0);
+ const row=getDB().prepare("SELECT id,details_json FROM tender_opportunities WHERE source_key='freetender_jo' AND external_id LIKE '%123'").get();
+ assert.ok(row);
+ assert.equal(row.details_json,null);
+ const docs=getDB().prepare('SELECT COUNT(*) n FROM tender_opportunity_public_documents WHERE opportunity_id=?').get(row.id);
+ assert.equal(docs.n,0);
+});
+
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
