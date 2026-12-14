@@ -53,3 +53,16 @@ test('APC response headers diagnostic', async () => {
   const bytes = Buffer.from(await response.arrayBuffer());
   console.log('[APC live diagnostic]', JSON.stringify({ status: response.status, url: response.url, contentType: response.headers.get('content-type'), contentDisposition: response.headers.get('content-disposition'), bytes: bytes.length, prefix: bytes.subarray(0,80).toString('hex') }));
 });
+
+test('APC downloader transport headers diagnostic', async () => {
+  let url = 'https://www.arabpotash.com/EBV4.0/Root_Storage/EN/EB_List_Page/ENGLISH_Invite.pdf';
+  for (let i = 0; i < 4; i++) {
+    const response = await fetch(url, { method: 'GET', redirect: 'manual', headers: {
+      Accept: 'application/pdf,application/zip,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.*,image/*,text/csv,text/plain,application/octet-stream;q=0.8',
+      'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'
+    }});
+    console.log('[APC downloader transport]', JSON.stringify({status:response.status,url,contentType:response.headers.get('content-type'),location:response.headers.get('location'),contentLength:response.headers.get('content-length')}));
+    if (![301,302,303,307,308].includes(response.status)) { await response.body?.cancel(); break; }
+    const next=response.headers.get('location'); await response.body?.cancel(); if(!next)break; url=new URL(next,url).toString();
+  }
+});
