@@ -131,7 +131,18 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
       ((head[2] === 0x03 && head[3] === 0x04) ||
        (head[2] === 0x05 && head[3] === 0x06) ||
        (head[2] === 0x07 && head[3] === 0x08))) {
-      ext = '.zip'; sniffedMime = 'application/zip';
+      // Office Open XML formats are ZIP containers. Detect their required
+      // package members so extensionless .docx/.xlsx links keep the right type.
+      const zipHead = contentBuffer.subarray(0, Math.min(contentBuffer.length, 65536));
+      if (zipHead.includes(Buffer.from('word/document.xml'))) {
+        ext = '.docx'; sniffedMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      } else if (zipHead.includes(Buffer.from('xl/workbook.xml'))) {
+        ext = '.xlsx'; sniffedMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      } else if (zipHead.includes(Buffer.from('ppt/presentation.xml'))) {
+        ext = '.zip'; sniffedMime = 'application/zip';
+      } else {
+        ext = '.zip'; sniffedMime = 'application/zip';
+      }
     } else if (head[0] === 0x89 && head.subarray(1, 4).equals(Buffer.from('PNG'))) {
       ext = '.png'; sniffedMime = 'image/png';
     } else if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
