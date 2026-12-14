@@ -310,3 +310,30 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
   syncJPMCCurated({now:Date.parse('2026-12-24T09:00:00Z')});
   assert.equal(getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='jpmc' AND external_id='T2026/35 SH'").get().status,'closed');
 });
+
+
+test('MoDEE upsert clears a stale closing date when the latest source record has no deadline', () => {
+  const Database = require('better-sqlite3');
+  const source = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
+  const match = source.match(/closing_at=(CASE WHEN excluded\\.source_key='modee' THEN excluded\\.closing_at ELSE COALESCE\\(excluded\\.closing_at,tender_opportunities\\.closing_at\\) END),source_url/);
+  assert.ok(match, 'MoDEE upsert must explicitly replace its closing date, including with NULL');
+  const db = new Database(':memory:');
+  try {
+    db.exec('CREATE TABLE tender_opportunities (source_key TEXT NOT NULL, external_id TEXT NOT NULL, closing_at TEXT, UNIQUE(source_key, external_id))');
+    const upsert = db.prepare(`INSERT INTO tender_opportunities (source_key, external_id, closing_at) VALUES (?, ?, ?) ON CONFLICT(source_key, external_id) DO UPDATE SET ${match[1]}`);
+    const getDate = (source, id) => db.prepare('SELECT closing_at FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source, id).closing_at;
+
+    upsert.run('modee', 'M-1', '2026-12-20');
+    upsert.run('modee', 'M-1', null);
+    assert.equal(getDate('modee', 'M-1'), null, 'MoDEE must clear a stale deadline omitted by the latest source record');
+
+    upsert.run('modee', 'M-1', '2026-12-28');
+    assert.equal(getDate('modee', 'M-1'), '2026-12-28', 'a newly supplied MoDEE deadline must replace the old value');
+
+    upsert.run('mpwh', 'P-1', '2026-12-22');
+    upsert.run('mpwh', 'P-1', null);
+    assert.equal(getDate('mpwh', 'P-1'), '2026-12-22', 'other sources must retain their existing COALESCE behavior');
+  } finally {
+    db.close();
+  }
+});
