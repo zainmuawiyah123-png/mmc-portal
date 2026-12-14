@@ -4,6 +4,7 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
+const {fetchHtml}=require('./jordan-public-sources-sync');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function dateISO(value){
@@ -48,14 +49,15 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100}={}){
+async function syncJONEPS({maxPages=100,fetchPage:fetchPageOverride}={}){
+ // Use the shared official-source HTTPS client: IPv4 first, then automatic
+ // address-family fallback, with explicit timeout and useful host diagnostics.
  const fetchPage=async url=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{
-   const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
-   if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
-   return await response.text();
-  }finally{clearTimeout(timer);}
+  const result=fetchPageOverride
+   ? await fetchPageOverride(url)
+   : await fetchHtml(url,{attempts:2,retryDelayMs:1200});
+  // Tests and adapters may provide either raw HTML or a fetch-like response.
+  return typeof result==='string'?result:await result.text();
  };
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
