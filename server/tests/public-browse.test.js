@@ -101,7 +101,7 @@ test('actual MMC download route streams a validated PDF for every configured pub
    ? 'https://'+host+'/en/notice/777777-2026/pdf'
    : 'https://'+host+'/download?id='+encodeURIComponent(id);
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
-   VALUES(?,?,?,?,'https://'+?,'open')`).run(id,sourceKey,id,'Source route test '+sourceKey,host);
+   VALUES(?,?,?,?,?,'open')`).run(id,sourceKey,id,'Source route test '+sourceKey,'https://'+host+'/');
   db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
    VALUES(?,?,?,?,'public-source-link')`).run(docId,id,'Test PDF '+sourceKey,url);
   const response=await fetch(base+'/api/public/contractor/opportunities/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(docId)+'/download',{
