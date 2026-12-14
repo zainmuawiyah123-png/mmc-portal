@@ -1,7 +1,6 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -12,6 +11,7 @@ process.env.UPLOAD_DIR = path.join(TMP, 'uploads');
 process.env.JWT_SECRET = 'mmc-live-documents-test-secret';
 process.env.DEMO_MODE = 'true';
 process.env.BCRYPT_ROUNDS = '4';
+const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
 const { migrate } = require('../src/migrate');
 const { createApp } = require('../src/index');
 const { closeDB, getDB } = require('../src/db');
