@@ -40,7 +40,7 @@ function fetchHtmlIPv4(input, options = {}) {
       let phase = 'dns';
       const request = https.request(url, {
         method: 'GET',
-        family: 4,
+        family: options.family === null ? undefined : (options.family || 4),
         headers,
         servername: url.hostname,
         timeout: timeoutMs,
@@ -84,7 +84,7 @@ function fetchHtmlIPv4(input, options = {}) {
     };
 
     timer = setTimeout(() => {
-      const error = Object.assign(new Error('IPv4 HTTPS total deadline exceeded after ' + timeoutMs + 'ms; phase=' + (req && req.socket && req.socket.encrypted ? 'tls-or-http' : 'connect-or-dns') + '; remote=' + (req && req.socket && req.socket.remoteAddress || '-')), { code: 'ETIMEDOUT' });
+      const error = Object.assign(new Error('HTTPS total deadline exceeded after ' + timeoutMs + 'ms; phase=' + (req && req.socket && req.socket.encrypted ? 'tls-or-http' : 'connect-or-dns') + '; remote=' + (req && req.socket && req.socket.remoteAddress || '-')), { code: 'ETIMEDOUT' });
       trace('total deadline exceeded ' + error.message);
       if (req) req.destroy(error);
       finishError(error);
