@@ -158,7 +158,7 @@ test('GET still streams bytes through MMC and only then counts as a download', a
     headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
   });
   assert.equal(res.status, 200);
-  assert.match(res.headers.get('content-type') || '', /^application\\/pdf\\b/i,
+  assert.match(res.headers.get('content-type') || '', /^application\/pdf\b/i,
     'the successful response must advertise the actual PDF MIME type');
   const body = Buffer.from(await res.arrayBuffer());
   assert.equal(body.subarray(0, 5).toString(), '%PDF-');
