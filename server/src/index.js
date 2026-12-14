@@ -334,12 +334,9 @@ function start() {
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
   migrate(config.DB_PATH);              // idempotent
 
-  // The opportunity scheduler already syncs GAM live in its first cycle; only
-  // bootstrap it here when that cycle is disabled, so the official host is not
-  // crawled twice on every deploy.
-  if (!config.OPPORTUNITY_SYNC_ENABLED) {
-    bootstrapGAM().catch(err => console.error('[GAM] bootstrap failed:', err.message));
-  }
+  // GAM is included in the single startup opportunity cycle below. Do not
+  // bootstrap it separately here: with scheduled sync disabled that would
+  // crawl and persist the same official notices twice on every deploy.
 
   const jpmcSyncStartedAt = Date.now();
   try {
