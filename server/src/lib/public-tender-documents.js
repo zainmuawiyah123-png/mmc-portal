@@ -108,7 +108,7 @@ function urlExtension(rawUrl) {
   }
 }
 
-function fileInfo(rawUrl, rawMime = '', sourceKey = '') {
+function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   const mime = String(rawMime || '').split(';')[0].trim().toLowerCase();
   const fromMime = MIME_EXT[mime] || '';
   const fromUrl = urlExtension(rawUrl);
@@ -118,19 +118,40 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '') {
     return { mime: 'application/pdf', ext: '.pdf' };
   }
   let ext = fromMime || fromUrl;
+  const genericBinaryMime = [
+    'application/octet-stream', 'binary/octet-stream', 'application/binary',
+    'application/download', 'application/x-download', 'application/force-download'
+  ].includes(mime);
+  let sniffedMime = '';
+  if (!ext && genericBinaryMime && Buffer.isBuffer(contentBuffer)) {
+    const head = contentBuffer.subarray(0, 1024);
+    if (head.includes(Buffer.from('%PDF-'))) {
+      ext = '.pdf'; sniffedMime = 'application/pdf';
+    } else if (head[0] === 0x50 && head[1] === 0x4b &&
+      ((head[2] === 0x03 && head[3] === 0x04) ||
+       (head[2] === 0x05 && head[3] === 0x06) ||
+       (head[2] === 0x07 && head[3] === 0x08))) {
+      ext = '.zip'; sniffedMime = 'application/zip';
+    } else if (head[0] === 0x89 && head.subarray(1, 4).equals(Buffer.from('PNG'))) {
+      ext = '.png'; sniffedMime = 'image/png';
+    } else if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
+      ext = '.jpg'; sniffedMime = 'image/jpeg';
+    } else if (head.subarray(0, 4).toString('ascii') === 'II*\\0' ||
+               head.subarray(0, 4).toString('ascii') === 'MM\\0*') {
+      ext = '.tif'; sniffedMime = 'image/tiff';
+    }
+  }
   if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
     throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'المرفق ليس من أنواع الملفات المسموح بتنزيلها عبر MMC.');
   }
-
-  // لا نقبل صفحات دخول/HTML لمجرد أن عنوانها ينتهي بـ PDF.
-  if (mime && mime !== 'application/octet-stream' && mime !== 'binary/octet-stream' && !MIME_EXT[mime]) {
+  if (mime && !genericBinaryMime && !MIME_EXT[mime]) {
     const textMimeAllowed = (mime === 'text/plain' && ['.txt', '.csv'].includes(ext)) || (mime === 'text/csv' && ext === '.csv');
     if (!textMimeAllowed) throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة أو نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
   }
   if (fromMime && fromUrl && fromMime !== fromUrl && !(fromMime === '.jpg' && fromUrl === '.jpeg') && !(fromMime === '.jpeg' && fromUrl === '.jpg')) {
     ext = fromMime;
   }
-  return { mime: mime && MIME_EXT[mime] ? mime : (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'), ext };
+  return { mime: (mime && MIME_EXT[mime]) ? mime : (sniffedMime || (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream')), ext };
 }
 
 function safeDocumentFilename(label, rawUrl, rawMime = '') {
@@ -248,7 +269,13 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         }
         throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد TED صفحة HTML بدلاً من ملف PDF.');
       }
-      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey);
+      const declaredMime = response.headers.get('content-type') || '';
+      const normalizedMime = declaredMime.split(';')[0].trim().toLowerCase();
+      const genericBinaryMime = [
+        'application/octet-stream', 'binary/octet-stream', 'application/binary',
+        'application/download', 'application/x-download', 'application/force-download'
+      ].includes(normalizedMime);
+      const preliminaryType = genericBinaryMime ? null : fileInfo(current.toString(), declaredMime, sourceKey);
       const declaredLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
         await cancelBody(response);
@@ -321,6 +348,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         throw appError(502, 'DOCUMENT_EMPTY', 'الملف المستلم من المصدر فارغ.');
       }
       const buffer = Buffer.concat(chunks, size);
+      const type = preliminaryType || fileInfo(current.toString(), declaredMime, sourceKey, buffer);
       // Never trust a .pdf URL or MIME header by itself. Reject HTML/login pages
       // and any response that does not contain a real PDF header near the start.
       if (type.ext === '.pdf' && !buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
