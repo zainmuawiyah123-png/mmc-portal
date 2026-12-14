@@ -162,20 +162,36 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
-  // Backfill older TED imports whose official PDF URL was saved in details_json
-  // before public document rows were created. The browser UI reads this public route.
-  if (String(row.source_key).toLowerCase() === 'ted' && details && typeof details === 'object') {
-    const officialLinks=Array.isArray(details.officialLinks)?details.officialLinks:[];
-    const insertLegacyDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
-      (id,opportunity_id,label,document_url,availability)
-      VALUES (@id,@opportunityId,@label,@url,'public-source-link')
-      ON CONFLICT(opportunity_id,document_url) DO NOTHING`);
-    for(const item of officialLinks){
-      const url=typeof item?.url==='string'?item.url:'';
-      if(!isAllowedPublicDocumentUrl('ted',url))continue;
-      insertLegacyDoc.run({id:require('../db').uid('tdoc_'),opportunityId:row.id,label:clean(item.title||'Official TED notice PDF',120),url});
+  // Backfill legacy public attachment metadata for every supported source.
+  // Older imports may have kept document URLs in details_json before the
+  // normalized public-document table was populated. Only same-source,
+  // HTTPS allowlisted URLs are promoted to downloadable MMC documents.
+  if (details && typeof details === 'object') {
+    const legacyCandidates = [
+      ...(Array.isArray(details.officialLinks) ? details.officialLinks : []),
+      ...(Array.isArray(details.documents) ? details.documents : []),
+      ...(Array.isArray(details.attachments) ? details.attachments : []),
+      ...(Array.isArray(details.publicDocuments) ? details.publicDocuments : [])
+    ];
+    if (legacyCandidates.length) {
+      const insertLegacyDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
+        (id,opportunity_id,label,document_url,availability)
+        VALUES (@id,@opportunityId,@label,@url,'public-source-link')
+        ON CONFLICT(opportunity_id,document_url) DO NOTHING`);
+      for (const item of legacyCandidates) {
+        const url = typeof item === 'string' ? item :
+          (typeof item?.url === 'string' ? item.url :
+          (typeof item?.href === 'string' ? item.href :
+          (typeof item?.documentUrl === 'string' ? item.documentUrl :
+          (typeof item?.downloadUrl === 'string' ? item.downloadUrl : ''))));
+        if (!isAllowedPublicDocumentUrl(row.source_key,url)) continue;
+        const label = typeof item === 'object' && item
+          ? clean(item.label || item.title || item.name || 'وثيقة العطاء',120)
+          : 'وثيقة العطاء';
+        insertLegacyDoc.run({id:require('../db').uid('tdoc_'),opportunityId:row.id,label,url});
+      }
     }
-    delete details.officialLinks;
+    if (String(row.source_key).toLowerCase() === 'ted') delete details.officialLinks;
   }
   // Return every source-validated public document row attached to this notice.
   // TED can provide either /pdf or /pdfs representations; filtering to a
