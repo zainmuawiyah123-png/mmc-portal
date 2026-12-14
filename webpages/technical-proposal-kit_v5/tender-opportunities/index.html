@@ -126,7 +126,10 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
   const en=isEn();
   select.replaceChildren();
   const all=document.createElement('option');all.value='';all.textContent=en?allEn:allAr;select.appendChild(all);
-  Object.entries(counts||{}).sort((a,b)=>String((names[a[0]]||[a[0],a[0]])[en?1:0]).localeCompare(String((names[b[0]]||[b[0]])[en?1:0]),en?'en':'ar')).forEach(([key,count])=>{
+  const availableCounts={...(counts||{})};
+  // Keep configured public sources visible even when they currently have zero notices.
+  if(!Object.prototype.hasOwnProperty.call(availableCounts,'modee'))availableCounts.modee=0;
+  Object.entries(availableCounts).sort((a,b)=>String((names[a[0]]||[a[0],a[0]])[en?1:0]).localeCompare(String((names[b[0]]||[b[0],b[0]])[en?1:0]),en?'en':'ar')).forEach(([key,count])=>{
    const option=document.createElement('option');option.value=key;
    const label=(names[key]||[key,key])[en?1:0];option.textContent=label+' ('+count+')';select.appendChild(option);
   });
