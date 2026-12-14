@@ -126,7 +126,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
     'application/download','application/x-download','application/force-download'
   ].includes(mime);
   let sniffedMime = '';
-  if ((!ext || (genericBinaryMime && !fromUrl) || (mime === 'application/zip' && !fromUrl)) && Buffer.isBuffer(contentBuffer)) {
+  if (Buffer.isBuffer(contentBuffer)) {
     const head = contentBuffer.subarray(0, 1024);
     if (head.includes(Buffer.from('%PDF-'))) {
       ext = '.pdf'; sniffedMime = 'application/pdf';
