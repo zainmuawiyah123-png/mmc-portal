@@ -28,7 +28,7 @@ test.before(async()=>{
  // does not depend on TED's live website, WAF, or rate limits.
  global.fetch=async (input,options)=>{
   const url=String(input);
-  if(new URL(url).hostname==='ted.europa.eu'){
+  if(['ted.europa.eu','arabpotash.com'].includes(new URL(url).hostname)){
    const pdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
    return new Response(pdf,{status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(pdf.length)}});
   }
@@ -197,4 +197,28 @@ test('public tender attachments require paid subscription; admin and preview dem
   });
   assert.equal(demoOutsidePreview.status,200,'demo presenter remains exempt when the public directory is opened outside DEMO_MODE');
  } finally { demoConfig.DEMO_MODE=previousDemoMode; }
+});
+
+
+test('extensionless APC public PDF passes HEAD preflight and downloads through MMC',async()=>{
+ const db=getDB();
+ const id='apc-extensionless-head-regression';
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,tender_number,language,source_url,status,details_json)
+  VALUES(?,'apc',?,'APC extensionless notice','شركة البوتاس العربية','JO','APC-TEST','ar','https://arabpotash.com/EN/Modules/Tenders','open','{}')`)
+  .run(id,id);
+ const docId='doc-apc-extensionless-head-regression';
+ const url='https://arabpotash.com/EN/Modules/Tenders/Download?id=123';
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES(?,?,? ,?,'public-source-link')`).run(docId,id,'Shareholder Announcement',url);
+ const cookie='tpkit_session='+signToken({id:'ted-download-regression-admin',email:'ted-download-admin@example.test'});
+ const endpoint='/api/public/contractor/opportunities/'+id+'/documents/'+docId+'/download';
+ const head=await fetch(base+endpoint,{method:'HEAD',headers:{Cookie:cookie}});
+ assert.equal(head.status,200,'HEAD must not reject an extensionless public source URL');
+ assert.match(head.headers.get('content-disposition')||'',/Shareholder_Announcement|Shareholder Announcement/);
+ const response=await fetch(base+endpoint,{headers:{Cookie:cookie}});
+ assert.equal(response.status,200,'GET should stream the public PDF inside MMC');
+ assert.match(response.headers.get('content-type')||'',/application\\/pdf/);
+ const bytes=Buffer.from(await response.arrayBuffer());
+ assert.ok(bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
+ assert.ok(bytes.length>20);
 });
