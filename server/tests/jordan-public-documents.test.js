@@ -87,4 +87,20 @@ test('MoDEE explicitly open notice without a listed deadline is retained with it
  assert.ok(docs.every(d=>d.availability==='public-source-link'));
 });
 
+
+test('MoDEE refresh clears a previously stored closing date when the current open notice has no deadline', async()=>{
+ const source=SOURCES.find(x=>x.key==='modee');
+ const datedListing='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>الحالة</th><th>اخر موعد لشراء العطاء</th><th>اخر موعد لايداع العروض</th><th>موعد فتح العروض</th><th>التفاصيل</th><th>اشتراك</th></tr><tr><td>77/ح ك/2099</td><td>اختبار تحديث تاريخ الإغلاق</td><td>مفتوح</td><td>2099/12/20</td><td>2099/12/30</td><td>2099/12/31</td><td><a href="/Ar/TendersAdvancedDetails/test-77">التفاصيل</a></td><td></td></tr></table>';
+ const undatedListing='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>الحالة</th><th>اخر موعد لشراء العطاء</th><th>اخر موعد لايداع العروض</th><th>موعد فتح العروض</th><th>التفاصيل</th><th>اشتراك</th></tr><tr><td>77/ح ك/2099</td><td>اختبار تحديث تاريخ الإغلاق</td><td>مفتوح</td><td>2099/12/20</td><td></td><td></td><td><a href="/Ar/TendersAdvancedDetails/test-77">التفاصيل</a></td><td></td></tr></table>';
+ const detail='<h2>اختبار تحديث تاريخ الإغلاق</h2>';
+ await syncOne(source,{fetchHtml:async url=>url===source.url?datedListing:detail});
+ let row=getDB().prepare("SELECT id,closing_at,status FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:77/حك/2099'").get();
+ assert.ok(row);
+ assert.equal(row.closing_at,'2099-12-30');
+ await syncOne(source,{fetchHtml:async url=>url===source.url?undatedListing:detail});
+ row=getDB().prepare("SELECT closing_at,status FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:77/حك/2099'").get();
+ assert.equal(row.status,'open');
+ assert.equal(row.closing_at,null);
+});
+
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
