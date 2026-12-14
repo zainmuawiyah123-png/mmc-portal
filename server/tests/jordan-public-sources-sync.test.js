@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {syncJordanPublicSources, SOURCES, parseFreeTender, parseSSC, parseIDECO} = require('../src/lib/jordan-public-sources-sync');
+const {syncJordanPublicSources, SOURCES, parseFreeTender, parseSSC, parseIDECO, fetchHtml} = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan public source group reports partial failures instead of false success', async () => {
   const attempted = [];
@@ -63,4 +63,25 @@ test('IDECO parser extracts tender title, number and closing date from official 
   assert.equal(items[0].tenderNumber, '110/2026');
   assert.equal(items[0].closingAt, '2026-12-23');
   assert.equal(items[1].closingAt, '2027-01-07');
+});
+
+
+test('Jordan transport falls back from IPv4 to automatic routing after a TCP timeout', async () => {
+  const attempts=[];
+  const result=await fetchHtml('https://example.gov.jo/tenders',{fetchImpl:async(_url,options)=>{
+    attempts.push(options.family);
+    if(options.family===4) throw Object.assign(new Error('TCP connection timed out'),{code:'ETIMEDOUT'});
+    return {ok:true,status:200,text:async()=>'official tender page'};
+  }});
+  assert.deepEqual(attempts,[4,null]);
+  assert.equal(result,'official tender page');
+});
+
+test('Jordan transport stops after bounded IPv4 and automatic-route timeouts', async () => {
+  const attempts=[];
+  await assert.rejects(()=>fetchHtml('https://example.gov.jo/tenders',{fetchImpl:async(_url,options)=>{
+    attempts.push(options.family);
+    throw Object.assign(new Error('TCP connection timed out'),{code:'ETIMEDOUT'});
+  }}),/route=auto/);
+  assert.deepEqual(attempts,[4,null]);
 });
