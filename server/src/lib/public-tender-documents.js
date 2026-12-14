@@ -57,6 +57,8 @@ const SOURCE_HOSTS = Object.freeze({
 
 const MIME_EXT = Object.freeze({
   'application/pdf': '.pdf',
+  'application/xml': '.xml',
+  'text/xml': '.xml',
   'application/x-pdf': '.pdf',
   'application/msword': '.doc',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
@@ -85,7 +87,7 @@ const MIME_EXT = Object.freeze({
 });
 const ALLOWED_EXTENSIONS = new Set([
   '.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.gif', '.png', '.webp', '.tif', '.tiff',
-  '.xlsx', '.xls', '.csv', '.docx', '.doc', '.ppt', '.pptx', '.odt', '.ods', '.odp', '.rtf', '.txt', '.zip'
+  '.xlsx', '.xls', '.csv', '.xml', '.docx', '.doc', '.ppt', '.pptx', '.odt', '.ods', '.odp', '.rtf', '.txt', '.zip'
 ]);
 
 function appError(status, code, message) {
@@ -273,7 +275,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         method: 'GET',
         redirect: 'manual',
         headers: {
-          Accept: 'application/pdf,application/zip,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.*,image/*,text/csv,text/plain,application/octet-stream;q=0.8',
+          Accept: 'application/pdf,application/xml,text/xml,application/zip,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.*,image/*,text/csv,text/plain,application/octet-stream;q=0.8',
           'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'
         },
         signal: controller.signal
@@ -412,6 +414,14 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       const type = preliminaryType || fileInfo(current.toString(), declaredMime, sourceKey, buffer);
       // Never trust a .pdf URL or MIME header by itself. Reject HTML/login pages
       // and any response that does not contain a real PDF header near the start.
+      if (type.ext === '.xml') {
+        const xmlHead = buffer.subarray(0, 4096).toString('utf8').replace(/^\\uFEFF/, '').trimStart();
+        const looksLikeXml = /^<\\?xml\\b|^<[A-Za-z_:][\\w:.-]*(?:\\s|>|\\/)/i.test(xmlHead);
+        const looksLikeHtml = /^<!doctype\\s+html|^<html\\b/i.test(xmlHead);
+        if (!looksLikeXml || looksLikeHtml) {
+          throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'لم يُرجع TED ملف XML صالحاً؛ قد تكون الاستجابة صفحة HTML أو صفحة تحقق.');
+        }
+      }
       if (type.ext === '.pdf' && !buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
         if (String(sourceKey).toLowerCase() === 'ted' && moveToTedFallback()) {
           console.warn('[public-document] TED response lacked PDF signature; trying official alternate endpoint', JSON.stringify({
