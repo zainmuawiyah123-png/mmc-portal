@@ -147,6 +147,17 @@ test('TED XML endpoint is identified from valid XML bytes when upstream uses gen
     { mime: 'application/xml', ext: '.xml' });
 });
 
+test('TED XML sniffing handles BOM and rejects plain HTML roots with generic binary MIME', () => {
+  const bomXml = Buffer.from('\\uFEFF<?xml version="1.0"?><TED_EXPORT><NOTICE>MMC</NOTICE></TED_EXPORT>');
+  assert.deepEqual(fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'application/octet-stream', 'ted', bomXml),
+    { mime: 'application/xml', ext: '.xml' });
+  const html = Buffer.from('<html><body>Verification required</body></html>');
+  assert.throws(
+    () => fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'application/octet-stream', 'ted', html),
+    error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
+  );
+});
+
 test('TED XML endpoint never treats an HTML challenge page as generic-binary XML', () => {
   const html = Buffer.from('<!doctype html><html><body>Verification required</body></html>');
   assert.throws(
