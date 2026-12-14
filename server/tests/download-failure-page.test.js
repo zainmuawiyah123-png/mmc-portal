@@ -22,3 +22,13 @@ test('TED notices expose the official notice page and never a tld PDF link', () 
   assert.ok(route.includes("'https://ted.europa.eu/'"));
   assert.ok(route.includes('delete details.officialLinks'));
 });
+
+test('downloads never leave MMC for a blocked upstream source', () => {
+  // TED answers server-side fetches with an AWS WAF challenge. The product
+  // requirement is that downloads stay inside MMC, so the route must not hand
+  // the user over to the upstream TED URL.
+  assert.ok(!route.includes('res.redirect(302, doc.document_url)'));
+  assert.ok(!route.includes("String(doc.source_key).toLowerCase() === 'ted'"));
+  // The readable failure page still exposes the official notice link.
+  assert.ok(route.includes('downloadFailurePage(err, official)'));
+});

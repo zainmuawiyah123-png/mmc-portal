@@ -336,6 +336,9 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
+    // Downloads stay inside MMC. TED answers server-side fetches with an AWS WAF
+    // challenge, so we never redirect the paid user away; the failure page below
+    // explains the restriction and links to the official notice instead.
     // Downloads open as a normal browser navigation, so answer with a readable
     // page (plus the official notice link) instead of a raw JSON error document.
     if (req.method === 'GET' && req.accepts(['html','json']) === 'html') {
