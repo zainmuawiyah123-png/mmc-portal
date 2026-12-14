@@ -74,7 +74,7 @@ test('extensionless Office Open XML containers retain DOCX and XLSX types', () =
 
 test('extensionless DWG and DXF files are detected from their actual file signatures', () => {
   const dwg = Buffer.from('AC1032' + ' '.repeat(80));
-  const dxf = Buffer.from('SECTION\\r\\n  2\\r\\nHEADER\\r\\n');
+  const dxf = Buffer.from('SECTION\r\n  2\r\nHEADER\r\n');
   assert.deepEqual(fileInfo('https://arabpotash.com/download?id=cad1', 'application/octet-stream', 'apc', dwg),
     { mime: 'application/x-dwg', ext: '.dwg' });
   assert.deepEqual(fileInfo('https://arabpotash.com/download?id=cad2', 'application/octet-stream', 'apc', dxf),
