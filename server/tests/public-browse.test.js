@@ -17,6 +17,7 @@ const {closeDB,getDB}=require('../src/db');
 const {signToken}=require('../src/lib/auth');
 const demoConfig=require('../src/config');
 const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
+const {SOURCE_HOSTS}=require('../src/lib/public-tender-documents');
 let server,base;
 const originalFetch=global.fetch;
 async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
@@ -28,7 +29,7 @@ test.before(async()=>{
  // does not depend on TED's live website, WAF, or rate limits.
  global.fetch=async (input,options)=>{
   const url=String(input);
-  if(['ted.europa.eu','arabpotash.com'].includes(new URL(url).hostname)){
+  if(Object.values(SOURCE_HOSTS).flat().some(host=>new URL(url).hostname===host||new URL(url).hostname.endsWith('.'+host))){
    const pdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
    return new Response(pdf,{status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(pdf.length)}});
   }
@@ -73,6 +74,44 @@ test('legacy TED notice without saved link restores MMC PDF download and streams
  assert.ok(bytes.length>20);
  const saved=db.prepare('SELECT document_url FROM tender_opportunity_public_documents WHERE opportunity_id=?').get('legacy-ted-no-links');
  assert.equal(saved.document_url,'https://ted.europa.eu/en/notice/222222-2026/pdf');
+});
+
+
+test('actual MMC download route streams a validated PDF for every configured public source key',async()=>{
+ const db=getDB();
+ const sourceKeys=[
+  'gtd','gtd_results','gtd_referrals','gpd','aseza','adc','mpwh','mola','jrms',
+  'apc','modee','ideco','ssc','moehrd','moa','freetender_jo','gam','amman',
+  'jpmc','nepco','jepco','sepco','jprc','jppmc','jordan_bromine','memr','mwi',
+  'emrc','unicef_jo','unhcr_jo','joneps','austender','vendorpanel-australia',
+  'bahrain-tender-board','ted','findatender','contractsfinder','sell2wales',
+  'pcs','iraq-itp','egypt-eoneps','ungm','worldbank'
+ ];
+ const adminId='all-source-download-regression-admin';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Test Admin','admin','JO','free','active')`)
+  .run(adminId,'all-source-download-admin@example.test');
+ const cookie='tpkit_session='+signToken({id:adminId,email:'all-source-download-admin@example.test'});
+ for(const sourceKey of sourceKeys){
+  assert.ok(Array.isArray(SOURCE_HOSTS[sourceKey])&&SOURCE_HOSTS[sourceKey].length,'missing host allowlist for '+sourceKey);
+  const id='all-source-'+sourceKey.replace(/[^a-z0-9]/g,'-');
+  const docId='doc-'+id;
+  const host=SOURCE_HOSTS[sourceKey][0];
+  const url=sourceKey==='ted'
+   ? 'https://'+host+'/en/notice/777777-2026/pdf'
+   : 'https://'+host+'/download?id='+encodeURIComponent(id);
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
+   VALUES(?,?,?,?,'https://'+?,'open')`).run(id,sourceKey,id,'Source route test '+sourceKey,host);
+  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+   VALUES(?,?,?,?,'public-source-link')`).run(docId,id,'Test PDF '+sourceKey,url);
+  const response=await fetch(base+'/api/public/contractor/opportunities/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(docId)+'/download',{
+   headers:{Cookie:cookie}
+  });
+  assert.equal(response.status,200,'MMC route failed for source '+sourceKey);
+  assert.match(response.headers.get('content-type')||'',/application\/pdf/i,'wrong MIME for '+sourceKey);
+  const bytes=Buffer.from(await response.arrayBuffer());
+  assert.ok(bytes.length>20&&bytes.subarray(0,1024).includes(Buffer.from('%PDF-')),'invalid PDF bytes for '+sourceKey);
+ }
 });
 
 test.after(async()=>{global.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
