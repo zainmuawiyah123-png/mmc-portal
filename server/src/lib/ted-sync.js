@@ -68,25 +68,30 @@ function tedLanguageCode(value){
  return map[raw]||'en';
 }
 function noticeLinks(row,publicationNumber,language='en'){
- // Prefer the direct PDF representation returned by TED Search API.
- const returned=flattenValues(row && row.links).filter(value=>{
+ const officialHost=value=>{
   try{
    const url=new URL(value);
-   if(url.protocol!=='https:' || (url.hostname!=='ted.europa.eu'&&!url.hostname.endsWith('.ted.europa.eu')))return false;
-   const parts=url.pathname.split('/').filter(Boolean);
-   const index=parts.lastIndexOf('notice');
-   return index>=0 && parts[index+1]===String(publicationNumber) && ['pdf','pdfs'].includes(String(parts[index+2]||'').toLowerCase());
+   return url.protocol==='https:' && (url.hostname==='ted.europa.eu'||url.hostname.endsWith('.ted.europa.eu'));
   }catch(_){return false;}
- });
- const preferred=returned.find(value=>{
-  try{
+ };
+ const findFormat=(formats,format)=>{
+  const candidates=flattenValues(row && row.links).filter(value=>{
+   if(!officialHost(value))return false;
    const parts=new URL(value).pathname.split('/').filter(Boolean);
    const index=parts.lastIndexOf('notice');
-   return index>0 && parts[index-1].toLowerCase()===String(language||'en').toLowerCase() && parts[index+2].toLowerCase()==='pdf';
-  }catch(_){return false;}
- });
- const selected=preferred||returned[0]||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf');
- return [{title:'Official TED notice PDF',url:selected,format:'pdf'}];
+   return index>=0 && parts[index+1]===String(publicationNumber) && formats.includes(String(parts[index+2]||'').toLowerCase());
+  });
+  const preferred=candidates.find(value=>{
+   const parts=new URL(value).pathname.split('/').filter(Boolean);
+   const index=parts.lastIndexOf('notice');
+   return index>0 && parts[index-1].toLowerCase()===String(language||'en').toLowerCase();
+  });
+  return preferred||candidates[0]||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/'+format);
+ };
+ return [
+  {title:'Official TED notice PDF',url:findFormat(['pdf','pdfs'],'pdf'),format:'pdf'},
+  {title:'Official TED notice XML',url:findFormat(['xml'],'xml'),format:'xml'}
+ ];
 }
 function normalizeTEDNotice(row,now=Date.now()){
  if(!row||typeof row!=='object')return null;
