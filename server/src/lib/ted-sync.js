@@ -68,25 +68,32 @@ function tedLanguageCode(value){
  return map[raw]||'en';
 }
 function noticeLinks(row,publicationNumber,language='en'){
- // Prefer the direct PDF representation returned by TED Search API.
- const returned=flattenValues(row && row.links).filter(value=>{
+ const officialHost=value=>{
   try{
    const url=new URL(value);
-   if(url.protocol!=='https:' || (url.hostname!=='ted.europa.eu'&&!url.hostname.endsWith('.ted.europa.eu')))return false;
-   const parts=url.pathname.split('/').filter(Boolean);
-   const index=parts.lastIndexOf('notice');
-   return index>=0 && parts[index+1]===String(publicationNumber) && ['pdf','pdfs'].includes(String(parts[index+2]||'').toLowerCase());
+   return url.protocol==='https:' && (url.hostname==='ted.europa.eu'||url.hostname.endsWith('.ted.europa.eu'));
   }catch(_){return false;}
- });
- const preferred=returned.find(value=>{
-  try{
+ };
+ const findFormat=(formats,format,preferredLanguage=language)=>{
+  const candidates=flattenValues(row && row.links).filter(value=>{
+   if(!officialHost(value))return false;
    const parts=new URL(value).pathname.split('/').filter(Boolean);
    const index=parts.lastIndexOf('notice');
-   return index>0 && parts[index-1].toLowerCase()===String(language||'en').toLowerCase() && parts[index+2].toLowerCase()==='pdf';
-  }catch(_){return false;}
- });
- const selected=preferred||returned[0]||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf');
- return [{title:'Official TED notice PDF',url:selected,format:'pdf'}];
+   return index>=0 && parts[index+1]===String(publicationNumber) && formats.includes(String(parts[index+2]||'').toLowerCase());
+  });
+  const preferred=candidates.find(value=>{
+   const parts=new URL(value).pathname.split('/').filter(Boolean);
+   const index=parts.lastIndexOf('notice');
+   return index>0 && parts[index-1].toLowerCase()===String(preferredLanguage||'en').toLowerCase();
+  });
+  return preferred||candidates[0]||('https://ted.europa.eu/'+preferredLanguage+'/notice/'+encodeURIComponent(publicationNumber)+'/'+format);
+ };
+ return [
+  {title:'Official TED notice PDF',url:findFormat(['pdf','pdfs'],'pdf',language),format:'pdf'},
+  // These are separate official notice representations, not substitutes for one another.
+  {title:'Official TED notice XML',url:findFormat(['xml'],'xml',language),format:'xml'},
+  {title:'Official TED notice HTML',url:findFormat(['html'],'html',language),format:'html'}
+ ];
 }
 function normalizeTEDNotice(row,now=Date.now()){
  if(!row||typeof row!=='object')return null;
@@ -205,4 +212,31 @@ async function syncTED({days=45,pages=5,rows=100}={}){
  const counts=saveTEDRows(mapped);
  return {...counts,received,normalized:mapped.length,source:'ted',pages:pagesFetched,query};
 }
-module.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,syncTED};
+
+function xmlEscape(value){
+ return String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+// MMC metadata export only: never an original TED XML notice or procurement document.
+function buildTEDDataExportXml(row,details={}){
+ const fields=[
+  ['publication-number',details.publicationNumber||row.tender_number],
+  ['title',row.title],
+  ['buyer-name',details.buyerName||row.authority],
+  ['buyer-country',details.buyerCountry||row.country],
+  ['publication-date',details.publicationDate||row.published_at],
+  ['official-language',details.officialLanguage||row.language],
+  ['notice-type',details.noticeType],['procedure-type',details.procedureType],
+  ['classification-cpv',details.classificationCPV],['place-of-performance',details.placeOfPerformance],
+  ['estimated-value',details.estimatedValue],['estimated-value-currency',details.estimatedValueCurrency]
+ ];
+ const entries=fields.filter(([,value])=>value!=null&&String(value).trim()!=='')
+  .map(([name,value])=>'  <'+name+'>'+xmlEscape(value)+'</'+name+'>');
+ const deadlines=Array.isArray(details.deadlines)?details.deadlines:[];
+ for(const deadline of deadlines) if(deadline) entries.push('  <deadline>'+xmlEscape(deadline)+'</deadline>');
+ return '<?xml version="1.0" encoding="UTF-8"?>\n'+
+  '<MMC_TED_NOTICE_DATA_EXPORT source="TED Search API v3" generated-by="MMC">\n'+
+  '  <notice>\n'+entries.join('\n')+'\n  </notice>\n'+
+  '  <disclaimer>MMC-generated metadata export; not the original TED XML notice or procurement documents.</disclaimer>\n'+
+  '</MMC_TED_NOTICE_DATA_EXPORT>\n';
+}
+module.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,buildTEDDataExportXml,syncTED};

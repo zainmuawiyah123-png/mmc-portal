@@ -6,6 +6,7 @@ const A = require('../lib/auth');
 const TrialAccess = require('../lib/public-tender-download-access');
 const { audit } = require('../lib/audit');
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
+const { buildTEDDataExportXml } = require('../lib/ted-sync');
 
 const router = express.Router();
 const clean = (v, n=500) => String(v == null ? '' : v).trim().slice(0,n);
@@ -82,7 +83,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
-  connectedSources:['joneps','apc','worldbank','ungm','modee','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','unicef_jo','unhcr_jo','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],
+  connectedSources:['joneps','apc','bahrain-tender-board','worldbank','ungm','modee','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','gtd','aseza','adc','mpwh','mola','jrms','ideco','ssc','moehrd','moa','freetender_jo','jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','unicef_jo','unhcr_jo','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],
 	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
 }));
 
@@ -119,7 +120,26 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
    }));
  res.setHeader('Cache-Control','private, max-age=30');
  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
- res.json({opportunity:shape(row,includeSourceLinks),details,documents});
+ res.json({opportunity:shape(row,includeSourceLinks),details,documents,metadataExport:row.source_key==='ted'?{label:'تصدير بيانات الإشعار من MMC (XML) — ليس ملف TED الأصلي',url:'/api/opportunities/'+encodeURIComponent(row.id)+'/metadata-export.xml'}:null});
+}));
+
+// Optional MMC-generated TED metadata export. Kept separate from original-document downloads.
+router.get('/:id/metadata-export.xml', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
+ const db=getDB();
+ const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND source_key='ted' AND status IN ('open','closed')").get(req.params.id);
+ if(!row) throw E.notFound('تصدير بيانات TED غير متاح لهذا العطاء.');
+ const context=TrialAccess.accessContext(req,res);
+ if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
+ let details={};
+ try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
+ const xml=buildTEDDataExportXml(row,details);
+ const filename='MMC-TED-'+String(row.tender_number||row.id).replace(/[^A-Za-z0-9_-]/g,'_')+'-metadata.xml';
+ res.setHeader('Content-Type','application/xml; charset=utf-8');
+ res.setHeader('Content-Disposition','attachment; filename="'+filename+'"');
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Cache-Control','private, no-store');
+ audit({action:'ted_metadata_export',entity:'tender_opportunity',entityId:row.id,userId:req.user.id,ip:req.ip,detail:{source:'ted-search-api-v3',generatedBy:'MMC'}});
+ res.send(xml);
 }));
 
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {

@@ -372,6 +372,30 @@ test('23 — العطاء يصبح جاهزاً بعد الرفع', async () => 
 });
 
 test('24 — تحميل الملف المحمي يعيد المحتوى الأصلي', async () => {
+  // This test also runs alone in the isolated S3 workflow; create its own
+  // fixture when the preceding upload test (18) was filtered out.
+  if (!fileA) {
+    // A name-filtered run skips test 02, so provision the account here too.
+    if (!userAId) {
+      const registration = await call('userA', 'POST', '/api/auth/register', {
+        body: { name: 'S3 Download Test', email: 's3-' + uniq() + '@test.com', password: 'Password123', company: 'S3 Test Company' }
+      });
+      assert.strictEqual(registration.status, 201, JSON.stringify(registration.data));
+      userAId = registration.data.user.id;
+    }
+    if (!tenderA) {
+      const createdTender = await call('userA', 'POST', '/api/tenders', {
+        body: { name: 'S3 protected download test tender', authority: 'MMC test', closing: '2099-12-31' }
+      });
+      assert.strictEqual(createdTender.status, 201, JSON.stringify(createdTender.data));
+      tenderA = createdTender.data.tender;
+    }
+    activatePaidContractor(userAId);
+    const form = makeForm([{ name: 's3-protected-test.pdf', content: 'PDF-FAKE-CONTENT-' + 'x'.repeat(200), type: 'application/pdf' }], { category: 'arch' });
+    const uploaded = await call('userA', 'POST', '/api/tenders/' + tenderA.id + '/files', { form });
+    assert.strictEqual(uploaded.status, 201, JSON.stringify(uploaded.data));
+    fileA = uploaded.data.files[0];
+  }
   const res = await fetch(base + '/api/files/' + fileA.id + '/download', { headers: cookieFor('userA') });
   assert.strictEqual(res.status, 200);
   const text = await res.text();

@@ -6,6 +6,7 @@
  */
 const { getDB, uid } = require('../db');
 const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
+const { fetchHtmlIPv4 } = require('./ipv4-fetch');
 
 const FTS_URL = 'https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages';
 const PCS_URL = 'https://api.publiccontractsscotland.gov.uk/v1/Notices';
@@ -109,32 +110,47 @@ function saveRows(sourceKey, notices) {
   });
   return tx(notices);
 }
-async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
+async function getJson(url, { attempts=3, timeoutMs=45000, fetchImpl=fetchHtmlIPv4 }={}) {
   let lastError;
-  const maxAttempts=Math.max(1,attempts);
-  for(let attempt=1;attempt<=maxAttempts;attempt++){
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),timeoutMs);
-    try{
-      const response=await fetch(url,{headers:{Accept:'application/json, application/*+json;q=0.9','User-Agent':'Mozilla/5.0 (compatible; MMC-TenderWise/1.2; +https://mmc-portal-1.onrender.com)'},signal:controller.signal});
-      if(!response.ok){
-        const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
-        const error=new Error('UK public feed returned HTTP '+response.status);
-        if(!retryable||attempt===maxAttempts)throw error;
-        const retryHeader=response.headers.get('retry-after');
-        const retrySeconds=retryHeader&&/^\d+$/.test(retryHeader)?Number(retryHeader):0;
-        const retryDateMs=retryHeader&&!retrySeconds?Date.parse(retryHeader):NaN;
-        const waitMs=retrySeconds>0?Math.min(60000,retrySeconds*1000):Number.isFinite(retryDateMs)?Math.min(60000,Math.max(1000,retryDateMs-Date.now())):Math.min(45000,3000*Math.pow(2,attempt-1));
-        await new Promise(resolve=>setTimeout(resolve,waitMs));
-        continue;
+  const maxAttempts=Math.max(1,Math.min(5,Number(attempts)||3));
+  // The UK feeds are public HTTPS APIs. Render has previously reported
+  // undifferentiated "fetch failed" errors; try IPv4 then normal DNS selection
+  // and retain the actual network phase/code in the final source error.
+  for (const family of [4, null]) {
+    for (let attempt=1; attempt<=maxAttempts; attempt++) {
+      try {
+        const response=await fetchImpl(url,{
+          family,
+          timeoutMs,
+          headers:{
+            Accept:'application/json, application/*+json;q=0.9',
+            'User-Agent':'Mozilla/5.0 (compatible; MMC-TenderWise/1.2; +https://mmc-portal-1.onrender.com)'
+          }
+        });
+        if (!response.ok) {
+          const retryable=response.status===408||response.status===425||response.status===429||response.status>=500;
+          const error=new Error('UK public feed returned HTTP '+response.status+'; host='+new URL(url).hostname+'; family='+(family===null?'auto':family));
+          if (!retryable || attempt===maxAttempts) {
+            lastError=error;
+            break;
+          }
+          const retryHeader=response.headers&&response.headers['retry-after'];
+          const retrySeconds=retryHeader&&/^\d+$/.test(String(retryHeader))?Number(retryHeader):0;
+          const retryDateMs=retryHeader&&!retrySeconds?Date.parse(retryHeader):NaN;
+          const waitMs=retrySeconds>0?Math.min(60000,retrySeconds*1000):Number.isFinite(retryDateMs)?Math.min(60000,Math.max(1000,retryDateMs-Date.now())):Math.min(15000,1500*Math.pow(2,attempt-1));
+          await new Promise(resolve=>setTimeout(resolve,waitMs));
+          continue;
+        }
+        const body=await response.text();
+        try { return JSON.parse(body); }
+        catch (error) { throw new Error('UK public feed returned invalid JSON; host='+new URL(url).hostname+'; '+error.message); }
+      } catch (error) {
+        lastError=error;
+        const retryable=/ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|fetch failed|socket|network/i.test(String(error.code||'')+' '+(error.message||''));
+        if (!retryable || attempt===maxAttempts) break;
+        await new Promise(resolve=>setTimeout(resolve,Math.min(15000,1500*Math.pow(2,attempt-1))));
       }
-      return await response.json();
-    }catch(err){
-      lastError=err;
-      const retryable=err.name==='AbortError'||/fetch failed|network|socket|timeout/i.test(err.message||'');
-      if(!retryable||attempt===maxAttempts)throw err;
-      await new Promise(resolve=>setTimeout(resolve,Math.min(45000,3000*Math.pow(2,attempt-1))));
-    }finally{clearTimeout(timer);}
+    }
   }
   throw lastError||new Error('UK public feed request failed');
 }
@@ -208,7 +224,7 @@ async function syncPublicContractsScotland({months=3}={}) {
       url.searchParams.set('dateFrom',dateFrom);
       url.searchParams.set('noticeType',String(noticeType));
       url.searchParams.set('outputType','0');
-      const payload=await getJson(url,{attempts:1,timeoutMs:20000});
+      const payload=await getJson(url,{attempts:3,timeoutMs:45000});
       releases.push(...unpackPackages(payload));
     }
   }
@@ -236,4 +252,4 @@ async function syncSell2Wales({months=3}={}) {
   const counts=saveRows('sell2wales',normalized);
   return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:Math.min(6,Math.max(1,months))};
 }
-module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
+module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,getJson,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};

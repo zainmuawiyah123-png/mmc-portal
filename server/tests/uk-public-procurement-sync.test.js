@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { normalizeOcdsRelease, unpackPackages } = require('../src/lib/uk-public-procurement-sync');
+const { normalizeOcdsRelease, unpackPackages, getJson } = require('../src/lib/uk-public-procurement-sync');
 
 test('unpacks OCDS release packages and records', () => {
   assert.deepEqual(unpackPackages({packages:[{releases:[{id:'R1'}]}]}), [{id:'R1'}]);
@@ -94,3 +94,28 @@ test('Find a Tender falls back to the official portal when release ID is not a n
   assert.equal(row.sourceUrl,'https://www.find-tender.service.gov.uk/');
 });
 
+
+
+test('UK public feed transport falls back from IPv4 to automatic address-family selection', async () => {
+  const families=[];
+  const payload={releases:[{id:'release-1'}]};
+  const result=await getJson('https://api.publiccontractsscotland.gov.uk/v1/Notices',{attempts:1,fetchImpl:async(_url,options)=>{
+    families.push(options.family);
+    if(options.family===4) throw Object.assign(new Error('connect timed out'),{code:'ETIMEDOUT'});
+    return {ok:true,status:200,headers:{},text:async()=>JSON.stringify(payload)};
+  }});
+  assert.deepEqual(families,[4,null]);
+  assert.deepEqual(result,payload);
+});
+
+test('UK public feed transport retries a transient connection failure before changing address family', async () => {
+  const families=[];
+  let ipv4Attempts=0;
+  const result=await getJson('https://api.sell2wales.gov.wales/v1/Notices',{attempts:2,fetchImpl:async(_url,options)=>{
+    families.push(options.family);
+    if(options.family===4 && ipv4Attempts++===0) throw Object.assign(new Error('temporary socket reset'),{code:'ECONNRESET'});
+    return {ok:true,status:200,headers:{},text:async()=>'{"results":[]}'}; 
+  }});
+  assert.deepEqual(families,[4,4]);
+  assert.deepEqual(result,{results:[]});
+});

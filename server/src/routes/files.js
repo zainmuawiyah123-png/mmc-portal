@@ -187,9 +187,19 @@ router.get('/files/:id/download', auth, paidContractor, wrap(async (req, res) =>
   res.setHeader('Cache-Control', 'private, no-store');
 
   if (fileDriver === 's3') {
-    // تدفّق مباشر من السحابة إلى العميل — لا نحمّل الملف في الذاكرة
-    const s = await effective.stream(key);
-    s.body.pipe(res);
+    // مشغّل S3 يعيد Node.js Readable مباشرة؛ بعض موائمات S3 القديمة
+    // قد تعيد غلاف AWS { body }. ادعم العقدين دون تحميل الملف في الذاكرة.
+    const streamed = await effective.stream(key);
+    const body = streamed && streamed.body ? streamed.body : streamed;
+    if (body && typeof body.pipe === 'function') {
+      body.pipe(res);
+    } else if (body && typeof body.transformToWebStream === 'function') {
+      require('node:stream').Readable.fromWeb(body.transformToWebStream()).pipe(res);
+    } else if (body && typeof body[Symbol.asyncIterator] === 'function') {
+      require('node:stream').Readable.from(body).pipe(res);
+    } else {
+      throw new TypeError('Storage stream returned an unsupported response body');
+    }
   } else {
     effective.stream(key).pipe(res);
   }

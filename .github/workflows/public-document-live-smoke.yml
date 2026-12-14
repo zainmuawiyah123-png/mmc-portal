@@ -1,0 +1,29 @@
+name: Official public document live smoke
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/public-tender-documents.js'
+      - 'server/tests/public-documents-live.test.js'
+      - '.github/workflows/public-document-live-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-official-pdf-downloads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Download official APC and TED PDFs through MMC downloader
+        working-directory: server
+        run: node --test tests/public-documents-live.test.js
+
