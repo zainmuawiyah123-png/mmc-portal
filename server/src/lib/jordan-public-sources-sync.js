@@ -20,7 +20,7 @@ const SOURCES=[
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'ideco',name:'شركة كهرباء محافظة إربد - العطاءات المتاحة',url:'https://www.ideco.com.jo/ideconewsite/Tenders/',country:'JO',authority:'شركة كهرباء محافظة إربد'},
  {key:'ssc',name:'المؤسسة العامة للضمان الاجتماعي - العطاءات المطروحة',url:'https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/',country:'JO',authority:'المؤسسة العامة للضمان الاجتماعي'},
- {key:'moehrd',name:'وزارة التربية والتعليم وتنمية الموارد البشرية - العطاءات الدولية',url:'https://moehrd.gov.jo/ar/international-tenders?page=1',country:'JO',authority:'وزارة التربية والتعليم وتنمية الموارد البشرية'},
+ {key:'moehrd',name:'وزارة التربية والتعليم وتنمية الموارد البشرية - العطاءات الدولية',url:'https://moehrd.gov.jo/ar/international-tenders-edit?page=1',country:'JO',authority:'وزارة التربية والتعليم وتنمية الموارد البشرية'},
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://moa.gov.jo/en/modules/tenders',country:'JO',authority:'وزارة الزراعة',allowEmpty:true},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
