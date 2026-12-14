@@ -181,7 +181,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
                head.subarray(0, 6).toString('ascii') === 'AC1027' ||
                head.subarray(0, 6).toString('ascii') === 'AC1032') {
       ext = '.dwg'; sniffedMime = 'application/x-dwg';
-    } else if (/^\\s*(?:0\\s*\\r?\\n)?SECTION\\s*\\r?\\n/i.test(head.toString('ascii', 0, 128))) {
+    } else if (/^\s*(?:0\s*\r?\n)?SECTION\s*\r?\n/i.test(head.toString('ascii', 0, 128))) {
       ext = '.dxf'; sniffedMime = 'application/dxf';
     }
   }
