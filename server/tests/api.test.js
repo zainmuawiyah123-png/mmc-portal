@@ -375,6 +375,14 @@ test('24 — تحميل الملف المحمي يعيد المحتوى الأص
   // This test also runs alone in the isolated S3 workflow; create its own
   // fixture when the preceding upload test (18) was filtered out.
   if (!fileA) {
+    // A name-filtered run skips test 02, so provision the account here too.
+    if (!userAId) {
+      const registration = await call('userA', 'POST', '/api/auth/register', {
+        body: { name: 'S3 Download Test', email: 's3-' + uniq() + '@test.com', password: 'Password123', company: 'S3 Test Company' }
+      });
+      assert.strictEqual(registration.status, 201, JSON.stringify(registration.data));
+      userAId = registration.data.user.id;
+    }
     activatePaidContractor(userAId);
     const form = makeForm([{ name: 's3-protected-test.pdf', content: 'PDF-FAKE-CONTENT-' + 'x'.repeat(200), type: 'application/pdf' }], { category: 'arch' });
     const uploaded = await call('userA', 'POST', '/api/tenders/' + tenderA.id + '/files', { form });
