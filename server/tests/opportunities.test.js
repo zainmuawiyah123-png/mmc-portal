@@ -144,10 +144,10 @@ test('JONEPS sync deduplicates by source and tender ID while updating a closed t
   let html = makePage('تأهيل طريق تجريبي', '31/12/2099');
   global.fetch = async () => ({ ok: true, status: 200, text: async () => html });
   try {
-    const first = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1 });
+    const first = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchPage: async () => html });
     assert.deepEqual([first.added, first.updated, first.received], [1, 0, 1]);
     html = makePage('تأهيل طريق تجريبي — تحديث', '01/01/2020');
-    const second = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1 });
+    const second = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchPage: async () => html });
     assert.deepEqual([second.added, second.updated, second.received], [0, 1, 1]);
     const rows = getDB().prepare("SELECT title,status FROM tender_opportunities WHERE source_key='joneps' AND external_id='2026-991'").all();
     assert.equal(rows.length, 1, 'the same external notice must not create a duplicate');
