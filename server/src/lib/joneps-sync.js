@@ -55,7 +55,7 @@ async function syncJONEPS({maxPages=100,fetchPage:fetchPageOverride}={}){
  const fetchPage=async url=>{
   const result=fetchPageOverride
    ? await fetchPageOverride(url)
-   : await fetchHtml(url,{attempts:1});
+   : await fetchHtml(url,{attempts:2,retryDelayMs:1200});
   // Tests and adapters may provide either raw HTML or a fetch-like response.
   return typeof result==='string'?result:await result.text();
  };
