@@ -77,3 +77,11 @@ test('downloadPublicDocument refuses an official URL that responds with a login 
     global.fetch = originalFetch;
   }
 });
+
+
+test('verified PDF signature overrides an upstream text/plain MIME header', () => {
+  const pdf = Buffer.from('%PDF-1.7\\nMMC verified signature fixture\\n%%EOF');
+  const result = fileInfo('https://arabpotash.com/download?id=plain-text-pdf', 'text/plain; charset=utf-8', 'apc', pdf);
+  assert.equal(result.ext, '.pdf');
+  assert.equal(result.mime, 'application/pdf');
+});

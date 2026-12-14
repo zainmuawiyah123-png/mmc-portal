@@ -166,7 +166,9 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
       /<\s*(?:!doctype\s+html|html|form)\b/i.test(Buffer.isBuffer(contentBuffer) ? contentBuffer.subarray(0,2048).toString('utf8') : '')) {
     throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة HTML أو تسجيل دخول بدلاً من وثيقة العطاء.');
   }
-  if (mime && !genericBinaryMime && !MIME_EXT[mime]) {
+  // A verified file signature is stronger evidence than a vendor's MIME header.
+  // Still reject HTML above and unknown content without a recognized signature.
+  if (!sniffedMime && mime && !genericBinaryMime && !MIME_EXT[mime]) {
     const textMimeAllowed = (mime === 'text/plain' && ['.txt','.csv','.xml'].includes(ext)) ||
       (mime === 'text/csv' && ext === '.csv') || (mime === 'text/xml' && ext === '.xml');
     if (!textMimeAllowed) throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
