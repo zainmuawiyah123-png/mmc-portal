@@ -237,16 +237,31 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
       let detail='',code='';try{const payload=await response.json();detail=payload?.error?.message||payload?.message||payload?.error?.code||'';code=String(payload?.error?.code||payload?.code||'');}catch(_){}
       const subscriptionRequired=response.status===402||code==='TENDER_SUBSCRIPTION_REQUIRED'||/اشتراكاً مدفوعاً|paid tender directory subscription/i.test(detail);
       if(subscriptionRequired){setStatus(en?'Downloading tender documents requires an active paid Tender Directory subscription ($10/month).':'تنزيل وثائق العطاء يتطلب اشتراكاً مدفوعاً وفعالاً في دليل العطاءات بقيمة 10 دولارات شهرياً.');return;}
+      if(isTed){
+       setStatus(en?'Opening the official TED document...':'جارٍ فتح وثيقة TED الرسمية...');
+       window.location.assign(link.href);
+       return;
+      }
       setStatus((en?'Unable to download: ':'تعذّر تنزيل الوثيقة: ')+(detail||('HTTP '+response.status)));
       return;
      }
      if(!['application/pdf','application/x-pdf','application/octet-stream','binary/octet-stream'].includes(contentType)){
+      if(isTed){
+       setStatus(en?'Opening the official TED document...':'جارٍ فتح وثيقة TED الرسمية...');
+       window.location.assign(link.href);
+       return;
+      }
       setStatus(en?'The source did not return a PDF file.':'المصدر لم يُرجع ملف PDF.');
       return;
      }
      const buffer=await response.arrayBuffer();
      const signature=new TextDecoder().decode(buffer.slice(0,1024));
      if(buffer.byteLength<5||!signature.includes('%PDF-')){
+      if(isTed){
+       setStatus(en?'Opening the official TED document...':'جارٍ فتح وثيقة TED الرسمية...');
+       window.location.assign(link.href);
+       return;
+      }
       setStatus(en?'The downloaded content is not a valid PDF.':'المحتوى المستلم ليس ملف PDF صالحاً.');
       return;
      }
