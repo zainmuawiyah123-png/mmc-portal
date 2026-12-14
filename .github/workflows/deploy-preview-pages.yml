@@ -1,0 +1,34 @@
+name: Publish isolated MMC visual preview
+on:
+  push:
+    branches:
+      - design/mmc-premium-ui-preview-2026-12-14
+    paths:
+      - 'preview-site/**'
+      - '.github/workflows/deploy-preview-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: mmc-visual-preview
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated preview branch
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload static preview only
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: preview-site
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
