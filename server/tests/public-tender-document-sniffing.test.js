@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { fileInfo } = require('../src/lib/public-tender-documents');
 
 test('verified signature overrides a misleading filename extension', () => {
-  const pdf = Buffer.from('%PDF-1.7\\nMMC fixture\\n%%EOF');
+  const pdf = Buffer.from('%PDF-1.7\nMMC fixture\n%%EOF');
   const result = fileInfo('https://gtd.gov.jo/files/attachment.docx', 'application/octet-stream', 'gtd', pdf);
   assert.equal(result.ext, '.pdf');
   assert.equal(result.mime, 'application/pdf');
