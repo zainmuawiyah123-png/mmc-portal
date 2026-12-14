@@ -125,8 +125,8 @@ test('a TED WAF challenge on the authenticated subscriber route returns MMC HTML
   assert.match(res.headers.get('content-type') || '', /text\/html/i);
   const html = await res.text();
   assert.match(html, /تعذر تنزيل الوثيقة عبر MMC/);
-  assert.match(html, new RegExp(TED_DOCUMENT_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\test('GET still streams bytes through MMC and only then counts as a download', async () => {')));
-  assert.match(html, new RegExp(TED_NOTICE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\test('GET still streams bytes through MMC and only then counts as a download', async () => {')));
+  assert.ok(html.includes(TED_DOCUMENT_URL), 'failure page should link the official TED document');
+  assert.ok(html.includes(TED_NOTICE_URL), 'failure page should link the official TED notice');
   assert.equal(res.headers.get('location'), null, 'MMC must not redirect to TED');
   assert.equal(upstreamCalls, beforeCalls + 1);
   assert.deepEqual(storedFiles(), beforeFiles, 'a WAF challenge must never be stored as a tender document');
