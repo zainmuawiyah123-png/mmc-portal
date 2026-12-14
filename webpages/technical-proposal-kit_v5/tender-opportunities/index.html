@@ -165,7 +165,17 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
    const option=document.createElement('option');option.value=key;
    const label=(names[key]||[key,key])[en?1:0];option.textContent=label+' ('+count+')';select.appendChild(option);
   });
-  if(selected && Object.prototype.hasOwnProperty.call(counts||{},selected))select.value=selected;
+  if(selected){
+   let selectedOption=Array.from(select.options).find(option=>option.value===selected);
+   if(!selectedOption){
+    selectedOption=document.createElement('option');
+    selectedOption.value=selected;
+    const label=(names[selected]||[selected,selected])[en?1:0];
+    selectedOption.textContent=label+' ('+(Object.prototype.hasOwnProperty.call(counts||{},selected)?counts[selected]:0)+')';
+    select.appendChild(selectedOption);
+   }
+   select.value=selected;
+  }
  };
  async function load(){
   const en=isEn();
@@ -417,26 +427,18 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
 <script>
 (function(){
  const cards=document.querySelectorAll('.authority-card[data-source-key]');
- cards.forEach(card=>card.addEventListener('click',async event=>{
+ cards.forEach(card=>card.addEventListener('click',event=>{
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();
   const key=card.dataset.sourceKey;
-  const original=card.querySelector('.authority-status');
-  const old=original.textContent;
-  original.textContent=document.documentElement.lang==='en'?'Checking MMC notices…':'جارٍ التحقق من عطاءات MMC…';
-  try{
-   const response=await fetch('/api/public/contractor/opportunities?'+new URLSearchParams({source:key}),{credentials:'same-origin'});
-   const data=await response.json();
-   if(response.ok&&Array.isArray(data.opportunities)&&data.opportunities.length){
-    const selector=document.getElementById('opp-source');
-    if(selector){
-     const hasOption=Array.from(selector.options).some(option=>option.value===key);
-     if(hasOption){selector.value=key;window.reloadTenderList&&window.reloadTenderList();document.querySelector('.directory-toolbar')?.scrollIntoView({behavior:'smooth',block:'start'});return;}
-    }
-   }
-  }catch(error){}
-  original.textContent=old;
-  window.location.href=card.href;
+  const selector=document.getElementById('opp-source');
+  if(!selector||!key)return;
+  // Authority cards always open the MMC results view. An empty result set is
+  // shown inside MMC; it must never silently redirect the visitor off-platform.
+  selector.value=key;
+  const toolbar=document.querySelector('.directory-toolbar');
+  if(toolbar)toolbar.scrollIntoView({behavior:'smooth',block:'start'});
+  if(window.reloadTenderList)window.reloadTenderList();
  }));
 })();
 </script>
