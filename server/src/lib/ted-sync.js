@@ -90,8 +90,8 @@ function noticeLinks(row,publicationNumber,language='en'){
  };
  return [
   {title:'Official TED notice PDF',url:findFormat(['pdf','pdfs'],'pdf',language),format:'pdf'},
-  // TED's documented individual XML download URL is always under /en/.
-  {title:'Official TED notice XML',url:findFormat(['xml'],'xml','en'),format:'xml'}
+  // TED direct links support the selected language for every downloadable format.
+  {title:'Official TED notice XML',url:findFormat(['xml'],'xml',language),format:'xml'}
  ];
 }
 function normalizeTEDNotice(row,now=Date.now()){
