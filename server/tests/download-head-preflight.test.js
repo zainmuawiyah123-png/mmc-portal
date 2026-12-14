@@ -42,6 +42,10 @@ function storedFiles() {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { recursive: true }).filter((f) => fs.statSync(path.join(dir, f)).isFile());
 }
+function documentStorageState(id) {
+  return getDB().prepare(`SELECT storage_key,storage_driver,content_type,file_size,checksum_sha256,downloaded_at
+    FROM tender_opportunity_public_documents WHERE id=?`).get(id);
+}
 
 test.before(async () => {
   migrate(process.env.DB_PATH);
@@ -128,6 +132,7 @@ test('a TED WAF challenge on the authenticated subscriber route returns MMC HTML
   const beforeAudit = countAuditRows();
   const beforeFiles = storedFiles();
   const beforeTrials = getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n;
+  const beforeDocumentState = documentStorageState(TED_DOC);
   const res = await fetch(`${base}/api/opportunities/${TED_OPP}/documents/${TED_DOC}/download`, {
     headers: { Authorization: 'Bearer ' + token, Accept: 'text/html' }, redirect: 'manual'
   });
@@ -142,16 +147,29 @@ test('a TED WAF challenge on the authenticated subscriber route returns MMC HTML
   assert.deepEqual(storedFiles(), beforeFiles, 'a WAF challenge must never be stored as a tender document');
   assert.equal(countAuditRows(), beforeAudit, 'a failed TED relay must not create a download audit row');
   assert.equal(getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n, beforeTrials);
+  assert.deepEqual(documentStorageState(TED_DOC), beforeDocumentState,
+    'a WAF challenge must not change any cached-document metadata');
 });
 
 test('GET still streams bytes through MMC and only then counts as a download', async () => {
   const beforeAudit = countAuditRows();
+  const beforeDocumentState = documentStorageState(DOC);
   const res = await fetch(`${base}/api/opportunities/${OPP}/documents/${DOC}/download`, {
     headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
   });
   assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /^application\\/pdf\\b/i,
+    'the successful response must advertise the actual PDF MIME type');
   const body = Buffer.from(await res.arrayBuffer());
   assert.equal(body.subarray(0, 5).toString(), '%PDF-');
   assert.equal(body.length, PDF.length);
   assert.equal(countAuditRows(), beforeAudit + 1, 'a served document is audited once');
+  const afterDocumentState = documentStorageState(DOC);
+  assert.ok(afterDocumentState.storage_key, 'a verified document should be cached');
+  assert.equal(afterDocumentState.content_type, 'application/pdf');
+  assert.equal(afterDocumentState.file_size, PDF.length);
+  assert.ok(afterDocumentState.checksum_sha256);
+  assert.ok(afterDocumentState.downloaded_at);
+  assert.notDeepEqual(afterDocumentState, beforeDocumentState,
+    'cache metadata should change only after valid document bytes are fetched');
 });
