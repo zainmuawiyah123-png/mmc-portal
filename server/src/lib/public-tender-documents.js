@@ -161,15 +161,35 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
     throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'المرفق ليس من أنواع الملفات المسموح بتنزيلها عبر MMC.');
   }
-  // Never pass through an HTML/login/challenge response as a document.
-  if (mime === 'text/html' || mime === 'application/xhtml+xml' ||
-      /<\s*(?:!doctype\s+html|html|form)\b/i.test(Buffer.isBuffer(contentBuffer) ? contentBuffer.subarray(0,2048).toString('utf8') : '')) {
+  // A verified file signature is authoritative: some procurement servers
+  // mislabel real PDF/Office bytes as text/html or another generic MIME type.
+  // Reject HTML only when the bytes do not prove a supported binary document.
+  const hasVerifiedBinarySignature = Boolean(sniffedMime);
+  const looksLikeHtml = /<\\s*(?:!doctype\\s+html|html|form)\\b/i.test(
+    Buffer.isBuffer(contentBuffer) ? contentBuffer.subarray(0,2048).toString('utf8') : ''
+  );
+  if (!hasVerifiedBinarySignature &&
+      (mime === 'text/html' || mime === 'application/xhtml+xml' || looksLikeHtml)) {
+    console.warn('[public-document] rejected HTML response', JSON.stringify({
+      sourceKey: String(sourceKey || '').toLowerCase(),
+      host: (() => { try { return new URL(rawUrl).hostname; } catch (_) { return 'invalid'; } })(),
+      contentType: mime || null,
+      bytes: Buffer.isBuffer(contentBuffer) ? contentBuffer.length : null
+    }));
     throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة HTML أو تسجيل دخول بدلاً من وثيقة العطاء.');
   }
-  if (mime && !genericBinaryMime && !MIME_EXT[mime]) {
+  if (!hasVerifiedBinarySignature && mime && !genericBinaryMime && !MIME_EXT[mime]) {
     const textMimeAllowed = (mime === 'text/plain' && ['.txt','.csv','.xml'].includes(ext)) ||
       (mime === 'text/csv' && ext === '.csv') || (mime === 'text/xml' && ext === '.xml');
-    if (!textMimeAllowed) throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
+    if (!textMimeAllowed) {
+      console.warn('[public-document] rejected unsupported content type', JSON.stringify({
+        sourceKey: String(sourceKey || '').toLowerCase(),
+        host: (() => { try { return new URL(rawUrl).hostname; } catch (_) { return 'invalid'; } })(),
+        contentType: mime || null, extension: ext || null,
+        bytes: Buffer.isBuffer(contentBuffer) ? contentBuffer.length : null
+      }));
+      throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
+    }
   }
   if (!sniffedMime && fromMime && fromUrl && fromMime !== fromUrl &&
       !(fromMime === '.jpg' && fromUrl === '.jpeg') && !(fromMime === '.jpeg' && fromUrl === '.jpg')) ext = fromMime;
