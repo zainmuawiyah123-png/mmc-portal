@@ -111,12 +111,24 @@ async function runOpportunitySyncJob() {
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
+  // Keep the existing JONEPS connector active alongside the additional Jordanian sources.
   await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
+  await runSource('gtd',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gtd'],fetchDetails:false}));
+  await runSource('gpd-archive',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gpd'],fetchDetails:false}));
+  await runSource('aseza',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['aseza'],fetchDetails:false}));
+  await runSource('adc',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['adc'],fetchDetails:false}));
+  await runSource('mpwh',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['mpwh'],fetchDetails:false}));
+  await runSource('mola',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['mola'],fetchDetails:false}));
+  await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:false}));
+  await runSource('jrms',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['jrms'],fetchDetails:false}));
+  await runSource('ideco',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['ideco'],fetchDetails:false}));
+  await runSource('ssc',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['ssc'],fetchDetails:false}));
+  await runSource('freetender-jordan',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['freetender_jo'],fetchDetails:false}));
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jpmc',()=>require('./jpmc-curated-sync').syncJPMCCurated());
-  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc']}));
+  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc'],fetchDetails:false}));
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
@@ -162,8 +174,9 @@ async function runOpportunitySyncCycle() {
   }
   opportunityCycleRunning = true;
   try {
-    const uk = await runUKOpportunitySyncJob();
+    // Run the general/Jordan feeds first so a slow UK connector cannot delay the Jordan diagnostics.
     const general = await runOpportunitySyncJob();
+    const uk = await runUKOpportunitySyncJob();
     const failed = [...(uk.failed || []).map((x) => 'uk:' + x), ...(general.failed || [])];
     return { ok: failed.length === 0, partial: failed.length > 0, failed, uk, general };
   } finally {

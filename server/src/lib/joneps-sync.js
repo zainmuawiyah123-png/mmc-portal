@@ -4,6 +4,8 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
+const {fetchHtmlIPv4}=require('./ipv4-fetch');
+// Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function dateISO(value){
@@ -48,22 +50,31 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100}={}){
+async function syncJONEPS({maxPages=100,retryDelayMs=750,fetchHtml=fetchHtmlIPv4}={}){
  const fetchPage=async url=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{
-   let response;
-   try {
-    response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
-   } catch(error) {
-    const host=new URL(url).hostname;
-    if(error.name==='AbortError')throw new Error('JONEPS request timed out after 20000ms; host='+host);
+  const host=new URL(url).hostname;
+  let lastError;
+  // A pinned IPv4 timeout followed by three identical IPv4 retries is not a
+  // fallback. Try IPv4 once, then let Node select the available address family.
+  const routes=[{family:4,label:'IPv4'},{family:null,label:'auto'}];
+  for(let index=0;index<routes.length;index++){
+   const route=routes[index],timeoutMs=15000;
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('JONEPS '+route.label+' deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+1000);
+   try{
+    const response=await fetchHtml(url,{family:route.family,headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,traceLabel:'JONEPS '+route.label+' attempt '+(index+1)});
+    if(!response.ok){
+     const error=new Error('JONEPS returned HTTP '+response.status+'; host='+host+'; route='+route.label);
+     if(!(response.status===408||response.status===425||response.status===429||response.status>=500)||index===routes.length-1)throw error;
+     lastError=error;
+    }else return await response.text();
+   }catch(error){
     const cause=error.cause||{};
-    throw new Error('JONEPS network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(cause.code||cause.errno||'unknown')+'; cause='+(cause.message||error.message||'unknown').slice(0,180));
-   }
-   if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
-   return await response.text();
-  }finally{clearTimeout(timer);}
+    lastError=new Error('JONEPS network failure; host='+host+'; route='+route.label+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
+    if(index===routes.length-1)throw lastError;
+   }finally{clearTimeout(timer);}
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,retryDelayMs)));
+  }
+  throw lastError||new Error('JONEPS request failed; host='+host);
  };
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));

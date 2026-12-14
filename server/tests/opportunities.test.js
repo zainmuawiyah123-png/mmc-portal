@@ -139,23 +139,18 @@ test('APC detail parser extracts public attachments only from the official Arab 
 });
 
 test('JONEPS sync deduplicates by source and tender ID while updating a closed tender', async () => {
-  const originalFetch = global.fetch;
   const makePage = (title, deadline) => '<table><tr><td>2026-991</td><td>' + title + '</td><td>أمانة عمّان الكبرى</td><td>أشغال</td><td>01/11/2026</td><td>' + deadline + '</td></tr></table>';
   let html = makePage('تأهيل طريق تجريبي', '31/12/2099');
-  global.fetch = async () => ({ ok: true, status: 200, text: async () => html });
-  try {
-    const first = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1 });
-    assert.deepEqual([first.added, first.updated, first.received], [1, 0, 1]);
-    html = makePage('تأهيل طريق تجريبي — تحديث', '01/01/2020');
-    const second = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1 });
-    assert.deepEqual([second.added, second.updated, second.received], [0, 1, 1]);
-    const rows = getDB().prepare("SELECT title,status FROM tender_opportunities WHERE source_key='joneps' AND external_id='2026-991'").all();
-    assert.equal(rows.length, 1, 'the same external notice must not create a duplicate');
-    assert.equal(rows[0].title, 'تأهيل طريق تجريبي — تحديث');
-    assert.equal(rows[0].status, 'closed', 'a passed closing date must update the existing status');
-  } finally {
-    global.fetch = originalFetch;
-  }
+  const fetchHtml = async () => ({ ok: true, status: 200, text: async () => html });
+  const first = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchHtml });
+  assert.deepEqual([first.added, first.updated, first.received], [1, 0, 1]);
+  html = makePage('تأهيل طريق تجريبي — تحديث', '01/01/2020');
+  const second = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchHtml });
+  assert.deepEqual([second.added, second.updated, second.received], [0, 1, 1]);
+  const rows = getDB().prepare("SELECT title,status FROM tender_opportunities WHERE source_key='joneps' AND external_id='2026-991'").all();
+  assert.equal(rows.length, 1, 'the same external notice must not create a duplicate');
+  assert.equal(rows[0].title, 'تأهيل طريق تجريبي — تحديث');
+  assert.equal(rows[0].status, 'closed', 'a passed closing date must update the existing status');
 });
 
 test('GAM curated import adds verified tenders once and refreshes their deadline status', () => {
@@ -309,4 +304,19 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
   assert.equal(getDB().prepare("SELECT COUNT(*) n FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id WHERE o.source_key='jpmc' AND o.external_id='T2026/35 SH'").get().n,1);
   syncJPMCCurated({now:Date.parse('2026-12-24T09:00:00Z')});
   assert.equal(getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='jpmc' AND external_id='T2026/35 SH'").get().status,'closed');
+});
+
+test('JONEPS retries transient network connection failures and preserves the real cause', async () => {
+  let calls = 0;
+  const fetchHtml = async () => {
+    calls++;
+    throw Object.assign(new TypeError('fetch failed'), {
+      cause: Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT' })
+    });
+  };
+  await assert.rejects(
+    require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, retryDelayMs: 1, fetchHtml }),
+    /UND_ERR_CONNECT_TIMEOUT/
+  );
+  assert.equal(calls, 2, 'JONEPS must try IPv4 once, then automatic address-family selection');
 });

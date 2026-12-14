@@ -214,6 +214,9 @@ test('OPP-15 — مستورد JONEPS يتبع روابط ترقيم الصفحا
 test('OPP-18 — تعطل مصدر عطاءات لا يمنع تشغيل بقية المصادر في المجدول', () => {
   const scheduler = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
   assert.ok(scheduler.includes('const runSource=async(name,fn)=>'));
+  assert.ok(scheduler.includes("await runSource('gtd'"));
+  assert.ok(scheduler.includes("await runSource('gpd-archive'"));
+  assert.ok(scheduler.includes("await runSource('aseza'"));
   assert.ok(scheduler.includes("await runSource('joneps'"));
   assert.ok(scheduler.includes("await runSource('worldbank'"));
   assert.ok(scheduler.includes('partial:failed.length>0'));
