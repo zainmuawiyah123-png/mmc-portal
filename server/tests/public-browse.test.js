@@ -314,7 +314,7 @@ test('paid Tender Directory subscriber downloads TED original PDF through MMC af
     headers:{Cookie:'tpkit_session='+signToken({id:userId,email})}
    });
   assert.equal(response.status,200,'active Tender Directory subscriber must receive the TED original through MMC');
-  assert.match(response.headers.get('content-type')||'',/application\\/pdf/i);
+   assert.ok(String(response.headers.get('content-type')||'').toLowerCase().includes('application/pdf'), 'TED download must return PDF MIME');
   const bytes=Buffer.from(await response.arrayBuffer());
   assert.ok(bytes.length>20&&bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
   assert.ok(requested.filter(path=>path.endsWith('/pdf')).length>=4,'MMC must exhaust bounded retries on the first TED URL');
