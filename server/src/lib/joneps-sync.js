@@ -52,7 +52,13 @@ function parseJonepsRows(html){
 async function syncJONEPS({maxPages=100,fetchPage:fetchPageOverride}={}){
  // Use the shared official-source HTTPS client: IPv4 first, then automatic
  // address-family fallback, with explicit timeout and useful host diagnostics.
- const fetchPage=fetchPageOverride||((url)=>fetchHtml(url,{attempts:1}));
+ const fetchPage=async url=>{
+  const result=fetchPageOverride
+   ? await fetchPageOverride(url)
+   : await fetchHtml(url,{attempts:1});
+  // Tests and adapters may provide either raw HTML or a fetch-like response.
+  return typeof result==='string'?result:await result.text();
+ };
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
  const htmlPages=[firstHtml];
