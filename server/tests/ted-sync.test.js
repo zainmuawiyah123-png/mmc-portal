@@ -22,13 +22,15 @@ test('TED notice is normalized with one canonical PDF representation and a separ
  assert.equal(item.authority,'Autobahnen- und Schnellstraßen-Finanzierungs-Aktiengesellschaft');
  assert.equal(item.country,'AT');
  assert.equal(item.status,'open');
- assert.equal(item.documents.length,1);
+ assert.equal(item.documents.length,2);
  assert.equal(item.documents[0].format,'pdf');
  assert.equal(item.documents[0].url,'https://ted.europa.eu/en/notice/806685-2026/pdf');
  assert.equal(item.details.officialLanguage,'de');
  assert.equal(item.language,'de');
  assert.equal(item.sourceUrl,'https://ted.europa.eu/de/notice/-/detail/806685-2026');
- assert.equal(item.details.officialLinks.length,1);
+ assert.equal(item.details.officialLinks.length,2);
+ assert.equal(item.documents[1].format,'xml');
+ assert.equal(item.documents[1].url,'https://ted.europa.eu/de/notice/806685-2026/xml');
 });
 
 test('TED notice without a stable publication number or title is ignored',()=>{
@@ -47,19 +49,23 @@ test('TED official language codes map to TED URL language prefixes',()=>{
  assert.equal(tedLanguageCode('FRA'),'fr');
 });
 
-test('TED notice links contain exactly one canonical PDF URL',()=>{
+test('TED notice links contain official PDF and XML representations',()=>{
  const links=noticeLinks({},'806685-2026','de');
- assert.equal(links.length,1);
+ assert.equal(links.length,2);
  assert.equal(links[0].title,'Official TED notice PDF');
  assert.equal(links[0].url,'https://ted.europa.eu/de/notice/806685-2026/pdf');
  assert.equal(links[0].format,'pdf');
+ assert.equal(links[1].title,'Official TED notice XML');
+ assert.equal(links[1].url,'https://ted.europa.eu/de/notice/806685-2026/xml');
+ assert.equal(links[1].format,'xml');
 });
 
 
 test('TED notice links prefer API-provided PDF URL in official language',()=>{
  const links=noticeLinks({links:{html:'https://ted.europa.eu/en/notice/806685-2026/html',pdf:'https://ted.europa.eu/de/notice/806685-2026/pdf',signed:'https://ted.europa.eu/de/notice/806685-2026/pdfs'}},'806685-2026','de');
- assert.equal(links.length,1);
+ assert.equal(links.length,2);
  assert.equal(links[0].url,'https://ted.europa.eu/de/notice/806685-2026/pdf');
+ assert.equal(links[1].url,'https://ted.europa.eu/de/notice/806685-2026/xml');
 });
 
 test('TED downloader accepts a real PDF even when the upstream MIME is generic',async()=>{
@@ -112,6 +118,36 @@ test('generic binary HTML/login response is rejected instead of cached as a docu
  try{
   await assert.rejects(
    downloadPublicDocument('apc','https://arabpotash.com/EN/Modules/Tenders/Download?id=123'),
+   error=>error.code==='UNSUPPORTED_MEDIA_TYPE'
+  );
+ }finally{global.fetch=originalFetch;}
+});
+
+
+test('TED downloader streams a valid XML representation through MMC',async()=>{
+ const originalFetch=global.fetch;
+ const bytes=Buffer.from('<?xml version="1.0" encoding="UTF-8"?><TED_EXPORT><NOTICE>806685-2026</NOTICE></TED_EXPORT>');
+ global.fetch=async(url,options)=>{
+  assert.equal(url,'https://ted.europa.eu/de/notice/806685-2026/xml');
+  assert.equal(options.redirect,'manual');
+  assert.match(options.headers.Accept,/application\\/xml/);
+  return new Response(bytes,{status:200,headers:{'content-type':'application/xml','content-length':String(bytes.length)}});
+ };
+ try{
+  const result=await downloadPublicDocument('ted','https://ted.europa.eu/de/notice/806685-2026/xml');
+  assert.deepEqual(result.buffer,bytes);
+  assert.equal(result.mime,'application/xml');
+  assert.equal(result.extension,'.xml');
+  assert.equal(result.finalUrl,'https://ted.europa.eu/de/notice/806685-2026/xml');
+ }finally{global.fetch=originalFetch;}
+});
+
+test('TED XML endpoint rejects HTML even if the server labels it as XML',async()=>{
+ const originalFetch=global.fetch;
+ global.fetch=async()=>new Response('<html><body>browser verification</body></html>',{status:200,headers:{'content-type':'application/xml'}});
+ try{
+  await assert.rejects(
+   downloadPublicDocument('ted','https://ted.europa.eu/en/notice/806685-2026/xml'),
    error=>error.code==='UNSUPPORTED_MEDIA_TYPE'
   );
  }finally{global.fetch=originalFetch;}
