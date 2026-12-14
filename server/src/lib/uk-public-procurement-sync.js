@@ -135,7 +135,7 @@ async function getJson(url, { attempts=3, timeoutMs=45000, fetchImpl=fetchHtmlIP
             break;
           }
           const retryHeader=response.headers&&response.headers['retry-after'];
-          const retrySeconds=retryHeader&&/^\\d+$/.test(String(retryHeader))?Number(retryHeader):0;
+          const retrySeconds=retryHeader&&/^\d+$/.test(String(retryHeader))?Number(retryHeader):0;
           const retryDateMs=retryHeader&&!retrySeconds?Date.parse(retryHeader):NaN;
           const waitMs=retrySeconds>0?Math.min(60000,retrySeconds*1000):Number.isFinite(retryDateMs)?Math.min(60000,Math.max(1000,retryDateMs-Date.now())):Math.min(15000,1500*Math.pow(2,attempt-1));
           await new Promise(resolve=>setTimeout(resolve,waitMs));
