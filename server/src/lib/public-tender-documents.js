@@ -133,7 +133,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
        (head[2] === 0x07 && head[3] === 0x08))) {
       // Office Open XML formats are ZIP containers. Detect their required
       // package members so extensionless .docx/.xlsx links keep the right type.
-      const zipHead = contentBuffer.subarray(0, Math.min(contentBuffer.length, 65536));
+      const zipHead = contentBuffer;
       if (zipHead.includes(Buffer.from('word/document.xml'))) {
         ext = '.docx'; sniffedMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       } else if (zipHead.includes(Buffer.from('xl/workbook.xml'))) {
