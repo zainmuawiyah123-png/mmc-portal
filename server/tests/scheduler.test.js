@@ -36,6 +36,8 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
   assert.ok(source.includes("runSource('bahrain-tender-board',()=>require('./bahrain-sync').syncBahrain())"));
+  const sourceRoute = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
+  for (const key of ['gtd','aseza','adc','mpwh','mola','jrms','ideco','ssc','moehrd','moa']) assert.ok(sourceRoute.includes("'"+key+"'"), 'connected source missing from contractor market: '+key);
   assert.ok(source.includes("includeKeys:['gtd','aseza','adc','mpwh','mola','jrms','ideco','ssc','moehrd','moa','jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc']"));
   const opportunitiesSource = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
   assert.ok(opportunitiesSource.includes("'bahrain-tender-board'"));
