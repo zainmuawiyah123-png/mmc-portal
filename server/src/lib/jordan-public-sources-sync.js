@@ -20,8 +20,8 @@ const SOURCES=[
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'ideco',name:'شركة كهرباء محافظة إربد - العطاءات المتاحة',url:'https://www.ideco.com.jo/ideconewsite/Tenders/',country:'JO',authority:'شركة كهرباء محافظة إربد'},
  {key:'ssc',name:'المؤسسة العامة للضمان الاجتماعي - العطاءات المطروحة',url:'https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/',country:'JO',authority:'المؤسسة العامة للضمان الاجتماعي'},
- {key:'moehrd',name:'وزارة التربية والتعليم وتنمية الموارد البشرية - العطاءات الدولية',url:'https://moehrd.gov.jo/ar/international-tenders-edit?page=1',country:'JO',authority:'وزارة التربية والتعليم وتنمية الموارد البشرية'},
- {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://moa.gov.jo/en/modules/tenders',country:'JO',authority:'وزارة الزراعة',allowEmpty:true},
+ {key:'moehrd',name:'وزارة التربية والتعليم وتنمية الموارد البشرية - العطاءات الدولية',url:'https://moehrd.gov.jo/ar/international-tenders-edit?page=1',country:'JO',authority:'وزارة التربية والتعليم وتنمية الموارد البشرية',pagination:{queryParam:'page',maxPages:10}},
+ {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة'},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
  {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
@@ -214,11 +214,28 @@ function parseMOEHRD(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
+function parseMOA(html,source,today=new Date().toISOString().slice(0,10)){
+ const items=[],seen=new Set();
+ for(const a of String(html||'').matchAll(/<a\b[^>]*href=["']([^"']*\/(?:Ar|ar)\/TendersDetails\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  const link=allowedUrl(a[1],source.url);if(!link)continue;
+  const plain=decode(a[2]);
+  if(!/(?:عطاء|مناقصة|إعلان صادر عن وزارة الزراعة)/i.test(plain))continue;
+  const dates=[...plain.matchAll(/(\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/g)].map(x=>dateISO(x[1])).filter(Boolean);
+  const closingAt=dates.length?dates[dates.length-1]:null;
+  const title=plain.replace(/\d{1,2}[\/-]\d{1,2}[\/-]20\d{2}/g,' ').replace(/اقرأ المزيد/gi,' ').replace(/\s+/g,' ').trim();
+  if(title.length<8||!closingAt)continue;
+  const id=link.split('/').filter(Boolean).pop();
+  if(seen.has(id))continue;seen.add(id);
+  items.push({id:source.key+':'+id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:null,summary:'إعلان وزارة الزراعة | تاريخ الإعلان: '+(dates[0]||'غير محدد')+' | آخر موعد: '+closingAt,publishedAt:dates[0]||null,closingAt,sourceUrl:link,applicationUrl:null,status:/إلغاء|الغاء|ملغي/i.test(title)?'cancelled':(closingAt<today?'closed':'open'),language:'ar'});
+ }
+ return items;
+}
 function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
  if(source.key==='ideco'){const parsed=parseIDECO(html,source,today);return parsed.length?parsed:parseGenericSource(html,source,today);}
  if(source.key==='modee')return parseMODEE(html,source,today);
  if(source.key==='ssc')return parseSSC(html,source,today);
  if(source.key==='moehrd')return parseMOEHRD(html,source,today);
+ if(source.key==='moa')return parseMOA(html,source,today);
  if(source.key==='freetender_jo')return parseFreeTender(html,source,today);
  if(source.key==='gtd')return parseGTD(html,source,today);
  if(source.archivedOnly){
@@ -339,6 +356,17 @@ function extractNoticeDetails(html,source,item){
 async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
  let html=await requestHtml(source.url);
+ if(source.pagination&&source.pagination.queryParam&&Number(source.pagination.maxPages)>1){
+  const base=new URL(source.url);
+  const first=Number(base.searchParams.get(source.pagination.queryParam)||1);
+  for(let page=first+1;page<=Number(source.pagination.maxPages);page++){
+   const next=new URL(source.url);next.searchParams.set(source.pagination.queryParam,String(page));
+   const pageHtml=await requestHtml(next.toString());
+   const pageItems=parseSource(pageHtml,source);
+   if(!pageItems.length)break;
+   html+='\\n'+pageHtml;
+  }
+ }
  if(source.discoverTenderAdLinks){
   const links=[...String(html).matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .filter(m=>/tenders?\s*ads|إعلانات\s*العطاءات|إعلانات\s*المناقصات/i.test(decode(m[2])))
@@ -419,4 +447,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
