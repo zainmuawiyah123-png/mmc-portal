@@ -58,7 +58,7 @@ test('safe filename retains a supported extension and removes unsafe path charac
   const name = safeDocumentFilename('Shareholder Announcement/../../notice', 'https://arabpotash.com/notice.pdf', 'application/pdf');
   assert.ok(name.endsWith('.pdf'));
   assert.ok(!name.includes('/'));
-  assert.ok(!name.includes('..'));
+  assert.ok(!name.includes('..'), 'repeated dots must be normalized');
 });
 
 
