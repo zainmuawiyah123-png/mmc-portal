@@ -50,27 +50,29 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100,retryDelayMs=2000,fetchHtml=fetchHtmlIPv4}={}){
+async function syncJONEPS({maxPages=100,retryDelayMs=750,fetchHtml=fetchHtmlIPv4}={}){
  const fetchPage=async url=>{
   const host=new URL(url).hostname;
   let lastError;
-  for(let attempt=1;attempt<=3;attempt++){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('JONEPS connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
+  // A pinned IPv4 timeout followed by three identical IPv4 retries is not a
+  // fallback. Try IPv4 once, then let Node select the available address family.
+  const routes=[{family:4,label:'IPv4'},{family:null,label:'auto'}];
+  for(let index=0;index<routes.length;index++){
+   const route=routes[index],timeoutMs=15000;
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('JONEPS '+route.label+' deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+1000);
    try{
-    const response=await fetchHtml(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,traceLabel:'JONEPS attempt '+attempt});
+    const response=await fetchHtml(url,{family:route.family,headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,traceLabel:'JONEPS '+route.label+' attempt '+(index+1)});
     if(!response.ok){
-     const error=new Error('JONEPS returned HTTP '+response.status+'; host='+host);
-     if(!(response.status===408||response.status===425||response.status===429||response.status>=500)||attempt===3)throw error;
+     const error=new Error('JONEPS returned HTTP '+response.status+'; host='+host+'; route='+route.label);
+     if(!(response.status===408||response.status===425||response.status===429||response.status>=500)||index===routes.length-1)throw error;
      lastError=error;
-    }else{
-     return await response.text();
-    }
+    }else return await response.text();
    }catch(error){
     const cause=error.cause||{};
-    lastError=new Error('JONEPS network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
-    if(attempt===3)throw lastError;
+    lastError=new Error('JONEPS network failure; host='+host+'; route='+route.label+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
+    if(index===routes.length-1)throw lastError;
    }finally{clearTimeout(timer);}
-   await new Promise(resolve=>setTimeout(resolve,Math.max(0,retryDelayMs)*attempt));
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,retryDelayMs)));
   }
   throw lastError||new Error('JONEPS request failed; host='+host);
  };
