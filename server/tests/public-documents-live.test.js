@@ -52,7 +52,7 @@ test('TED official XML endpoint is available when TED serves XML', async (t) => 
 test('TED public Search API resolves official notice and format links', async () => {
   const body = {
     query: 'publication-number = 564613-2023',
-    fields: ['publication-number', 'links'],
+    fields: ['publication-number'], // TED adds the format links to every search result
     limit: 1,
     page: 1,
     scope: 'ALL',
