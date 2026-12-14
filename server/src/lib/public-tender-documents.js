@@ -22,7 +22,7 @@ const SOURCE_HOSTS = Object.freeze({
   'vendorpanel-australia': ['vendorpanel.com.au','www.vendorpanel.com.au'],
   bahrain: ['tenderboard.gov.bh','www.tenderboard.gov.bh'],
   'bahrain-tender-board': ['tenderboard.gov.bh','www.tenderboard.gov.bh'],
-  apc: ['arabpotash.com'],
+  apc: ['arabpotash.com','arabpotash-my.sharepoint.com'],
   ideco: ['ideco.com.jo','www.ideco.com.jo'],
   modee: ['modee.gov.jo','www.modee.gov.jo'],
   ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
@@ -202,6 +202,14 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let current = new URL(String(rawUrl));
+  // APC publishes tender attachments as tenant-scoped Microsoft SharePoint
+  // sharing links. Ask SharePoint for the file/folder download representation;
+  // the normal content sniffing below still rejects login pages and HTML.
+  if (String(sourceKey).toLowerCase() === 'apc' &&
+      current.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
+      /^\/(?:\:b\:|\:f\:)\//i.test(current.pathname)) {
+    current.searchParams.set('download', '1');
+  }
   // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.
   if (String(sourceKey).toLowerCase() === 'ted') {
     current.pathname = current.pathname.replace(/\/pdfs?\/?$/i, '/pdf');
