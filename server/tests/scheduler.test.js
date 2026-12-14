@@ -35,6 +35,9 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.indexOf('const general = await runOpportunitySyncJob()') < source.indexOf('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
+  assert.ok(source.includes("runSource('bahrain-tender-board',()=>require('./bahrain-sync').syncBahrain())"));
+  const opportunitiesSource = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
+  assert.ok(opportunitiesSource.includes("'bahrain-tender-board'"));
   const syncSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
   const transportSource = fs.readFileSync(path.join(__dirname, '../src/lib/ipv4-fetch.js'), 'utf8');
   assert.ok(syncSource.includes('async function fetchHtmlModee(url)'));
