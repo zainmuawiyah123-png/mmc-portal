@@ -26,3 +26,4 @@ jobs:
       - name: Download official APC and TED PDFs through MMC downloader
         working-directory: server
         run: node --test tests/public-documents-live.test.js
+
