@@ -297,7 +297,7 @@ function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charC
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url,options={}){
  let lastError;
- const attempts=Math.max(1,Number(options.attempts)||3);
+ const attempts=Math.max(1,Number(options.attempts)||1);
  // Try IPv4 first, then the runtime's normal DNS/address-family selection.
  // Several official Jordanian hosts time out on the IPv4 route from Render;
  // automatic fallback prevents one broken route from disabling the authority.
