@@ -322,6 +322,12 @@ router.post('/admin/sync/ungm', wrap(async(req,res)=>{
  res.json({ok:true,...result});
 }));
 
+router.post('/admin/sync/modee', wrap(async(req,res)=>{
+ const result=await runAndRecordSync('modee',()=>require('../lib/jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
+ audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'modee',added:result.added,updated:result.updated,received:result.received}});
+ res.json({ok:true,...result});
+}));
+
 router.post('/admin/sync/joneps', wrap(async(req,res)=>{
  const result=await runAndRecordSync('joneps',()=>require('../lib/joneps-sync').syncJONEPS());
  audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'joneps',added:result.added,updated:result.updated,received:result.received}});
