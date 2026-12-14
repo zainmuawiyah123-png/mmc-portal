@@ -140,3 +140,17 @@ test('TED XML documents are recognized from official XML MIME and verified as XM
   assert.deepEqual(fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'text/xml', 'ted', xml),
     { mime: 'text/xml', ext: '.xml' });
 });
+
+test('TED XML endpoint is identified from valid XML bytes when upstream uses generic binary MIME', () => {
+  const xml = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><TED_EXPORT><NOTICE>MMC</NOTICE></TED_EXPORT>');
+  assert.deepEqual(fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'application/octet-stream', 'ted', xml),
+    { mime: 'application/xml', ext: '.xml' });
+});
+
+test('TED XML endpoint never treats an HTML challenge page as generic-binary XML', () => {
+  const html = Buffer.from('<!doctype html><html><body>Verification required</body></html>');
+  assert.throws(
+    () => fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'application/octet-stream', 'ted', html),
+    error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
+  );
+});
