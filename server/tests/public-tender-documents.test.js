@@ -1,0 +1,62 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  SOURCE_HOSTS,
+  isAllowedPublicDocumentUrl,
+  fileInfo,
+  safeDocumentFilename
+} = require('../src/lib/public-tender-documents');
+
+const ACTIVE_SOURCE_KEYS = [
+  'gtd','gtd_results','gtd_referrals','gpd','aseza','adc','mpwh','mola','jrms',
+  'apc','modee','ideco','ssc','moehrd','moa','freetender_jo','gam','amman',
+  'jpmc','nepco','jepco','sepco','jprc','jppmc','jordan_bromine','memr','mwi',
+  'emrc','unicef_jo','unhcr_jo','joneps','austender','vendorpanel-australia',
+  'bahrain-tender-board','ted','findatender','contractsfinder','sell2wales',
+  'pcs','iraq-itp','egypt-eoneps','ungm','worldbank'
+];
+
+test('every active tender source has an explicit official document host allowlist', () => {
+  for (const sourceKey of ACTIVE_SOURCE_KEYS) {
+    assert.ok(Array.isArray(SOURCE_HOSTS[sourceKey]) && SOURCE_HOSTS[sourceKey].length,
+      'missing document host allowlist for source: ' + sourceKey);
+    const host = SOURCE_HOSTS[sourceKey][0];
+    assert.equal(isAllowedPublicDocumentUrl(sourceKey, 'https://' + host + '/public-document.pdf'), true,
+      'official source host must be accepted for ' + sourceKey);
+  }
+});
+
+test('source host allowlists reject lookalike hosts, non-HTTPS and unknown source keys', () => {
+  assert.equal(isAllowedPublicDocumentUrl('apc', 'https://arabpotash.com.attacker.example/file.pdf'), false);
+  assert.equal(isAllowedPublicDocumentUrl('apc', 'http://arabpotash.com/file.pdf'), false);
+  assert.equal(isAllowedPublicDocumentUrl('apc', 'https://attacker.example/file.pdf'), false);
+  assert.equal(isAllowedPublicDocumentUrl('unknown-source', 'https://arabpotash.com/file.pdf'), false);
+});
+
+test('extensionless generic-binary public PDF is identified from its real signature', () => {
+  const pdf = Buffer.from('%PDF-1.7\\nMMC public tender fixture\\n%%EOF');
+  assert.deepEqual(fileInfo('https://arabpotash.com/download?id=42', 'application/octet-stream', 'apc', pdf),
+    { mime: 'application/pdf', ext: '.pdf' });
+});
+
+test('HTML/login response is rejected even when the URL ends in PDF', () => {
+  assert.throws(
+    () => fileInfo('https://arabpotash.com/download/notice.pdf', 'text/html', 'apc', Buffer.from('<html>login</html>')),
+    error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
+  );
+});
+
+test('unknown extensionless binary payload is not mislabeled as a downloadable document', () => {
+  assert.throws(
+    () => fileInfo('https://arabpotash.com/download?id=42', 'application/octet-stream', 'apc', Buffer.from('not a file')),
+    error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
+  );
+});
+
+test('safe filename retains a supported extension and removes unsafe path characters', () => {
+  const name = safeDocumentFilename('Shareholder Announcement/../../notice', 'https://arabpotash.com/notice.pdf', 'application/pdf');
+  assert.ok(name.endsWith('.pdf'));
+  assert.ok(!name.includes('/'));
+  assert.ok(!name.includes('..'));
+});
