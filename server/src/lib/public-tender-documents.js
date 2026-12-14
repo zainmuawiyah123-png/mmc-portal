@@ -230,13 +230,13 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
   let current = new URL(String(rawUrl));
   // Normalize the PDF viewer alias, but preserve the XML endpoint.
   if (String(sourceKey).toLowerCase() === 'ted') {
-    current.pathname = current.pathname.replace(/\\/pdfs?\\/?$/i, '/pdf');
+    current.pathname = current.pathname.replace(/\/pdfs?\/?$/i, '/pdf');
   }
   let tedEmptyRetries = 0;
   let tedAcceptedRetries = 0;
   const tedFallbackUrls = [];
   if (String(sourceKey).toLowerCase() === 'ted') {
-    const match = current.pathname.match(/^\\/([a-z]{2})\\/notice\\/([^/]+)\\/(pdf|pdfs|xml)$/i);
+    const match = current.pathname.match(/^\/([a-z]{2})\/notice\/([^/]+)\/(pdf|pdfs|xml)$/i);
     if (match) {
       const [, language, publicationNumber, format] = match;
       const candidates = format.toLowerCase() === 'xml'
@@ -316,7 +316,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       }
 
       const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const tedIsXml = String(sourceKey).toLowerCase() === 'ted' && /\\/xml\\/?$/i.test(current.pathname);
+      const tedIsXml = String(sourceKey).toLowerCase() === 'ted' && /\/xml\/?$/i.test(current.pathname);
       const tedAllowedMimes = tedIsXml
         ? ['application/xml', 'text/xml', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download']
         : ['application/pdf', 'application/x-pdf', 'application/octet-stream', 'binary/octet-stream', 'application/download', 'application/x-download', 'application/force-download'];
@@ -418,7 +418,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       // and any response that does not contain a real PDF header near the start.
       if (type.ext === '.xml') {
         const xmlHead = buffer.subarray(0, 4096).toString('utf8').replace(/^\\uFEFF/, '').trimStart();
-        const looksLikeXml = /^<\\?xml\\b|^<[A-Za-z_:][\\w:.-]*(?:\\s|>|\\/)/i.test(xmlHead);
+        const looksLikeXml = /^<\?xml\b|^<[A-Za-z_:][\w:.-]*(?:\s|>|\/)/i.test(xmlHead);
         const looksLikeHtml = /^<!doctype\\s+html|^<html\\b/i.test(xmlHead);
         if (!looksLikeXml || looksLikeHtml) {
           throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'لم يُرجع TED ملف XML صالحاً؛ قد تكون الاستجابة صفحة HTML أو صفحة تحقق.');
