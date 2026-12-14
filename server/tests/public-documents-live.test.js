@@ -36,3 +36,13 @@ test('TED direct endpoint response diagnostics', async () => {
     console.log('[TED live diagnostic]', JSON.stringify({ userAgent: userAgent.slice(0,35), status: response.status, contentType: response.headers.get('content-type'), location: response.headers.get('location'), retryAfter: response.headers.get('retry-after'), body: body.slice(0,500) }));
   }
 });
+
+test('TED official XML notice endpoint returns the source notice as XML', async () => {
+  const url = 'https://ted.europa.eu/en/notice/564613-2023/xml';
+  const response = await fetch(url, { headers: { Accept: 'application/xml,text/xml,*/*', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' } });
+  const body = Buffer.from(await response.arrayBuffer());
+  console.log('[TED XML live diagnostic]', JSON.stringify({ status: response.status, contentType: response.headers.get('content-type'), bytes: body.length, prefix: body.subarray(0,160).toString('utf8') }));
+  assert.equal(response.status, 200);
+  assert.ok(body.length > 500);
+  assert.match(body.subarray(0,2048).toString('utf8'), /<\?xml|<[^>]+(?:TED|FORM|NOTICE|eForms)/i);
+});
