@@ -45,3 +45,35 @@ test('unknown extensionless binary is rejected, not mislabeled', () => {
   assert.throws(() => fileInfo('https://arabpotash.com/download?id=42', 'application/octet-stream', 'apc',
     Buffer.from('not a document')), error => error.status === 415);
 });
+
+
+test('downloadPublicDocument fetches an extensionless official PDF and returns verified bytes', async () => {
+  const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
+  const originalFetch = global.fetch;
+  const pdf = Buffer.from('%PDF-1.7\\nMMC live-download fixture\\n%%EOF');
+  global.fetch = async () => new Response(pdf, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+  try {
+    const result = await downloadPublicDocument('apc', 'https://arabpotash.com/download?id=integration-test');
+    assert.equal(result.extension, '.pdf');
+    assert.equal(result.mime, 'application/pdf');
+    assert.deepEqual(result.buffer, pdf);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('downloadPublicDocument refuses an official URL that responds with a login page', async () => {
+  const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response('<!doctype html><html><form>login</form></html>', {
+    status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }
+  });
+  try {
+    await assert.rejects(
+      downloadPublicDocument('apc', 'https://arabpotash.com/download?id=login-test'),
+      error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
