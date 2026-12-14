@@ -297,19 +297,25 @@ function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charC
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url,options={}){
  let lastError;
- const attempts=Number(options.attempts)||3;
- for(let attempt=0;attempt<attempts;attempt++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
-  try{
-   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family:Object.hasOwn(options,'family')?options.family:4});
-   if(!r.ok)throw new Error('HTTP '+r.status);
-   return await r.text();
-  }catch(error){
-   const host=new URL(url).hostname;
-   const cause=error.cause||{};
-   lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
-   if(attempt+1<attempts)await wait(Number(options.retryDelayMs)||350);
-  }finally{clearTimeout(timer);}
+ const attempts=Math.max(1,Number(options.attempts)||3);
+ // Try IPv4 first, then the runtime's normal DNS/address-family selection.
+ // Several official Jordanian hosts time out on the IPv4 route from Render;
+ // automatic fallback prevents one broken route from disabling the authority.
+ const families=Object.hasOwn(options,'family')?[options.family]:[4,null];
+ for(const family of families){
+  for(let attempt=0;attempt<attempts;attempt++){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
+   try{
+    const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return await r.text();
+   }catch(error){
+    const host=new URL(url).hostname;
+    const cause=error.cause||{};
+    lastError=new Error('Network failure; host='+host+'; family='+(family===null?'auto':family)+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
+    if(attempt+1<attempts)await wait(Number(options.retryDelayMs)||500);
+   }finally{clearTimeout(timer);}
+  }
  }
  throw lastError;
 }
