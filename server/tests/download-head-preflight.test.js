@@ -50,6 +50,10 @@ test.before(async () => {
     VALUES (?, 'apc', 'head-1', 'HEAD preflight tender', 'https://arabpotash.com/EN/Modules/Tenders', 'open', '{}')`).run(OPP);
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?, ?, 'إعلان العطاء', ?, 'public-source-link')`).run(DOC, OPP, SOURCE_URL);
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,details_json)
+    VALUES (?, 'ted', 'ted-waf-1', 'TED WAF fixture', ?, 'open', '{}')`).run(TED_OPP, TED_NOTICE_URL);
+  db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
+    VALUES (?, ?, 'TED notice PDF', ?, 'public-source-link')`).run(TED_DOC, TED_OPP, TED_DOCUMENT_URL);
   db.prepare(`INSERT INTO users (id,email,password_hash,name,role) VALUES (?, ?, 'x', 'Paid Subscriber', 'contractor')`)
     .run(USER, 'head-preflight@example.test');
   const now = Math.floor(Date.now() / 1000);
@@ -62,6 +66,12 @@ test.before(async () => {
     if (url.startsWith(SOURCE_URL)) {
       upstreamCalls += 1;
       return new Response(PDF, { status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(PDF.length) } });
+    }
+    if (url.startsWith(TED_DOCUMENT_URL)) {
+      upstreamCalls += 1;
+      return new Response('<!doctype html><html><body>AWS WAF challenge</body></html>', {
+        status: 200, headers: { 'Content-Type': 'text/html' }
+      });
     }
     return originalFetch(input, options);
   };
