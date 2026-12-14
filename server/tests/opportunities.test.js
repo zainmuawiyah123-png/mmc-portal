@@ -19,6 +19,13 @@ const { normalizeWorldBankNotice } = require('../src/lib/opportunity-sync');
 const { normalizeUNGMNotice, isDeadlineExpired } = require('../src/lib/ungm-sync');
 const { SOURCES: JORDAN_SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
+test('registers exactly one hardened tender document download handler', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
+  const route = "router.get('/:id/documents/:documentId/download'";
+  assert.equal(source.split(route).length - 1, 1, 'duplicate Express route handlers can shadow the hardened download path');
+  assert.ok(source.includes("action:'opportunity_document_download'"), 'the active download handler must audit successful downloads');
+  assert.ok(source.includes("buffer.length>require('../config').MAX_FILE_BYTES"), 'cached downloads must enforce the configured file-size limit');
+});
 test('Jordan public source connectors use the current official tender pages', () => {
   const urls = Object.fromEntries(JORDAN_SOURCES.map(source => [source.key, source.url]));
   assert.equal(urls.jepco, 'https://www.jepco.com.jo/ar/Home/Tender-Invitation');
