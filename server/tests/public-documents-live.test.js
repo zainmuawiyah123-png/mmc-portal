@@ -16,7 +16,7 @@ test('APC official shareholder-announcement PDF downloads as a real PDF', async 
 });
 
 test('TED official notice PDF downloads as a real PDF', async () => {
-  const url = 'https://ted.europa.eu/en/notice/806685-2026/pdf';
+  const url = 'https://ted.europa.eu/en/notice/564613-2023/pdf';
   const result = await downloadPublicDocument('ted', url);
   assert.ok(result.buffer.length > 1000, 'TED response should contain a substantive document');
   assert.ok(result.buffer.subarray(0, 1024).includes(Buffer.from('%PDF-')), 'TED response must contain a PDF signature');
