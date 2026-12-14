@@ -197,20 +197,20 @@ function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
 }
 function parseMOEHRD(html,source,today=new Date().toISOString().slice(0,10)){
  const items=[],seen=new Set();
- for(const row of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
-  const cells=[...row[0].matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
+ for(const row of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
+  const cells=[...row[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
   if(cells.length<5||!cells[0]||/رقم العطاء|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
   const publishedAt=dateISO(cells[3]),closingAt=dateISO(cells[4]);
   if(!title||!closingAt||seen.has(number))continue;
-  const links=[...row[0].matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+  const links=[...row[0].matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
   const documents=links.filter(a=>/اضغط هنا|مرفق|تحميل|download|attachment/i.test(a.label)||/[.](?:pdf|docx?|xlsx?|zip)(?:$|[?#])/i.test(a.url))
    .map(a=>({label:a.label||'وثيقة العطاء',url:a.url}));
-  const participation=String(row[0]).match(/https?:\\/\\/joneps\\.gov\\.jo[^"'\\s<]+/i);
-  const detail=links.find(a=>!documents.some(d=>d.url===a.url)&&!/joneps\\.gov\\.jo/i.test(a.url));
+  const participation=String(row[0]).match(/https?:\/\/joneps\.gov\.jo[^"'\s<]+/i);
+  const detail=links.find(a=>!documents.some(d=>d.url===a.url)&&!/joneps\.gov\.jo/i.test(a.url));
   seen.add(number);
-  items.push({id:source.key+':'+number.replace(/\\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'ثمن نسخة العطاء: '+(cells[2]||'غير مذكور')+' | تاريخ الإعلان: '+(publishedAt||'غير محدد')+' | آخر موعد للتقديم: '+closingAt,publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:participation?participation[0]:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'ثمن نسخة العطاء: '+(cells[2]||'غير مذكور')+' | تاريخ الإعلان: '+(publishedAt||'غير محدد')+' | آخر موعد للتقديم: '+closingAt,publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:participation?participation[0]:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
  }
  return items;
 }
