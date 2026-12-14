@@ -63,8 +63,8 @@ test('safe filename retains a supported extension and removes unsafe path charac
 
 
 test('extensionless Office Open XML containers retain DOCX and XLSX types', () => {
-  const docx = Buffer.concat([Buffer.from('PK\\x03\\x04'), Buffer.alloc(64), Buffer.from('word/document.xml')]);
-  const xlsx = Buffer.concat([Buffer.from('PK\\x03\\x04'), Buffer.alloc(64), Buffer.from('xl/workbook.xml')]);
+  const docx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(64), Buffer.from('word/document.xml')]);
+  const xlsx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(64), Buffer.from('xl/workbook.xml')]);
   assert.deepEqual(fileInfo('https://arabpotash.com/download?id=doc', 'application/octet-stream', 'apc', docx),
     { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: '.docx' });
   assert.deepEqual(fileInfo('https://arabpotash.com/download?id=xls', 'application/octet-stream', 'apc', xlsx),
