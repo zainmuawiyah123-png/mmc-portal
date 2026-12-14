@@ -39,11 +39,11 @@ test('MMC TED metadata XML export is clearly labeled and excludes restricted doc
  const details={publicationNumber:'806685-2026',buyerName:'Buyer & Co',buyerCountry:'AT',publicationDate:'2026-11-19',officialLanguage:'de',noticeType:'cn-standard',classificationCPV:'50000000',deadlines:['2026-11-24'],procurementDocuments:[{access:'restricted',url:'https://secret.example/document'}],officialLinks:[{url:'https://ted.europa.eu/en/notice/806685-2026/pdf'}]};
  const {buildTEDDataExportXml}=require('../src/lib/ted-sync');
  const xml=buildTEDDataExportXml(row,details);
- assert.match(xml,/<MMC_TED_NOTICE_DATA_EXPORT source="TED Search API v3" generated-by="MMC">/);
- assert.match(xml,/<title>Bridge &amp; road works &lt;Lot 2&gt;<\\/title>/);
- assert.match(xml,/<deadline>2026-11-24<\\/deadline>/);
- assert.match(xml,/not the original TED XML notice or procurement documents/);
- assert.doesNotMatch(xml,/secret\\.example|ted\\.europa\\.eu/);
+ assert.ok(xml.includes('<MMC_TED_NOTICE_DATA_EXPORT source="TED Search API v3" generated-by="MMC">'));
+ assert.ok(xml.includes('<title>Bridge &amp; road works &lt;Lot 2&gt;</title>'));
+ assert.ok(xml.includes('<deadline>2026-11-24</deadline>'));
+ assert.ok(xml.includes('not the original TED XML notice or procurement documents'));
+ assert.ok(!xml.includes('secret.example')&&!xml.includes('ted.europa.eu'));
 });
 test('TED notice without a stable publication number or title is ignored',()=>{
  assert.equal(normalizeTEDNotice({'notice-title':'Missing number'}),null);
