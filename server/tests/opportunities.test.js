@@ -318,5 +318,5 @@ test('JONEPS retries transient network connection failures and preserves the rea
     require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, retryDelayMs: 1, fetchHtml }),
     /UND_ERR_CONNECT_TIMEOUT/
   );
-  assert.equal(calls, 3, 'JONEPS must retry twice after the first failed connection');
+  assert.equal(calls, 2, 'JONEPS must try IPv4 once, then automatic address-family selection');
 });
