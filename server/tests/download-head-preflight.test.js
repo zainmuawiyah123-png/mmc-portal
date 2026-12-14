@@ -26,6 +26,10 @@ const OPP = 'opp_head_preflight';
 const DOC = 'tdoc_head_preflight';
 const USER = 'usr_head_preflight';
 const SOURCE_URL = 'https://arabpotash.com/Documents/head-preflight.pdf';
+const TED_OPP = 'opp_ted_waf_preflight';
+const TED_DOC = 'tdoc_ted_waf_preflight';
+const TED_DOCUMENT_URL = 'https://ted.europa.eu/en/notice/123456-2026/pdf';
+const TED_NOTICE_URL = 'https://ted.europa.eu/en/notice/-/detail/123456-2026';
 
 let server, base, upstreamCalls = 0, token = '';
 const originalFetch = global.fetch;
@@ -107,6 +111,27 @@ test('an anonymous HEAD is refused with 402 and still no upstream fetch', async 
   });
   assert.equal(res.status, 402);
   assert.equal(upstreamCalls, before);
+});
+
+test('a TED WAF challenge on the authenticated subscriber route returns MMC HTML without storage or audit', async () => {
+  const beforeCalls = upstreamCalls;
+  const beforeAudit = countAuditRows();
+  const beforeFiles = storedFiles();
+  const beforeTrials = getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n;
+  const res = await fetch(`${base}/api/opportunities/${TED_OPP}/documents/${TED_DOC}/download`, {
+    headers: { Authorization: 'Bearer ' + token, Accept: 'text/html' }, redirect: 'manual'
+  });
+  assert.equal(res.status, 415);
+  assert.match(res.headers.get('content-type') || '', /text\/html/i);
+  const html = await res.text();
+  assert.match(html, /تعذر تنزيل الوثيقة عبر MMC/);
+  assert.match(html, new RegExp(TED_DOCUMENT_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\test('GET still streams bytes through MMC and only then counts as a download', async () => {')));
+  assert.match(html, new RegExp(TED_NOTICE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\test('GET still streams bytes through MMC and only then counts as a download', async () => {')));
+  assert.equal(res.headers.get('location'), null, 'MMC must not redirect to TED');
+  assert.equal(upstreamCalls, beforeCalls + 1);
+  assert.deepEqual(storedFiles(), beforeFiles, 'a WAF challenge must never be stored as a tender document');
+  assert.equal(countAuditRows(), beforeAudit, 'a failed TED relay must not create a download audit row');
+  assert.equal(getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n, beforeTrials);
 });
 
 test('GET still streams bytes through MMC and only then counts as a download', async () => {
