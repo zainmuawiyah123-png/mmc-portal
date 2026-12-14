@@ -219,7 +219,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     ORDER BY created_at,id
   `).all(row.id).map(doc=>({
     id:doc.id,label:doc.label,availability:doc.availability,
-    format: row.source_key === 'ted' ? (String(doc.document_url).match(/\\/(pdf|pdfs|xml|html)\\/?(?:[?#].*)?$/i)?.[1]?.toLowerCase() || null) : null,
+    format: row.source_key === 'ted' ? String(doc.document_url).split('?')[0].split('#')[0].split('/').pop().toLowerCase() : null,
     downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
     // Never expose the upstream TED PDF URL in the public details response.
