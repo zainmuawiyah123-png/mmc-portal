@@ -417,6 +417,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       const type = preliminaryType || fileInfo(current.toString(), declaredMime, sourceKey, buffer);
       // Never trust a .pdf URL or MIME header by itself. Reject HTML/login pages
       // and any response that does not contain a real PDF header near the start.
+      // Validate the actual XML payload, not only the TED endpoint path or MIME header.
       if (type.ext === '.xml') {
         const xmlHead = buffer.subarray(0, 4096).toString('utf8').replace(/^\uFEFF/, '').trimStart();
         const looksLikeHtml = /^<(?:!doctype\s+html|html)(?:\s|>)/i.test(xmlHead);
