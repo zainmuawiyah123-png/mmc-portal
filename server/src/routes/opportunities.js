@@ -94,6 +94,21 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
+ // Backfill legacy TED notices: older imports stored the official PDF link in
+ // details_json. Recreate the document row so the existing MMC download route
+ // can serve and cache it instead of showing an empty-attachments message.
+ if(row.source_key==='ted'){
+   const officialLinks=Array.isArray(details.officialLinks)?details.officialLinks:[];
+   const insertLegacyDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
+     (id,opportunity_id,label,document_url,availability)
+     VALUES (?,?,?,?,'public-source-link')
+     ON CONFLICT(opportunity_id,document_url) DO NOTHING`);
+   for(const item of officialLinks){
+     const url=typeof item?.url==='string'?item.url:'';
+     if(!isAllowedPublicDocumentUrl('ted',url))continue;
+     insertLegacyDoc.run(uid('tdoc_'),row.id,clean(item.title||'Official TED notice PDF',160),url);
+   }
+ }
  const documents=db.prepare(`SELECT id,label,availability,document_url,storage_key,content_type,file_size,downloaded_at
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
