@@ -261,13 +261,10 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
     if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
-    const filename=safeDocumentFilename(doc.label,doc.document_url,
-      doc.content_type || (String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream'));
-    const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
-    const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
-    res.setHeader('Content-Type',doc.content_type||'application/pdf');
-    res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
-    res.setHeader('X-Content-Type-Options','nosniff');
+    // HEAD is only an entitlement/metadata check. Do not infer the file type
+    // from a URL or an empty content_type here: many official sources expose
+    // extensionless download endpoints. The GET path fetches bytes and performs
+    // the authoritative MIME/signature validation before sending the file.
     res.setHeader('X-MMC-Document-Preflight','metadata-only');
     res.setHeader('Cache-Control','no-store');
     return res.status(200).end();
