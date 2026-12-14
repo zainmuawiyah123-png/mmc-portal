@@ -5,6 +5,7 @@ const {
   SOURCE_HOSTS,
   isAllowedPublicDocumentUrl,
   fileInfo,
+  downloadPublicDocument,
   safeDocumentFilename
 } = require('../src/lib/public-tender-documents');
 
@@ -106,4 +107,27 @@ test('explicit non-file HTML and unsupported MIME are rejected even for a file-l
       error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
     );
   }
+});
+
+
+test('upstream supplier-protected documents remain blocked instead of being bypassed', async () => {
+  const original = global.fetch;
+  global.fetch = async () => new Response('vendor login required', { status: 403, headers: { 'Content-Type': 'text/html' } });
+  try {
+    await assert.rejects(
+      downloadPublicDocument('apc', 'https://arabpotash.com/private/tender-document'),
+      error => error.status === 409 && error.code === 'DOCUMENT_REQUIRES_VENDOR_ACCESS'
+    );
+  } finally { global.fetch = original; }
+});
+
+test('official-source redirects to non-allowlisted hosts are blocked by the shared downloader', async () => {
+  const original = global.fetch;
+  global.fetch = async () => new Response(null, { status: 302, headers: { Location: 'https://attacker.example/document.pdf' } });
+  try {
+    await assert.rejects(
+      downloadPublicDocument('apc', 'https://arabpotash.com/public/document.pdf'),
+      error => error.status === 403 && error.code === 'DOCUMENT_REDIRECT_NOT_ALLOWED'
+    );
+  } finally { global.fetch = original; }
 });
