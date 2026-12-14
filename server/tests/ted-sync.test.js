@@ -89,3 +89,30 @@ test('TED downloader rejects an HTML or login page returned from a PDF URL',asyn
   );
  }finally{global.fetch=originalFetch;}
 });
+
+test('APC downloader accepts an extensionless official PDF returned as generic binary',async()=>{
+ const originalFetch=global.fetch;
+ const bytes=Buffer.from('%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n');
+ global.fetch=async(url,options)=>{
+  assert.equal(url,'https://arabpotash.com/EN/Modules/Tenders/Download?id=123');
+  assert.equal(options.redirect,'manual');
+  return new Response(bytes,{status:200,headers:{'content-type':'application/octet-stream','content-length':String(bytes.length)}});
+ };
+ try{
+  const result=await downloadPublicDocument('apc','https://arabpotash.com/EN/Modules/Tenders/Download?id=123');
+  assert.deepEqual(result.buffer,bytes);
+  assert.equal(result.mime,'application/pdf');
+  assert.equal(result.extension,'.pdf');
+ }finally{global.fetch=originalFetch;}
+});
+
+test('generic binary HTML/login response is rejected instead of cached as a document',async()=>{
+ const originalFetch=global.fetch;
+ global.fetch=async()=>new Response('<html><title>Sign in</title></html>',{status:200,headers:{'content-type':'application/octet-stream'}});
+ try{
+  await assert.rejects(
+   downloadPublicDocument('apc','https://arabpotash.com/EN/Modules/Tenders/Download?id=123'),
+   error=>error.code==='UNSUPPORTED_MEDIA_TYPE'
+  );
+ }finally{global.fetch=originalFetch;}
+});
