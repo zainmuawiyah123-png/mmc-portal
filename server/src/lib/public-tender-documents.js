@@ -10,6 +10,8 @@ const SOURCE_HOSTS = Object.freeze({
   ideco: ['ideco.com.jo','www.ideco.com.jo'],
   modee: ['modee.gov.jo','www.modee.gov.jo'],
   ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
+  moehrd: ['moehrd.gov.jo','www.moehrd.gov.jo'],
+  moa: ['moa.gov.jo','www.moa.gov.jo'],
   freetender_jo: ['freetender.net','www.freetender.net'],
   amman: ['gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo'],
