@@ -167,6 +167,10 @@ test('FreeTender aggregator feed never scrapes its homepage into per-notice atta
  const row=getDB().prepare("SELECT id,details_json FROM tender_opportunities WHERE source_key='freetender_jo' AND external_id LIKE '%123'").get();
  assert.ok(row);
  assert.equal(row.details_json,null);
+ const insertStale=getDB().prepare('INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)');
+ insertStale.run('stale-freetender-doc',row.id,'Unverified homepage link','https://freetender.net/files/unrelated.pdf','public-source-link');
+ const refreshed=await syncOne(source,{fetchHtml:async()=>JSON.stringify(payload)});
+ assert.equal(refreshed.documentsAdded,0);
  const docs=getDB().prepare('SELECT COUNT(*) n FROM tender_opportunity_public_documents WHERE opportunity_id=?').get(row.id);
  assert.equal(docs.n,0);
 });
