@@ -254,11 +254,14 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
     if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
-    const filename=safeDocumentFilename(doc.label,doc.document_url,
-      String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
-    const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
+    // HEAD is only an authorization/existence preflight. Do not infer a file
+    // type from the URL here: extensionless public-source links can still return
+    // a valid PDF when GET reads and validates the response bytes.
+    const filename=String(doc.label || 'وثيقة العطاء')
+      .replace(/[\\/:*?"<>|\\u0000-\\u001f]/g,'-').replace(/\\s+/g,' ').slice(0,100).trim() || 'وثيقة العطاء';
+    const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
-    res.setHeader('Content-Type','application/pdf');
+    res.setHeader('Content-Type','application/octet-stream');
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
