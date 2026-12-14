@@ -46,3 +46,10 @@ test('TED official XML notice endpoint returns the source notice as XML', async 
   assert.ok(body.length > 500);
   assert.match(body.subarray(0,2048).toString('utf8'), /<\?xml|<[^>]+(?:TED|FORM|NOTICE|eForms)/i);
 });
+
+test('APC response headers diagnostic', async () => {
+  const url = 'https://www.arabpotash.com/EBV4.0/Root_Storage/EN/EB_List_Page/ENGLISH_Invite.pdf';
+  const response = await fetch(url, { headers: { Accept: 'application/pdf,*/*;q=0.8', 'User-Agent': 'Mozilla/5.0' }, redirect: 'follow' });
+  const bytes = Buffer.from(await response.arrayBuffer());
+  console.log('[APC live diagnostic]', JSON.stringify({ status: response.status, url: response.url, contentType: response.headers.get('content-type'), contentDisposition: response.headers.get('content-disposition'), bytes: bytes.length, prefix: bytes.subarray(0,80).toString('hex') }));
+});
