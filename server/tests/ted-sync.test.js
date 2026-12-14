@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {normalizeTEDNotice,firstText,tedLanguageCode,noticeLinks}=require('../src/lib/ted-sync');
 const {downloadPublicDocument}=require('../src/lib/public-tender-documents');
 
-test('TED notice is normalized with one canonical PDF representation and a separate official notice URL',()=>{
+test('TED notice is normalized with official PDF and XML representations with a separate official notice URL',()=>{
  const row={
   'publication-number':'806685-2026',
   'publication-date':'2026-11-19',
