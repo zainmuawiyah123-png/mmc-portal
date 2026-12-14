@@ -383,6 +383,13 @@ test('24 — تحميل الملف المحمي يعيد المحتوى الأص
       assert.strictEqual(registration.status, 201, JSON.stringify(registration.data));
       userAId = registration.data.user.id;
     }
+    if (!tenderA) {
+      const createdTender = await call('userA', 'POST', '/api/tenders', {
+        body: { name: 'S3 protected download test tender', authority: 'MMC test', closing: '2099-12-31' }
+      });
+      assert.strictEqual(createdTender.status, 201, JSON.stringify(createdTender.data));
+      tenderA = createdTender.data.tender;
+    }
     activatePaidContractor(userAId);
     const form = makeForm([{ name: 's3-protected-test.pdf', content: 'PDF-FAKE-CONTENT-' + 'x'.repeat(200), type: 'application/pdf' }], { category: 'arch' });
     const uploaded = await call('userA', 'POST', '/api/tenders/' + tenderA.id + '/files', { form });
