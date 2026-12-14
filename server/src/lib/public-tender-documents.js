@@ -76,6 +76,7 @@ const MIME_EXT = Object.freeze({
   'application/zip': '.zip',
   'application/x-zip-compressed': '.zip',
   'image/jpeg': '.jpg',
+  'image/gif': '.gif',
   'image/png': '.png',
   'image/webp': '.webp',
   'image/tiff': '.tif',
@@ -83,7 +84,7 @@ const MIME_EXT = Object.freeze({
   'text/plain': '.txt'
 });
 const ALLOWED_EXTENSIONS = new Set([
-  '.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff',
+  '.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.gif', '.png', '.webp', '.tif', '.tiff',
   '.xlsx', '.xls', '.csv', '.docx', '.doc', '.ppt', '.pptx', '.odt', '.ods', '.odp', '.rtf', '.txt', '.zip'
 ]);
 
@@ -168,7 +169,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
                (head[0] === 0x4d && head[1] === 0x4d && head[2] === 0x00 && head[3] === 0x2a)) {
       ext = '.tif'; sniffedMime = 'image/tiff';
     } else if (head.subarray(0, 4).toString('ascii') === 'GIF8') {
-      ext = '.jpg'; sniffedMime = 'image/jpeg';
+      ext = '.gif'; sniffedMime = 'image/gif';
     } else if (head.subarray(0, 4).toString('ascii') === 'RIFF' && head.subarray(8, 12).toString('ascii') === 'WEBP') {
       ext = '.webp'; sniffedMime = 'image/webp';
     } else if (head.subarray(0, 6).toString('ascii') === 'AC1012' ||
