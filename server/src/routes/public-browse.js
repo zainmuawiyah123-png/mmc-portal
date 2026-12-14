@@ -162,9 +162,19 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
-  // TED's detail payload can also carry the canonical PDF URL in officialLinks.
-  // Keep non-document notice metadata, but never expose direct PDF links here.
+  // Backfill older TED imports whose official PDF URL was saved in details_json
+  // before public document rows were created. The browser UI reads this public route.
   if (String(row.source_key).toLowerCase() === 'ted' && details && typeof details === 'object') {
+    const officialLinks=Array.isArray(details.officialLinks)?details.officialLinks:[];
+    const insertLegacyDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
+      (id,opportunity_id,label,document_url,availability)
+      VALUES (@id,@opportunityId,@label,@url,'public-source-link')
+      ON CONFLICT(opportunity_id,document_url) DO NOTHING`);
+    for(const item of officialLinks){
+      const url=typeof item?.url==='string'?item.url:'';
+      if(!isAllowedPublicDocumentUrl('ted',url))continue;
+      insertLegacyDoc.run({id:require('../db').uid('tdoc_'),opportunityId:row.id,label:clean(item.title||'Official TED notice PDF',120),url});
+    }
     delete details.officialLinks;
   }
   // TED notice representations are not separate tender attachments. Use
