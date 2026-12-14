@@ -38,3 +38,10 @@ body:has(.intro) .wrap{max-width:1240px;margin:28px auto}
 @media(max-width:800px){.section{padding-top:54px}.directory-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.wrap{padding-inline:16px}.hero{margin-top:18px;padding:31px 21px;border-radius:20px}.hero h1{font-size:clamp(30px,8vw,36px);line-height:1.22}.hero-actions .btn{width:100%}.stats{gap:8px}.stat{padding:12px}.section{padding-top:46px}.card{padding:20px}.feature{padding:23px 19px}body:has(.intro) .wrap{margin:14px auto;padding:0 13px}.p-top{gap:8px;min-height:62px;padding:8px 12px}.p-top .brand small{font-size:11px}.intro{padding:25px 19px;border-radius:19px}.directory-stats{gap:9px}.directory-stat{padding:13px;border-radius:14px}.directory-stat strong{font-size:23px}.directory-toolbar,.category-panel{padding:13px;border-radius:15px}.directory-search{flex-direction:column;align-items:stretch}.directory-search input{min-width:0;width:100%}.source,.opportunity-card{padding:16px;border-radius:15px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Closing-date range controls in the Tender Directory */
+.directory-toolbar input[type=date]{width:100%;min-height:47px;padding:10px 12px;border:1px solid #d4e0e8;border-radius:12px;background:#fbfdfe;color:var(--mmc-ink);font:inherit;box-sizing:border-box}
+.directory-toolbar input[type=date]:focus{outline:3px solid rgba(13,129,124,.13);border-color:#0d817c}
+.date-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:11px;border-top:1px solid #edf1f4}
+.date-filter-actions .btn{min-height:38px;border-radius:10px;white-space:nowrap}
+@media(max-width:560px){.date-filter-actions{align-items:stretch;flex-direction:column}.date-filter-actions .btn{width:100%}}
