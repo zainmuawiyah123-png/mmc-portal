@@ -242,4 +242,4 @@ function buildTEDDataExportXml(row,details={}){
   '  <disclaimer>MMC-generated metadata export; not the original TED XML notice or procurement documents.</disclaimer>\\n'+
   '</MMC_TED_NOTICE_DATA_EXPORT>\\n';
 }
-\nmodule.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,buildTEDDataExportXml,syncTED};
+module.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,buildTEDDataExportXml,syncTED};
