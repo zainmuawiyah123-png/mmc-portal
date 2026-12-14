@@ -38,12 +38,16 @@ function normalizeGAMNotice(row, source, nowLocal = ammanNow()) {
     language: row.language === 'en' ? 'en' : 'ar'
   };
 }
-function syncGAMCurated({ nowLocal = ammanNow() } = {}) {
+function syncGAMCurated({ nowLocal = ammanNow(), skipExistingLive = false } = {}) {
   const source = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-  const rows = (Array.isArray(source.tenders) ? source.tenders : [])
-    .map(row => normalizeGAMNotice(row, source, nowLocal)).filter(Boolean);
-  if (!rows.length) throw new Error('No verified GAM notices were eligible for import; existing records were left unchanged.');
   const db = getDB();
+  const liveIds = skipExistingLive
+    ? new Set(db.prepare("SELECT external_id FROM tender_opportunities WHERE source_key='amman' AND details_json LIKE '%official-live-detail%'").all().map(row => row.external_id))
+    : new Set();
+  const rows = (Array.isArray(source.tenders) ? source.tenders : [])
+    .map(row => normalizeGAMNotice(row, source, nowLocal)).filter(Boolean)
+    .filter(row => !liveIds.has(String(row.id).replace(/\s+/g, '')));
+  if (!rows.length) throw new Error('No verified GAM notices were eligible for import; existing records were left unchanged.');
   const upsert = db.prepare(`INSERT INTO tender_opportunities
     (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language)
     VALUES (@rowId,'amman',@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language)

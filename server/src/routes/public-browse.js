@@ -207,7 +207,14 @@ router.get('/contractor/opportunities/:id', (req,res) => {
         insertLegacyDoc.run({id:require('../db').uid('tdoc_'),opportunityId:row.id,label,url});
       }
     }
-    if (sourceKey === 'ted') delete details.officialLinks;
+    if (sourceKey === 'ted') {
+      delete details.officialLinks;
+      // TED serves a bot challenge to server-side clients, so its PDFs cannot be
+      // relayed through MMC. Expose the official notice page for the user's own
+      // browser instead of a download button that always fails.
+      details.officialNoticeUrl = 'https://ted.europa.eu/' + encodeURIComponent(details.officialLanguage || 'en') +
+        '/notice/-/detail/' + encodeURIComponent(details.publicationNumber || row.external_id);
+    }
   }
   // Return every source-validated public document row attached to this notice.
   // TED can provide either /pdf or /pdfs representations; filtering to a
@@ -245,7 +252,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
   try {
     const db=getDB();
     const doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status
+      SELECT d.id,d.label,d.availability,d.document_url,d.content_type,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
@@ -255,16 +262,48 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     const trialContext = TrialAccess.accessContext(req, res);
     if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     const filename=safeDocumentFilename(doc.label,doc.document_url,
-      String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream');
+      doc.content_type || (String(doc.source_key).toLowerCase()==='ted' ? 'application/pdf' : 'application/octet-stream'));
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice.pdf';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
-    res.setHeader('Content-Type','application/pdf');
+    res.setHeader('Content-Type',doc.content_type||'application/pdf');
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('X-MMC-Document-Preflight','metadata-only');
     res.setHeader('Cache-Control','no-store');
     return res.status(200).end();
   } catch(err) { next(err); }
 });
+
+const escapeHtml = value => String(value == null ? '' : value)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/**
+ * A blocked source must not leave the user on a JSON error page after clicking
+ * download. This page explains the failure and links to the official notice so
+ * they can fetch the file from the contracting authority themselves.
+ */
+function downloadFailurePage(err, documentUrl, noticeUrl) {
+  const message = (err && err.expose !== false && err.message) ? String(err.message) : 'تعذر جلب الملف من المصدر الرسمي حالياً.';
+  // Hand the subscriber to the official document itself when the source blocks
+  // the MMC relay, and keep the notice page as a secondary entry point.
+  const link = documentUrl
+    ? '<p><a class="btn" href="' + escapeHtml(documentUrl) + '" target="_blank" rel="noopener noreferrer">تنزيل الوثيقة من المصدر الرسمي ↗</a></p>'
+    : '';
+  const notice = noticeUrl && noticeUrl !== documentUrl
+    ? '<p class="muted"><a href="' + escapeHtml(noticeUrl) + '" target="_blank" rel="noopener noreferrer">فتح صفحة الإعلان الرسمية ↗</a></p>'
+    : '';
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1" /><title>تعذر تنزيل الملف</title>' +
+    '<style>body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f7f6f2;color:#1f2430;margin:0;padding:32px}' +
+    '.card{max-width:680px;margin:0 auto;background:#fff;border:1px solid #e3e0d8;border-radius:16px;padding:28px;line-height:1.9}' +
+    'h1{font-size:20px;margin:0 0 12px}p{margin:0 0 14px}.muted{color:#6b7280;font-size:14px}' +
+    '.btn{display:inline-block;background:#1f4d3f;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600}' +
+    '</style></head><body><main class="card"><h1>تعذر تنزيل الملف عبر MMC</h1>' +
+    '<p>' + escapeHtml(message) + '</p>' + link + notice +
+    '<p class="muted">قد يمنع المصدر الرسمي التنزيل الآلي. الملف نفسه متاح من صفحة الإعلان الرسمية، ويمكنك أيضاً الرجوع إلى دليل العطاءات في MMC.</p>' +
+    '<p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></body></html>';
+}
 
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
@@ -274,7 +313,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
   try {
     const db=getDB();
     doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status
+      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
@@ -303,6 +342,16 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
+    // Downloads stay inside MMC. TED answers server-side fetches with an AWS WAF
+    // challenge, so we never redirect the paid user away; the failure page below
+    // explains the restriction and links to the official document/notice instead.
+    // Downloads open as a normal browser navigation, so answer with a readable
+    // page (plus the official links) instead of a raw JSON error document.
+    if (req.method === 'GET' && req.accepts(['html','json']) === 'html') {
+      const officialDocument = doc && isAllowedPublicDocumentUrl(doc.source_key, doc.document_url) ? doc.document_url : null;
+      const officialNotice = doc && doc.source_url && isAllowedPublicDocumentUrl(doc.source_key, doc.source_url) ? doc.source_url : null;
+      return res.status(err.status || 502).type('html').send(downloadFailurePage(err, officialDocument, officialNotice));
+    }
     // Keep the download inside MMC. Surface source restrictions/errors instead
     // of silently redirecting the user to the contracting authority's website.
     next(err);

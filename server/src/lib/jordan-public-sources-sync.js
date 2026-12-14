@@ -296,22 +296,30 @@ function parseGenericSource(html,source,today=new Date().toISOString().slice(0,1
 function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url,options={}){
- let lastError;
- const attempts=Number(options.attempts)||3;
- for(let attempt=0;attempt<attempts;attempt++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
-  try{
-   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family:Object.hasOwn(options,'family')?options.family:4});
-   if(!r.ok)throw new Error('HTTP '+r.status);
-   return await r.text();
-  }catch(error){
-   const host=new URL(url).hostname;
-   const cause=error.cause||{};
-   lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
-   if(attempt+1<attempts)await wait(Number(options.retryDelayMs)||350);
-  }finally{clearTimeout(timer);}
+ // Official Jordanian hosts differ in IPv4/IPv6 reachability; try the fixed IPv4
+ // route first and then let the resolver pick a family, with a bounded total wait.
+ const attempts=Number(options.attempts)||2;
+ const families=Object.hasOwn(options,'family')?[options.family]:[4,null];
+ const failures=[];
+ for(const family of families){
+  for(let attempt=0;attempt<attempts;attempt++){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
+   try{
+    const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    if(family===null)console.log('[jordan-net] اتصال ناجح عبر اختيار DNS تلقائي host='+new URL(url).hostname);
+    return await r.text();
+   }catch(error){
+    const host=new URL(url).hostname;
+    const cause=error.cause||{};
+    const code=error.code||error.errno||cause.code||cause.errno||'unknown';
+    failures.push((family===null?'auto':'IPv4')+': code='+code+' message='+String(error.message||'unknown').slice(0,140));
+    if(attempt+1<attempts)await wait(Number(options.retryDelayMs)||350);
+   }finally{clearTimeout(timer);}
+  }
  }
- throw lastError;
+ const host=new URL(url).hostname;
+ throw new Error('تعذر الاتصال بالمصدر الرسمي host='+host+' بعد محاولات IPv4 واختيار DNS تلقائي؛ قد يكون الموقع محجوباً عن الخادم أو الشبكة غير مستقرة ('+failures.join(' | ')+')');
 }
 async function fetchHtmlModee(url){
  const failures=[];
@@ -440,9 +448,9 @@ async function syncOne(source,options={}){
  return {...tx(items),received:items.length,normalized:items.length,source:source.key,sourceUrl:source.url};
 }
 async function syncGAM(){
- const source=SOURCES.find(x=>x.key==='gam');
- if(!source)throw new Error('GAM source is not configured.');
- return syncOne(source);
+ // GAM needs the official ASP.NET detail postback to expose closing dates and documents,
+ // so the live connector runs instead of the date-less list parser.
+ return require('./gam-live-sync').syncGAMLive();
 }
 async function syncJordanPublicSources(options={}){
  const results={};

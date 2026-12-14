@@ -327,7 +327,12 @@ test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC 
   assert.ok(publicBrowse.includes('TrialAccess.subscriptionRequiredResponse(res, trialContext)'));
   assert.ok(!publicBrowse.includes('TrialAccess.reserveTrial('));
   assert.ok(publicBrowse.includes('downloadPublicDocument(doc.source_key, doc.document_url)'));
+  // TED answers server-side fetches with an AWS WAF challenge. Downloads must
+  // stay inside MMC: no redirect to the upstream TED URL, only the readable
+  // failure page with the official notice link.
+  assert.ok(!publicBrowse.includes('res.redirect(302, doc.document_url)'));
   assert.ok(!publicBrowse.includes("String(doc.source_key).toLowerCase() === 'ted'"));
+  assert.ok(publicBrowse.includes('TrialAccess.hasDocumentAccess(trialContext)'));
   assert.ok(route.includes("router.post('/admin/sync/jprc'"));
   assert.ok(route.includes("router.post('/admin/sync/nepco'"));
   assert.ok(route.includes("router.post('/admin/import/jpmc-curated'"));
