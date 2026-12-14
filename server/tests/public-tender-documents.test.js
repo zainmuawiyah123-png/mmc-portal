@@ -133,6 +133,34 @@ test('official-source redirects to non-allowlisted hosts are blocked by the shar
 });
 
 
+
+test('TED HTTP 202 challenge falls back only to another official TED PDF URL after bounded retries', async () => {
+  const original = global.fetch;
+  const requested = [];
+  const pdf = Buffer.from('%PDF-1.7\\nOfficial TED fixture\\n%%EOF');
+  global.fetch = async (url) => {
+    const parsed = new URL(String(url));
+    requested.push(parsed.pathname);
+    if (parsed.pathname.endsWith('/pdf')) {
+      return new Response('', { status: 202, headers: { 'content-type': 'text/html' } });
+    }
+    if (parsed.pathname.endsWith('/pdfs')) {
+      return new Response(pdf, { status: 200, headers: { 'content-type': 'application/pdf' } });
+    }
+    throw new Error('Unexpected TED URL: ' + parsed.toString());
+  };
+  try {
+    const result = await downloadPublicDocument('ted', 'https://ted.europa.eu/en/notice/564613-2023/pdf');
+    assert.ok(result.buffer.subarray(0, 1024).includes(Buffer.from('%PDF-')));
+    assert.equal(result.mime, 'application/pdf');
+    assert.ok(requested.includes('/en/notice/564613-2023/pdfs'));
+    assert.ok(requested.every(path => path.startsWith('/en/notice/564613-2023/')),
+      'fallback must remain on the official TED notice path');
+  } finally {
+    global.fetch = original;
+  }
+});
+
 test('TED XML documents are recognized from official XML MIME and verified as XML content', () => {
   const xml = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><TED_EXPORT><NOTICE>MMC</NOTICE></TED_EXPORT>');
   assert.deepEqual(fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'application/xml', 'ted', xml),
