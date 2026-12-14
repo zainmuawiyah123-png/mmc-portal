@@ -217,7 +217,7 @@ test('extensionless APC public PDF passes HEAD preflight and downloads through M
  assert.match(head.headers.get('content-disposition')||'',/Shareholder_Announcement|Shareholder Announcement/);
  const response=await fetch(base+endpoint,{headers:{Cookie:cookie}});
  assert.equal(response.status,200,'GET should stream the public PDF inside MMC');
- assert.match(response.headers.get('content-type')||'',/application\\/pdf/);
+ assert.ok((response.headers.get('content-type')||'').includes('application/pdf'));
  const bytes=Buffer.from(await response.arrayBuffer());
  assert.ok(bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
  assert.ok(bytes.length>20);
