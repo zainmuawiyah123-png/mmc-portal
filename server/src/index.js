@@ -300,22 +300,45 @@ function createApp() {
   return app;
 }
 
+/**
+ * Reads GAM live from its official listing and detail pages after migrations,
+ * without blocking the HTTP listener. The verified snapshot is a fallback only,
+ * so an older closing date never replaces a live one.
+ */
+async function bootstrapGAM() {
+  const startedAt = Date.now();
+  try {
+    const result = await require('./lib/gam-live-sync').syncGAMLive();
+    require('./lib/scheduler').persistOpportunitySync('amman', startedAt, { ok: true, ...result });
+    console.log(`[GAM] live sync: listed=${result.received}, added=${result.added}, updated=${result.updated}, closing=${result.normalized}, skipped=${result.skipped}`);
+  } catch (err) {
+    try { require('./lib/scheduler').persistOpportunitySync('amman', startedAt, { ok: false, error: err.message }); } catch (_) {}
+    console.error('[GAM] live sync failed:', err.message);
+    try {
+      const fallback = require('./lib/gam-curated-sync').syncGAMCurated({ skipExistingLive: true });
+      if (fallback.added > 0) {
+        require('./lib/scheduler').persistOpportunitySync('amman', startedAt, { ok: true, ...fallback, fallback: true });
+        console.log(`[GAM] verified snapshot fallback imported: received=${fallback.received}, added=${fallback.added}, verified=${fallback.verifiedAt}`);
+      } else {
+        console.log('[GAM] keeping existing live records; snapshot was not needed.');
+      }
+    } catch (snapErr) {
+      console.error('[GAM] snapshot fallback failed; server will continue:', snapErr.message);
+    }
+  }
+}
+
 /** يبدأ الخادم بعد التهيئة */
 function start() {
   fs.mkdirSync(config.UPLOAD_DIR, { recursive: true });
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
   migrate(config.DB_PATH);              // idempotent
 
-  // The verified GAM snapshot is curated in source control; import it after
-  // migrations so new deployments populate the tender directory automatically.
-  const gamSyncStartedAt = Date.now();
-  try {
-    const result = require('./lib/gam-curated-sync').syncGAMCurated();
-    require('./lib/scheduler').persistOpportunitySync('amman', gamSyncStartedAt, { ok: true, ...result });
-    console.log(`[GAM] snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
-  } catch (err) {
-    try { require('./lib/scheduler').persistOpportunitySync('amman', gamSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
-    console.error('[GAM] snapshot import failed; server will continue:', err.message);
+  // The opportunity scheduler already syncs GAM live in its first cycle; only
+  // bootstrap it here when that cycle is disabled, so the official host is not
+  // crawled twice on every deploy.
+  if (!config.OPPORTUNITY_SYNC_ENABLED) {
+    bootstrapGAM().catch(err => console.error('[GAM] bootstrap failed:', err.message));
   }
 
   const jpmcSyncStartedAt = Date.now();

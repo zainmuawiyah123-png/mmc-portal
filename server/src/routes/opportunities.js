@@ -378,8 +378,13 @@ router.post('/admin/import/jpmc-curated', wrap(async(req,res)=>{
  audit({action:'opportunity_curated_import',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'jpmc',added:result.added,updated:result.updated,received:result.received,verifiedAt:result.verifiedAt}});
  res.json({ok:true,...result});
 }));
+router.post('/admin/sync/amman', wrap(async(req,res)=>{
+ const result=await runAndRecordSync('amman',()=>require('../lib/gam-live-sync').syncGAMLive());
+ audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'amman',added:result.added,updated:result.updated,received:result.received,live:true}});
+ res.json({ok:true,...result});
+}));
 router.post('/admin/import/amman-curated', wrap(async(req,res)=>{
- const result=await runAndRecordSync('amman',()=>require('../lib/gam-curated-sync').syncGAMCurated());
+ const result=await runAndRecordSync('amman',()=>require('../lib/gam-curated-sync').syncGAMCurated({skipExistingLive:true}));
  audit({action:'opportunity_curated_import',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'amman',added:result.added,updated:result.updated,received:result.received,verifiedAt:result.verifiedAt}});
  res.json({ok:true,...result});
 }));
