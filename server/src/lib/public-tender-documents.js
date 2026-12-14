@@ -146,7 +146,13 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   }
   if (mime && !genericBinaryMime && !MIME_EXT[mime]) {
     const textMimeAllowed = (mime === 'text/plain' && ['.txt', '.csv'].includes(ext)) || (mime === 'text/csv' && ext === '.csv');
-    if (!textMimeAllowed) throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة أو نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
+    const explicitHtml = mime === 'text/html' || mime === 'application/xhtml+xml';
+    // Some official hosts return a non-standard MIME for a URL that clearly
+    // identifies a supported file. Permit that candidate only; the body is
+    // still checked below (PDF signature, size limits) before it is served.
+    if (explicitHtml || (!textMimeAllowed && !fromUrl)) {
+      throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة أو نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
+    }
   }
   if (fromMime && fromUrl && fromMime !== fromUrl && !(fromMime === '.jpg' && fromUrl === '.jpeg') && !(fromMime === '.jpeg' && fromUrl === '.jpg')) {
     ext = fromMime;
