@@ -74,7 +74,7 @@ function noticeLinks(row,publicationNumber,language='en'){
    return url.protocol==='https:' && (url.hostname==='ted.europa.eu'||url.hostname.endsWith('.ted.europa.eu'));
   }catch(_){return false;}
  };
- const findFormat=(formats,format)=>{
+ const findFormat=(formats,format,preferredLanguage=language)=>{
   const candidates=flattenValues(row && row.links).filter(value=>{
    if(!officialHost(value))return false;
    const parts=new URL(value).pathname.split('/').filter(Boolean);
@@ -84,13 +84,14 @@ function noticeLinks(row,publicationNumber,language='en'){
   const preferred=candidates.find(value=>{
    const parts=new URL(value).pathname.split('/').filter(Boolean);
    const index=parts.lastIndexOf('notice');
-   return index>0 && parts[index-1].toLowerCase()===String(language||'en').toLowerCase();
+   return index>0 && parts[index-1].toLowerCase()===String(preferredLanguage||'en').toLowerCase();
   });
-  return preferred||candidates[0]||('https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/'+format);
+  return preferred||candidates[0]||('https://ted.europa.eu/'+preferredLanguage+'/notice/'+encodeURIComponent(publicationNumber)+'/'+format);
  };
  return [
-  {title:'Official TED notice PDF',url:findFormat(['pdf','pdfs'],'pdf'),format:'pdf'},
-  {title:'Official TED notice XML',url:findFormat(['xml'],'xml'),format:'xml'}
+  {title:'Official TED notice PDF',url:findFormat(['pdf','pdfs'],'pdf',language),format:'pdf'},
+  // TED's documented individual XML download URL is always under /en/.
+  {title:'Official TED notice XML',url:findFormat(['xml'],'xml','en'),format:'xml'}
  ];
 }
 function normalizeTEDNotice(row,now=Date.now()){
