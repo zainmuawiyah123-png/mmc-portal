@@ -131,3 +131,12 @@ test('official-source redirects to non-allowlisted hosts are blocked by the shar
     );
   } finally { global.fetch = original; }
 });
+
+
+test('TED XML documents are recognized from official XML MIME and verified as XML content', () => {
+  const xml = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><TED_EXPORT><NOTICE>MMC</NOTICE></TED_EXPORT>');
+  assert.deepEqual(fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'application/xml', 'ted', xml),
+    { mime: 'application/xml', ext: '.xml' });
+  assert.deepEqual(fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'text/xml', 'ted', xml),
+    { mime: 'text/xml', ext: '.xml' });
+});
