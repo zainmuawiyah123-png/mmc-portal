@@ -23,3 +23,16 @@ test('TED official notice PDF downloads as a real PDF', async () => {
   assert.equal(result.extension, '.pdf');
   assert.equal(result.mime, 'application/pdf');
 });
+test('TED direct endpoint response diagnostics', async () => {
+  for (const userAgent of [
+    'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'
+  ]) {
+    const response = await fetch('https://ted.europa.eu/en/notice/564613-2023/pdf', {
+      headers: { Accept: 'application/pdf,*/*;q=0.8', 'User-Agent': userAgent, 'Accept-Language': 'en-US,en;q=0.9', Referer: 'https://ted.europa.eu/' },
+      redirect: 'manual'
+    });
+    const body = await response.text();
+    console.log('[TED live diagnostic]', JSON.stringify({ userAgent: userAgent.slice(0,35), status: response.status, contentType: response.headers.get('content-type'), location: response.headers.get('location'), retryAfter: response.headers.get('retry-after'), body: body.slice(0,500) }));
+  }
+});
