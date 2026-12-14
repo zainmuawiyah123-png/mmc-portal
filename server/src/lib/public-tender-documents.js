@@ -382,7 +382,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         buffer,
         mime: type.mime,
         extension: type.ext,
-        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime),
+        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime, type),
         finalUrl: current.toString()
       };
     }
