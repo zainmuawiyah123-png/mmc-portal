@@ -52,6 +52,8 @@ function showPlans(plans){
   return '<option value="'+esc(p.key)+'">'+esc(p.nameAr||p.nameEn||p.key)+' — $'+esc(p.priceMonth)+' / شهر · $'+esc(p.priceYear)+' / سنة</option>';
  }).join('');
  if(!$('#plan').options.length)throw new Error('لا توجد باقات متاحة لهذه البوابة حالياً.');
+ // Re-evaluate PayPal after the asynchronously loaded plan list is populated.
+ $('#plan').dispatchEvent(new Event('change',{bubbles:true}));
 }
 function loadInvoices(){
  return API.listInvoices(audience).then(function(data){
