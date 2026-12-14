@@ -173,6 +173,22 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       ...(Array.isArray(details.attachments) ? details.attachments : []),
       ...(Array.isArray(details.publicDocuments) ? details.publicDocuments : [])
     ];
+    const sourceKey = String(row.source_key || '').toLowerCase();
+    // TED notice PDFs have a deterministic official URL even when older
+    // imported rows did not persist the API's generated officialLinks array.
+    // Restore the public notice copy only; this does not expose paid/restricted
+    // procurement-document URLs from the buyer's separate document portal.
+    if (sourceKey === 'ted' && legacyCandidates.length === 0) {
+      const publicationNumber = clean(details.publicationNumber || row.tender_number || row.external_id,100);
+      const languageCandidate = String(details.officialLanguage || row.language || 'en').toLowerCase();
+      const language = /^[a-z]{2}$/.test(languageCandidate) ? languageCandidate : 'en';
+      if (publicationNumber && !db.prepare('SELECT 1 FROM tender_opportunity_public_documents WHERE opportunity_id=? LIMIT 1').get(row.id)) {
+        legacyCandidates.push({
+          title:'Official TED notice PDF',
+          url:'https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf'
+        });
+      }
+    }
     if (legacyCandidates.length) {
       const insertLegacyDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
         (id,opportunity_id,label,document_url,availability)
@@ -191,7 +207,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
         insertLegacyDoc.run({id:require('../db').uid('tdoc_'),opportunityId:row.id,label,url});
       }
     }
-    if (String(row.source_key).toLowerCase() === 'ted') delete details.officialLinks;
+    if (sourceKey === 'ted') delete details.officialLinks;
   }
   // Return every source-validated public document row attached to this notice.
   // TED can provide either /pdf or /pdfs representations; filtering to a
@@ -287,18 +303,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
-    // TED may block server-to-server requests while the same official notice
-    // remains accessible to a normal browser session. Send the user to TED's
-    // verified official PDF URL instead of presenting a broken MMC download.
-    if (String(doc && doc.source_key || '').toLowerCase() === 'ted' &&
-        err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
-        isAllowedPublicDocumentUrl('ted', doc.document_url)) {
-      res.setHeader('Cache-Control', 'no-store');
-      // The guest has used this tender opportunity; the external official source
-      // handles any vendor login or document-purchase requirement itself.
-      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
-      return res.redirect(302, doc.document_url);
-    }
+    // Keep the download inside MMC. Surface source restrictions/errors instead
+    // of silently redirecting the user to the contracting authority's website.
     next(err);
   }
 });
