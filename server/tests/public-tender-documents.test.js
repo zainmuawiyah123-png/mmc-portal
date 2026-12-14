@@ -161,6 +161,35 @@ test('TED HTTP 202 challenge falls back only to another official TED PDF URL aft
   }
 });
 
+
+test('official TED HTML notice is downloadable only when the page identifies the requested notice', async () => {
+  const original = global.fetch;
+  const html = Buffer.from('<!doctype html><html><head><title>564613-2023</title></head><body><main>Official TED notice 564613-2023</main></body></html>');
+  global.fetch = async (url) => {
+    assert.equal(new URL(String(url)).pathname, '/en/notice/564613-2023/html');
+    return new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
+  };
+  try {
+    const result = await downloadPublicDocument('ted', 'https://ted.europa.eu/en/notice/564613-2023/html');
+    assert.equal(result.mime, 'text/html');
+    assert.equal(result.extension, '.html');
+    assert.ok(result.buffer.includes(Buffer.from('564613-2023')));
+  } finally { global.fetch = original; }
+});
+
+test('TED HTML challenge pages are rejected instead of downloaded as notices', async () => {
+  const original = global.fetch;
+  global.fetch = async () => new Response('<!doctype html><html><body>Verification required - Cloudflare</body></html>', {
+    status: 200, headers: { 'content-type': 'text/html' }
+  });
+  try {
+    await assert.rejects(
+      downloadPublicDocument('ted', 'https://ted.europa.eu/en/notice/564613-2023/html'),
+      error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
+    );
+  } finally { global.fetch = original; }
+});
+
 test('TED XML documents are recognized from official XML MIME and verified as XML content', () => {
   const xml = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><TED_EXPORT><NOTICE>MMC</NOTICE></TED_EXPORT>');
   assert.deepEqual(fileInfo('https://ted.europa.eu/en/notice/564613-2023/xml', 'application/xml', 'ted', xml),
