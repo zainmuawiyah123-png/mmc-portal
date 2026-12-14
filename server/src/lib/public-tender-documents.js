@@ -62,6 +62,17 @@ const MIME_EXT = Object.freeze({
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
   'application/vnd.ms-excel': '.xls',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.ms-powerpoint': '.ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+  'application/vnd.oasis.opendocument.text': '.odt',
+  'application/vnd.oasis.opendocument.spreadsheet': '.ods',
+  'application/vnd.oasis.opendocument.presentation': '.odp',
+  'application/rtf': '.rtf',
+  'application/x-dwg': '.dwg',
+  'image/vnd.dwg': '.dwg',
+  'application/acad': '.dwg',
+  'application/dxf': '.dxf',
+  'image/vnd.dxf': '.dxf',
   'application/zip': '.zip',
   'application/x-zip-compressed': '.zip',
   'image/jpeg': '.jpg',
@@ -73,7 +84,7 @@ const MIME_EXT = Object.freeze({
 });
 const ALLOWED_EXTENSIONS = new Set([
   '.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff',
-  '.xlsx', '.xls', '.csv', '.docx', '.doc', '.txt', '.zip'
+  '.xlsx', '.xls', '.csv', '.docx', '.doc', '.ppt', '.pptx', '.odt', '.ods', '.odp', '.rtf', '.txt', '.zip'
 ]);
 
 function appError(status, code, message) {
@@ -139,7 +150,13 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
       } else if (zipHead.includes(Buffer.from('xl/workbook.xml'))) {
         ext = '.xlsx'; sniffedMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       } else if (zipHead.includes(Buffer.from('ppt/presentation.xml'))) {
-        ext = '.zip'; sniffedMime = 'application/zip';
+        ext = '.pptx'; sniffedMime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+      } else if (zipHead.includes(Buffer.from('mimetype')) && zipHead.includes(Buffer.from('application/vnd.oasis.opendocument.text'))) {
+        ext = '.odt'; sniffedMime = 'application/vnd.oasis.opendocument.text';
+      } else if (zipHead.includes(Buffer.from('mimetype')) && zipHead.includes(Buffer.from('application/vnd.oasis.opendocument.spreadsheet'))) {
+        ext = '.ods'; sniffedMime = 'application/vnd.oasis.opendocument.spreadsheet';
+      } else if (zipHead.includes(Buffer.from('mimetype')) && zipHead.includes(Buffer.from('application/vnd.oasis.opendocument.presentation'))) {
+        ext = '.odp'; sniffedMime = 'application/vnd.oasis.opendocument.presentation';
       } else {
         ext = '.zip'; sniffedMime = 'application/zip';
       }
@@ -147,9 +164,24 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
       ext = '.png'; sniffedMime = 'image/png';
     } else if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
       ext = '.jpg'; sniffedMime = 'image/jpeg';
-    } else if (head.subarray(0, 4).toString('ascii') === 'II*\\0' ||
-               head.subarray(0, 4).toString('ascii') === 'MM\\0*') {
+    } else if ((head[0] === 0x49 && head[1] === 0x49 && head[2] === 0x2a && head[3] === 0x00) ||
+               (head[0] === 0x4d && head[1] === 0x4d && head[2] === 0x00 && head[3] === 0x2a)) {
       ext = '.tif'; sniffedMime = 'image/tiff';
+    } else if (head.subarray(0, 4).toString('ascii') === 'GIF8') {
+      ext = '.jpg'; sniffedMime = 'image/jpeg';
+    } else if (head.subarray(0, 4).toString('ascii') === 'RIFF' && head.subarray(8, 12).toString('ascii') === 'WEBP') {
+      ext = '.webp'; sniffedMime = 'image/webp';
+    } else if (head.subarray(0, 6).toString('ascii') === 'AC1012' ||
+               head.subarray(0, 6).toString('ascii') === 'AC1014' ||
+               head.subarray(0, 6).toString('ascii') === 'AC1015' ||
+               head.subarray(0, 6).toString('ascii') === 'AC1018' ||
+               head.subarray(0, 6).toString('ascii') === 'AC1021' ||
+               head.subarray(0, 6).toString('ascii') === 'AC1024' ||
+               head.subarray(0, 6).toString('ascii') === 'AC1027' ||
+               head.subarray(0, 6).toString('ascii') === 'AC1032') {
+      ext = '.dwg'; sniffedMime = 'application/x-dwg';
+    } else if (/^\\s*(?:0\\s*\\r?\\n)?SECTION\\s*\\r?\\n/i.test(head.toString('ascii', 0, 128))) {
+      ext = '.dxf'; sniffedMime = 'application/dxf';
     }
   }
   if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
