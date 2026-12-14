@@ -146,7 +146,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
     if (isTedXmlEndpoint) {
       const textHead = head.toString('utf8').replace(/^\\uFEFF/, '').trimStart();
       const isHtml = /^<(?:!doctype\\s+html|html)(?:\\s|>)/i.test(textHead);
-      const isXml = !isHtml && (/^<\\?xml\\b/i.test(textHead) || /^<[A-Za-z_:][\\w:.-]*(?:\\s|>|\\/)/i.test(textHead));
+      const isXml = !isHtml && (/^<\?xml\b/i.test(textHead) || /^<[A-Za-z_:][\w:.-]*(?:\s|>|\/)/i.test(textHead));
       if (isXml) { ext = '.xml'; sniffedMime = 'application/xml'; }
     }
     if (!ext && head.includes(Buffer.from('%PDF-'))) {
