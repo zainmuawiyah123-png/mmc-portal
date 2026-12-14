@@ -36,6 +36,21 @@ test.before(async()=>{
  };
 });
 
+test('public tender detail restores legacy public attachments for non-TED sources',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,details_json)
+  VALUES('legacy-apc-tender','apc','legacy-apc-1','Legacy APC tender','https://arabpotash.com/EN/Modules/Tenders','open',?)`)
+  .run(JSON.stringify({documents:[{label:'وثائق العطاء',url:'https://arabpotash.com/documents/legacy-tender.pdf'}]}));
+ const detail=await get('/api/public/contractor/opportunities/legacy-apc-tender');
+ assert.equal(detail.status,200);
+ assert.equal(detail.data.documents.length,1);
+ assert.equal(detail.data.documents[0].label,'وثائق العطاء');
+ assert.equal(detail.data.documents[0].availability,'public-source-link');
+ assert.match(detail.data.documents[0].downloadUrl,/\/api\/public\/contractor\/opportunities\/legacy-apc-tender\/documents\/.+\/download$/);
+ const stored=db.prepare('SELECT document_url FROM tender_opportunity_public_documents WHERE opportunity_id=?').get('legacy-apc-tender');
+ assert.equal(stored.document_url,'https://arabpotash.com/documents/legacy-tender.pdf');
+});
+
 test.after(async()=>{global.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');
