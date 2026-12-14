@@ -258,8 +258,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
     // type from the URL here: extensionless public-source links can still return
     // a valid PDF when GET reads and validates the response bytes.
     const filename=String(doc.label || 'وثيقة العطاء')
-      .replace(/[\\/:*?"<>|\\u0000-\\u001f]/g,'-').replace(/\\s+/g,' ').slice(0,100).trim() || 'وثيقة العطاء';
-    const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice';
+      .replace(/[\/:*?"<>|\u0000-\u001f]/g,'-').replace(/\s+/g,' ').slice(0,100).trim() || 'وثيقة العطاء';
+    const fallback=filename.replace(/[^\x20-\x7e]/g,'_').replace(/["\\]/g,'_').slice(0,140)||'tender-notice';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
     res.setHeader('Content-Type','application/octet-stream');
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
