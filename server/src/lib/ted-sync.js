@@ -211,4 +211,35 @@ async function syncTED({days=45,pages=5,rows=100}={}){
  const counts=saveTEDRows(mapped);
  return {...counts,received,normalized:mapped.length,source:'ted',pages:pagesFetched,query};
 }
-module.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,syncTED};
+
+function xmlEscape(value){
+ return String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+// This is an MMC-generated metadata export from the public TED Search API,
+// not an original TED XML notice and not a substitute for procurement documents.
+function buildTEDDataExportXml(row,details={}){
+ const fields=[
+  ['publication-number',details.publicationNumber||row.tender_number],
+  ['title',row.title],
+  ['buyer-name',details.buyerName||row.authority],
+  ['buyer-country',details.buyerCountry||row.country],
+  ['publication-date',details.publicationDate||row.published_at],
+  ['official-language',details.officialLanguage||row.language],
+  ['notice-type',details.noticeType],
+  ['procedure-type',details.procedureType],
+  ['classification-cpv',details.classificationCPV],
+  ['place-of-performance',details.placeOfPerformance],
+  ['estimated-value',details.estimatedValue],
+  ['estimated-value-currency',details.estimatedValueCurrency]
+ ];
+ const entries=fields.filter(([,value])=>value!=null&&String(value).trim()!=='')
+  .map(([name,value])=>'  <'+name+'>'+xmlEscape(value)+'</'+name+'>');
+ const deadlines=Array.isArray(details.deadlines)?details.deadlines:[];
+ for(const deadline of deadlines) if(deadline) entries.push('  <deadline>'+xmlEscape(deadline)+'</deadline>');
+ return '<?xml version="1.0" encoding="UTF-8"?>\\n'+
+  '<MMC_TED_NOTICE_DATA_EXPORT source="TED Search API v3" generated-by="MMC">\\n'+
+  '  <notice>\\n'+entries.join('\\n')+'\\n  </notice>\\n'+
+  '  <disclaimer>MMC-generated metadata export; not the original TED XML notice or procurement documents.</disclaimer>\\n'+
+  '</MMC_TED_NOTICE_DATA_EXPORT>\\n';
+}
+\nmodule.exports={FIELDS,firstText,tedLanguageCode,normalizeTEDNotice,noticeLinks,buildTEDDataExportXml,syncTED};
