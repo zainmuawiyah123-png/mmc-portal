@@ -141,7 +141,8 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
     const head = contentBuffer.subarray(0, 1024);
     // TED's extensionless /xml rendition may be served as generic binary.
     // Accept only an XML document root and never classify HTML/challenge pages as XML.
-    const isTedXmlEndpoint = String(sourceKey).toLowerCase() === 'ted' && /\\/xml\\/?$/i.test(new URL(rawUrl).pathname);
+    const tedPath = new URL(rawUrl).pathname.toLowerCase();
+    const isTedXmlEndpoint = String(sourceKey).toLowerCase() === 'ted' && (tedPath.endsWith('/xml') || tedPath.endsWith('/xml/'));
     if (isTedXmlEndpoint) {
       const textHead = head.toString('utf8').replace(/^\\uFEFF/, '').trimStart();
       const isHtml = /^<(?:!doctype\\s+html|html)(?:\\s|>)/i.test(textHead);
