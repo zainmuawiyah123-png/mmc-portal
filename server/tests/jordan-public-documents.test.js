@@ -103,4 +103,30 @@ test('MoDEE refresh clears a previously stored closing date when the current ope
  assert.equal(row.closing_at,null);
 });
 
+
+test('MOEHRD current tender listing imports metadata and public attachment links',async()=>{
+ const source=SOURCES.find(x=>x.key==='moehrd');
+ assert.ok(source);
+ const html='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>ثمن النسخة</th><th>تاريخ الإعلان</th><th>آخر موعد</th><th>الوثائق</th></tr><tr><td>EDU-88/2099</td><td>صيانة مدارس حكومية</td><td>25 دينار</td><td>2026/12/01</td><td>2099/12/30</td><td><a href="/uploads/edu-88.pdf">تحميل وثائق العطاء</a></td></tr></table>';
+ const result=await syncOne(source,{fetchDetails:false,fetchHtml:async()=>html});
+ assert.equal(result.received,1);
+ assert.equal(result.documentsAdded,1);
+ const row=getDB().prepare("SELECT id,title,tender_number,closing_at FROM tender_opportunities WHERE source_key='moehrd' AND external_id='moehrd:EDU-88/2099'").get();
+ assert.ok(row);
+ assert.equal(row.title,'صيانة مدارس حكومية');
+ assert.equal(row.closing_at,'2099-12-30');
+ const doc=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=?').get(row.id);
+ assert.equal(doc.document_url,'https://moehrd.gov.jo/uploads/edu-88.pdf');
+ assert.equal(doc.availability,'public-source-link');
+});
+
+test('MOA official source can be empty without failing all source synchronization',async()=>{
+ const source=SOURCES.find(x=>x.key==='moa');
+ assert.ok(source&&source.allowEmpty);
+ const result=await syncOne(source,{fetchHtml:async()=>'<html><body><h1>Currently Offered Tenders</h1><p>No tenders currently listed.</p></body></html>'});
+ assert.equal(result.ok,undefined);
+ assert.equal(result.empty,true);
+ assert.equal(result.received,0);
+});
+
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
