@@ -372,6 +372,15 @@ test('23 — العطاء يصبح جاهزاً بعد الرفع', async () => 
 });
 
 test('24 — تحميل الملف المحمي يعيد المحتوى الأصلي', async () => {
+  // This test also runs alone in the isolated S3 workflow; create its own
+  // fixture when the preceding upload test (18) was filtered out.
+  if (!fileA) {
+    activatePaidContractor(userAId);
+    const form = makeForm([{ name: 's3-protected-test.pdf', content: 'PDF-FAKE-CONTENT-' + 'x'.repeat(200), type: 'application/pdf' }], { category: 'arch' });
+    const uploaded = await call('userA', 'POST', '/api/tenders/' + tenderA.id + '/files', { form });
+    assert.strictEqual(uploaded.status, 201, JSON.stringify(uploaded.data));
+    fileA = uploaded.data.files[0];
+  }
   const res = await fetch(base + '/api/files/' + fileA.id + '/download', { headers: cookieFor('userA') });
   assert.strictEqual(res.status, 200);
   const text = await res.text();
