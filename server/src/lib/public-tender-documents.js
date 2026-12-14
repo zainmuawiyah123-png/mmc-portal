@@ -181,6 +181,10 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
     current.pathname = current.pathname.replace(/\/pdfs?\/?$/i, '/pdf');
   }
   let tedEmptyRetries = 0;
+  let tedAcceptedRetries = 0;
+  // TED's public PDF rendition service can briefly return HTTP 202 while its
+  // renderer is preparing the notice. Retry the same official URL a few times;
+  // never treat an empty 202 body as a downloadable document.
   // TED exposes both unsigned (/pdf) and signed (/pdfs) direct links.
   // If one representation returns an empty CMS response, try the other format
   // and the English rendition before reporting DOCUMENT_EMPTY.
@@ -241,6 +245,13 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       if (response.status === 401 || response.status === 403) {
         await cancelBody(response);
         throw appError(409, 'DOCUMENT_REQUIRES_VENDOR_ACCESS', 'يتطلب هذا الملف تسجيل مورد أو شراء وثائق لدى الجهة؛ لم يحاول MMC تجاوز ذلك.');
+      }
+      if (response.status === 202 && String(sourceKey).toLowerCase() === 'ted' && tedAcceptedRetries < 3) {
+        await cancelBody(response);
+        tedAcceptedRetries++;
+        await new Promise(resolve => setTimeout(resolve, 750 * tedAcceptedRetries));
+        redirects--;
+        continue;
       }
       if (response.status === 404) {
         await cancelBody(response);
