@@ -16,6 +16,11 @@ test('extensionless DOCX and XLSX are identified from ZIP package members', () =
   assert.equal(fileInfo('https://jpmc.com.jo/file?id=2', 'application/octet-stream', 'jpmc', xlsx).ext, '.xlsx');
 });
 
+test('Office Open XML served as application/zip is identified by its package member', () => {
+  const docx = Buffer.concat([Buffer.from([0x50,0x4b,0x03,0x04]), Buffer.alloc(32), Buffer.from('word/document.xml')]);
+  assert.equal(fileInfo('https://nepco.com.jo/download?id=office', 'application/zip', 'nepco', docx).ext, '.docx');
+});
+
 test('extensionless DWG and DXF are identified by signatures', () => {
   const dwg = Buffer.from('AC1032' + ' '.repeat(40));
   const dxf = Buffer.from('SECTION\r\n  2\r\nHEADER\r\n');
