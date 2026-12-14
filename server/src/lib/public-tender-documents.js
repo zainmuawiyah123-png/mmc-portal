@@ -171,7 +171,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
       (mime === 'text/csv' && ext === '.csv') || (mime === 'text/xml' && ext === '.xml');
     if (!textMimeAllowed) throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
   }
-  if (fromMime && fromUrl && fromMime !== fromUrl &&
+  if (!sniffedMime && fromMime && fromUrl && fromMime !== fromUrl &&
       !(fromMime === '.jpg' && fromUrl === '.jpeg') && !(fromMime === '.jpeg' && fromUrl === '.jpg')) ext = fromMime;
   const resolvedMime = sniffedMime || (MIME_EXT[mime] ? mime :
     (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'));
