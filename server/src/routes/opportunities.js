@@ -149,7 +149,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  if(!buffer) {
    const fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
    buffer=fetched.buffer; mime=fetched.mime; cacheState='stored';
-   filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
+   filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime,{mime:fetched.mime,ext:fetched.extension});
    storageApi.assertAllowed(filename,buffer.length);
    if(!/^[a-z0-9_]+$/.test(doc.source_key) || !/^[A-Za-z0-9_-]+$/.test(doc.id)) throw E.badRequest('معرّف ملف العطاء غير صالح.');
    const storageKey='public-tenders/'+doc.source_key+'/'+doc.id+fetched.extension;

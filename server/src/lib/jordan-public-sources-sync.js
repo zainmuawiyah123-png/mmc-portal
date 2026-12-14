@@ -395,7 +395,7 @@ async function syncOne(source,options={}){
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
- const detailItems=source.key==='modee'?items:(options.fetchDetails===false?[]:items.filter(item=>source.key!=='ssc'&&item.sourceUrl&&item.sourceUrl!==source.url));
+ const detailItems=source.key==='modee'?items:(options.fetchDetails===false?[]:items.filter(item=>!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url));
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
@@ -409,9 +409,15 @@ async function syncOne(source,options={}){
  const db=getDB(),upsert=db.prepare(`INSERT INTO tender_opportunities
  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
  VALUES (@rowId,@sourceKey,@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language,@detailsJson)
- ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,country=excluded.country,sector=excluded.sector,tender_number=excluded.tender_number,summary=excluded.summary,published_at=COALESCE(excluded.published_at,tender_opportunities.published_at),closing_at=CASE WHEN excluded.source_key='modee' THEN excluded.closing_at ELSE COALESCE(excluded.closing_at,tender_opportunities.closing_at) END,source_url=excluded.source_url,status=CASE WHEN tender_opportunities.status='cancelled' THEN 'cancelled' ELSE excluded.status END,language=excluded.language,details_json=COALESCE(excluded.details_json,tender_opportunities.details_json),updated_at=unixepoch()`);
+ ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,country=excluded.country,sector=excluded.sector,tender_number=excluded.tender_number,summary=excluded.summary,published_at=COALESCE(excluded.published_at,tender_opportunities.published_at),closing_at=CASE WHEN excluded.source_key='modee' THEN excluded.closing_at ELSE COALESCE(excluded.closing_at,tender_opportunities.closing_at) END,source_url=excluded.source_url,status=CASE WHEN tender_opportunities.status='cancelled' THEN 'cancelled' ELSE excluded.status END,language=excluded.language,details_json=CASE WHEN excluded.source_key='freetender_jo' THEN NULL ELSE COALESCE(excluded.details_json,tender_opportunities.details_json) END,updated_at=unixepoch()`);
  const tx=db.transaction(rows=>{
   let added=0,updated=0,detailsReceived=0,documentsAdded=0;
+  // FreeTender is an aggregator feed, not an official tender-detail page.
+  // Never associate links scraped from its homepage with individual notices.
+  if(source.key==='freetender_jo'){
+   db.prepare(`DELETE FROM tender_opportunity_public_documents WHERE opportunity_id IN
+     (SELECT id FROM tender_opportunities WHERE source_key=?)`).run(source.key);
+  }
   for(const n of rows){
    const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
    const opportunityId=old?old.id:uid('opp_'),detail=detailById.get(n.id)||null;

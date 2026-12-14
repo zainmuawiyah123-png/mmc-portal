@@ -56,24 +56,28 @@ const SOURCE_HOSTS = Object.freeze({
 });
 
 const MIME_EXT = Object.freeze({
-  'application/pdf': '.pdf',
-  'application/x-pdf': '.pdf',
+  'application/pdf': '.pdf', 'application/x-pdf': '.pdf',
   'application/msword': '.doc',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
   'application/vnd.ms-excel': '.xls',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
-  'application/zip': '.zip',
-  'application/x-zip-compressed': '.zip',
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/tiff': '.tif',
-  'text/csv': '.csv',
-  'text/plain': '.txt'
+  'application/vnd.ms-powerpoint': '.ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+  'application/vnd.oasis.opendocument.text': '.odt',
+  'application/vnd.oasis.opendocument.spreadsheet': '.ods',
+  'application/vnd.oasis.opendocument.presentation': '.odp',
+  'application/rtf': '.rtf', 'application/x-dwg': '.dwg',
+  'image/vnd.dwg': '.dwg', 'application/acad': '.dwg',
+  'application/dxf': '.dxf', 'image/vnd.dxf': '.dxf',
+  'application/zip': '.zip', 'application/x-zip-compressed': '.zip',
+  'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/png': '.png',
+  'image/webp': '.webp', 'image/tiff': '.tif',
+  'text/csv': '.csv', 'text/plain': '.txt',
+  'application/xml': '.xml', 'text/xml': '.xml'
 });
 const ALLOWED_EXTENSIONS = new Set([
-  '.pdf', '.dwg', '.dxf', '.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff',
-  '.xlsx', '.xls', '.csv', '.docx', '.doc', '.txt', '.zip'
+  '.pdf','.dwg','.dxf','.jpg','.jpeg','.gif','.png','.webp','.tif','.tiff',
+  '.xlsx','.xls','.csv','.xml','.docx','.doc','.ppt','.pptx','.odt','.ods','.odp','.rtf','.txt','.zip'
 ]);
 
 function appError(status, code, message) {
@@ -108,33 +112,74 @@ function urlExtension(rawUrl) {
   }
 }
 
-function fileInfo(rawUrl, rawMime = '', sourceKey = '') {
+function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   const mime = String(rawMime || '').split(';')[0].trim().toLowerCase();
   const fromMime = MIME_EXT[mime] || '';
   const fromUrl = urlExtension(rawUrl);
-  // For TED's /pdf endpoint, URL format is authoritative only as a candidate;
-  // the response body is verified against the PDF signature before returning.
+  // Keep the existing TED-specific candidate behavior isolated from other sources.
   if (String(sourceKey).toLowerCase() === 'ted' && fromUrl === '.pdf') {
     return { mime: 'application/pdf', ext: '.pdf' };
   }
   let ext = fromMime || fromUrl;
+  const genericBinaryMime = [
+    'application/octet-stream','binary/octet-stream','application/binary',
+    'application/download','application/x-download','application/force-download'
+  ].includes(mime);
+  let sniffedMime = '';
+  if (Buffer.isBuffer(contentBuffer)) {
+    const head = contentBuffer.subarray(0, 1024);
+    if (head.includes(Buffer.from('%PDF-'))) {
+      ext = '.pdf'; sniffedMime = 'application/pdf';
+    } else if (head[0] === 0x50 && head[1] === 0x4b &&
+      ((head[2] === 0x03 && head[3] === 0x04) ||
+       (head[2] === 0x05 && head[3] === 0x06) ||
+       (head[2] === 0x07 && head[3] === 0x08))) {
+      if (contentBuffer.includes(Buffer.from('word/document.xml'))) {
+        ext = '.docx'; sniffedMime = MIME_EXT['application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+      } else if (contentBuffer.includes(Buffer.from('xl/workbook.xml'))) {
+        ext = '.xlsx'; sniffedMime = MIME_EXT['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+      } else if (contentBuffer.includes(Buffer.from('ppt/presentation.xml'))) {
+        ext = '.pptx'; sniffedMime = MIME_EXT['application/vnd.openxmlformats-officedocument.presentationml.presentation'];
+      } else { ext = '.zip'; sniffedMime = 'application/zip'; }
+    } else if (head[0] === 0x89 && head.subarray(1,4).equals(Buffer.from('PNG'))) {
+      ext = '.png'; sniffedMime = 'image/png';
+    } else if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
+      ext = '.jpg'; sniffedMime = 'image/jpeg';
+    } else if (head.subarray(0,4).toString('ascii') === 'GIF8') {
+      ext = '.gif'; sniffedMime = 'image/gif';
+    } else if (head.subarray(0,4).toString('ascii') === 'RIFF' && head.subarray(8,12).toString('ascii') === 'WEBP') {
+      ext = '.webp'; sniffedMime = 'image/webp';
+    } else if ((head[0] === 0x49 && head[1] === 0x49 && head[2] === 0x2a && head[3] === 0x00) ||
+               (head[0] === 0x4d && head[1] === 0x4d && head[2] === 0x00 && head[3] === 0x2a)) {
+      ext = '.tif'; sniffedMime = 'image/tiff';
+    } else if (/^AC10(?:12|14|15|18|21|24|27|32)/.test(head.toString('ascii',0,6))) {
+      ext = '.dwg'; sniffedMime = 'application/x-dwg';
+    } else if (/^\s*(?:0\s*\r?\n)?SECTION\s*\r?\n/i.test(head.toString('ascii',0,128))) {
+      ext = '.dxf'; sniffedMime = 'application/dxf';
+    }
+  }
   if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
     throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'المرفق ليس من أنواع الملفات المسموح بتنزيلها عبر MMC.');
   }
-
-  // لا نقبل صفحات دخول/HTML لمجرد أن عنوانها ينتهي بـ PDF.
-  if (mime && mime !== 'application/octet-stream' && mime !== 'binary/octet-stream' && !MIME_EXT[mime]) {
-    const textMimeAllowed = (mime === 'text/plain' && ['.txt', '.csv'].includes(ext)) || (mime === 'text/csv' && ext === '.csv');
-    if (!textMimeAllowed) throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة أو نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
+  // Never pass through an HTML/login/challenge response as a document.
+  if (mime === 'text/html' || mime === 'application/xhtml+xml' ||
+      /<\s*(?:!doctype\s+html|html|form)\b/i.test(Buffer.isBuffer(contentBuffer) ? contentBuffer.subarray(0,2048).toString('utf8') : '')) {
+    throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة HTML أو تسجيل دخول بدلاً من وثيقة العطاء.');
   }
-  if (fromMime && fromUrl && fromMime !== fromUrl && !(fromMime === '.jpg' && fromUrl === '.jpeg') && !(fromMime === '.jpeg' && fromUrl === '.jpg')) {
-    ext = fromMime;
+  if (mime && !genericBinaryMime && !MIME_EXT[mime]) {
+    const textMimeAllowed = (mime === 'text/plain' && ['.txt','.csv','.xml'].includes(ext)) ||
+      (mime === 'text/csv' && ext === '.csv') || (mime === 'text/xml' && ext === '.xml');
+    if (!textMimeAllowed) throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
   }
-  return { mime: mime && MIME_EXT[mime] ? mime : (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'), ext };
+  if (!sniffedMime && fromMime && fromUrl && fromMime !== fromUrl &&
+      !(fromMime === '.jpg' && fromUrl === '.jpeg') && !(fromMime === '.jpeg' && fromUrl === '.jpg')) ext = fromMime;
+  const resolvedMime = sniffedMime || (MIME_EXT[mime] ? mime :
+    (ext === '.pdf' ? 'application/pdf' : 'application/octet-stream'));
+  return { mime: resolvedMime, ext };
 }
 
-function safeDocumentFilename(label, rawUrl, rawMime = '') {
-  const info = fileInfo(rawUrl, rawMime);
+function safeDocumentFilename(label, rawUrl, rawMime = '', resolvedInfo = null) {
+  const info = resolvedInfo || fileInfo(rawUrl, rawMime);
   let base = String(label || 'وثيقة العطاء').trim();
   base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 100).trim();
   base = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
@@ -248,7 +293,6 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         }
         throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد TED صفحة HTML بدلاً من ملف PDF.');
       }
-      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey);
       const declaredLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
         await cancelBody(response);
@@ -321,6 +365,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         throw appError(502, 'DOCUMENT_EMPTY', 'الملف المستلم من المصدر فارغ.');
       }
       const buffer = Buffer.concat(chunks, size);
+      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey, buffer);
       // Never trust a .pdf URL or MIME header by itself. Reject HTML/login pages
       // and any response that does not contain a real PDF header near the start.
       if (type.ext === '.pdf' && !buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
@@ -337,7 +382,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         buffer,
         mime: type.mime,
         extension: type.ext,
-        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime),
+        filename: safeDocumentFilename('وثيقة العطاء', current.toString(), type.mime, type),
         finalUrl: current.toString()
       };
     }
