@@ -130,7 +130,7 @@ test('TED downloader streams a valid XML representation through MMC',async()=>{
  global.fetch=async(url,options)=>{
   assert.equal(url,'https://ted.europa.eu/de/notice/806685-2026/xml');
   assert.equal(options.redirect,'manual');
-  assert.match(options.headers.Accept,/application\\/xml/);
+  assert.match(options.headers.Accept,/application\/xml/);
   return new Response(bytes,{status:200,headers:{'content-type':'application/xml','content-length':String(bytes.length)}});
  };
  try{
