@@ -55,6 +55,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
   <div><label for="opp-status">الحالة</label><select id="opp-status" style="padding:11px;border:1px solid #d0d5dd;border-radius:9px"><option value="" selected data-ar="كل الحالات" data-en="All statuses">كل الحالات</option><option value="open" data-ar="العطاءات المفتوحة" data-en="Open tenders">العطاءات المفتوحة</option><option value="closed" data-ar="المغلقة" data-en="Closed">المغلقة</option></select></div>
   <div><label for="opp-date-from" data-ar="الإغلاق من" data-en="Closing from">الإغلاق من</label><input id="opp-date-from" type="date" aria-label="تاريخ الإغلاق من"></div>
   <div><label for="opp-date-to" data-ar="الإغلاق إلى" data-en="Closing to">الإغلاق إلى</label><input id="opp-date-to" type="date" aria-label="تاريخ الإغلاق إلى"></div>
+  <div><label for="opp-sort" data-ar="ترتيب النتائج" data-en="Sort results">ترتيب النتائج</label><select id="opp-sort" aria-label="ترتيب العطاءات"><option value="closing_asc" data-ar="الأقرب إغلاقاً" data-en="Closing soonest">الأقرب إغلاقاً</option><option value="closing_desc" data-ar="الأبعد إغلاقاً" data-en="Closing latest">الأبعد إغلاقاً</option><option value="title_asc" data-ar="حسب اسم العطاء" data-en="Tender title">حسب اسم العطاء</option></select></div>
  </div>
  <div class="date-filter-actions"><span class="muted" data-ar="عند تحديد فترة، تظهر الإعلانات ذات تاريخ الإغلاق الموثق فقط." data-en="When a range is selected, only notices with a verified closing date are shown.">عند تحديد فترة، تظهر الإعلانات ذات تاريخ الإغلاق الموثق فقط.</span><button type="button" class="btn ghost" id="opp-clear-dates" data-ar="مسح التاريخ" data-en="Clear dates">مسح التاريخ</button></div>
 </div>
@@ -116,6 +117,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
  const subscriptionCard=document.getElementById('tender-subscription-card');
  const q=document.getElementById('opp-q'),country=document.getElementById('opp-country'),status=document.getElementById('opp-status'),source=document.getElementById('opp-source');
  const dateFrom=document.getElementById('opp-date-from'),dateTo=document.getElementById('opp-date-to');
+ const sortSelect=document.getElementById('opp-sort');
  let selectedCategory='all';
  const categoryRules={buildings:/build|building|construction|civil works|مبان|أبنية|إنشاء|مدني/i,roads:/road|infrastructure|highway|شبك|طرق|بنية تحتية/i,energy:/energy|electric|power|utility|utilities|petroleum|fuel|طاقة|كهرباء|نفط|مشتقات/i,water:/water|wastewater|sewer|sanitation|مياه|صرف صحي/i,mep:/mechanical|electrical|hvac|plumbing|mep|كهروميكانيك|ميكانيك|تكييف/i,supplies:/supply|supplies|goods|equipment|materials|لوازم|توريد|مواد|معدات/i,consulting:/consult|design|supervision|engineering service|استشار|تصميم|إشراف|هندسة/i,it:/software|information technology|digital|telecom|systems|تقنية|برمجيات|أنظمة|اتصالات/i,maintenance:/maintenance|operation|cleaning|security|صيانة|تشغيل|نظافة|حراسة/i};
  const categoryLabels={all:['كل المجالات','All sectors'],buildings:['الأبنية والإنشاءات','Buildings & construction'],roads:['الطرق والبنية التحتية','Roads & infrastructure'],energy:['الطاقة والكهرباء','Energy & electricity'],water:['المياه والصرف الصحي','Water & wastewater'],mep:['الميكانيك والتكييف','MEP & HVAC'],supplies:['المواد والتوريدات','Supplies & materials'],consulting:['الاستشارات والتصميم','Consulting & design'],it:['تقنية المعلومات','IT & digital'],maintenance:['الخدمات والصيانة','Services & maintenance']};
@@ -155,6 +157,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
    rebuildFacetSelect(source,facets.sources,sourceNames,'كل المصادر','All sources');
    if(dateFrom.value&&dateTo.value&&dateFrom.value>dateTo.value){results.textContent=en?'The start date must be before the end date.':'يجب أن يكون تاريخ البداية قبل تاريخ النهاية.';document.getElementById('opp-count').textContent='';return;}
    const opportunities=allOpportunities.filter(o=>matchesCategory(o)&&matchesClosingDate(o));
+   opportunities.sort((a,b)=>{const av=String(a.closingAt||'').slice(0,10),bv=String(b.closingAt||'').slice(0,10);if(sortSelect.value==='title_asc')return String(a.title||'').localeCompare(String(b.title||''),en?'en':'ar');if(!av)return 1;if(!bv)return -1;return sortSelect.value==='closing_desc'?bv.localeCompare(av):av.localeCompare(bv)});
    results.innerHTML='';
    if(!opportunities.length){results.innerHTML='<p class="muted">'+(en?'No registered notices match these filters.':'لا توجد إعلانات مسجلة تطابق هذه الفلاتر والتصنيف حالياً.')+'</p>';}
    opportunities.forEach(o=>{
@@ -299,6 +302,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
  document.getElementById('opp-search').addEventListener('click',load);
  source.addEventListener('change',load);country.addEventListener('change',load);status.addEventListener('change',load);
  dateFrom.addEventListener('change',load);dateTo.addEventListener('change',load);
+ sortSelect.addEventListener('change',load);
  document.getElementById('opp-clear-dates').addEventListener('click',()=>{dateFrom.value='';dateTo.value='';load()});
  q.addEventListener('keydown',e=>{if(e.key==='Enter')load()});
  fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(me=>{
