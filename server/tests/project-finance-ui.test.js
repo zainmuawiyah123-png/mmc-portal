@@ -316,8 +316,12 @@ test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC 
   const route = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
   assert.ok(market.includes("var detailPath=(role==='guest'?'/public/contractor/opportunities/':'/opportunities/')+encodeURIComponent(id);API.request('GET',detailPath)"));
   assert.ok(market.includes('data-market-doc'));
-  assert.ok(market.includes("method:'HEAD'"));
-  assert.ok(market.includes("window.location.href=link.href"));
+  assert.ok(market.includes("method:'GET'"));
+  assert.ok(market.includes("response.arrayBuffer()"));
+  assert.ok(market.includes("URL.createObjectURL(blob)"));
+  assert.ok(market.includes("response.status===402") || market.includes("response.status===402"));
+  assert.ok(market.includes("window.location.assign(link.href)"));
+  assert.doesNotMatch(market, /method:\s*['"]HEAD['"]/);
   assert.ok(market.includes('data.documents||[]'));
   const publicBrowse = fs.readFileSync(path.join(__dirname, '../src/routes/public-browse.js'), 'utf8');
   assert.ok(publicBrowse.includes("router.head('/contractor/opportunities/:id/documents/:documentId/download'"));
@@ -345,17 +349,13 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('data-doc-download'));
   assert.ok(tenderDirectory.includes('Download via MMC (official TED file)'));
   assert.match(tenderDirectory,/href="'\+esc\(doc\.downloadUrl\)\+'" download data-doc-download/);
-  assert.ok(tenderDirectory.includes("fetch(link.href,{method:'HEAD',credentials:'same-origin',cache:'no-store'})"));
-  assert.ok(tenderDirectory.includes('window.location.assign(link.href)'));
+  assert.doesNotMatch(tenderDirectory, /method:\s*['"]HEAD['"]/);
+  assert.match(tenderDirectory, /method:\s*['"]GET['"]/);
   assert.ok(tenderDirectory.includes('response.status===402'));
-  assert.ok(tenderDirectory.includes('response.status===402'));
-  assert.ok(tenderDirectory.includes('[405,500,502,503,504].includes(response.status)'));
-  assert.ok(tenderDirectory.includes('window.location.assign(link.href)'));
-  assert.ok(tenderDirectory.includes('Starting secure PDF download'));
+  assert.ok(tenderDirectory.includes('URL.createObjectURL(blob)'));
+  assert.ok(tenderDirectory.includes('response.arrayBuffer()'));
   assert.ok(tenderDirectory.includes('credentials:\'same-origin\''));
-  assert.ok(!tenderDirectory.includes('URL.createObjectURL(blob)'));
-  assert.ok(!tenderDirectory.includes('response.blob()'));
-  assert.ok(!tenderDirectory.includes('response.blob()'));
+  assert.ok(tenderDirectory.includes('window.location.assign(link.href)'));
   assert.ok(route.includes("router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
   assert.ok(route.includes("'/:id/documents/:documentId/download'"));
   assert.ok(route.includes("'public-tenders/'+doc.source_key+'/'+doc.id"));
@@ -365,4 +365,21 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(downloader.includes('MAX_REDIRECTS'));
   assert.ok(migration.includes('tender_opportunity_public_documents'));
   assert.ok(migration.includes('details_json'));
+});
+
+
+test('PR122 — single GET download flow validates the PDF without a HEAD preflight', () => {
+  assert.doesNotMatch(tenderDirectory, /method:\s*['"]HEAD['"]/);
+  assert.match(tenderDirectory, /method:\s*['"]GET['"]/);
+  assert.match(tenderDirectory, /%PDF-/);
+  assert.match(tenderDirectory, /data-source-key/);
+});
+
+test('PR122 — Content-Disposition filename extensions are parsed safely', () => {
+  const documents = require('../src/lib/public-tender-documents');
+  assert.equal(documents.dispositionExtension("attachment; filename*=UTF-8''notice%20file.pdf"), '.pdf');
+  assert.equal(documents.dispositionExtension('attachment; filename="notice.PDF"'), '.pdf');
+  assert.equal(documents.dispositionExtension('attachment; filename=notice.pdf'), '.pdf');
+  assert.equal(documents.fileInfo('https://arabpotash.com/download?id=7', 'application/octet-stream', 'apc', 'attachment; filename="notice.pdf"').ext, '.pdf');
+  assert.equal(documents.dispositionExtension('attachment; filename="notice.exe"'), '');
 });
