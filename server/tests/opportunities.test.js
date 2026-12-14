@@ -252,7 +252,7 @@ test('JPRC parser imports only offered rows, validates official files, and withh
   assert.deepEqual(rows.map(row => row.id), ['64/2026','153/2026']);
   assert.equal(rows[0].status, 'open');
   assert.equal(rows[0].documents.length, 1);
-  assert.equal(new URL(rows[0].documents[0].url).hostname, 'www.jopetrol.com.jo');
+  assert.equal(new URL(rows[0].documents[0].url).hostname, 'www.jopetrol.jo');
   assert.equal(rows[1].documents.length, 0);
   assert.match(rows[1].details.qualityNote, /اختلاف/);
 });
@@ -310,3 +310,14 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
   syncJPMCCurated({now:Date.parse('2026-12-24T09:00:00Z')});
   assert.equal(getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='jpmc' AND external_id='T2026/35 SH'").get().status,'closed');
 });
+
+
+test('JPRC uses its current official Jordan Petroleum Refinery domain and permits legacy official document links', () => {
+  const { LIST_URL } = require('../src/lib/jprc-sync');
+  const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
+  assert.equal(LIST_URL, 'https://www.jopetrol.jo/ar/modules/tenders');
+  assert.equal(isAllowedPublicDocumentUrl('jprc','https://www.jopetrol.jo/files/tender.pdf'),true);
+  assert.equal(isAllowedPublicDocumentUrl('jprc','https://www.jopetrol.com.jo/files/old-tender.pdf'),true);
+  assert.equal(isAllowedPublicDocumentUrl('jprc','https://evil.example/files/tender.pdf'),false);
+});
+
