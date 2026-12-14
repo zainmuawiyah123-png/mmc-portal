@@ -219,20 +219,22 @@ function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charC
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url){
  let lastError;
- for(let attempt=0;attempt<3;attempt++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
+ const host=new URL(url).hostname;
+ // Try one pinned IPv4 connection, then the OS-selected address family.
+ // Repeating a stalled IPv4 route three times only delays every Jordan source.
+ for(const route of [{family:4,label:'IPv4'},{family:null,label:'auto'}]){
+  const timeoutMs=12000;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source '+route.label+' deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+1000);
   try{
-   const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo')});
-   if(!r.ok)throw new Error('HTTP '+r.status);
+   const r=await fetchHtmlIPv4(url,{family:route.family,headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,insecureHTTPParser:host.endsWith('ssc.gov.jo'),traceLabel:'Jordan '+route.label+' '+host});
+   if(!r.ok)throw new Error('HTTP '+r.status+'; host='+host+'; route='+route.label);
    return await r.text();
   }catch(error){
-   const host=new URL(url).hostname;
    const cause=error.cause||{};
-   lastError=new Error('Network failure; host='+host+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
-   if(attempt===0)await wait(350);
+   lastError=new Error('Jordan source network failure; host='+host+'; route='+route.label+'; name='+(error.name||'Error')+'; code='+(error.code||error.errno||cause.code||cause.errno||'unknown')+'; message='+(error.message||'unknown').slice(0,180));
   }finally{clearTimeout(timer);}
  }
- throw lastError;
+ throw lastError||new Error('Jordan source request failed; host='+host);
 }
 function extractNoticeDetails(html,source,item){
  const raw=String(html||''),plain=decode(raw).slice(0,20000);
