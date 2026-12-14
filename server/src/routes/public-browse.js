@@ -177,21 +177,15 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     }
     delete details.officialLinks;
   }
-  // TED notice representations are not separate tender attachments. Use
-  // the canonical PDF URL generated in the notice's official language.
-  // This filters presentation only; stored historical rows are not deleted.
-  const tedPdfUrl=row.source_key==='ted'
-    ? (Array.isArray(details.officialLinks) && details.officialLinks[0] && details.officialLinks[0].url
-        ? details.officialLinks[0].url
-        : 'https://ted.europa.eu/'+(details.officialLanguage||'en')+'/notice/'+encodeURIComponent(row.tender_number||'')+'/pdf')
-    : '';
+  // Return every source-validated public document row attached to this notice.
+  // TED can provide either /pdf or /pdfs representations; filtering to a
+  // reconstructed canonical URL hid valid stored links from the detail panel.
   const documents=db.prepare(`
     SELECT id,label,availability,document_url,storage_key,downloaded_at
     FROM tender_opportunity_public_documents
     WHERE opportunity_id=?
-      AND (? <> 'ted' OR document_url=?)
     ORDER BY created_at,id
-  `).all(row.id,row.source_key,tedPdfUrl).map(doc=>({
+  `).all(row.id).map(doc=>({
     id:doc.id,label:doc.label,availability:doc.availability,
     downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
