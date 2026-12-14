@@ -418,9 +418,9 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       // Never trust a .pdf URL or MIME header by itself. Reject HTML/login pages
       // and any response that does not contain a real PDF header near the start.
       if (type.ext === '.xml') {
-        const xmlHead = buffer.subarray(0, 4096).toString('utf8').replace(/^\\uFEFF/, '').trimStart();
-        const looksLikeXml = /^<\?xml\b|^<[A-Za-z_:][\w:.-]*(?:\s|>|\/)/i.test(xmlHead);
-        const looksLikeHtml = /^<!doctype\\s+html|^<html\\b/i.test(xmlHead);
+        const xmlHead = buffer.subarray(0, 4096).toString('utf8').replace(/^\uFEFF/, '').trimStart();
+        const looksLikeHtml = /^<(?:!doctype\s+html|html)(?:\s|>)/i.test(xmlHead);
+        const looksLikeXml = !looksLikeHtml && (/^<\?xml\b/i.test(xmlHead) || /^<[A-Za-z_:][\w:.-]*(?:\s|>|\/)/i.test(xmlHead));
         if (!looksLikeXml || looksLikeHtml) {
           throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'لم يُرجع TED ملف XML صالحاً؛ قد تكون الاستجابة صفحة HTML أو صفحة تحقق.');
         }
