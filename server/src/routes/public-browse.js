@@ -162,26 +162,62 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
-  // TED's detail payload can also carry the canonical PDF URL in officialLinks.
-  // Keep non-document notice metadata, but never expose direct PDF links here.
-  if (String(row.source_key).toLowerCase() === 'ted' && details && typeof details === 'object') {
-    delete details.officialLinks;
+  // Backfill legacy public attachment metadata for every supported source.
+  // Older imports may have kept document URLs in details_json before the
+  // normalized public-document table was populated. Only same-source,
+  // HTTPS allowlisted URLs are promoted to downloadable MMC documents.
+  if (details && typeof details === 'object') {
+    const legacyCandidates = [
+      ...(Array.isArray(details.officialLinks) ? details.officialLinks : []),
+      ...(Array.isArray(details.documents) ? details.documents : []),
+      ...(Array.isArray(details.attachments) ? details.attachments : []),
+      ...(Array.isArray(details.publicDocuments) ? details.publicDocuments : [])
+    ];
+    const sourceKey = String(row.source_key || '').toLowerCase();
+    // TED notice PDFs have a deterministic official URL even when older
+    // imported rows did not persist the API's generated officialLinks array.
+    // Restore the public notice copy only; this does not expose paid/restricted
+    // procurement-document URLs from the buyer's separate document portal.
+    if (sourceKey === 'ted' && legacyCandidates.length === 0) {
+      const publicationNumber = clean(details.publicationNumber || row.tender_number || row.external_id,100);
+      const languageCandidate = String(details.officialLanguage || row.language || 'en').toLowerCase();
+      const language = /^[a-z]{2}$/.test(languageCandidate) ? languageCandidate : 'en';
+      if (publicationNumber && !db.prepare('SELECT 1 FROM tender_opportunity_public_documents WHERE opportunity_id=? LIMIT 1').get(row.id)) {
+        legacyCandidates.push({
+          title:'Official TED notice PDF',
+          url:'https://ted.europa.eu/'+language+'/notice/'+encodeURIComponent(publicationNumber)+'/pdf'
+        });
+      }
+    }
+    if (legacyCandidates.length) {
+      const insertLegacyDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
+        (id,opportunity_id,label,document_url,availability)
+        VALUES (@id,@opportunityId,@label,@url,'public-source-link')
+        ON CONFLICT(opportunity_id,document_url) DO NOTHING`);
+      for (const item of legacyCandidates) {
+        const url = typeof item === 'string' ? item :
+          (typeof item?.url === 'string' ? item.url :
+          (typeof item?.href === 'string' ? item.href :
+          (typeof item?.documentUrl === 'string' ? item.documentUrl :
+          (typeof item?.downloadUrl === 'string' ? item.downloadUrl : ''))));
+        if (!isAllowedPublicDocumentUrl(row.source_key,url)) continue;
+        const label = typeof item === 'object' && item
+          ? clean(item.label || item.title || item.name || 'وثيقة العطاء',120)
+          : 'وثيقة العطاء';
+        insertLegacyDoc.run({id:require('../db').uid('tdoc_'),opportunityId:row.id,label,url});
+      }
+    }
+    if (sourceKey === 'ted') delete details.officialLinks;
   }
-  // TED notice representations are not separate tender attachments. Use
-  // the canonical PDF URL generated in the notice's official language.
-  // This filters presentation only; stored historical rows are not deleted.
-  const tedPdfUrl=row.source_key==='ted'
-    ? (Array.isArray(details.officialLinks) && details.officialLinks[0] && details.officialLinks[0].url
-        ? details.officialLinks[0].url
-        : 'https://ted.europa.eu/'+(details.officialLanguage||'en')+'/notice/'+encodeURIComponent(row.tender_number||'')+'/pdf')
-    : '';
+  // Return every source-validated public document row attached to this notice.
+  // TED can provide either /pdf or /pdfs representations; filtering to a
+  // reconstructed canonical URL hid valid stored links from the detail panel.
   const documents=db.prepare(`
     SELECT id,label,availability,document_url,storage_key,downloaded_at
     FROM tender_opportunity_public_documents
     WHERE opportunity_id=?
-      AND (? <> 'ted' OR document_url=?)
     ORDER BY created_at,id
-  `).all(row.id,row.source_key,tedPdfUrl).map(doc=>({
+  `).all(row.id).map(doc=>({
     id:doc.id,label:doc.label,availability:doc.availability,
     downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
@@ -267,18 +303,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
-    // TED may block server-to-server requests while the same official notice
-    // remains accessible to a normal browser session. Send the user to TED's
-    // verified official PDF URL instead of presenting a broken MMC download.
-    if (String(doc && doc.source_key || '').toLowerCase() === 'ted' &&
-        err && !['DOCUMENT_SOURCE_NOT_ALLOWED','DOCUMENT_REDIRECT_NOT_ALLOWED'].includes(err.code) &&
-        isAllowedPublicDocumentUrl('ted', doc.document_url)) {
-      res.setHeader('Cache-Control', 'no-store');
-      // The guest has used this tender opportunity; the external official source
-      // handles any vendor login or document-purchase requirement itself.
-      TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
-      return res.redirect(302, doc.document_url);
-    }
+    // Keep the download inside MMC. Surface source restrictions/errors instead
+    // of silently redirecting the user to the contracting authority's website.
     next(err);
   }
 });

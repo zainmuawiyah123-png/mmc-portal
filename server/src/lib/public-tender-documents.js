@@ -6,13 +6,31 @@ const { AppError } = require('./errors');
 const MAX_REDIRECTS = 3;
 const REQUEST_TIMEOUT_MS = 25000;
 const SOURCE_HOSTS = Object.freeze({
+  // Jordanian public authorities whose tender notices are imported by the
+  // official-source connectors. Keep host checks source-specific.
+  gtd: ['gtd.gov.jo','www.gtd.gov.jo'],
+  gtd_results: ['gtd.gov.jo','www.gtd.gov.jo'],
+  gtd_referrals: ['gtd.gov.jo','www.gtd.gov.jo'],
+  gpd: ['gpd.gov.jo','www.gpd.gov.jo'],
+  aseza: ['aseza.jo','www.aseza.jo'],
+  adc: ['adc.jo','www.adc.jo'],
+  mpwh: ['mpwh.gov.jo','www.mpwh.gov.jo'],
+  mola: ['mola.gov.jo','www.mola.gov.jo'],
+  jrms: ['jrms.jaf.mil.jo'],
+  // International public procurement platforms.
+  austender: ['tenders.gov.au'],
+  'vendorpanel-australia': ['vendorpanel.com.au','www.vendorpanel.com.au'],
+  bahrain: ['tenderboard.gov.bh','www.tenderboard.gov.bh'],
+  'bahrain-tender-board': ['tenderboard.gov.bh','www.tenderboard.gov.bh'],
   apc: ['arabpotash.com'],
   ideco: ['ideco.com.jo','www.ideco.com.jo'],
   modee: ['modee.gov.jo','www.modee.gov.jo'],
   ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
+  moehrd: ['moehrd.gov.jo','www.moehrd.gov.jo'],
+  moa: ['moa.gov.jo','www.moa.gov.jo'],
   freetender_jo: ['freetender.net','www.freetender.net'],
-  amman: ['gamtenders.gov.jo'],
-  gam: ['gamtenders.gov.jo'],
+  amman: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
+  gam: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
   jpmc: ['jpmc.com.jo'],
   nepco: ['nepco.com.jo'],
   jepco: ['jepco.com.jo'],

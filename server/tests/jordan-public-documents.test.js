@@ -103,4 +103,56 @@ test('MoDEE refresh clears a previously stored closing date when the current ope
  assert.equal(row.closing_at,null);
 });
 
+
+test('MOEHRD current tender listing imports metadata and public attachment links',async()=>{
+ const source=SOURCES.find(x=>x.key==='moehrd');
+ assert.ok(source);
+ const html='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>ثمن النسخة</th><th>تاريخ الإعلان</th><th>آخر موعد</th><th>الوثائق</th></tr><tr><td>EDU-88/2099</td><td>صيانة مدارس حكومية</td><td>25 دينار</td><td>2026/12/01</td><td>2099/12/30</td><td><a href="/uploads/edu-88.pdf">تحميل وثائق العطاء</a></td></tr></table>';
+ const result=await syncOne(source,{fetchDetails:false,fetchHtml:async()=>html});
+ assert.equal(result.received,1);
+ assert.equal(result.documentsAdded,1);
+ const row=getDB().prepare("SELECT id,title,tender_number,closing_at FROM tender_opportunities WHERE source_key='moehrd' AND external_id='moehrd:EDU-88/2099'").get();
+ assert.ok(row);
+ assert.equal(row.title,'صيانة مدارس حكومية');
+ assert.equal(row.closing_at,'2099-12-30');
+ const doc=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=?').get(row.id);
+ assert.equal(doc.document_url,'https://moehrd.gov.jo/uploads/edu-88.pdf');
+ assert.equal(doc.availability,'public-source-link');
+});
+
+test('MOA official tender detail links import current notices into MMC',async()=>{
+ const source=SOURCES.find(x=>x.key==='moa');
+ assert.ok(source);
+ const html='<div><a href="/Ar/TendersDetails/991">عطاء صيانة مباني وزارة الزراعة 15/12/2099</a></div>';
+ const result=await syncOne(source,{fetchHtml:async()=>html});
+ assert.equal(result.received,1);
+ const row=getDB().prepare("SELECT id,title,closing_at FROM tender_opportunities WHERE source_key='moa' AND external_id='moa:991'").get();
+ assert.ok(row);
+ assert.match(row.title,/عطاء صيانة مباني وزارة الزراعة/);
+ assert.equal(row.closing_at,'2099-12-15');
+});
+
+test('MOEHRD paginated listings import notices from all configured pages',async()=>{
+ const source=SOURCES.find(x=>x.key==='moehrd');
+ const row=n=>'<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>ثمن النسخة</th><th>تاريخ الإعلان</th><th>آخر موعد</th><th>الوثائق</th></tr><tr><td>EDU-'+n+'/2099</td><td>صيانة مدارس حكومية '+n+'</td><td>25 دينار</td><td>2026/12/01</td><td>2099/12/30</td><td></td></tr></table>';
+ const calls=[];
+ const result=await syncOne(source,{fetchDetails:false,fetchHtml:async url=>{calls.push(url);return row(new URL(url).searchParams.get('page'));}});
+ assert.equal(calls.length,10);
+ assert.equal(result.received,10);
+ assert.ok(getDB().prepare("SELECT id FROM tender_opportunities WHERE source_key='moehrd' AND external_id='moehrd:EDU-2/2099'").get());
+});
+
+
+test('GAM tender rows retain public attachment links for MMC downloads',()=>{
+ const source=SOURCES.find(x=>x.key==='gam');
+ assert.ok(source);
+ const html='<table><tr><th>رقم المناقصة</th><th>اسم المناقصة</th><th>كفالة الدخول</th><th>ثمن النسخة</th></tr><tr><td>1325/2/2026</td><td>إبرام عقد سنوي لطباعة وتركيب لوحات إعلانات</td><td>حسب الشروط</td><td>25 دينار</td><td><a href="/uploads/1325-notice.pdf">تنزيل الإعلان</a><a href="/uploads/1325-docs.zip">وثائق العطاء</a></td></tr></table>';
+ const {parseGAM}=require('../src/lib/jordan-public-sources-sync');
+ const items=parseGAM(html,source);
+ assert.equal(items.length,1);
+ assert.equal(items[0].documents.length,2);
+ assert.equal(items[0].documents[0].url,'https://gamtenders.gov.jo/uploads/1325-notice.pdf');
+ assert.equal(items[0].documents[1].url,'https://gamtenders.gov.jo/uploads/1325-docs.zip');
+});
+
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});

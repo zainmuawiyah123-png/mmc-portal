@@ -36,6 +36,45 @@ test.before(async()=>{
  };
 });
 
+test('public tender detail restores legacy public attachments for non-TED sources',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,details_json)
+  VALUES('legacy-apc-tender','apc','legacy-apc-1','Legacy APC tender','https://arabpotash.com/EN/Modules/Tenders','open',?)`)
+  .run(JSON.stringify({documents:[{label:'وثائق العطاء',url:'https://arabpotash.com/documents/legacy-tender.pdf'}]}));
+ const detail=await get('/api/public/contractor/opportunities/legacy-apc-tender');
+ assert.equal(detail.status,200);
+ assert.equal(detail.data.documents.length,1);
+ assert.equal(detail.data.documents[0].label,'وثائق العطاء');
+ assert.equal(detail.data.documents[0].availability,'public-source-link');
+ assert.match(detail.data.documents[0].downloadUrl,/\/api\/public\/contractor\/opportunities\/legacy-apc-tender\/documents\/.+\/download$/);
+ const stored=db.prepare('SELECT document_url FROM tender_opportunity_public_documents WHERE opportunity_id=?').get('legacy-apc-tender');
+ assert.equal(stored.document_url,'https://arabpotash.com/documents/legacy-tender.pdf');
+});
+
+test('legacy TED notice without saved link restores MMC PDF download and streams bytes',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,tender_number,language,source_url,status,details_json)
+  VALUES('legacy-ted-no-links','ted','222222-2026','Legacy TED notice','Test authority','JO','222222-2026','en','https://ted.europa.eu/en/notice/222222-2026/detail','open',?)`)
+  .run(JSON.stringify({publicationNumber:'222222-2026',officialLanguage:'en'}));
+ const detail=await get('/api/public/contractor/opportunities/legacy-ted-no-links');
+ assert.equal(detail.status,200);
+ assert.equal(detail.data.documents.length,1);
+ assert.match(detail.data.documents[0].downloadUrl,/\/api\/public\/contractor\/opportunities\/legacy-ted-no-links\/documents\/.+\/download$/);
+ const adminId='ted-download-regression-admin';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Test Admin','admin','JO','free','active')`).run(adminId,'ted-download-admin@example.test');
+ const response=await fetch(base+detail.data.documents[0].downloadUrl,{
+  headers:{Cookie:'tpkit_session='+signToken({id:adminId,email:'ted-download-admin@example.test'})}
+ });
+ assert.equal(response.status,200);
+ assert.ok((response.headers.get('content-type')||'').includes('application/pdf'));
+ const bytes=Buffer.from(await response.arrayBuffer());
+ assert.ok(bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
+ assert.ok(bytes.length>20);
+ const saved=db.prepare('SELECT document_url FROM tender_opportunity_public_documents WHERE opportunity_id=?').get('legacy-ted-no-links');
+ assert.equal(saved.document_url,'https://ted.europa.eu/en/notice/222222-2026/pdf');
+});
+
 test.after(async()=>{global.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');

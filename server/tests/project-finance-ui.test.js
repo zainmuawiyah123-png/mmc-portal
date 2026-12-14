@@ -55,12 +55,14 @@ const contractorPortal = fs.readFileSync(path.join(__dirname, '../../webpages/te
 const contractorMarket = fs.readFileSync(path.join(__dirname, '../../webpages/technical-proposal-kit_v5/bid/market.html'), 'utf8');
 const procurementPortal = fs.readFileSync(path.join(__dirname, '../../webpages/technical-proposal-kit_v5/procurement/index.html'), 'utf8');
 
-test('MMCUI-01 — دليل العطاءات يضم مصادر الأردن والدولية والإقليمية وروابطها الرسمية', () => {
+test('MMCUI-01 — دليل الجهات يعرض مصادر الأردن والدولية كبطاقات تفتح نتائج MMC داخلياً', () => {
   for (const token of ['JONEPS', 'Government Tenders Department', 'UNGM', 'World Bank', 'TED', 'Etimad', 'Tender.jo']) {
     assert.ok(tenderDirectory.includes(token), 'مصدر مفقود من الدليل: ' + token);
   }
-  const links = [...tenderDirectory.matchAll(/href="https?:/g)];
-  assert.ok(links.length >= 10, 'يجب توفير مجموعة روابط مصادر مباشرة');
+  const cards = [...tenderDirectory.matchAll(/class="authority-card"[^>]*data-source-key=/g)];
+  assert.ok(cards.length >= 20, 'يجب عرض الجهات المتصلة كبطاقات موحدة');
+  assert.ok(tenderDirectory.includes('data-source-key="amman"'), 'بطاقة أمانة عمّان مفقودة');
+  assert.ok(tenderDirectory.includes('data-source-key="apc"'), 'بطاقة البوتاس مفقودة');
 });
 
 test('MMCUI-02 — روابط المصادر الخارجية تفتح بأمان وتوضح حدود التسجيل والوثائق', () => {
@@ -220,11 +222,10 @@ test('OPP-18 — تعطل مصدر عطاءات لا يمنع تشغيل بقي�
 });
 
 
-test('OPP-19 — دليل المصادر الأردنية يعرض وزارة الأشغال والمياه وروابطها الرسمية', () => {
-  assert.ok(tenderDirectory.includes('https://www.mpwh.gov.jo/Ar/Modules/Tenders'));
-  assert.ok(tenderDirectory.includes('https://www.mwi.gov.jo/AR/Modules/tenders'));
-  assert.ok(tenderDirectory.includes('https://www.gtd.gov.jo/AR/List/'));
-  assert.ok(tenderDirectory.includes('https://www.gamtenders.gov.jo/'));
+test('OPP-19 — دليل المصادر الأردنية يعرض بطاقات وزارة الأشغال والمياه وGTD وأمانة عمّان', () => {
+  for (const key of ['mpwh', 'mwi', 'gtd', 'amman']) {
+    assert.ok(tenderDirectory.includes('data-source-key="'+key+'"'), 'بطاقة المصدر مفقودة: '+key);
+  }
 });
 
 test('OPP-20 — لا يظهر زر مزامنة لدائرة العطاءات الحكومية دون موصل API فعال', () => {
