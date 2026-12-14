@@ -306,12 +306,26 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         await cancelBody(response);
         throw appError(409, 'DOCUMENT_REQUIRES_VENDOR_ACCESS', 'يتطلب هذا الملف تسجيل مورد أو شراء وثائق لدى الجهة؛ لم يحاول MMC تجاوز ذلك.');
       }
-      if (response.status === 202 && String(sourceKey).toLowerCase() === 'ted' && tedAcceptedRetries < 3) {
+      if (response.status === 202 && String(sourceKey).toLowerCase() === 'ted') {
         await cancelBody(response);
-        tedAcceptedRetries++;
-        await new Promise(resolve => setTimeout(resolve, 750 * tedAcceptedRetries));
-        redirects--;
-        continue;
+        if (tedAcceptedRetries < 3) {
+          tedAcceptedRetries++;
+          await new Promise(resolve => setTimeout(resolve, 750 * tedAcceptedRetries));
+          redirects--;
+          continue;
+        }
+        // HTTP 202 from TED often represents an edge challenge, not a document.
+        // After bounded retries, try only the other official TED format URLs.
+        // Never replace the original file with MMC-generated metadata or a third-party mirror.
+        if (moveToTedFallback()) {
+          console.warn('[public-document] TED returned HTTP 202 after bounded retries; trying another official TED document URL', JSON.stringify({
+            url: current.origin + current.pathname
+          }));
+          tedAcceptedRetries = 0;
+          redirects--;
+          continue;
+        }
+        throw appError(502, 'DOCUMENT_UPSTREAM_PENDING', 'أعاد TED استجابة انتظار أو تحقق بدلاً من الوثيقة الأصلية؛ لم يتم تنزيل ملف بديل.');
       }
       if (response.status === 404) {
         await cancelBody(response);
