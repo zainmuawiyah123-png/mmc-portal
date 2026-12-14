@@ -207,7 +207,14 @@ router.get('/contractor/opportunities/:id', (req,res) => {
         insertLegacyDoc.run({id:require('../db').uid('tdoc_'),opportunityId:row.id,label,url});
       }
     }
-    if (sourceKey === 'ted') delete details.officialLinks;
+    if (sourceKey === 'ted') {
+      delete details.officialLinks;
+      // TED serves a bot challenge to server-side clients, so its PDFs cannot be
+      // relayed through MMC. Expose the official notice page for the user's own
+      // browser instead of a download button that always fails.
+      details.officialNoticeUrl = 'https://ted.europa.eu/' + encodeURIComponent(details.officialLanguage || 'en') +
+        '/notice/-/detail/' + encodeURIComponent(details.publicationNumber || row.external_id);
+    }
   }
   // Return every source-validated public document row attached to this notice.
   // TED can provide either /pdf or /pdfs representations; filtering to a
@@ -245,7 +252,7 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
   try {
     const db=getDB();
     const doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status
+      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
@@ -266,6 +273,32 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
   } catch(err) { next(err); }
 });
 
+const escapeHtml = value => String(value == null ? '' : value)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/**
+ * A blocked source must not leave the user on a JSON error page after clicking
+ * download. This page explains the failure and links to the official notice so
+ * they can fetch the file from the contracting authority themselves.
+ */
+function downloadFailurePage(err, officialUrl) {
+  const message = (err && err.expose !== false && err.message) ? String(err.message) : 'تعذر جلب الملف من المصدر الرسمي حالياً.';
+  const link = officialUrl
+    ? '<p><a class="btn" href="' + escapeHtml(officialUrl) + '" target="_blank" rel="noopener noreferrer">فتح الإعلان لدى المصدر الرسمي ↗</a></p>'
+    : '';
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1" /><title>تعذر تنزيل الملف</title>' +
+    '<style>body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f7f6f2;color:#1f2430;margin:0;padding:32px}' +
+    '.card{max-width:680px;margin:0 auto;background:#fff;border:1px solid #e3e0d8;border-radius:16px;padding:28px;line-height:1.9}' +
+    'h1{font-size:20px;margin:0 0 12px}p{margin:0 0 14px}.muted{color:#6b7280;font-size:14px}' +
+    '.btn{display:inline-block;background:#1f4d3f;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:600}' +
+    '</style></head><body><main class="card"><h1>تعذر تنزيل الملف عبر MMC</h1>' +
+    '<p>' + escapeHtml(message) + '</p>' + link +
+    '<p class="muted">قد يمنع المصدر الرسمي التنزيل الآلي. الملف نفسه متاح من صفحة الإعلان الرسمية، ويمكنك أيضاً الرجوع إلى دليل العطاءات في MMC.</p>' +
+    '<p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></body></html>';
+}
+
 // Public-source documents may be downloaded without an MMC account.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
@@ -274,7 +307,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
   try {
     const db=getDB();
     doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status
+      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
@@ -303,6 +336,12 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
     res.send(fetched.buffer);
   } catch(err) {
+    // Downloads open as a normal browser navigation, so answer with a readable
+    // page (plus the official notice link) instead of a raw JSON error document.
+    if (req.method === 'GET' && req.accepts(['html','json']) === 'html') {
+      const official = doc && doc.source_url && isAllowedPublicDocumentUrl(doc.source_key, doc.source_url) ? doc.source_url : null;
+      return res.status(err.status || 502).type('html').send(downloadFailurePage(err, official));
+    }
     // Keep the download inside MMC. Surface source restrictions/errors instead
     // of silently redirecting the user to the contracting authority's website.
     next(err);

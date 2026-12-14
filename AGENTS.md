@@ -10,3 +10,6 @@ freecode reads this file before every change. Add anything it should always reme
 - The curated GAM snapshot (`gam-curated-sync.js`) is a fallback only, with `skipExistingLive` so it never overwrites live records. `syncGAMCurated` must stay synchronous — tests call it directly.
 - Several official Jordanian hosts (JEPCO, SEPCO, JPPMC, MEMR, EMRC, MOEHRD) time out from this VM's network; `fetchHtml` now tries IPv4 then automatic address-family and reports both failures in Arabic. This is a network block, not a parser bug.
 - Do not claim hosted deployments were updated until the change is pushed and Render redeploys.
+- Document downloads verified byte-for-byte through MMC: GAM PDF (5 MB), APC PDF (63 KB), JPRC PDF (284 KB), JPMC image. NEPCO publishes no attachment (notice text only), and FreeTender/AusTender/VendorPanel/World Bank records carry no attachments.
+- `ted.europa.eu` answers every non-browser request with a bot-challenge page (HTTP 202 + HTML), even with cookies/Referer, so TED PDF relay fails from the server. TED details now expose `details.officialNoticeUrl`, and a failed download renders `downloadFailurePage` (HTML + official link) instead of raw JSON.
+- Keep the HEAD pre-check and navigation download in `tender-opportunities/index.html`; `project-finance-ui.test.js` forbids `response.blob()`/`createObjectURL` there.
