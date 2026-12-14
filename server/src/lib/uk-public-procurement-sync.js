@@ -252,4 +252,4 @@ async function syncSell2Wales({months=3}={}) {
   const counts=saveRows('sell2wales',normalized);
   return {...counts,received:releases.length,normalized:normalized.length,source:'sell2wales',months:Math.min(6,Math.max(1,months))};
 }
-module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
+module.exports={normalizeOcdsRelease,unpackPackages,dedupeLatest,getJson,syncFindATender,syncContractsFinder,syncPublicContractsScotland,syncSell2Wales};
