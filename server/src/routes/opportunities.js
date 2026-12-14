@@ -9,6 +9,18 @@ const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename
 
 const router = express.Router();
 const clean = (v, n=500) => String(v == null ? '' : v).trim().slice(0,n);
+const escapeDownloadHtml = value => String(value == null ? '' : value)
+ .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+ .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+function subscriberDownloadFailurePage(err, documentUrl, noticeUrl) {
+ const message = err && err.expose !== false && err.message
+  ? String(err.message) : 'تعذر جلب الملف من المصدر الرسمي حالياً.';
+ const documentLink = documentUrl
+  ? '<p><a href="'+escapeDownloadHtml(documentUrl)+'" target="_blank" rel="noopener noreferrer">فتح الوثيقة لدى TED الرسمي</a></p>' : '';
+ const noticeLink = noticeUrl && noticeUrl !== documentUrl
+  ? '<p><a href="'+escapeDownloadHtml(noticeUrl)+'" target="_blank" rel="noopener noreferrer">فتح إعلان العطاء لدى TED</a></p>' : '';
+ return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تعذر تنزيل الوثيقة</title></head><body><main><h1>تعذر تنزيل الوثيقة عبر MMC</h1><p>'+escapeDownloadHtml(message)+'</p>'+documentLink+noticeLink+'<p>منع المصدر الرسمي جلب الوثيقة آلياً. لم يتم تسجيل التنزيل أو احتساب تجربة مجانية.</p><p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></body></html>';
+}
 const validUrl = (v) => {
   if (!v) return null;
   let u; try { u = new URL(String(v)); } catch (_) { throw E.badRequest('الرابط غير صالح.'); }
@@ -167,7 +179,22 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
    } catch (_) { buffer=null; }
  }
  if(!buffer) {
-   const fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
+   let fetched;
+   try {
+     fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
+   } catch (err) {
+     // TED may return an AWS WAF challenge to server-side requests. Keep the
+     // authenticated subscriber in MMC and do not store, audit, or consume trial
+     // access for a response that is not the requested document.
+     if (String(doc.source_key).toLowerCase()==='ted' && req.accepts(['html','json'])==='html') {
+       const officialDocument=isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)?doc.document_url:null;
+       const officialNotice=isAllowedPublicDocumentUrl(doc.source_key,doc.source_url)?doc.source_url:null;
+       return res.status(err.status || 502).type('html').send(
+         subscriberDownloadFailurePage(err,officialDocument,officialNotice)
+       );
+     }
+     throw err;
+   }
    buffer=fetched.buffer; mime=fetched.mime; cacheState='stored';
    filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime,{mime:fetched.mime,ext:fetched.extension});
    storageApi.assertAllowed(filename,buffer.length);
