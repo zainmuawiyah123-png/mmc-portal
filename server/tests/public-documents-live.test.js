@@ -66,3 +66,27 @@ test('APC downloader transport headers diagnostic', async () => {
     const next=response.headers.get('location'); await response.body?.cancel(); if(!next)break; url=new URL(next,url).toString();
   }
 });
+
+
+test('TED public Search API resolves official notice and format links', async () => {
+  const body = {
+    query: 'publication-number = 564613-2023',
+    fields: ['publication-number', 'links'],
+    limit: 1,
+    page: 1,
+    scope: 'ALL',
+    paginationMode: 'PAGE_NUMBER'
+  };
+  const response = await fetch('https://api.ted.europa.eu/v3/notices/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'MMC-Tender-Directory/1.0' },
+    body: JSON.stringify(body)
+  });
+  const raw = await response.text();
+  console.log('[TED Search API diagnostic]', JSON.stringify({ status: response.status, contentType: response.headers.get('content-type'), body: raw.slice(0,5000) }));
+  assert.equal(response.status, 200);
+  const data = JSON.parse(raw);
+  assert.ok(Array.isArray(data.notices));
+  assert.equal(data.notices[0]?.['publication-number'], '564613-2023');
+  assert.ok(data.notices[0]?.links);
+});
