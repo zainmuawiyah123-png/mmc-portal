@@ -90,8 +90,9 @@ function noticeLinks(row,publicationNumber,language='en'){
  };
  return [
   {title:'Official TED notice PDF',url:findFormat(['pdf','pdfs'],'pdf',language),format:'pdf'},
-  // TED direct links support the selected language for every downloadable format.
-  {title:'Official TED notice XML',url:findFormat(['xml'],'xml',language),format:'xml'}
+  // These are separate official notice representations, not substitutes for one another.
+  {title:'Official TED notice XML',url:findFormat(['xml'],'xml',language),format:'xml'},
+  {title:'Official TED notice HTML',url:findFormat(['html'],'html',language),format:'html'}
  ];
 }
 function normalizeTEDNotice(row,now=Date.now()){
