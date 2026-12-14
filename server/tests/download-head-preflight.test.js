@@ -1,0 +1,122 @@
+'use strict';
+// Proves the HEAD preflight on both tender-download paths is metadata-only:
+// it must answer entitlement without fetching the upstream file, without writing
+// to storage, and without logging a download for a file that was never served.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-head-preflight-'));
+process.env.NODE_ENV = 'test';
+process.env.DB_PATH = path.join(TMP, 'test.db');
+process.env.UPLOAD_DIR = path.join(TMP, 'uploads');
+process.env.JWT_SECRET = 'head-preflight-test-secret';
+process.env.BCRYPT_ROUNDS = '4';
+process.env.DEMO_MODE = 'false';
+
+const { migrate } = require('../src/migrate');
+const { getDB, closeDB } = require('../src/db');
+const { signToken } = require('../src/lib/auth');
+const { createApp } = require('../src/index');
+
+const PDF = Buffer.from('%PDF-1.4\nMMC HEAD preflight fixture\n%%EOF');
+const OPP = 'opp_head_preflight';
+const DOC = 'tdoc_head_preflight';
+const USER = 'usr_head_preflight';
+const SOURCE_URL = 'https://arabpotash.com/Documents/head-preflight.pdf';
+
+let server, base, upstreamCalls = 0, token = '';
+const originalFetch = global.fetch;
+
+function countAuditRows() {
+  return getDB().prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='opportunity_document_download'").get().n;
+}
+function storedFiles() {
+  const dir = process.env.UPLOAD_DIR;
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { recursive: true }).filter((f) => fs.statSync(path.join(dir, f)).isFile());
+}
+
+test.before(async () => {
+  migrate(process.env.DB_PATH);
+  const db = getDB();
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,details_json)
+    VALUES (?, 'apc', 'head-1', 'HEAD preflight tender', 'https://arabpotash.com/EN/Modules/Tenders', 'open', '{}')`).run(OPP);
+  db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
+    VALUES (?, ?, 'إعلان العطاء', ?, 'public-source-link')`).run(DOC, OPP, SOURCE_URL);
+  db.prepare(`INSERT INTO users (id,email,password_hash,name,role) VALUES (?, ?, 'x', 'Paid Subscriber', 'contractor')`)
+    .run(USER, 'head-preflight@example.test');
+  const now = Math.floor(Date.now() / 1000);
+  db.prepare(`INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at)
+    VALUES ('sub_head_preflight', ?, 'tenders_10', 'active', 'manual', ?, ?)`).run(USER, now, now + 30 * 86400);
+  token = signToken({ id: USER, email: 'head-preflight@example.test' });
+
+  global.fetch = async (input, options) => {
+    const url = String(input);
+    if (url.startsWith(SOURCE_URL)) {
+      upstreamCalls += 1;
+      return new Response(PDF, { status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(PDF.length) } });
+    }
+    return originalFetch(input, options);
+  };
+
+  const app = createApp();
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', () => { base = 'http://127.0.0.1:' + server.address().port; resolve(); }); });
+});
+
+test.after(async () => {
+  global.fetch = originalFetch;
+  if (server) await new Promise((resolve) => server.close(resolve));
+  closeDB();
+});
+
+test('HEAD on the public route checks entitlement without touching the source', async () => {
+  const before = upstreamCalls;
+  const res = await fetch(`${base}/api/public/contractor/opportunities/${OPP}/documents/${DOC}/download`, {
+    method: 'HEAD', headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('x-mmc-document-preflight'), 'metadata-only');
+  assert.equal(await res.text(), '');
+  assert.equal(upstreamCalls, before, 'HEAD must not fetch the upstream document');
+  assert.equal(getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n, 0);
+});
+
+test('HEAD on the subscriber route is metadata-only: no fetch, no storage, no audit', async () => {
+  const beforeCalls = upstreamCalls;
+  const beforeAudit = countAuditRows();
+  const beforeFiles = storedFiles();
+  const res = await fetch(`${base}/api/opportunities/${OPP}/documents/${DOC}/download`, {
+    method: 'HEAD', headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
+  });
+  assert.equal(res.status, 200, 'subscriber preflight should succeed');
+  // Same header as PR #215 so both branches stay identical.
+  assert.equal(res.headers.get('x-mmc-download-preflight'), 'authorized');
+  assert.equal(await res.text(), '');
+  assert.equal(upstreamCalls, beforeCalls, 'HEAD must not fetch the upstream document');
+  assert.deepEqual(storedFiles(), beforeFiles, 'HEAD must not write the document to storage');
+  assert.equal(countAuditRows(), beforeAudit, 'HEAD must not log a download');
+});
+
+test('an anonymous HEAD is refused with 402 and still no upstream fetch', async () => {
+  const before = upstreamCalls;
+  const res = await fetch(`${base}/api/public/contractor/opportunities/${OPP}/documents/${DOC}/download`, {
+    method: 'HEAD', redirect: 'manual'
+  });
+  assert.equal(res.status, 402);
+  assert.equal(upstreamCalls, before);
+});
+
+test('GET still streams bytes through MMC and only then counts as a download', async () => {
+  const beforeAudit = countAuditRows();
+  const res = await fetch(`${base}/api/opportunities/${OPP}/documents/${DOC}/download`, {
+    headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
+  });
+  assert.equal(res.status, 200);
+  const body = Buffer.from(await res.arrayBuffer());
+  assert.equal(body.subarray(0, 5).toString(), '%PDF-');
+  assert.equal(body.length, PDF.length);
+  assert.equal(countAuditRows(), beforeAudit + 1, 'a served document is audited once');
+});

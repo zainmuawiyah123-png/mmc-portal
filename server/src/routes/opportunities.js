@@ -122,6 +122,26 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
  res.json({opportunity:shape(row,includeSourceLinks),details,documents});
 }));
 
+// HEAD is a metadata/entitlement preflight only (same shape as PR #215, so the
+// two never diverge). Express otherwise falls back to the GET handler for HEAD
+// requests, which would fetch and validate the upstream binary before the
+// browser has even started the real download.
+router.head('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
+ const db=getDB();
+ const doc=db.prepare(`SELECT d.id,d.availability,d.document_url,o.source_key
+   FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
+   WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
+ if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
+ if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
+   throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
+ }
+ const context=TrialAccess.accessContext(req,res);
+ if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
+ res.setHeader('Cache-Control','private, no-store');
+ res.setHeader('X-MMC-Download-Preflight','authorized');
+ return res.status(200).end();
+}));
+
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,o.source_key,o.status AS opportunity_status,o.title AS opportunity_title
