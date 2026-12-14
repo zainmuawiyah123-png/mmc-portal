@@ -239,6 +239,39 @@ test('public tender attachments require paid subscription; admin and preview dem
 });
 
 
+
+test('paid Tender Directory subscriber downloads a public attachment through the MMC route',async()=>{
+ const db=getDB();
+ const userId='paid-tender-download-regression';
+ const email='paid-tender-download-regression@example.test';
+ assert.ok(db.prepare("SELECT 1 FROM plans WHERE key='tenders_10' AND audience='tenders'").get(),
+  'Tender Directory plan must exist and be assigned to the tenders audience');
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status,access_purpose)
+  VALUES(?,?,'x','Paid Tender Subscriber','contractor','JO','tenders_10','active','tenders')`)
+  .run(userId,email);
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at)
+  VALUES(?,?,?,'active','test',unixepoch(),NULL)`)
+  .run('sub-paid-tender-download-regression',userId,'tenders_10');
+ const opportunityId='paid-tender-download-opportunity';
+ const documentId='paid-tender-download-document';
+ const host=SOURCE_HOSTS.apc[0];
+ const url='https://'+host+'/download?id=paid-tender-download-regression';
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
+  VALUES(?,'apc',?,'Paid subscriber route regression',?,'open')`)
+  .run(opportunityId,opportunityId,'https://'+host+'/tenders');
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES(?,?,?,?,'public-source-link')`)
+  .run(documentId,opportunityId,'Official public PDF',url);
+ const response=await fetch(base+'/api/public/contractor/opportunities/'+opportunityId+
+  '/documents/'+documentId+'/download',{
+   headers:{Cookie:'tpkit_session='+signToken({id:userId,email})}
+  });
+ assert.equal(response.status,200,'an active tenders_10 subscriber must not receive 402/403');
+ assert.match(response.headers.get('content-type')||'',/application\\/pdf/i);
+ const bytes=Buffer.from(await response.arrayBuffer());
+ assert.ok(bytes.length>20 && bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
+});
+
 test('extensionless APC public PDF passes HEAD preflight and downloads through MMC',async()=>{
  const db=getDB();
  const id='apc-extensionless-head-regression';
