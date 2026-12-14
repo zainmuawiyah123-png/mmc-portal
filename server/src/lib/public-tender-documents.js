@@ -174,7 +174,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
 function safeDocumentFilename(label, rawUrl, rawMime = '') {
   const info = fileInfo(rawUrl, rawMime);
   let base = String(label || 'وثيقة العطاء').trim();
-  base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 100).trim();
+  base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').replace(/\.{2,}/g, '-').slice(0, 100).trim();
   base = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
   if (!base || /^(download|attachment|file|document)$/i.test(base)) base = 'وثيقة العطاء';
   return base + info.ext;
