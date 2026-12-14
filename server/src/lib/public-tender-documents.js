@@ -136,6 +136,8 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
     'application/octet-stream', 'binary/octet-stream', 'application/binary',
     'application/download', 'application/x-download', 'application/force-download'
   ].includes(mime);
+  // Generic binary MIME carries no trustworthy extension; allow content sniffing.
+  if (genericBinaryMime && !fromUrl) ext = '';
   let sniffedMime = '';
   if (!ext && genericBinaryMime && Buffer.isBuffer(contentBuffer)) {
     const head = contentBuffer.subarray(0, 1024);
