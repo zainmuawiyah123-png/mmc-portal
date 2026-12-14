@@ -139,7 +139,16 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   let sniffedMime = '';
   if (!ext && genericBinaryMime && Buffer.isBuffer(contentBuffer)) {
     const head = contentBuffer.subarray(0, 1024);
-    if (head.includes(Buffer.from('%PDF-'))) {
+    // TED's extensionless /xml rendition may be served as generic binary.
+    // Accept only an XML document root and never classify HTML/challenge pages as XML.
+    const isTedXmlEndpoint = String(sourceKey).toLowerCase() === 'ted' && /\\/xml\\/?$/i.test(new URL(rawUrl).pathname);
+    if (isTedXmlEndpoint) {
+      const textHead = head.toString('utf8').replace(/^\\uFEFF/, '').trimStart();
+      const isHtml = /^<(?:!doctype\\s+html|html)(?:\\s|>)/i.test(textHead);
+      const isXml = !isHtml && (/^<\\?xml\\b/i.test(textHead) || /^<[A-Za-z_:][\\w:.-]*(?:\\s|>|\\/)/i.test(textHead));
+      if (isXml) { ext = '.xml'; sniffedMime = 'application/xml'; }
+    }
+    if (!ext && head.includes(Buffer.from('%PDF-'))) {
       ext = '.pdf'; sniffedMime = 'application/pdf';
     } else if (head[0] === 0x50 && head[1] === 0x4b &&
       ((head[2] === 0x03 && head[3] === 0x04) ||
