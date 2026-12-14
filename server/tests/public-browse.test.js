@@ -272,6 +272,65 @@ test('paid Tender Directory subscriber downloads a public attachment through the
  assert.ok(bytes.length>20 && bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
 });
 
+
+test('paid Tender Directory subscriber downloads TED original PDF through MMC after official 202 fallback',async()=>{
+ const db=getDB();
+ const userId='paid-ted-fallback-subscriber';
+ const email='paid-ted-fallback-subscriber@example.test';
+ assert.ok(db.prepare("SELECT 1 FROM plans WHERE key='tenders_10' AND audience='tenders'").get());
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status,access_purpose)
+  VALUES(?,?,'x','Paid TED Subscriber','contractor','JO','tenders_10','active','tenders')`)
+  .run(userId,email);
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at,ends_at)
+  VALUES(?,?,?,'active','test',unixepoch(),NULL)`)
+  .run('sub-paid-ted-fallback-subscriber',userId,'tenders_10');
+ const opportunityId='paid-ted-fallback-opportunity';
+ const documentId='paid-ted-fallback-document';
+ const url='https://ted.europa.eu/en/notice/564613-2023/pdf';
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
+  VALUES(?,'ted',?,'Paid TED subscriber fallback regression',?,'open')`)
+  .run(opportunityId,opportunityId,'https://ted.europa.eu/en/notice/564613-2023/detail');
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES(?,?,?,?,'public-source-link')`)
+  .run(documentId,opportunityId,'Official TED PDF',url);
+ const requested=[];
+ const pdf=Buffer.from('%PDF-1.7\\nOfficial TED PDF fixture\\n%%EOF');
+ global.fetch=async(input,options)=>{
+  const target=new URL(String(input));
+  if(target.origin==='http://127.0.0.1' && target.pathname.startsWith('/api/'))
+   return originalFetch(input,options);
+  if(target.hostname==='ted.europa.eu'){
+   requested.push(target.pathname);
+   if(target.pathname.endsWith('/pdf'))
+    return new Response('',{status:202,headers:{'content-type':'text/html'}});
+   if(target.pathname.endsWith('/pdfs'))
+    return new Response(pdf,{status:200,headers:{'content-type':'application/pdf','content-length':String(pdf.length)}});
+  }
+  throw new Error('Unexpected outbound request in paid TED regression: '+target.toString());
+ };
+ try{
+  const response=await originalFetch(base+'/api/public/contractor/opportunities/'+opportunityId+
+   '/documents/'+documentId+'/download',{
+    headers:{Cookie:'tpkit_session='+signToken({id:userId,email})}
+   });
+  assert.equal(response.status,200,'active Tender Directory subscriber must receive the TED original through MMC');
+  assert.match(response.headers.get('content-type')||'',/application\\/pdf/i);
+  const bytes=Buffer.from(await response.arrayBuffer());
+  assert.ok(bytes.length>20&&bytes.subarray(0,8).toString().startsWith('%PDF-1.'));
+  assert.ok(requested.filter(path=>path.endsWith('/pdf')).length>=4,'MMC must exhaust bounded retries on the first TED URL');
+  assert.ok(requested.includes('/en/notice/564613-2023/pdfs'),'MMC must try TED official alternate PDF URL');
+ }finally{
+  global.fetch=async(input,options)=>{
+   const target=new URL(String(input));
+   if(Object.values(SOURCE_HOSTS).flat().some(host=>target.hostname===host||target.hostname.endsWith('.'+host))){
+    const fallbackPdf=Buffer.from('%PDF-1.4\\nMMC test tender attachment\\n%%EOF');
+    return new Response(fallbackPdf,{status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(fallbackPdf.length)}});
+   }
+   return originalFetch(input,options);
+  };
+ }
+});
+
 test('extensionless APC public PDF passes HEAD preflight and downloads through MMC',async()=>{
  const db=getDB();
  const id='apc-extensionless-head-regression';
