@@ -143,6 +143,20 @@ test('MOEHRD paginated listings import notices from all configured pages',async(
 });
 
 
+test('GAM open tender is imported only after deadline is extracted from its official detail page',async()=>{
+ const source=SOURCES.find(x=>x.key==='gam');
+ const listing='<table><tr><th>رقم المناقصة</th><th>اسم المناقصة</th><th>كفالة الدخول</th><th>ثمن النسخة</th></tr><tr><td>1326/2/2026</td><td>توريد معدات لشبكة المياه</td><td>حسب الشروط</td><td>25 دينار</td><td><a href="/TendersDetails/1326">تفاصيل</a><a href="/uploads/1326.pdf">تنزيل الإعلان</a></td></tr></table>';
+ const detail='<h2>توريد معدات لشبكة المياه</h2><p>آخر موعد لتقديم العروض: 31/12/2099</p><a href="/uploads/1326.pdf">وثائق العطاء PDF</a>';
+ const result=await syncOne(source,{fetchHtml:async url=>url===source.url?listing:detail});
+ assert.equal(result.received,1);
+ const row=getDB().prepare("SELECT id,closing_at,status FROM tender_opportunities WHERE source_key='gam' AND external_id='gam:1326/2/2026'").get();
+ assert.ok(row);
+ assert.equal(row.closing_at,'2099-12-31');
+ assert.equal(row.status,'open');
+ const docs=getDB().prepare('SELECT document_url FROM tender_opportunity_public_documents WHERE opportunity_id=?').all(row.id);
+ assert.ok(docs.some(d=>d.document_url.endsWith('/uploads/1326.pdf')));
+});
+
 test('GAM tender rows retain public attachment links for MMC downloads',()=>{
  const source=SOURCES.find(x=>x.key==='gam');
  assert.ok(source);
