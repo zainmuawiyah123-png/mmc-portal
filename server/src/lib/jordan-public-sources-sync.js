@@ -8,6 +8,7 @@ const {fetchHtmlIPv4}=require('./ipv4-fetch');
 // Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
 const {isAllowedPublicDocumentUrl}=require('./public-tender-documents');
 const SOURCES=[
+ {key:'apc',name:'شركة البوتاس العربية - العطاءات والمشتريات',url:'https://arabpotash.com/EN/Modules/Tenders',country:'JO',authority:'شركة البوتاس العربية'},
  {key:'gtd',name:'دائرة العطاءات الحكومية - قيد الطرح',url:'https://gtd.gov.jo/AR/Modules/TendersUnderOffering',country:'JO',authority:'دائرة العطاءات الحكومية'},
  {key:'gtd_results',name:'دائرة العطاءات الحكومية - نتائج الفتح',url:'https://gtd.gov.jo/AR/Modules/TendersOpeningResults',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
  {key:'gtd_referrals',name:'دائرة العطاءات الحكومية - الإحالات المبدئية',url:'https://gtd.gov.jo/AR/Modules/TendersReferrals',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
