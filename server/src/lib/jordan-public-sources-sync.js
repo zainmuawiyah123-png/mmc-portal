@@ -83,11 +83,18 @@ function parseJprc(html,source,today=new Date().toISOString().slice(0,10)){
 function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
  const items=[],seen=new Set();
  for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
-  const cells=[...m[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  const row=m[0];
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
   if(cells.length<2||!/\d/.test(cells[0])||/رقم المناقصة|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
-  if(!title||seen.has(number))continue;seen.add(number);
-  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'كفالة الدخول: '+(cells[2]||'غير مذكورة')+' | ثمن نسخة الدخول: '+(cells[3]||'غير مذكور'),publishedAt:null,closingAt:null,sourceUrl:source.url,applicationUrl:null,status:'open',language:'ar'});
+  if(!title||seen.has(number))continue;
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
+  const documents=links.filter(a=>/[.](?:pdf|docx?|xlsx?|zip)(?:$|[?#])/i.test(a.url)||/(?:وثائق|مرفق|تحميل|كراسة|مواصفات|download|attachment|document)/i.test(a.label+' '+a.url))
+   .map(a=>({label:a.label||'وثيقة العطاء',url:a.url,availability:'public-source-link'}));
+  const detail=links.find(a=>!documents.some(d=>d.url===a.url)&&/(?:تفاصيل|عرض|details|view)/i.test(a.label));
+  seen.add(number);
+  items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'كفالة الدخول: '+(cells[2]||'غير مذكورة')+' | ثمن نسخة الدخول: '+(cells[3]||'غير مذكور'),publishedAt:null,closingAt:null,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:'open',language:'ar'});
  }
  return items;
 }
