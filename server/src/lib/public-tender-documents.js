@@ -154,7 +154,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
       ext = '.tif'; sniffedMime = 'image/tiff';
     } else if (/^AC10(?:12|14|15|18|21|24|27|32)/.test(head.toString('ascii',0,6))) {
       ext = '.dwg'; sniffedMime = 'application/x-dwg';
-    } else if (/^\\s*(?:0\\s*\\r?\\n)?SECTION\\s*\\r?\\n/i.test(head.toString('ascii',0,128))) {
+    } else if (/^\s*(?:0\s*\r?\n)?SECTION\s*\r?\n/i.test(head.toString('ascii',0,128))) {
       ext = '.dxf'; sniffedMime = 'application/dxf';
     }
   }
@@ -163,7 +163,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   }
   // Never pass through an HTML/login/challenge response as a document.
   if (mime === 'text/html' || mime === 'application/xhtml+xml' ||
-      /<\\s*(?:!doctype\\s+html|html|form)\\b/i.test(Buffer.isBuffer(contentBuffer) ? contentBuffer.subarray(0,2048).toString('utf8') : '')) {
+      /<\s*(?:!doctype\s+html|html|form)\b/i.test(Buffer.isBuffer(contentBuffer) ? contentBuffer.subarray(0,2048).toString('utf8') : '')) {
     throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة HTML أو تسجيل دخول بدلاً من وثيقة العطاء.');
   }
   if (mime && !genericBinaryMime && !MIME_EXT[mime]) {
@@ -178,8 +178,8 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
   return { mime: resolvedMime, ext };
 }
 
-function safeDocumentFilename(label, rawUrl, rawMime = '') {
-  const info = fileInfo(rawUrl, rawMime);
+function safeDocumentFilename(label, rawUrl, rawMime = '', resolvedInfo = null) {
+  const info = resolvedInfo || fileInfo(rawUrl, rawMime);
   let base = String(label || 'وثيقة العطاء').trim();
   base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').slice(0, 100).trim();
   base = base.replace(/\.[a-z0-9]{1,8}$/i, '').trim();
