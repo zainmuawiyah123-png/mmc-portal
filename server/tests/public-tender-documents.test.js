@@ -70,3 +70,40 @@ test('extensionless Office Open XML containers retain DOCX and XLSX types', () =
   assert.deepEqual(fileInfo('https://arabpotash.com/download?id=xls', 'application/octet-stream', 'apc', xlsx),
     { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ext: '.xlsx' });
 });
+
+
+test('extensionless DWG and DXF files are detected from their actual file signatures', () => {
+  const dwg = Buffer.from('AC1032' + ' '.repeat(80));
+  const dxf = Buffer.from('SECTION\\r\\n  2\\r\\nHEADER\\r\\n');
+  assert.deepEqual(fileInfo('https://arabpotash.com/download?id=cad1', 'application/octet-stream', 'apc', dwg),
+    { mime: 'application/x-dwg', ext: '.dwg' });
+  assert.deepEqual(fileInfo('https://arabpotash.com/download?id=cad2', 'application/octet-stream', 'apc', dxf),
+    { mime: 'application/dxf', ext: '.dxf' });
+});
+
+test('extensionless PowerPoint and OpenDocument packages keep their real extensions', () => {
+  const pptx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(64), Buffer.from('ppt/presentation.xml')]);
+  const odt = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(16), Buffer.from('mimetypeapplication/vnd.oasis.opendocument.text')]);
+  assert.deepEqual(fileInfo('https://arabpotash.com/download?id=ppt', 'application/octet-stream', 'apc', pptx),
+    { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ext: '.pptx' });
+  assert.deepEqual(fileInfo('https://arabpotash.com/download?id=odt', 'application/octet-stream', 'apc', odt),
+    { mime: 'application/vnd.oasis.opendocument.text', ext: '.odt' });
+});
+
+test('extensionless GIF and WebP images are identified without mislabeling', () => {
+  const gif = Buffer.from('GIF89a' + 'x'.repeat(16));
+  const webp = Buffer.from('RIFF' + 'xxxx' + 'WEBP' + 'x'.repeat(16));
+  assert.deepEqual(fileInfo('https://arabpotash.com/download?id=gif', 'application/octet-stream', 'apc', gif),
+    { mime: 'image/gif', ext: '.gif' });
+  assert.deepEqual(fileInfo('https://arabpotash.com/download?id=webp', 'application/octet-stream', 'apc', webp),
+    { mime: 'image/webp', ext: '.webp' });
+});
+
+test('explicit non-file HTML and unsupported MIME are rejected even for a file-looking URL', () => {
+  for (const mime of ['text/html', 'application/xhtml+xml', 'application/json']) {
+    assert.throws(
+      () => fileInfo('https://arabpotash.com/download/document.pdf', mime, 'apc', Buffer.from('<html>')),
+      error => error.status === 415 && error.code === 'UNSUPPORTED_MEDIA_TYPE'
+    );
+  }
+});
