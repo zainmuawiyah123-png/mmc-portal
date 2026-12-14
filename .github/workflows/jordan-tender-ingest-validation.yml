@@ -56,3 +56,6 @@ jobs:
       - name: Jordan public document regression tests
         working-directory: server
         run: node --test tests/jordan-public-documents.test.js
+      - name: Live APC and TED official PDF download smoke tests
+        working-directory: server
+        run: node --test tests/public-documents-live.test.js
