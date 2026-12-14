@@ -194,7 +194,7 @@ function fileInfo(rawUrl, rawMime = '', sourceKey = '', contentBuffer = null) {
     // Some official hosts return a non-standard MIME for a URL that clearly
     // identifies a supported file. Permit that candidate only; the body is
     // still checked below (PDF signature, size limits) before it is served.
-    if (explicitHtml || (!textMimeAllowed && !fromUrl)) {
+    if (explicitHtml || !textMimeAllowed) {
       throw appError(415, 'UNSUPPORTED_MEDIA_TYPE', 'أعاد المصدر صفحة أو نوع محتوى غير قابل للتنزيل كوثيقة عطاء.');
     }
   }
