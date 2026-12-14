@@ -316,6 +316,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       }
 
       const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      // Distinguish TED's official XML rendition from the PDF renderer response.
       const tedIsXml = String(sourceKey).toLowerCase() === 'ted' && /\/xml\/?$/i.test(current.pathname);
       const tedAllowedMimes = tedIsXml
         ? ['application/xml', 'text/xml', 'application/octet-stream', 'binary/octet-stream', 'application/binary', 'application/download', 'application/x-download', 'application/force-download']
