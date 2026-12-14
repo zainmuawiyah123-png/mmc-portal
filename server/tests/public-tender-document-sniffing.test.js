@@ -85,3 +85,53 @@ test('verified PDF signature overrides an upstream text/plain MIME header', () =
   assert.equal(result.ext, '.pdf');
   assert.equal(result.mime, 'application/pdf');
 });
+
+
+// APC's official tender page links directly to tenant SharePoint sharing URLs.
+// The tenant is allowed only for APC; redirects still pass the same source
+// allowlist and every response must contain verified document bytes.
+test('APC permits only its own SharePoint tenant links', () => {
+  const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
+  assert.equal(isAllowedPublicDocumentUrl('apc', 'https://arabpotash-my.sharepoint.com/:b:/p/team/file'), true);
+  assert.equal(isAllowedPublicDocumentUrl('apc', 'https://arabpotash-my.sharepoint.com/:f:/p/team/folder'), true);
+  assert.equal(isAllowedPublicDocumentUrl('apc', 'https://evil-my.sharepoint.com/:b:/p/team/file'), false);
+  assert.equal(isAllowedPublicDocumentUrl('ted', 'https://arabpotash-my.sharepoint.com/:b:/p/team/file'), false);
+});
+
+test('APC SharePoint file links request the official download representation', async () => {
+  const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
+  const originalFetch = global.fetch;
+  const pdf = Buffer.from('%PDF-1.7\\nMMC APC SharePoint fixture\\n%%EOF');
+  let requested = '';
+  global.fetch = async (input) => {
+    requested = String(input);
+    return new Response(pdf, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+  };
+  try {
+    const result = await downloadPublicDocument('apc', 'https://arabpotash-my.sharepoint.com/:b:/p/team/file?e=abcd');
+    assert.equal(new URL(requested).searchParams.get('download'), '1');
+    assert.equal(result.extension, '.pdf');
+    assert.deepEqual(result.buffer, pdf);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('APC SharePoint folder downloads are accepted only as verified ZIP files', async () => {
+  const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
+  const originalFetch = global.fetch;
+  const zip = Buffer.from([0x50,0x4b,0x03,0x04,0x14,0x00,0x00,0x00]);
+  let requested = '';
+  global.fetch = async (input) => {
+    requested = String(input);
+    return new Response(zip, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+  };
+  try {
+    const result = await downloadPublicDocument('apc', 'https://arabpotash-my.sharepoint.com/:f:/p/team/folder?e=abcd');
+    assert.equal(new URL(requested).searchParams.get('download'), '1');
+    assert.equal(result.extension, '.zip');
+    assert.deepEqual(result.buffer, zip);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
