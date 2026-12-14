@@ -20,20 +20,20 @@ async function performProbe(): Promise<Record<string, unknown>> {
         finalHost: finalUrl.hostname, startedAt };
     }
     const html = await response.text();
-    const title = (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "")
-      .replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim().slice(0, 180);
-    const tables = (html.match(/<table\\b/gi) || []).length;
-    const links = (html.match(/<a\\b[^>]*href=/gi) || []).length;
-    const tenderNumberHints = [...new Set(
-      [...html.matchAll(/(?:رقم\\s*العطاء|Tender\\s*(?:No\\.?|Number))\\s*[:：]?\\s*([^<\\n]{1,80})/gi)]
-        .map(m => m[1].replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim()).filter(Boolean)
-    )].slice(0, 8);
-    const deadlineLabels = (html.match(/آخر\\s*موعد|موعد\\s*الإيداع|closing\\s*date|submission\\s*deadline/gi) || []).length;
+    const titleOpen = html.toLowerCase().indexOf("<title");
+    const titleClose = titleOpen >= 0 ? html.indexOf(">", titleOpen) : -1;
+    const titleEnd = titleClose >= 0 ? html.toLowerCase().indexOf("</title>", titleClose) : -1;
+    const title = titleEnd > titleClose ? html.slice(titleClose + 1, titleEnd).replace(/\\s+/g, " ").trim().slice(0, 180) : "";
+    const lower = html.toLowerCase();
+    const count = (needle: string) => lower.split(needle).length - 1;
+    const deadlineLabels = ["آخر موعد", "موعد الإيداع", "closing date", "submission deadline"]
+      .reduce((sum, label) => sum + count(label.toLowerCase()), 0);
     return {
       ok: response.ok, stage: "http", status: response.status, elapsedMs, startedAt,
       finalHost: finalUrl.hostname, contentType: response.headers.get("content-type"),
-      bytes: Buffer.byteLength(html, "utf8"), title, tables, links, deadlineLabels,
-      tenderNumberHints, htmlLooksLikeTenderListing: /العطاءات المتقدمة|advanced tenders/i.test(html)
+      bytes: Buffer.byteLength(html, "utf8"), title,
+      tables: count("<table"), links: count("<a "), deadlineLabels,
+      htmlLooksLikeTenderListing: lower.includes("العطاءات المتقدمة") || lower.includes("advanced tenders")
     };
   } catch (error) {
     return {
