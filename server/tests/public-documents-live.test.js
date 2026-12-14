@@ -66,7 +66,7 @@ test('APC shareholder-announcement PDF streams through the actual MMC HTTP downl
   const url = 'https://www.arabpotash.com/EBV4.0/Root_Storage/EN/EB_List_Page/ENGLISH_Invite.pdf';
   const response = await seedAndDownloadThroughRoute('apc', 'live-apc-shareholder-announcement', url);
   assert.equal(response.status, 200, 'actual MMC download route must return the APC document');
-  assert.match(response.headers.get('content-type') || '', /application\\/pdf/i);
+  assert.match(response.headers.get('content-type') || '', /application\/pdf/i);
   const bytes = Buffer.from(await response.arrayBuffer());
   assert.ok(bytes.length > 1000);
   assert.ok(bytes.subarray(0, 1024).includes(Buffer.from('%PDF-')));
