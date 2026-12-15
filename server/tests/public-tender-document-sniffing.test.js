@@ -84,6 +84,28 @@ test('APC SharePoint file and folder links request download representation only 
   }
 });
 
+test('APC OneDrive onedrive.aspx folder URL requests download representation and preserves folder id', async () => {
+  const originalFetch = global.fetch;
+  const requested = [];
+  const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, ...Buffer.alloc(32)]);
+  global.fetch = async input => {
+    requested.push(String(input));
+    return new Response(zip, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+  };
+  const folderUrl = 'https://arabpotash-my.sharepoint.com/personal/ehab_bt_arabpotash_com/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fehab%5Fbt_arabpotash%5Fcom%2FDocuments%2FDesktop%2FTenders%20Announcements%2FArwa%2FIFB%20202603498%2FTender%20Docs&ga=1';
+  try {
+    const result = await downloadPublicDocument('apc', folderUrl);
+    const requestedUrl = new URL(requested[0]);
+    assert.equal(requestedUrl.pathname, new URL(folderUrl).pathname);
+    assert.equal(requestedUrl.searchParams.get('id'), new URL(folderUrl).searchParams.get('id'));
+    assert.equal(requestedUrl.searchParams.get('ga'), '1');
+    assert.equal(requestedUrl.searchParams.get('download'), '1');
+    assert.equal(result.extension, '.zip');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('downloadPublicDocument refuses an official URL that responds with a login page', async () => {
   const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
   const originalFetch = global.fetch;
