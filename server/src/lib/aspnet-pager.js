@@ -44,7 +44,6 @@ function pagePostback(html, wantedPage) {
       if (result) return result;
     }
   }
-  // Sliding-window pagers require following the server-provided Next control.
   for (const match of anchors) {
     const tag = match[0];
     const a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
@@ -55,7 +54,11 @@ function pagePostback(html, wantedPage) {
       if (result) return result;
     }
   }
-  const controls = anchors.map(match => { const tag = match[0]; const a = attrs((tag.match(/^<a\\b([^>]*)>/i) || [,''])[1]); return { text: decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\\s+/g, ' ').trim(), href: a.href || '', title: a.title || '' }; }).slice(-16);\n  throw new Error('ASP.NET page ' + wantedPage + ' and Next postback links were not found; refusing a partial import. Pager controls: ' + JSON.stringify(controls));
+  const controls = anchors.map(match => {
+    const tag = match[0], a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
+    return { text: decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim(), href: a.href || '', title: a.title || '' };
+  }).slice(-16);
+  throw new Error('ASP.NET page ' + wantedPage + ' and Next postback links were not found; refusing a partial import. Pager controls: ' + JSON.stringify(controls));
 }
 function setCookies(previous, response) {
   const next = new Map((previous || '').split(/;\s*/).filter(Boolean).map(v => {
