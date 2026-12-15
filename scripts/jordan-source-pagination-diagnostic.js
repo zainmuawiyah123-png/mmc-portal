@@ -1,21 +1,61 @@
 'use strict';
-const sources=[
- {name:'JPRC',url:'https://www.jopetrol.jo/AR/Modules/Tenders'},
- {name:'APC',url:'https://arabpotash.com/EN/Modules/Tenders'}
+const { fetchAllAspNetPages } = require('../server/src/lib/aspnet-pager');
+const { parseJPRCRows } = require('../server/src/lib/jprc-sync');
+const { parseApcRows } = require('../server/src/lib/apc-sync');
+
+const sources = [
+  {
+    name: 'JPRC',
+    url: 'https://www.jopetrol.jo/AR/Modules/Tenders',
+    maxPages: 30,
+    parse: parseJPRCRows
+  },
+  {
+    name: 'APC',
+    url: 'https://arabpotash.com/EN/Modules/Tenders',
+    maxPages: 50,
+    parse: parseApcRows
+  }
 ];
-const headers={Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36'};
-(async()=>{
- let failed=false;
- for(const source of sources){
-  try{
-   const response=await fetch(source.url,{headers,redirect:'follow'});
-   const html=await response.text();
-   const matches=[...html.matchAll(/Page\s*\d+\s*of\s*\d+|صفحة\s*\d+\s*من\s*\d+|__doPostBack|__EVENTTARGET|Page\$\w+|pager|pagination/gi)];
-   const contexts=matches.slice(-30).map(m=>html.slice(Math.max(0,m.index-350),Math.min(html.length,m.index+650)).replace(/\s+/g,' ').slice(0,1000));
-   const controls=[...html.matchAll(/<(?:input|select|option|button|a)\b[^>]*>/gi)].map(m=>m[0]).filter(x=>/page|next|pager|__doPostBack|submit|ctl\d+/i.test(x)).slice(-50);
-   console.log(source.name,JSON.stringify({http:response.status,url:response.url,bytes:html.length,contexts,controls}));
-   if(!response.ok)failed=true;
-  }catch(e){failed=true;console.log(source.name+'_ERROR',String(e));}
- }
- if(failed)process.exitCode=1;
+const headers = {
+  Accept: 'text/html,application/xhtml+xml',
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36'
+};
+
+(async () => {
+  let failed = false;
+  for (const source of sources) {
+    try {
+      const result = await fetchAllAspNetPages({
+        url: source.url,
+        headers,
+        maxPages: source.maxPages,
+        sourceName: source.name
+      });
+      const seen = new Set();
+      const duplicates = [];
+      const perPage = result.pages.map(page => {
+        const rows = source.parse(page.html);
+        const ids = rows.map(row => String(row.id));
+        for (const id of ids) {
+          if (seen.has(id)) duplicates.push(id);
+          seen.add(id);
+        }
+        return { page: page.page, parsedRows: rows.length, ids };
+      });
+      console.log(source.name + '_PAGINATION_RESULT ' + JSON.stringify({
+        pageCount: result.pageCount,
+        pagesFetched: result.pages.length,
+        perPage,
+        uniqueIds: seen.size,
+        duplicateIds: [...new Set(duplicates)]
+      }));
+      if (!result.pages.length || (source.name === 'APC' && result.pages.length !== 50) ||
+          (source.name === 'JPRC' && result.pages.length < 2) || duplicates.length) failed = true;
+    } catch (error) {
+      failed = true;
+      console.error(source.name + '_PAGINATION_ERROR ' + String(error && error.stack || error));
+    }
+  }
+  if (failed) process.exitCode = 1;
 })();
