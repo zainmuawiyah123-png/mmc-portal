@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {normalizeTEDNotice,firstText,tedLanguageCode,noticeLinks}=require('../src/lib/ted-sync');
-const {downloadPublicDocument}=require('../src/lib/public-tender-documents');
+const {downloadPublicDocument,sourceKeyForDocumentUrl,isAllowedPublicDocumentUrl}=require('../src/lib/public-tender-documents');
 
 test('TED notice is normalized with one canonical PDF representation and a separate official notice URL',()=>{
  const row={
@@ -31,6 +31,16 @@ test('TED notice is normalized with one canonical PDF representation and a separ
  assert.equal(item.details.officialLinks.length,1);
 });
 
+
+
+test('document source resolver accepts only explicitly allowlisted official hosts',()=>{
+ assert.equal(sourceKeyForDocumentUrl('https://arabpotash.com/docs/file.pdf'),'apc');
+ assert.equal(sourceKeyForDocumentUrl('https://arabpotash-my.sharepoint.com/:b:/r/docs/file.pdf'),'apc');
+ assert.equal(sourceKeyForDocumentUrl('https://ted.europa.eu/en/notice/1/pdf'),'ted');
+ assert.equal(sourceKeyForDocumentUrl('https://unknown-buyer.example/file.pdf'),null);
+ assert.equal(sourceKeyForDocumentUrl('http://arabpotash.com/docs/file.pdf'),null);
+ assert.equal(isAllowedPublicDocumentUrl('apc','https://arabpotash-my.sharepoint.com/:b:/r/docs/file.pdf'),true);
+});
 
 test('TED buyer attachments are attributed only to known allowlisted source hosts',()=>{
  const row={
