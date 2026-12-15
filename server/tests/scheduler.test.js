@@ -62,3 +62,14 @@ test('startup does not launch a duplicate tender sync when the scheduler owns th
   assert.ok(source.includes('if (!config.OPPORTUNITY_SYNC_ENABLED)'));
   assert.ok(source.includes('const general = await scheduler.runOpportunitySyncJob()'));
 });
+
+
+test('Jordan authority sync health is persisted immediately after each source finishes', () => {
+  const schedulerSource = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
+  const connectorSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
+  assert.ok(connectorSource.includes("if(typeof options.onSourceResult==='function')"));
+  assert.ok(connectorSource.includes('options.onSourceResult(source.key,sourceResult,sourceStarted)'));
+  assert.ok(schedulerSource.includes('onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)'));
+  assert.ok(schedulerSource.includes('// Per-authority Jordan health is persisted incrementally by onSourceResult'));
+  assert.ok(!schedulerSource.includes('for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))'));
+});
