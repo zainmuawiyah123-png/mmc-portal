@@ -13,3 +13,32 @@ test('ASP.NET pager extracts numbered postback from HTML-encoded JavaScript', ()
 test('ASP.NET pager fails closed when requested page is absent', () => {
   assert.throws(() => pagePostback('<a href="#">Next</a>', 2), /postback link was not found/);
 });
+
+test('ASP.NET pager fetches every sequential page with hidden form state and postback fields', async () => {
+  const { fetchAllAspNetPages } = require('../src/lib/aspnet-pager');
+  const originalFetch = global.fetch;
+  const calls = [];
+  const first = '<span>Page 1 of 2</span><form action="/Tenders"><input type="hidden" name="__VIEWSTATE" value="state-one"><a href="javascript:__doPostBack(\'pager\',\'Page$2\')">2</a></form>';
+  const second = '<span>Page 2 of 2</span><form action="/Tenders"><input type="hidden" name="__VIEWSTATE" value="state-two"></form>';
+  global.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    return new Response(calls.length === 1 ? first : second, {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8', ...(calls.length === 1 ? { 'set-cookie': 'session=abc; Path=/' } : {}) }
+    });
+  };
+  try {
+    const result = await fetchAllAspNetPages({ url: 'https://example.test/Tenders', maxPages: 2, sourceName: 'fixture' });
+    assert.equal(result.pageCount, 2);
+    assert.equal(result.pages.length, 2);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].options.method, 'POST');
+    const body = new URLSearchParams(calls[1].options.body);
+    assert.equal(body.get('__VIEWSTATE'), 'state-one');
+    assert.equal(body.get('__EVENTTARGET'), 'pager');
+    assert.equal(body.get('__EVENTARGUMENT'), 'Page$2');
+    assert.match(calls[1].options.headers.Cookie, /session=abc/);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
