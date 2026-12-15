@@ -113,9 +113,12 @@ function parseNEPCODetails(html, baseUrl) {
   const documents = [];
   for (const match of source.matchAll(/<a\b([^>]*?)href=["']([^"']+)["']([^>]*)>([\s\S]*?)<\/a>/gi)) {
     const url = safeNepcoUrl(match[2], baseUrl);
-    if (!url || !/\.(?:pdf|docx?|xlsx?|zip)(?:[?#]|$)/i.test(url)) continue;
-    const label = htmlText(match[4], 240) || 'NEPCO tender attachment';
-    if (!documents.some(doc => doc.url === url)) documents.push({ url, label });
+    if (!url) continue;
+    const label = htmlText(match[4], 240) || '';
+    const hasFileExtension = /\.(?:pdf|docx?|xlsx?|zip)(?:[?#]|$)/i.test(url);
+    const explicitDownload = /download|attachment|document|tender\s+file|تحميل|تنزيل|مرفق|وثيقة|كراسة/i.test(label + ' ' + url);
+    if (!hasFileExtension && !explicitDownload) continue;
+    if (!documents.some(doc => doc.url === url)) documents.push({ url, label: label || 'NEPCO tender attachment' });
   }
   const accessNotes = joneps
     ? 'تُشترى الوثائق وتُدفع الرسوم عبر JONEPS/eFAWATEERcom؛ لا ينزّل MMC وثائق تتطلب حساباً أو دفعاً خارج التفويض.'
