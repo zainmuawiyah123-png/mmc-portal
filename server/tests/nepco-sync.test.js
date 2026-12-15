@@ -61,9 +61,12 @@ test('NEPCO closed notices do not trigger detail-page fetches', async () => {
   const os = require('node:os');
   const path = require('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nepco-test-'));
+  process.env.NODE_ENV = 'test';
   process.env.DB_PATH = path.join(dir, 'test.sqlite');
+  process.env.UPLOAD_DIR = path.join(dir, 'uploads');
+  process.env.BACKUP_DIR = path.join(dir, 'backups');
   try {
-    require('../src/migrate').migrate();
+    require('../src/migrate').migrate(process.env.DB_PATH);
     const today = '2026-12-15';
     const listing = '<div class="col-lg-6 tender-hover">' +
       '<span id="ContentPlaceHolder1_tenders_tenderNo_1">OLD/2026</span>' +
