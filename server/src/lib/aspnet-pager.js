@@ -42,7 +42,8 @@ function hasEnabledNext(html) {
     }
   }
   const currentMatch = source.match(/<span\b[^>]*class=["'][^"']*CurrentPageClass[^"']*["'][^>]*>\s*(\d+)\s*<\/span>/i);
-  const currentPage = currentMatch ? Number(currentMatch[1]) : null;
+  const numberedInfo = currentMatch ? null : source.match(/(?:Page\s*(\d+)\s*of\s*\d+|صفحة\s*(\d+)\s*من\s*\d+)/i);
+  const currentPage = currentMatch ? Number(currentMatch[1]) : numberedInfo ? Number(numberedInfo[1] || numberedInfo[2]) : null;
   for (const match of source.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)) {
     const tag = match[0], a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
     const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
