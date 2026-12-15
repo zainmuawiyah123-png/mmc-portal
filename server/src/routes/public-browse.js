@@ -75,11 +75,12 @@ router.get('/procurement/tenders/:id', (req,res) => {
 router.get('/contractor/opportunities', (req,res) => {
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
-  const status=clean(req.query.status,20), source=clean(req.query.source,80), sector=clean(req.query.sector,80);
-  const clauses=["status IN ('open','closed')"], values=[];
+  const source=clean(req.query.source,80), sector=clean(req.query.sector,80);
   const today=ammanToday();
-  if(status==='open'){clauses.push("(closing_at IS NULL OR substr(closing_at,1,10)>=?)");values.push(today);}
-  else if(status==='closed'){clauses.push("(closing_at IS NOT NULL AND substr(closing_at,1,10)<?)");values.push(today);}
+  // The public market is for actionable opportunities only. A missing deadline is
+  // not evidence that a tender is still open, and closed/cancelled notices stay out.
+  const clauses=["status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?"];
+  const values=[today];
   if(country){clauses.push('country=?');values.push(country);}
   if(source){clauses.push('source_key=?');values.push(source);}
   if(sector){clauses.push('sector=?');values.push(sector);}
@@ -95,10 +96,10 @@ router.get('/contractor/opportunities', (req,res) => {
   const facetRows=(column)=>db.prepare(`
     SELECT ${column} AS key, COUNT(*) AS count
     FROM tender_opportunities
-    WHERE status IN ('open','closed') AND ${column} IS NOT NULL AND ${column} != ''
+    WHERE status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? AND ${column} IS NOT NULL AND ${column} != ''
     GROUP BY ${column}
     ORDER BY ${column}
-  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
+  `).all(today).reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
   res.json({opportunities:rows.map(r=>({
