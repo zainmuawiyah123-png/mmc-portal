@@ -35,6 +35,14 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.indexOf('const general = await runOpportunitySyncJob()') < source.indexOf('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
+  const jordanBatch = source.match(/runSource\('jordan-public',\(\)=>require\('\.\/jordan-public-sources-sync'\)\.syncJordanPublicSources\(\{includeKeys:\[([^\]]+)\]\}\)\)/);
+  assert.ok(jordanBatch, 'the scheduled Jordan public-source batch must be configured');
+  for (const key of ['gtd','aseza','adc','mpwh','mola','jrms','ideco','ssc','moehrd','moa','jepco','sepco','jppmc','memr','mwi','emrc']) {
+    assert.ok(jordanBatch[1].includes("'"+key+"'"), 'missing scheduled Jordan source: '+key);
+  }
+  for (const archivedKey of ['gtd_results','gtd_referrals','gpd']) {
+    assert.ok(!jordanBatch[1].includes("'"+archivedKey+"'"), 'archived-only source must not be scheduled as a live opportunity');
+  }
   const syncSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
   const transportSource = fs.readFileSync(path.join(__dirname, '../src/lib/ipv4-fetch.js'), 'utf8');
   assert.ok(syncSource.includes('async function fetchHtmlModee(url)'));
