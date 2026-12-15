@@ -233,7 +233,7 @@ function extractApcFolderFileUrls(html, folderUrl) {
     } catch (_) {}
   };
   for (const match of source.matchAll(/\b(?:href|data-url|downloadurl)\s*=\s*["']([^"'<>]+)["']/gi)) add(match[1]);
-  for (const match of source.matchAll(/https?:\/\/[^"'<>\\s\\]+/gi)) add(match[0]);
+  for (const match of source.matchAll(/https?:\/\/[^"'<> \s]+/gi)) add(match[0]);
   return [...candidates];
 }
 
@@ -526,7 +526,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (String(sourceKey).toLowerCase() === 'apc' && isApcSharePointFolderUrl(rawUrl) &&
           (responseMime === 'text/html' || responseMime === 'application/xhtml+xml' ||
-           /^\\s*(?:<!doctype\\s+html|<html)\\b/i.test(buffer.subarray(0, 512).toString('utf8')))) {
+           /^\s*(?:<!doctype\s+html|<html)\b/i.test(buffer.subarray(0, 512).toString('utf8')))) {
         const fileUrls = extractApcFolderFileUrls(buffer.toString('utf8'), rawUrl);
         for (const fileUrl of fileUrls) {
           try { return await downloadPublicDocument('apc', fileUrl); } catch (candidateError) {
