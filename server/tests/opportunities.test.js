@@ -253,15 +253,15 @@ test('JPRC parser imports only offered rows, validates official files, and withh
   assert.deepEqual(rows.map(row => row.id), ['64/2026','153/2026']);
   assert.equal(rows[0].status, 'open');
   assert.equal(rows[0].documents.length, 1);
-  assert.equal(new URL(rows[0].documents[0].url).hostname, 'www.jopetrol.com.jo');
+  assert.equal(new URL(rows[0].documents[0].url).hostname, 'www.jopetrol.jo');
   assert.equal(rows[1].documents.length, 0);
   assert.match(rows[1].details.qualityNote, /اختلاف/);
 });
 
 test('JPRC sync upserts the same tender and public document without creating duplicates', async () => {
   const originalFetch = global.fetch, { syncJPRC, LIST_URL } = require('../src/lib/jprc-sync');
-  const html = makeJprcFixture();
-  global.fetch = async url => { assert.equal(String(url), LIST_URL); return { ok: true, url: '', text: async () => html }; };
+  const html = '<span>Page 1 of 1</span>' + makeJprcFixture();
+  global.fetch = async url => { assert.equal(String(url), LIST_URL); return { ok: true, url: LIST_URL, headers: { get: () => null }, text: async () => html }; };
   try {
     const first = await syncJPRC(), second = await syncJPRC();
     assert.deepEqual([first.added,first.updated,first.documentsFound],[1,0,1]);

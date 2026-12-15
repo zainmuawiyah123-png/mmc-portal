@@ -14,7 +14,6 @@ const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
 const LIST_URL = 'https://www.gamtenders.gov.jo/adlocaltenders.aspx';
 const HOST = 'www.gamtenders.gov.jo';
 const AUTHORITY = 'أمانة عمّان الكبرى';
-const MAX_NOTICES = 40;
 const DOC_EXT = /\.(?:pdf|docx?|xlsx?|zip|rar|7z|dwg|dxf|jpe?g|png|tiff?|txt|csv)(?:$|[?#])/i;
 
 function decode(value) {
@@ -77,7 +76,9 @@ function isoDate(value) {
   const match = String(value || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})/);
   if (!match) return null;
   const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  if (!Number.isInteger(year) || year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
 }
 
@@ -254,14 +255,15 @@ function networkError(error, url) {
   return new Error('تعذر الاتصال بموقع أمانة عمّان (' + new URL(url).hostname + '); code=' + code + '; ' + String((error && error.message) || error).slice(0, 180));
 }
 
-async function fetchGAMNotices({ request, now = new Date(), maxNotices = MAX_NOTICES, delayMs = 120 } = {}) {
+async function fetchGAMNotices({ request, now = new Date(), maxNotices, delayMs = 120 } = {}) {
   const client = request ? { request } : createGAMClient();
   const listResponse = await client.request(LIST_URL).catch(error => { throw networkError(error, LIST_URL); });
   if (listResponse.status !== 200) throw new Error('صفحة عطاءات أمانة عمّان أعادت HTTP ' + listResponse.status + '؛ لم تُعدّل السجلات الحالية.');
   const { form, rows } = parseGAMList(listResponse.body);
   if (!form.viewState) throw new Error('تعذر قراءة نموذج صفحة أمانة عمّان الرسمي؛ لم تُعدّل السجلات الحالية.');
   if (!rows.length) throw new Error('لم يظهر أي عطاء في قائمة أمانة عمّان الرسمية؛ لم تُعدّل السجلات الحالية.');
-  const selected = rows.slice(0, maxNotices);
+  // Default to every row returned by the official list. A caller may pass an explicit cap for diagnostics only.
+  const selected = Number.isInteger(maxNotices) && maxNotices > 0 ? rows.slice(0, maxNotices) : rows;
   const notices = [];
   const warnings = [];
   for (let index = 0; index < selected.length; index++) {
@@ -358,8 +360,19 @@ function persistGAMNotices(notices) {
   return tx(notices);
 }
 
+function assertCompleteGAMFetch(fetched) {
+  const listed = Number(fetched && fetched.listed) || 0;
+  const attempted = Number(fetched && fetched.attempted) || 0;
+  const warnings = Array.isArray(fetched && fetched.warnings) ? fetched.warnings : [];
+  if (attempted < listed || warnings.length) {
+    throw new Error('مزامنة أمانة عمّان غير مكتملة: تمت محاولة ' + attempted + ' من ' + listed +
+      ' إعلاناً، مع ' + warnings.length + ' تحذيراً؛ أُبقيت السجلات الحالية دون اعتماد نتائج جزئية.');
+  }
+}
+
 async function syncGAMLive(options = {}) {
   const fetched = await fetchGAMNotices(options);
+  assertCompleteGAMFetch(fetched);
   if (!fetched.notices.length) {
     throw new Error('تعذر استخراج مواعيد إيداع من صفحات أمانة عمّان (' + (fetched.warnings[0] || 'بدون تفاصيل') + ')؛ أُبقيت السجلات الحالية.');
   }
@@ -381,8 +394,10 @@ module.exports = {
   LIST_URL,
   parseGAMList,
   parseGAMDetail,
+  isoDate,
   createGAMClient,
   fetchGAMNotices,
   persistGAMNotices,
+  assertCompleteGAMFetch,
   syncGAMLive
 };

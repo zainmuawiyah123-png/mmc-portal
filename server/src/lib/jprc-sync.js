@@ -7,9 +7,10 @@
  */
 const { getDB, uid } = require('../db');
 const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
+const { fetchAllAspNetPages } = require('./aspnet-pager');
 
-const LIST_URL = 'https://www.jopetrol.com.jo/ar/modules/tenders';
-const ORIGIN = 'https://www.jopetrol.com.jo';
+const LIST_URL = 'https://www.jopetrol.jo/AR/Modules/Tenders';
+const ORIGIN = 'https://www.jopetrol.jo';
 const HEADERS = { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' };
 
 function decodeHtml(value) {
@@ -97,15 +98,15 @@ function parseJPRCRows(html, today = new Intl.DateTimeFormat('en-CA', { timeZone
   return rows;
 }
 async function syncJPRC() {
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 25000);
-  let html;
-  try {
-    const response = await fetch(LIST_URL, { headers: HEADERS, signal: controller.signal });
-    if (!response.ok) throw new Error('JPRC returned HTTP ' + response.status);
-    if (response.url && !safeJprcUrl(response.url, LIST_URL)) throw new Error('JPRC list redirected outside its official domain.');
-    html = await response.text();
-  } finally { clearTimeout(timer); }
-  const rows = parseJPRCRows(html);
+  const { pages, pageCount } = await fetchAllAspNetPages({
+    url: LIST_URL,
+    headers: HEADERS,
+    maxPages: 9,
+    sourceName: 'JPRC'
+  });
+  const rowsById = new Map();
+  for (const page of pages) for (const row of parseJPRCRows(page.html)) if (!rowsById.has(row.id)) rowsById.set(row.id, row);
+  const rows = [...rowsById.values()];
   if (!rows.length) throw new Error('JPRC loaded but no recognizable offered tender rows were found; existing records were left unchanged.');
   const db = getDB();
   const upsert = db.prepare(`INSERT INTO tender_opportunities
@@ -135,6 +136,6 @@ async function syncJPRC() {
     }
     return { added, updated, documentsFound };
   });
-  return { ...tx(rows), received: rows.length, normalized: rows.length, source: 'jprc', sourceUrl: LIST_URL, firstPageOnly: true };
+  return { ...tx(rows), received: rows.length, normalized: rows.length, pagesFetched: pages.length, pageCount, source: 'jprc', sourceUrl: LIST_URL, firstPageOnly: false };
 }
 module.exports = { LIST_URL, parseJPRCRows, syncJPRC, dateToISO, htmlText };

@@ -47,16 +47,34 @@ function ammanToday(now=new Date()){
  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 }
 const dateISO=s=>{
- const v=String(s||'').replace(/\s*([\/-])\s*/g,'$1');
- let m=v.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
- if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
- m=v.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
- if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
- m=v.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+(\d{4})/i);
- if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0,3).toLowerCase())+1;return m[3]+'-'+String(n).padStart(2,'0')+'-'+m[1].padStart(2,'0');}
- m=v.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})/i);
- if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].slice(0,3).toLowerCase())+1;return m[3]+'-'+String(n).padStart(2,'0')+'-'+m[2].padStart(2,'0');}
+ const v=String(s||'').replace(/\s*([\/-])\s*/g,'$1').trim();
+ const valid=(year,month,day)=>{
+  const y=Number(year),m=Number(month),d=Number(day);
+  if(!Number.isInteger(y)||y<2000||y>2100||m<1||m>12||d<1||d>31)return null;
+  const date=new Date(Date.UTC(y,m-1,d));
+  if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return null;
+  return String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+ };
+ let m=v.match(/(20\d{2})[\/-](\d{1,2})[\/-](\d{1,2})/);
+ if(m)return valid(m[1],m[2],m[3]);
+ m=v.match(/(\d{1,2})[\/-](\d{1,2})[\/-](20\d{2})/);
+ if(m)return valid(m[3],m[2],m[1]);
+ m=v.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+(20\d{2})/i);
+ if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0,3).toLowerCase())+1;return valid(m[3],n,m[1]);}
+ m=v.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(20\d{2})/i);
+ if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].slice(0,3).toLowerCase())+1;return valid(m[3],n,m[2]);}
  return null;
+};
+function resolveNoticeRefresh(existing,incoming,preserveMissingDeadline=true){
+ const old=existing||null;
+ if(!old)return {status:incoming.status,closingAt:incoming.closingAt||null,retireDocuments:!!incoming.closingAt&&incoming.status!=='open'};
+ const closingAt=incoming.closingAt||old.closing_at||null;
+ if(old.status==='cancelled')return {status:'cancelled',closingAt,retireDocuments:!!incoming.closingAt};
+ if(!incoming.closingAt){
+  if(preserveMissingDeadline)return {status:old.status,closingAt,retireDocuments:false};
+  return {status:incoming.status,closingAt:null,retireDocuments:incoming.status!=='open'};
+ }
+ return {status:incoming.status,closingAt,retireDocuments:incoming.status!=='open'};
 };
 function allowedUrl(raw,base){
  try{const u=new URL(raw,base),b=new URL(base);return u.protocol==='https:'&&(u.hostname===b.hostname||u.hostname.endsWith('.'+b.hostname))?u.toString():null;}catch(_){return null;}
@@ -526,17 +544,17 @@ async function syncOne(source,options={}){
      (SELECT id FROM tender_opportunities WHERE source_key=?)`).run(source.key);
   }
   for(const n of rows){
-   const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
+   const old=db.prepare('SELECT id,status,closing_at FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
    const opportunityId=old?old.id:uid('opp_'),detail=detailById.get(n.id)||null;
-   upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
+   const refresh=resolveNoticeRefresh(old,n,source.key!=='modee');
+   upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:refresh.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:refresh.status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
    if(detail) detailsReceived++;
-   // Documents are actionable only while the notice has a verified future
-   // submission deadline. Retire stale public links when a notice closes,
-   // is cancelled, or loses its verified deadline on a later source refresh.
-   if(n.status!=='open'){
+   // Missing deadline data is an incomplete refresh, not proof the notice closed.
+   // Preserve the prior state and public document links until a deadline is verified.
+   if(refresh.retireDocuments){
     db.prepare("DELETE FROM tender_opportunity_public_documents WHERE opportunity_id=? AND availability='public-source-link'").run(opportunityId);
    }
-   const documentCandidates=n.status==='open'?[...(Array.isArray(n.documents)?n.documents:[]),...((detail&&Array.isArray(detail.documents))?detail.documents:[])]:[];
+   const documentCandidates=refresh.status==='open'?[...(Array.isArray(n.documents)?n.documents:[]),...((detail&&Array.isArray(detail.documents))?detail.documents:[])]:[];
    if(documentCandidates.length){
     const ins=db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
       VALUES (?,?,?,?,?) ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,availability=excluded.availability`);
@@ -589,4 +607,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};

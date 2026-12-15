@@ -12,7 +12,7 @@ process.env.BACKUP_DIR = path.join(TMP, 'backups');
 const { migrate } = require('../src/migrate');
 const { getDB, closeDB } = require('../src/db');
 migrate(process.env.DB_PATH);
-const { parseGAMList, parseGAMDetail, persistGAMNotices } = require('../src/lib/gam-live-sync');
+const { parseGAMList, parseGAMDetail, fetchGAMNotices, persistGAMNotices, assertCompleteGAMFetch, isoDate } = require('../src/lib/gam-live-sync');
 
 const listHtml = `<form><input type="hidden" id="__VIEWSTATE" value="VS" />
 <input type="hidden" id="__VIEWSTATEGENERATOR" value="GEN" /><input type="hidden" id="__EVENTVALIDATION" value="EV" />
@@ -28,6 +28,12 @@ const detailHtml = `<html><body><h1>تفاصيل المناقصة</h1>
 عدد المشاهدات: 29 تحميل وثيقة المناقصة</div>
 <a class='link2' href='site_doc\\17519589-1-2026(2).pdf'>تحميل وثيقة المناقصة</a>
 <a href='default.aspx'>الرئيسية</a><span>شارك هذا المناقصة:</span></body></html>`;
+
+test('GAM date parser rejects impossible calendar dates', () => {
+  assert.equal(isoDate('31/02/2026'), null);
+  assert.equal(isoDate('29/02/2025'), null);
+  assert.equal(isoDate('29/02/2024'), '2024-02-29');
+});
 
 test('GAM list rows expose the official ASP.NET detail postback and fees', () => {
   const parsed = parseGAMList(listHtml);
@@ -46,6 +52,37 @@ test('GAM detail page yields real closing date, fees, qualifications and officia
   assert.equal(detail.details.bidBond, '3%');
   assert.match(detail.details.qualifications, /الفوترة الوطني/);
   assert.deepEqual(detail.documents.map(d => d.url), ['https://www.gamtenders.gov.jo/site_doc/17519589-1-2026(2).pdf']);
+});
+
+test('GAM processes all official list rows beyond the former 40-row cap', async () => {
+  const rows = Array.from({ length: 41 }, (_, index) => {
+    const number = (index + 1) + '/1/2026';
+    return '<tr><td>' + number + '</td><td>عطاء اختبار ' + (index + 1) + '</td><td>3%</td><td>200</td>' +
+      '<td><a href="javascript:__doPostBack(\'GVtenders$ctl' + String(index + 2).padStart(2, '0') + '$lnkdetails\', \'\')">التفاصيل</a></td></tr>';
+  }).join('');
+  const html = '<form><input type="hidden" id="__VIEWSTATE" value="VS" />' +
+    '<input type="hidden" id="__VIEWSTATEGENERATOR" value="GEN" />' +
+    '<input type="hidden" id="__EVENTVALIDATION" value="EV" />' + rows + '</form>';
+  let detailRequests = 0;
+  const fetched = await fetchGAMNotices({
+    request: async (_url, options = {}) => {
+      if (options.method === 'POST') detailRequests++;
+      return { status: 200, body: options.method === 'POST' ? detailHtml : html };
+    },
+    now: new Date('2026-12-15T00:00:00Z'),
+    delayMs: 0
+  });
+  assert.equal(detailRequests, 41);
+  assert.equal(fetched.listed, 41);
+  assert.equal(fetched.attempted, 41);
+  assert.equal(fetched.notices.length, 41);
+  assert.equal(fetched.warnings.length, 0);
+});
+
+test('GAM rejects incomplete refreshes before persistence', () => {
+  assert.doesNotThrow(() => assertCompleteGAMFetch({ listed: 2, attempted: 2, warnings: [], notices: [{}, {}] }));
+  assert.throws(() => assertCompleteGAMFetch({ listed: 3, attempted: 2, warnings: [], notices: [{}, {}] }), /غير مكتملة/);
+  assert.throws(() => assertCompleteGAMFetch({ listed: 2, attempted: 2, warnings: ['detail failed'], notices: [{}] }), /غير مكتملة/);
 });
 
 test('GAM live notices upsert without duplicates and keep open/closed status', () => {
