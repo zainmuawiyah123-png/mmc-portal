@@ -260,8 +260,8 @@ test('JPRC parser imports only offered rows, validates official files, and withh
 
 test('JPRC sync upserts the same tender and public document without creating duplicates', async () => {
   const originalFetch = global.fetch, { syncJPRC, LIST_URL } = require('../src/lib/jprc-sync');
-  const html = makeJprcFixture();
-  global.fetch = async url => { assert.equal(String(url), LIST_URL); return { ok: true, url: '', text: async () => html }; };
+  const html = '<span>Page 1 of 1</span>' + makeJprcFixture();
+  global.fetch = async url => { assert.equal(String(url), LIST_URL); return { ok: true, url: LIST_URL, headers: { get: () => null }, text: async () => html }; };
   try {
     const first = await syncJPRC(), second = await syncJPRC();
     assert.deepEqual([first.added,first.updated,first.documentsFound],[1,0,1]);
