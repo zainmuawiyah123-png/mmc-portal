@@ -1709,10 +1709,10 @@ test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقا
   const otherUrl = 'https://ted.europa.eu/en/notice/' + token + '-second/pdf';
   const bytes = Buffer.from('%PDF-1.7\nMMC guest trial\n');
   const insertOpportunity = db.prepare(`INSERT INTO tender_opportunities
-    (id,source_key,external_id,title,authority,country,tender_number,source_url,status,language)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`);
-  insertOpportunity.run(firstOpportunity, 'ted', token, 'TED first public notice', 'TED', 'INT', token, 'https://ted.europa.eu/en/notice/' + token, 'open', 'en');
-  insertOpportunity.run(secondOpportunity, 'ted', token + '-2', 'TED second public notice', 'TED', 'INT', token + '-2', 'https://ted.europa.eu/en/notice/' + token + '-2', 'open', 'en');
+    (id,source_key,external_id,title,authority,country,tender_number,source_url,closing_at,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  insertOpportunity.run(firstOpportunity, 'ted', token, 'TED first public notice', 'TED', 'INT', token, 'https://ted.europa.eu/en/notice/' + token, '2099-12-31', 'open', 'en');
+  insertOpportunity.run(secondOpportunity, 'ted', token + '-2', 'TED second public notice', 'TED', 'INT', token + '-2', 'https://ted.europa.eu/en/notice/' + token + '-2', '2099-12-31', 'open', 'en');
   const insertDocument = db.prepare(`INSERT INTO tender_opportunity_public_documents
     (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)`);
   insertDocument.run(firstDocument, firstOpportunity, 'First TED PDF', firstUrl, 'public-source-link');
