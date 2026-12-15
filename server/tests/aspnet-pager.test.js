@@ -42,3 +42,8 @@ test('ASP.NET pager fetches every sequential page with hidden form state and pos
     global.fetch = originalFetch;
   }
 });
+
+test('ASP.NET pager advances beyond the visible numeric window using the Next postback', () => {
+  const html = '<a href="javascript:__doPostBack(\'pager\',\'Page$Next\')" title="Next">Next</a>';
+  assert.deepEqual(pagePostback(html, 7), { target: 'pager', argument: 'Page$Next' });
+});

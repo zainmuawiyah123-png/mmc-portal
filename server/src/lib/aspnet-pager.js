@@ -29,15 +29,33 @@ function hiddenFields(html) {
   return fields;
 }
 function pagePostback(html, wantedPage) {
-  for (const m of String(html || '').matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)) {
-    const tag = m[0], a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
-    const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
-    if (visible !== String(wantedPage)) continue;
+  const anchors = [...String(html || '').matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)];
+  const parse = tag => {
+    const a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
     const href = decode(a.href || '');
     const postback = href.match(/__doPostBack\s*\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*\)/i);
-    if (postback) return { target: postback[1], argument: postback[2] };
+    return postback ? { target: postback[1], argument: postback[2] } : null;
+  };
+  for (const match of anchors) {
+    const tag = match[0];
+    const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (visible === String(wantedPage)) {
+      const result = parse(tag);
+      if (result) return result;
+    }
   }
-  throw new Error('ASP.NET page ' + wantedPage + ' postback link was not found; refusing a partial import.');
+  // Sliding-window pagers require following the server-provided Next control.
+  for (const match of anchors) {
+    const tag = match[0];
+    const a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
+    const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const label = [visible, a.title, a['aria-label'], a.rel].filter(Boolean).join(' ').toLowerCase();
+    if (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/.test(label) || /next|التالي/.test(label)) {
+      const result = parse(tag);
+      if (result) return result;
+    }
+  }
+  throw new Error('ASP.NET page ' + wantedPage + ' and Next postback links were not found; refusing a partial import.');
 }
 function setCookies(previous, response) {
   const next = new Map((previous || '').split(/;\s*/).filter(Boolean).map(v => {
