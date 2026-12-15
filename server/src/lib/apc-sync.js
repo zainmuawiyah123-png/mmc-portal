@@ -72,7 +72,7 @@ function parseApcRows(html, today) {
       summary: ['سعر النسخة: ' + (copyPrice || '—'), 'كفالة دخول العطاء: ' + (bond || '—'), 'المؤهلات المطلوبة: ' + (quals || '—'),
         'تاريخ شراء الوثائق: ' + (purchase || '—')].join(' · '),
       publishedAt: purchase, closingAt: closing, sourceUrl: url, applicationUrl: null,
-      status: closing && closing < todayISO ? 'closed' : 'open', language: intl ? 'en' : 'ar'
+      status: !closing ? 'unknown' : closing < todayISO ? 'closed' : 'open', language: intl ? 'en' : 'ar'
     });
   }
   return out;
@@ -132,7 +132,9 @@ async function syncAPC() {
     maxPages: 50,
     sourceName: 'APC'
   });
-  const rows = pages.flatMap(page => parseApcRows(page.html));
+  const rowsById = new Map();
+  for (const page of pages) for (const row of parseApcRows(page.html)) if (!rowsById.has(row.id)) rowsById.set(row.id, row);
+  const rows = [...rowsById.values()];
   if (!rows.length) throw new Error('APC page loaded but no recognizable tender rows were found; importer stopped without changing records.');
 
   const enriched = [];

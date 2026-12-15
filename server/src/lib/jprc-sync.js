@@ -104,7 +104,9 @@ async function syncJPRC() {
     maxPages: 9,
     sourceName: 'JPRC'
   });
-  const rows = pages.flatMap(page => parseJPRCRows(page.html));
+  const rowsById = new Map();
+  for (const page of pages) for (const row of parseJPRCRows(page.html)) if (!rowsById.has(row.id)) rowsById.set(row.id, row);
+  const rows = [...rowsById.values()];
   if (!rows.length) throw new Error('JPRC loaded but no recognizable offered tender rows were found; existing records were left unchanged.');
   const db = getDB();
   const upsert = db.prepare(`INSERT INTO tender_opportunities
