@@ -3,6 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fileInfo, downloadPublicDocument, isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
 
+test('GPD notices may download attachments hosted by the official JONEPS portal', () => {
+  assert.equal(isAllowedPublicDocumentUrl('gpd', 'https://www.joneps.gov.jo/um/attachment/123/download'), true);
+  assert.equal(isAllowedPublicDocumentUrl('gpd', 'https://joneps.gov.jo/um/attachment/123/download'), true);
+  assert.equal(isAllowedPublicDocumentUrl('gpd', 'https://evil.example/um/attachment/123/download'), false);
+});
+
 test('verified signature overrides a misleading filename extension', () => {
   const pdf = Buffer.from('%PDF-1.7\nMMC fixture\n%%EOF');
   const result = fileInfo('https://gtd.gov.jo/files/attachment.docx', 'application/octet-stream', 'gtd', pdf);
