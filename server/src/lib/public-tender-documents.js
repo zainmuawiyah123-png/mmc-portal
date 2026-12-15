@@ -274,8 +274,31 @@ async function downloadTedViaRelay(rawUrl, maxBytes, signal) {
   };
 }
 
+function logRejectedDocumentRedirect(sourceKey, fromUrl, toUrl, status, redirectIndex) {
+  const hostInfo = (raw) => {
+    try {
+      const parsed = new URL(String(raw));
+      return { protocol: parsed.protocol, hostname: parsed.hostname.toLowerCase() };
+    } catch (_) {
+      return { protocol: 'invalid', hostname: 'invalid' };
+    }
+  };
+  const from = hostInfo(fromUrl);
+  const to = hostInfo(toUrl);
+  // Never log full URLs, paths, query strings, or signed SharePoint tokens.
+  console.warn('[public-document] redirect rejected', JSON.stringify({
+    sourceKey: String(sourceKey || '').toLowerCase(),
+    fromHost: from.hostname,
+    toHost: to.hostname,
+    toProtocol: to.protocol,
+    status: Number.isFinite(Number(status)) ? Number(status) : null,
+    redirectIndex: Number.isFinite(Number(redirectIndex)) ? Number(redirectIndex) : null
+  }));
+}
+
 async function downloadPublicDocument(sourceKey, rawUrl) {
   if (!isAllowedPublicDocumentUrl(sourceKey, rawUrl)) {
+    logRejectedDocumentRedirect(sourceKey, rawUrl, rawUrl, null, 0);
     throw appError(403, 'DOCUMENT_SOURCE_NOT_ALLOWED', 'لا يمكن تنزيل هذا الملف لأن نطاقه ليس ضمن مصادر العطاء الرسمية المعتمدة.');
   }
 
@@ -333,6 +356,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
     }
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
       if (!isAllowedPublicDocumentUrl(sourceKey, current.toString())) {
+        logRejectedDocumentRedirect(sourceKey, visitedUrls.size ? Array.from(visitedUrls).at(-1) : rawUrl, current.toString(), null, redirects);
         throw appError(403, 'DOCUMENT_REDIRECT_NOT_ALLOWED', 'أعاد المصدر رابطاً خارج نطاقه الرسمي؛ أوقف MMC التنزيل.');
       }
       const currentUrl = current.toString();
@@ -357,6 +381,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         let next;
         try { next = new URL(location, current); } catch (_) { throw appError(502, 'DOCUMENT_BAD_REDIRECT', 'أعاد المصدر رابط تحويل غير صالح.'); }
         if (!isAllowedPublicDocumentUrl(sourceKey, next.toString())) {
+          logRejectedDocumentRedirect(sourceKey, current.toString(), next.toString(), response.status, redirects + 1);
           throw appError(403, 'DOCUMENT_REDIRECT_NOT_ALLOWED', 'أعاد المصدر رابطاً خارج نطاقه الرسمي؛ أوقف MMC التنزيل.');
         }
         current = next;
