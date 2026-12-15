@@ -37,9 +37,11 @@ function hasEnabledNext(html) {
   const source = String(html || '');
   for (const match of source.matchAll(/<input\b[^>]*>/gi)) {
     const a = attrs(match[0]);
-    if ((a.type || '').toLowerCase() === 'image' && /next|التالي/i.test([a.alt, a.title, a.src, a.name].join(' '))) {
-      return !/\bdisabled(?:\s|=|>)/i.test(match[0]);
-    }
+    const disabled = /\bdisabled(?:\s|=|>)/i.test(match[0]) || /aspNetDisabled/i.test(a.class || '');
+    // JPRC is RTL: the forward button has alt="Next" even though its image file is prev-page.png.
+    // Do not mistake the disabled Previous button's next-page.png asset for a forward control.
+    if ((a.type || '').toLowerCase() === 'image' && !disabled &&
+        /^(next|التالي|الصفحة التالية)$/i.test((a.alt || a.title || '').trim())) return true;
   }
   const currentMatch = source.match(/<span\b[^>]*class=["'][^"']*CurrentPageClass[^"']*["'][^>]*>\s*(\d+)\s*<\/span>/i);
   const numberedInfo = currentMatch ? null : source.match(/(?:Page\s*(\d+)\s*of\s*\d+|صفحة\s*(\d+)\s*من\s*\d+)/i);
@@ -80,7 +82,9 @@ function pagePostback(html, wantedPage) {
   }
   for (const match of String(html || '').matchAll(/<input\b[^>]*>/gi)) {
     const a = attrs(match[0]);
-    if ((a.type || '').toLowerCase() === 'image' && /next|التالي/i.test([a.alt, a.title, a.src, a.name].join(' ')) && a.name) {
+    const disabled = /\bdisabled(?:\s|=|>)/i.test(match[0]) || /aspNetDisabled/i.test(a.class || '');
+    if ((a.type || '').toLowerCase() === 'image' && !disabled &&
+        /^(next|التالي|الصفحة التالية)$/i.test((a.alt || a.title || '').trim()) && a.name) {
       return { imageName: a.name };
     }
   }
