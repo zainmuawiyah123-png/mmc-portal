@@ -563,9 +563,24 @@ async function syncJordanPublicSources(options={}){
   ? SOURCES.filter(source=>options.includeKeys.includes(source.key)) : SOURCES;
  for(let i=0;i<selected.length;i+=4){
   const batch=await Promise.all(selected.slice(i,i+4).map(async source=>{
+   const sourceStarted=Date.now();
+   let sourceResult;
    console.log('[jordan-public] بدء '+source.key+' '+source.url);
-   try{const result=await syncOne(source,{fetchDetails:options.fetchDetails,fetchHtml:options.fetchHtml});console.log('[jordan-public] انتهاء '+source.key+' OK '+JSON.stringify(result));return [source.key,{ok:true,...result}];}
-   catch(e){console.log('[jordan-public] انتهاء '+source.key+' ERROR '+(e.message||String(e)));return [source.key,{ok:false,error:(e.message||String(e)).slice(0,240)}];}
+   try{
+    const result=await syncOne(source,{fetchDetails:options.fetchDetails,fetchHtml:options.fetchHtml});
+    sourceResult={ok:true,...result};
+    console.log('[jordan-public] انتهاء '+source.key+' OK '+JSON.stringify(result));
+   }catch(e){
+    sourceResult={ok:false,error:(e.message||String(e)).slice(0,240)};
+    console.log('[jordan-public] انتهاء '+source.key+' ERROR '+(e.message||String(e)));
+   }
+   // Persist each authority as soon as its own attempt finishes. A process restart
+   // must not hide successful sources merely because another source in this batch hangs.
+   if(typeof options.onSourceResult==='function'){
+    try{options.onSourceResult(source.key,sourceResult,sourceStarted);}
+    catch(error){console.error('[jordan-public] تعذر حفظ حالة المصدر '+source.key+': '+(error.message||String(error)));}
+   }
+   return [source.key,sourceResult];
   }));
   for(const [key,result] of batch)results[key]=result;
  }
