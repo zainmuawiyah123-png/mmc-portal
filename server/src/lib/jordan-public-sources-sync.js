@@ -16,9 +16,14 @@ const SOURCES=[
  {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/EN/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
  {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان'},
+ {key:'mutah',name:'جامعة مؤتة - العطاءات المركزية',url:'https://mutah.edu.jo/Lists/Tenders/Tenders.aspx',country:'JO',authority:'جامعة مؤتة'},
+ {key:'just',name:'جامعة العلوم والتكنولوجيا الأردنية - العطاءات',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',country:'JO',authority:'جامعة العلوم والتكنولوجيا الأردنية'},
 
- {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://moh.gov.jo/En/Modules/Tenders',country:'JO',authority:'وزارة الصحة',allowEmpty:true},
- {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://mol.gov.jo/EN/Modules/Tenders',country:'JO',authority:'وزارة العمل',allowEmpty:true},
+
+ {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://moh.gov.jo/En/Modules/Tenders'
+url:'https://www.moh.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الصحة',allowEmpty:true},
+ {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://mol.gov.jo/EN/Modules/Tenders'
+url:'https://www.mol.gov.jo/Ar/Modules/Tenders',country:'JO',authority:'وزارة العمل',allowEmpty:true},
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'yu',name:'جامعة اليرموك - نظام المناقصات',url:'https://tendering.yu.edu.jo/tendering/',country:'JO',authority:'جامعة اليرموك'},
  {key:'hu',name:'الجامعة الهاشمية - إعلانات العطاءات',url:'https://hu.edu.jo/unitcenter/tender_anno.aspx?t=0',country:'JO',authority:'الجامعة الهاشمية'},
