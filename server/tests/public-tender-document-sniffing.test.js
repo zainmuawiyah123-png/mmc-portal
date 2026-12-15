@@ -63,7 +63,7 @@ test('downloadPublicDocument fetches an extensionless official PDF and returns v
 });
 
 
-test('APC SharePoint file and folder links request download representation only on its official tenant', async () => {
+test('APC SharePoint file links request download representation while folder links remain folder URLs', async () => {
   const originalFetch = global.fetch;
   const pdf = Buffer.from('%PDF-1.7\\nMMC APC test\\n%%EOF');
   const requested = [];
@@ -76,7 +76,9 @@ test('APC SharePoint file and folder links request download representation only 
       const url = 'https://arabpotash-my.sharepoint.com' + path + '?e=abcd';
       const result = await downloadPublicDocument('apc', url);
       assert.equal(result.extension, '.pdf');
-      assert.equal(new URL(requested.at(-1)).searchParams.get('download'), '1');
+      const requestedUrl = new URL(requested.at(-1));
+      if (path.startsWith('/:f:/')) assert.equal(requestedUrl.searchParams.has('download'), false);
+      else assert.equal(requestedUrl.searchParams.get('download'), '1');
     }
     assert.equal(requested.length, 3);
   } finally {
