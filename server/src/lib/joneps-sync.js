@@ -4,6 +4,7 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
+const {isAllowedPublicDocumentUrl}=require('./public-tender-documents');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function dateISO(value){
@@ -25,6 +26,22 @@ function extractPageUrls(html,maxPage=100){
   }catch(_){}
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+}
+function parseJonepsDetailDocuments(html,detailUrl){
+ const out=[],seen=new Set();
+ let page;
+ try{page=new URL(String(detailUrl||''));}catch(_){return out;}
+ if(page.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(page.hostname.toLowerCase()))return out;
+ for(const match of String(html||'').matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)){
+  let url;
+  try{url=new URL(match[1],page);}catch(_){continue;}
+  if(url.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(url.hostname.toLowerCase()))continue;
+  if(!/^\\/um\\/attachment\\/[0-9a-f-]{36}\\/download\\/?$/i.test(url.pathname))continue;
+  const key=url.toString();if(seen.has(key))continue;seen.add(key);
+  const label=clean(match[2]).slice(0,240)||'وثيقة العطاء';
+  out.push({label,url:key,availability:'public-source-link'});
+ }
+ return out;
 }
 function parseJonepsRows(html){
  const out=[],trs=String(html||'').match(/<tr\b[\s\S]*?<\/tr>/gi)||[];
@@ -63,6 +80,21 @@ async function syncJONEPS({maxPages=100}={}){
  for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
  const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
  if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
+ const detailDocuments=new Map();
+ let detailsReceived=0;
+ for(let i=0;i<notices.length;i+=4){
+  const batch=await Promise.all(notices.slice(i,i+4).map(async notice=>{
+   if(!notice.sourceUrl||notice.sourceUrl===LIST_URL)return {id:notice.id,documents:[]};
+   try{
+    const detailHtml=await fetchPage(notice.sourceUrl);
+    return {id:notice.id,documents:parseJonepsDetailDocuments(detailHtml,notice.sourceUrl)};
+   }catch(error){
+    console.warn('[joneps] detail fetch failed',JSON.stringify({tender:notice.id,error:String(error&&error.message||error).slice(0,180)}));
+    return {id:notice.id,documents:[]};
+   }
+  }));
+  for(const item of batch){if(item.documents.length){detailDocuments.set(item.id,item.documents);detailsReceived++;}}
+ }
  const db=getDB();
  const upsert=db.prepare(`INSERT INTO tender_opportunities
  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language)
@@ -72,14 +104,24 @@ async function syncJONEPS({maxPages=100}={}){
  summary=excluded.summary,published_at=excluded.published_at,closing_at=excluded.closing_at,
  source_url=excluded.source_url,status=excluded.status,language=excluded.language,updated_at=unixepoch()`);
  const tx=db.transaction(rows=>{
-  let added=0,updated=0;
+  let added=0,updated=0,documentsAdded=0;
   for(const n of rows){
    const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('joneps',n.id);
    upsert.run({rowId:old?old.id:uid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language});
+   const docs=detailDocuments.get(n.id)||[];
+   if(docs.length){
+    const insertDocument=db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
+      VALUES (?,?,?,?,?) ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,availability=excluded.availability`);
+    for(const doc of docs){
+     if(!isAllowedPublicDocumentUrl('joneps',doc.url))continue;
+     insertDocument.run(uid('oppdoc_'),old?old.id:db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('joneps',n.id).id,doc.label,doc.url,'public-source-link');
+     documentsAdded++;
+    }
+   }
    if(old)updated++;else added++;
   }
-  return {added,updated};
+  return {added,updated,documentsAdded};
  });
- return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
+ return {...tx(notices),detailsReceived,received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,LIST_URL};
+module.exports={parseJonepsRows,parseJonepsDetailDocuments,extractPageUrls,syncJONEPS,LIST_URL};
