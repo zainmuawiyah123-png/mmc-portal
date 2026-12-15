@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fileInfo } = require('../src/lib/public-tender-documents');
+const { fileInfo, downloadPublicDocument } = require('../src/lib/public-tender-documents');
 
 test('verified signature overrides a misleading filename extension', () => {
   const pdf = Buffer.from('%PDF-1.7\nMMC fixture\n%%EOF');
@@ -57,6 +57,28 @@ test('downloadPublicDocument fetches an extensionless official PDF and returns v
     assert.equal(result.extension, '.pdf');
     assert.equal(result.mime, 'application/pdf');
     assert.deepEqual(result.buffer, pdf);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+
+test('APC SharePoint file and folder links request download representation only on its official tenant', async () => {
+  const originalFetch = global.fetch;
+  const pdf = Buffer.from('%PDF-1.7\\nMMC APC test\\n%%EOF');
+  const requested = [];
+  global.fetch = async input => {
+    requested.push(String(input));
+    return new Response(pdf, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+  };
+  try {
+    for (const path of ['/:b:/p/team/file', '/:f:/p/team/folder', '/:x:/r/sites/team/book']) {
+      const url = 'https://arabpotash-my.sharepoint.com' + path + '?e=abcd';
+      const result = await downloadPublicDocument('apc', url);
+      assert.equal(result.extension, '.pdf');
+      assert.equal(new URL(requested.at(-1)).searchParams.get('download'), '1');
+    }
+    assert.equal(requested.length, 3);
   } finally {
     global.fetch = originalFetch;
   }
