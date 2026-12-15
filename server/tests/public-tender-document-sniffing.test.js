@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fileInfo } = require('../src/lib/public-tender-documents');
+const { fileInfo, downloadPublicDocument } = require('../src/lib/public-tender-documents');
 
 test('verified signature overrides a misleading filename extension', () => {
   const pdf = Buffer.from('%PDF-1.7\nMMC fixture\n%%EOF');
