@@ -406,15 +406,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
           Accept: apcSharePointFolderRequest
             ? 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
             : 'application/pdf,application/zip,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.*,image/*,text/csv,text/plain,application/octet-stream;q=0.8',
-          'User-Agent': apcSharePointFolderRequest
-            ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-            : 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)',
-          ...(apcSharePointFolderRequest ? {
-            Referer: 'https://arabpotash.com/',
-            'Sec-Fetch-Dest': 'document',
-            'Sec-Fetch-Mode': 'navigate',
-            'Sec-Fetch-Site': 'cross-site'
-          } : {})
+          'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'
         },
         signal: controller.signal
       });
