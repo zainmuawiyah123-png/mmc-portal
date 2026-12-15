@@ -208,6 +208,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       }
     }
     if (sourceKey === 'ted') {
+      // Buyer-side TED URLs may include restricted/vendor-login endpoints.
+      // Public download metadata is served only from the validated document table.
+      delete details.procurementDocuments;
       delete details.officialLinks;
       // TED serves a bot challenge to server-side clients, so its PDFs cannot be
       // relayed through MMC. Expose the official notice page for the user's own
