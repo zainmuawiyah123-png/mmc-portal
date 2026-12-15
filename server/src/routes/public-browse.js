@@ -170,7 +170,7 @@ router.get('/consulting/firm-tenders', (req,res) => {
 
 router.get('/contractor/opportunities/:id', (req,res) => {
   const db=getDB();
-  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
+  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?").get(req.params.id,ammanToday());
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
@@ -270,8 +270,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
       SELECT d.id,d.label,d.availability,d.document_url,d.content_type,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
-      WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
-    `).get(req.params.documentId,req.params.id);
+      WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?
+    `).get(req.params.documentId,req.params.id,ammanToday());
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
@@ -328,7 +328,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       SELECT d.id,d.label,d.availability,d.document_url,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
-      WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
+      WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).json({error:{code:'NOT_FOUND',message:'وثيقة الإعلان غير موجودة أو غير منشورة.'}});
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
