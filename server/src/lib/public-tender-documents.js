@@ -97,6 +97,19 @@ function isAllowedPublicDocumentUrl(sourceKey, rawUrl) {
   }
 }
 
+function sourceKeyForDocumentUrl(rawUrl) {
+  if (!rawUrl) return null;
+  try {
+    const url = new URL(String(rawUrl));
+    if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return null;
+    const hostname = url.hostname.toLowerCase();
+    for (const [sourceKey, hosts] of Object.entries(SOURCE_HOSTS)) {
+      if (hosts.some(host => hostname === host || hostname.endsWith('.' + host))) return sourceKey;
+    }
+  } catch (_) {}
+  return null;
+}
+
 function urlExtension(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -401,6 +414,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
 module.exports = {
   SOURCE_HOSTS,
   isAllowedPublicDocumentUrl,
+  sourceKeyForDocumentUrl,
   urlExtension,
   fileInfo,
   safeDocumentFilename,
