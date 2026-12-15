@@ -36,7 +36,9 @@ function parseJonepsDetailDocuments(html,detailUrl){
   let url;
   try{url=new URL(match[1],page);}catch(_){continue;}
   if(url.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(url.hostname.toLowerCase()))continue;
-  if(!/^\/um\/attachment\/[0-9a-f-]{36}\/download\/?$/i.test(url.pathname))continue;
+  const attachmentPath=/^\\/um\\/attachment\\/[0-9a-f-]{36}\\/download\\/?$/i.test(url.pathname);
+  const fileDownPath=url.pathname==='/ep/comn/fileDown.do'&&/^[A-Za-z0-9_-]{8,180}$/.test(url.searchParams.get('unikey')||'');
+  if(!attachmentPath&&!fileDownPath)continue;
   const key=url.toString();if(seen.has(key))continue;seen.add(key);
   const label=clean(match[2]).slice(0,240)||'وثيقة العطاء';
   out.push({label,url:key,availability:'public-source-link'});
