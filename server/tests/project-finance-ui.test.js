@@ -373,3 +373,15 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(migration.includes("source_key: 'TEXT'"));
   assert.ok(migration.includes('details_json'));
 });
+
+test('MMCUI-04 — كل بطاقات الجهات لها فلاتر مصدر فعلية ولا تبقى مفاتيح قديمة', () => {
+  const selectMatch = tenderDirectory.match(/<select id="opp-source"[\\s\\S]*?<\\/select>/);
+  assert.ok(selectMatch, 'قائمة المصادر غير موجودة');
+  const options = new Set([...selectMatch[0].matchAll(/<option value="([^"]+)"/g)].map(match => match[1]));
+  const cardKeys = [...tenderDirectory.matchAll(/data-source-key="([^"]+)"/g)].map(match => match[1]);
+  for (const key of new Set(cardKeys)) assert.ok(options.has(key), 'مصدر البطاقة غير موجود في القائمة: ' + key);
+  assert.ok(options.has('gam'), 'يجب استخدام مفتاح أمانة عمّان الصحيح gam');
+  assert.ok(!options.has('amman'), 'يجب إزالة مفتاح أمانة عمّان القديم amman');
+  assert.ok(tenderDirectory.includes('configuredSourceKeys.forEach(key=>keys.add(key))'), 'يجب إبقاء كل المصادر حتى عند عدم وجود عطاءات');
+  assert.ok(tenderDirectory.includes('const count=Object.prototype.hasOwnProperty.call(counts||{},key)?counts[key]:0'), 'المصادر بلا نتائج يجب أن تظهر بعدّاد صفر');
+});
