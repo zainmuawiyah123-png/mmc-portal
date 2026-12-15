@@ -1646,8 +1646,8 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
   const db=getDB(), token='doc-download-'+uniq(), opportunityId='doc-opp-'+token, documentId='doc-file-'+token;
   const documentUrl='https://arabpotash.com/public/'+token+'.pdf', apiPath='/api/opportunities/'+opportunityId+'/documents/'+documentId+'/download';
   const bytes=Buffer.from('%PDF-1.7\nMMC tender document\n');
-  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language)
-    VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'Public APC tender','Arab Potash','JO','https://arabpotash.com/EN/Modules/Tenders','open','en');
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'Public APC tender','Arab Potash','JO','2099-01-01','https://arabpotash.com/EN/Modules/Tenders','open','en');
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?,?,?,?,?)`).run(documentId,opportunityId,'كراسة العطاء',documentUrl,'public-source-link');
   const denied=await call('anon-doc-download','GET',apiPath);
@@ -1676,8 +1676,8 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
 test('97 — تفاصيل العطاء تعيد رابط تنزيل داخلياً للوثيقة الرسمية', async () => {
   const db=getDB(),token='doc-details-'+uniq(),opportunityId='detail-opp-'+token,documentId='detail-file-'+token,user='detail-contractor-'+uniq();
   await call(user,'POST','/api/auth/register',{body:{name:'مقاول تفاصيل',email:user+'@t.com',password:'Password123'}});
-  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language)
-    VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'APC notice','Arab Potash','JO','https://arabpotash.com/EN/Modules/Tenders','open','en');
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'APC notice','Arab Potash','JO','2099-01-01','https://arabpotash.com/EN/Modules/Tenders','open','en');
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?,?,?,?,?)`).run(documentId,opportunityId,'Tender PDF','https://arabpotash.com/docs/'+token+'.pdf','public-source-link');
   try {
@@ -1876,9 +1876,9 @@ test('100 — تنزيل جميع المرفقات يتطلب اشتراك ال�
   const opp1='di-1-'+token,opp2='di-2-'+token,doc1='dd-1-'+token,doc2='dd-2-'+token;
   const url1='https://ted.europa.eu/docs/'+token+'-1.pdf',url2='https://ted.europa.eu/docs/'+token+'-2.pdf';
   const bytes=Buffer.from('%PDF-1.7\\nMMC tender entitlement test\\n');
-  const insertOpp=db.prepare("INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language) VALUES (?,?,?,?,?,?,?,?,?)");
-  insertOpp.run(opp1,'ted',token+'-1','Tender one','TED','INT','https://ted.europa.eu/notice/'+token+'-1','open','en');
-  insertOpp.run(opp2,'ted',token+'-2','Tender two','TED','INT','https://ted.europa.eu/notice/'+token+'-2','open','en');
+  const insertOpp=db.prepare("INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,closing_at,source_url,status,language) VALUES (?,?,?,?,?,?,?,?,?,?)");
+  insertOpp.run(opp1,'ted',token+'-1','Tender one','TED','INT','2099-01-01','https://ted.europa.eu/notice/'+token+'-1','open','en');
+  insertOpp.run(opp2,'ted',token+'-2','Tender two','TED','INT','2099-01-01','https://ted.europa.eu/notice/'+token+'-2','open','en');
   const insertDoc=db.prepare("INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)");
   insertDoc.run(doc1,opp1,'PDF one',url1,'public-source-link');insertDoc.run(doc2,opp2,'PDF two',url2,'public-source-link');
   const originalFetch=global.fetch;
