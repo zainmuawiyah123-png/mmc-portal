@@ -375,7 +375,9 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
 });
 
 test('MMCUI-04 — كل بطاقات الجهات لها فلاتر مصدر فعلية ولا تبقى مفاتيح قديمة', () => {
-  const selectMatch = tenderDirectory.match(/<select id="opp-source"[\\s\\S]*?<\\/select>/);
+  const selectStart = tenderDirectory.indexOf('<select id="opp-source"');
+  const selectEnd = tenderDirectory.indexOf('</select>', selectStart);
+  const selectMatch = selectStart >= 0 && selectEnd >= 0 ? [tenderDirectory.slice(selectStart, selectEnd + '</select>'.length)] : null;
   assert.ok(selectMatch, 'قائمة المصادر غير موجودة');
   const options = new Set([...selectMatch[0].matchAll(/<option value="([^"]+)"/g)].map(match => match[1]));
   const cardKeys = [...tenderDirectory.matchAll(/data-source-key="([^"]+)"/g)].map(match => match[1]);
