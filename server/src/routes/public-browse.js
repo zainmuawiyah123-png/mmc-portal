@@ -77,10 +77,16 @@ router.get('/contractor/opportunities', (req,res) => {
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const source=clean(req.query.source,80), sector=clean(req.query.sector,80);
   const today=ammanToday();
-  // The public market is for actionable opportunities only. A missing deadline is
-  // not evidence that a tender is still open, and closed/cancelled notices stay out.
-  const clauses=["status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?"];
-  const values=[today];
+  const requestedStatus=clean(req.query.status,20).toLowerCase();
+  const statusFilter=['open','closed','cancelled','undated'].includes(requestedStatus)?requestedStatus:'all';
+  // The directory is an archive as well as a live market. Never infer that an
+  // undated record is open; classify it separately so it remains discoverable.
+  const clauses=['1=1'];
+  const values=[];
+  if(statusFilter==='open'){clauses.push("status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?");values.push(today);}
+  if(statusFilter==='closed'){clauses.push("(status='closed' OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today);}
+  if(statusFilter==='cancelled'){clauses.push("status='cancelled'");}
+  if(statusFilter==='undated'){clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled'");}
   if(country){clauses.push('country=?');values.push(country);}
   if(source){clauses.push('source_key=?');values.push(source);}
   if(sector){clauses.push('sector=?');values.push(sector);}
@@ -96,10 +102,10 @@ router.get('/contractor/opportunities', (req,res) => {
   const facetRows=(column)=>db.prepare(`
     SELECT ${column} AS key, COUNT(*) AS count
     FROM tender_opportunities
-    WHERE status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? AND ${column} IS NOT NULL AND ${column} != ''
+    WHERE ${column} IS NOT NULL AND ${column} != ''
     GROUP BY ${column}
     ORDER BY ${column}
-  `).all(today).reduce((out,row)=>{out[row.key]=row.count;return out;},{});
+  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
   const latestRuns=db.prepare(`SELECT source_key,started_at,finished_at,status,received,added,updated,error
@@ -119,9 +125,9 @@ router.get('/contractor/opportunities', (req,res) => {
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
-    status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
+    status:r.status==='cancelled'?'cancelled':(r.status==='closed'||(r.closing_at&&String(r.closing_at).slice(0,10)<today)?'closed':(!r.closing_at?'undated':r.status)),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth});
+  })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth});
 });
 
 router.get('/consulting/requests', (req,res) => {
@@ -172,7 +178,7 @@ router.get('/consulting/firm-tenders', (req,res) => {
 
 router.get('/contractor/opportunities/:id', (req,res) => {
   const db=getDB();
-  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?").get(req.params.id,ammanToday());
+  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
@@ -272,8 +278,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
       SELECT d.id,d.label,d.availability,d.document_url,d.content_type,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
-      WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?
-    `).get(req.params.documentId,req.params.id,ammanToday());
+      WHERE d.id=? AND o.id=?
+    `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
@@ -330,8 +336,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       SELECT d.id,d.label,d.availability,d.document_url,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
-      WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?
-    `).get(req.params.documentId,req.params.id,ammanToday());
+      WHERE d.id=? AND o.id=?
+    `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).json({error:{code:'NOT_FOUND',message:'وثيقة الإعلان غير موجودة أو غير منشورة.'}});
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
