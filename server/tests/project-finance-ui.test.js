@@ -61,7 +61,7 @@ test('MMCUI-01 — دليل الجهات يعرض مصادر الأردن وال
   }
   const cards = [...tenderDirectory.matchAll(/class="authority-card"[^>]*data-source-key=/g)];
   assert.ok(cards.length >= 20, 'يجب عرض الجهات المتصلة كبطاقات موحدة');
-  assert.ok(tenderDirectory.includes('data-source-key="amman"'), 'بطاقة أمانة عمّان مفقودة');
+  assert.ok(tenderDirectory.includes('data-source-key="gam"'), 'بطاقة أمانة عمّان مفقودة');
   assert.ok(tenderDirectory.includes('data-source-key="apc"'), 'بطاقة البوتاس مفقودة');
 });
 
