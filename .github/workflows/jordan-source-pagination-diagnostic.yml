@@ -16,5 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
       - name: Inspect every official public listing page without changing data
         run: node scripts/jordan-source-pagination-diagnostic.js
