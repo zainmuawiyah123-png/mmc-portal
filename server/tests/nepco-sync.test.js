@@ -100,3 +100,44 @@ test('NEPCO detail parser accepts extensionless official links only when labeled
   assert.equal(result.documents.length, 1);
   assert.equal(result.documents[0].url, 'https://www.nepco.com.jo/downloadTender?id=77');
 });
+
+test('NEPCO sync stores current notice details and only its official public document links', async () => {
+  const { syncNEPCO } = require('../src/lib/nepco-sync');
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nepco-live-sync-test-'));
+  let db;
+  try {
+    db = require('../src/migrate').migrate(path.join(dir, 'portal.sqlite'));
+    const listing = '<div class="col-lg-6 tender-hover">' +
+      '<span id="ContentPlaceHolder1_tenders_tenderNo_1">LIVE/2099</span>' +
+      '<span id="ContentPlaceHolder1_tenders_tenderDesc_1">Supply of electrical transformers</span>' +
+      '<span id="ContentPlaceHolder1_tenders_closeDate_1">2099-12-30</span>' +
+      '<span id="ContentPlaceHolder1_tenders_copyPrice_1">25 JD</span>' +
+      '<a href="/en/TenderPage.aspx?id=live">Details</a></div>';
+    const detail = '<h2>Supply of electrical transformers</h2>' +
+      '<p>Submission deadline: 2099-12-30</p>' +
+      '<p>Non-refundable fee: 25 JOD</p><p>Tender security: 500 JOD</p>' +
+      '<a href="/files/live-tender.pdf">Download tender document</a>' +
+      '<a href="https://outside.example/private.pdf">Private file</a>';
+    const result = await syncNEPCO({
+      db,
+      fetchHtml: async url => url.endsWith('/Tenders.aspx') ? listing : detail
+    });
+    assert.equal(result.received, 1);
+    assert.equal(result.added, 1);
+    assert.equal(result.detailsReceived, 1);
+    assert.equal(result.documentsAdded, 1);
+    const row = db.prepare("SELECT status,closing_at,details_json FROM tender_opportunities WHERE source_key='nepco'").get();
+    assert.equal(row.status, 'open');
+    assert.equal(row.closing_at, '2099-12-30');
+    const details = JSON.parse(row.details_json);
+    assert.equal(details.documentFeeJod, 25);
+    assert.equal(details.tenderSecurityJod, 500);
+    const doc = db.prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=(SELECT id FROM tender_opportunities WHERE source_key=?)').get('nepco');
+    assert.equal(doc.document_url, 'https://www.nepco.com.jo/files/live-tender.pdf');
+    assert.equal(doc.availability, 'public-source-link');
+  } finally {
+    if (db) db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
