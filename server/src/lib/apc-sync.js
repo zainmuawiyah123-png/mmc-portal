@@ -100,10 +100,19 @@ function parseApcDetail(html, baseUrl) {
     const url = allowedApcUrl(decodeHtmlEntities(match[1]), baseUrl);
     if (!url || seen.has(url)) continue;
     const label = text(match[2]) || 'وثيقة العطاء';
-    const filePath = new URL(url).pathname;
+    const parsedUrl = new URL(url);
+    const filePath = parsedUrl.pathname;
     const looksLikeFile = /\.(?:pdf|dwg|dxf|jpe?g|png|webp|tiff?|xlsx?|docx?|txt|csv|zip)$/i.test(filePath);
-    const looksLikeAttachment = /(download|attachment|tender document|document|تحميل|وثائق|مرفق)/i.test(label);
-    if (!looksLikeFile && !looksLikeAttachment) continue;
+    // A label such as "Tender Documents" is not proof that its href is a file.
+    // APC detail pages often link back to themselves or to a folder-view page;
+    // importing those as attachments sends subscribers to the notice page instead
+    // of downloading a document. Accept only direct file paths or SharePoint
+    // file-sharing links (/:b:/). Folder/UI URLs need their child files resolved
+    // separately and must not masquerade as downloadable attachments.
+    const isSharePointFileLink =
+      parsedUrl.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
+      parsedUrl.pathname.toLowerCase().startsWith('/:b:/');
+    if (!looksLikeFile && !isSharePointFileLink) continue;
     seen.add(url);
     documents.push({ label: label.slice(0, 240), url, availability: 'public-source-link' });
   }
