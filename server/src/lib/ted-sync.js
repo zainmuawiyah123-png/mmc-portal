@@ -127,7 +127,11 @@ function normalizeTEDNotice(row,now=Date.now()){
   sector:cpv||null,tenderNumber:publicationNumber,
   summary:[type,procedure,performance].filter(Boolean).join(' · ')||null,
   publishedAt:published,closingAt:closing,sourceUrl,applicationUrl:null,
-  status:expired?'closed':'open',language:officialLanguage,details,documents:docs
+  status:expired?'closed':'open',language:officialLanguage,details,
+  documents:[
+   ...docs.map(doc=>({...doc,sourceKey:'ted'})),
+   ...procurementDocuments.filter(doc=>doc.access==='public').map(doc=>({...doc,sourceKey:sourceKeyForDocumentUrl(doc.url)})).filter(doc=>doc.sourceKey && isAllowedPublicDocumentUrl(doc.sourceKey,doc.url))
+  ]
  };
 }
 async function postSearch(body,{timeoutMs=60000,attempts=4}={}){
@@ -165,9 +169,9 @@ function saveTEDRows(notices){
  closing_at=excluded.closing_at,source_url=excluded.source_url,application_url=excluded.application_url,
  status=excluded.status,language=excluded.language,details_json=excluded.details_json,updated_at=unixepoch()`);
  const addDoc=db.prepare(`INSERT INTO tender_opportunity_public_documents
- (id,opportunity_id,label,document_url,availability)
- VALUES (@id,@opportunityId,@label,@url,'public-source-link')
- ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label`);
+ (id,opportunity_id,label,document_url,availability,source_key)
+ VALUES (@id,@opportunityId,@label,@url,'public-source-link',@sourceKey)
+ ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,source_key=excluded.source_key`);
  const tx=db.transaction(items=>{
   let added=0,updated=0,documents=0;
   for(const item of items){
@@ -175,9 +179,9 @@ function saveTEDRows(notices){
    const rowId=old?old.id:uid('opp_');
    upsert.run({rowId,externalId:item.id,title:item.title,authority:item.authority,country:item.country,sector:item.sector,tenderNumber:item.tenderNumber,summary:item.summary,publishedAt:item.publishedAt,closingAt:item.closingAt,sourceUrl:item.sourceUrl,applicationUrl:item.applicationUrl,status:item.status,language:item.language,detailsJson:JSON.stringify(item.details||{})});
    for(const doc of item.documents||[]){
-    const host=new URL(doc.url).hostname.toLowerCase();
-    if(host!=='ted.europa.eu'&&!host.endsWith('.ted.europa.eu')&&host!=='api.ted.europa.eu')continue;
-    addDoc.run({id:uid('tdoc_'),opportunityId:rowId,label:doc.title||'TED notice document',url:doc.url});documents++;
+    const sourceKey=doc.sourceKey||'ted';
+    if(!isAllowedPublicDocumentUrl(sourceKey,doc.url))continue;
+    addDoc.run({id:uid('tdoc_'),opportunityId:rowId,label:doc.title||'TED notice document',url:doc.url,sourceKey});documents++;
    }
    if(old)updated++;else added++;
   }
