@@ -86,15 +86,27 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const savedSet=new Set(rows.length?db.prepare('SELECT opportunity_id FROM opportunity_saved WHERE user_id=? AND opportunity_id IN ('+rows.map(()=>'?').join(',')+')').all(me,...rows.map(r=>r.id)).map(r=>r.opportunity_id):[]);
  const openN=(extra,...v)=>db.prepare('SELECT COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+')'+(extra?' AND '+extra:'')).get(today,...v).n;
  const group=(col)=>Object.fromEntries(db.prepare('SELECT '+col+' k, COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+') GROUP BY '+col).all(today).map(r=>[r.k,r.n]));
- const last=db.prepare("SELECT source_key, MAX(finished_at) t FROM opportunity_sync_runs WHERE status='success' GROUP BY source_key").all();
+ const latestRuns=db.prepare(`SELECT source_key,finished_at,status,received,added,updated,error
+   FROM (SELECT source_key,finished_at,status,received,added,updated,error,
+     ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY finished_at DESC,started_at DESC) AS rn
+     FROM opportunity_sync_runs)
+   WHERE rn=1 ORDER BY source_key`).all();
+ const sourceHealth=latestRuns.map(r=>({
+   sourceKey:r.source_key,
+   status:r.status==='success'?(Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400?'success':'stale'):r.status,
+   lastAttemptAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
+   received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0,
+   error:r.error?String(r.error).slice(0,240):null
+ }));
+ const connectedSources=sourceHealth.filter(r=>r.status==='success').map(r=>r.sourceKey);
+ const lastSyncBySource=Object.fromEntries(sourceHealth.filter(r=>r.status==='success'||r.status==='stale').map(r=>[r.sourceKey,r.lastAttemptAt]));
  res.setHeader('Cache-Control','private, max-age=20');
  res.json({
   opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
-  connectedSources:['joneps','apc','worldbank','ungm','modee','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','jepco','sepco','jppmc','jordan_bromine','memr','mwi','emrc','freetender_jo','unicef_jo','unhcr_jo','austender','vendorpanel-australia','findatender','contractsfinder','pcs','sell2wales','ted','etimad-saudi','uae-mof'],
-	 lastSyncBySource:Object.fromEntries(last.map(r=>[r.source_key,new Date(r.t*1000).toISOString()]))});
+  connectedSources,sourceHealth,lastSyncBySource});
 }));
 
 // Tender details and public document links are served inside MMC to signed-in contractors/admins.
