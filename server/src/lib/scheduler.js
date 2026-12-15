@@ -134,7 +134,16 @@ async function runOpportunitySyncJob() {
   else { results.ungm={ok:false,skipped:true,error:'UNGM_ACCESS_TOKEN is not configured'}; persistOpportunitySync('ungm',Date.now(),results.ungm); }
   const ms=Date.now()-started;
   const failed=Object.entries(results).filter(([,v])=>!v.ok&&!v.skipped).map(([k])=>k);
-  const summary=Object.entries(results).map(([k,v])=>k+': '+(v.ok?('+'+v.added+' / ~'+v.updated):v.skipped?'skipped':('ERROR '+v.error))).join(' | ');
+  const describeFailure=(value)=>{
+    const nested=value&&value.sources&&typeof value.sources==='object'
+      ? Object.entries(value.sources).filter(([,sourceResult])=>!sourceResult.ok)
+          .map(([sourceKey,sourceResult])=>sourceKey+': '+(sourceResult.error||sourceResult.message||'failed'))
+      : [];
+    if(nested.length)return nested.join('; ');
+    if(Array.isArray(value&&value.failed)&&value.failed.length)return value.failed.join(', ');
+    return value&&(value.error||value.message)||'تعذر تحديد سبب الفشل؛ راجع سجل المصدر التفصيلي';
+  };
+  const summary=Object.entries(results).map(([k,v])=>k+': '+(v.ok?('+'+v.added+' / ~'+v.updated):v.skipped?'skipped':('ERROR '+describeFailure(v)))).join(' | ');
   record({at:new Date().toISOString(),job:'opportunity-sync',ok:failed.length===0,ms,message:summary});
   return {ok:failed.length===0,partial:failed.length>0,failed,results,ms};
 }
