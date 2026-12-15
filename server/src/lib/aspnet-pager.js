@@ -44,8 +44,9 @@ function setCookies(previous, response) {
     const i = v.indexOf('='); return [v.slice(0, i), v.slice(i + 1)];
   }));
   let cookies = [];
-  if (typeof response.headers.getSetCookie === 'function') cookies = response.headers.getSetCookie();
-  else if (response.headers.get('set-cookie')) cookies = [response.headers.get('set-cookie')];
+  const responseHeaders = response && response.headers;
+  if (responseHeaders && typeof responseHeaders.getSetCookie === 'function') cookies = responseHeaders.getSetCookie();
+  else if (responseHeaders && typeof responseHeaders.get === 'function' && responseHeaders.get('set-cookie')) cookies = [responseHeaders.get('set-cookie')];
   for (const raw of cookies) {
     const pair = raw.split(';', 1)[0], i = pair.indexOf('=');
     if (i > 0) next.set(pair.slice(0, i), pair.slice(i + 1));
