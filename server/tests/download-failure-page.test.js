@@ -33,7 +33,7 @@ test('downloads never leave MMC for a blocked upstream source', () => {
   assert.ok(!subscriberRoute.includes('res.redirect('));
   // The readable failure page still exposes the official document and notice.
   assert.ok(route.includes('downloadFailurePage(err, officialDocument, officialNotice)'));
-  assert.ok(route.includes('isAllowedPublicDocumentUrl(doc.source_key, doc.document_url) ? doc.document_url : null'));
+  assert.ok(route.includes('isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key, doc.document_url) ? doc.document_url : null'));
 });
 
 test('a failed download never consumes the free trial or a paid allowance', () => {
