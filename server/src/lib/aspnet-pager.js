@@ -9,12 +9,14 @@ function decode(value) {
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 }
 function pageInfo(html) {
-  const m = String(html || '').match(/(?:Page\s*(\d+)\s*of\s*(\d+)|صفحة\s*(\d+)\s*من\s*(\d+))/i);
+  const source = String(html || '');
+  const m = source.match(/(?:Page\s*(\d+)\s*of\s*(\d+)|صفحة\s*(\d+)\s*من\s*(\d+))/i);
   if (m) return { current: Number(m[1] || m[3]), total: Number(m[2] || m[4]) };
-  const current = String(html || '').match(/<span\\b[^>]*class=["'][^"']*CurrentPageClass[^"']*["'][^>]*>\\s*(\\d+)\\s*<\\/span>/i);
+  const current = source.match(/<span\b[^>]*class=["'][^"']*CurrentPageClass[^"']*["'][^>]*>\s*(\d+)\s*<\/span>/i);
   if (current) return { current: Number(current[1]), total: null };
-  const sample = String(html || '').match(/.{0,100}(?:Page|page|pager|pagination|صفحة|CurrentPageClass).{0,180}/i);
-  throw new Error('ASP.NET listing page number was not found; refusing a partial import. Pager context: ' + (sample ? sample[0].replace(/\\s+/g, ' ') : String(html || '').slice(0, 350));
+  const sample = source.match(/.{0,100}(?:Page|page|pager|pagination|صفحة|CurrentPageClass).{0,180}/i);
+  throw new Error('ASP.NET listing page number was not found; refusing a partial import. Pager context: ' +
+    (sample ? sample[0].replace(/\s+/g, ' ') : source.slice(0, 350)));
 }
 function attrs(tag) {
   const out = {};
@@ -33,16 +35,17 @@ function hiddenFields(html) {
 }
 function hasEnabledNext(html) {
   const source = String(html || '');
-  for (const match of source.matchAll(/<input\\b[^>]*>/gi)) {
+  for (const match of source.matchAll(/<input\b[^>]*>/gi)) {
     const a = attrs(match[0]);
     if ((a.type || '').toLowerCase() === 'image' && /next|التالي/i.test([a.alt, a.title, a.src, a.name].join(' '))) {
-      return !/\\bdisabled(?:\\s|=|>)/i.test(match[0]);
+      return !/\bdisabled(?:\s|=|>)/i.test(match[0]);
     }
   }
-  for (const match of source.matchAll(/<a\\b[^>]*>[\\s\\S]*?<\\/a>/gi)) {
-    const tag = match[0], a = attrs((tag.match(/^<a\\b([^>]*)>/i) || [,''])[1]);
-    const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\\s+/g, ' ').trim();
-    if (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/i.test(visible) || /next|التالي/i.test([a.title,a['aria-label'],a.rel].join(' '))) return true;
+  for (const match of source.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)) {
+    const tag = match[0], a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
+    const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/i.test(visible) ||
+        /next|التالي/i.test([a.title, a['aria-label'], a.rel].join(' '))) return true;
   }
   return false;
 }
@@ -67,12 +70,12 @@ function pagePostback(html, wantedPage) {
     const a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
     const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
     const result = parse(tag);
-    if (result && (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/.test(visible.toLowerCase()) || /next|التالي/i.test([a.title,a['aria-label'],a.rel].join(' ')))) return result;
+    if (result && (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/.test(visible.toLowerCase()) ||
+      /next|التالي/i.test([a.title, a['aria-label'], a.rel].join(' ')))) return result;
   }
-  // Both official sources render their forward control as an ASP.NET image button.
   for (const match of String(html || '').matchAll(/<input\b[^>]*>/gi)) {
     const a = attrs(match[0]);
-    if ((a.type || '').toLowerCase() === 'image' && /next|التالي/i.test([a.alt,a.title,a.src,a.name].join(' ')) && a.name) {
+    if ((a.type || '').toLowerCase() === 'image' && /next|التالي/i.test([a.alt, a.title, a.src, a.name].join(' ')) && a.name) {
       return { imageName: a.name };
     }
   }
@@ -109,7 +112,9 @@ async function fetchAllAspNetPages({ url, headers = {}, maxPages = 50, sourceNam
   const pages = [{ html, page: 1 }];
   for (let nextPage = 2; nextPage <= (info.total || maxPages); nextPage++) {
     if (!hasEnabledNext(html)) {
-      if (info.total !== null && nextPage <= info.total) throw new Error(sourceName + ' pagination stopped early at page ' + (nextPage - 1) + ' of ' + info.total);
+      if (info.total !== null && nextPage <= info.total) {
+        throw new Error(sourceName + ' pagination stopped early at page ' + (nextPage - 1) + ' of ' + info.total);
+      }
       break;
     }
     const postback = pagePostback(html, nextPage);
@@ -153,4 +158,4 @@ async function fetchAllAspNetPages({ url, headers = {}, maxPages = 50, sourceNam
   }
   return { pages, pageCount: info.total || pages.length };
 }
-module.exports = { fetchAllAspNetPages, pageInfo, pagePostback };
+module.exports = { fetchAllAspNetPages, pageInfo, pagePostback, hasEnabledNext };
