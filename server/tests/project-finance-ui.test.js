@@ -382,8 +382,8 @@ test('MMCUI-04 — كل بطاقات الجهات لها فلاتر مصدر ف�
   const options = new Set([...selectMatch[0].matchAll(/<option value="([^"]+)"/g)].map(match => match[1]));
   const cardKeys = [...tenderDirectory.matchAll(/data-source-key="([^"]+)"/g)].map(match => match[1]);
   for (const key of new Set(cardKeys)) assert.ok(options.has(key), 'مصدر البطاقة غير موجود في القائمة: ' + key);
-  assert.ok(options.has('gam'), 'يجب استخدام مفتاح أمانة عمّان الصحيح gam');
-  assert.ok(!options.has('amman'), 'يجب إزالة مفتاح أمانة عمّان القديم amman');
+  assert.ok(options.has('amman'), 'يجب استخدام مفتاح أمانة عمّان المحفوظ في سجلات العطاءات');
+  assert.ok(!options.has('gam'), 'يجب عدم استخدام مفتاح gam كفلتر للسجلات المحفوظة باسم amman');
   assert.ok(tenderDirectory.includes('configuredSourceKeys.forEach(key=>keys.add(key))'), 'يجب إبقاء كل المصادر حتى عند عدم وجود عطاءات');
   assert.ok(tenderDirectory.includes('const count=Object.prototype.hasOwnProperty.call(counts||{},key)?counts[key]:0'), 'المصادر بلا نتائج يجب أن تظهر بعدّاد صفر');
 });
