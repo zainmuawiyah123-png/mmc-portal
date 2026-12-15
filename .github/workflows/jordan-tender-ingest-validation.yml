@@ -8,6 +8,11 @@ on:
       - 'server/src/routes/tender-ingest.js'
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/src/lib/nepco-sync.js'
+      - 'server/src/lib/apc-sync.js'
+      - 'server/src/lib/jprc-sync.js'
+      - 'server/src/lib/aspnet-pager.js'
+      - 'server/tests/apc-sync.test.js'
+      - 'server/tests/aspnet-pager.test.js'
       - 'server/src/lib/public-tender-documents.js'
       - 'server/src/routes/public-browse.js'
       - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
@@ -65,6 +70,9 @@ jobs:
           node --check src/lib/nepco-sync.js
           node --check src/lib/apc-sync.js
           node --check src/lib/jprc-sync.js
+          node --check src/lib/aspnet-pager.js
+          node --check src/lib/apc-sync.js
+          node --check src/lib/jprc-sync.js
           node --check src/lib/gam-live-sync.js
           node --check scripts/external-tender-collector.js
           node --check src/index.js
@@ -73,4 +81,4 @@ jobs:
         run: npm test
       - name: Jordan public document and refresh-safety regression tests
         working-directory: server
-        run: node --test tests/jordan-public-sources-sync.test.js tests/jordan-public-documents.test.js tests/nepco-sync.test.js tests/jprc-sync.test.js tests/gam-live-sync.test.js
+        run: node --test tests/jordan-public-sources-sync.test.js tests/jordan-public-documents.test.js tests/nepco-sync.test.js tests/jprc-sync.test.js tests/apc-sync.test.js tests/aspnet-pager.test.js tests/gam-live-sync.test.js
