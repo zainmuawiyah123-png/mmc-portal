@@ -8,8 +8,8 @@
 const { getDB, uid } = require('../db');
 const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
 
-const LIST_URL = 'https://www.jopetrol.com.jo/ar/modules/tenders';
-const ORIGIN = 'https://www.jopetrol.com.jo';
+const LIST_URL = 'https://www.jopetrol.jo/AR/Modules/Tenders';
+const ORIGIN = 'https://www.jopetrol.jo';
 const HEADERS = { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' };
 
 function decodeHtml(value) {
