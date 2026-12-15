@@ -37,7 +37,7 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
   const jordanBatch = source.match(/runSource\('jordan-public',\(\)=>require\('\.\/jordan-public-sources-sync'\)\.syncJordanPublicSources\(\{includeKeys:\[([^\]]+)\]\}\)\)/);
   assert.ok(jordanBatch, 'the scheduled Jordan public-source batch must be configured');
-  for (const key of ['gtd','aseza','adc','mpwh','mola','jrms','ideco','ssc','moehrd','moa','jepco','sepco','jppmc','memr','mwi','emrc']) {
+  for (const key of ['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo']) {
     assert.ok(jordanBatch[1].includes("'"+key+"'"), 'missing scheduled Jordan source: '+key);
   }
   for (const archivedKey of ['gtd_results','gtd_referrals','gpd']) {
