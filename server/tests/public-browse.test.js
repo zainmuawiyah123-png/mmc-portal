@@ -110,6 +110,12 @@ test('public contractor market shows only currently actionable tenders with veri
   'legacy closed-status query parameters must never expose historical notices in the public market');
  assert.equal(all.data.facets.sources['test-source'],1,
   'source facets must count only currently actionable tenders');
+ const activeDetail=await get('/api/public/contractor/opportunities/active-future');
+ assert.equal(activeDetail.status,200,'active tender details remain available');
+ for(const id of ['open-no-deadline','expired-but-stale-open','closed-record','cancelled-record']){
+  const detail=await get('/api/public/contractor/opportunities/'+id);
+  assert.equal(detail.status,404,'non-actionable tender details must not be accessible: '+id);
+ }
 });
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
  for(const url of ['/api/public/procurement/tenders','/api/public/contractor/opportunities','/api/public/consulting/requests','/api/public/consulting/firm-tenders']){
