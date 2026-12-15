@@ -180,7 +180,7 @@ test('authenticated TED document downloads use the shared relay and stream verif
       headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
     });
     assert.equal(res.status, 200);
-    assert.match(res.headers.get('content-type') || '', /^application\\/pdf\\b/i);
+    assert.ok(String(res.headers.get('content-type') || '').toLowerCase().startsWith('application/pdf'));
     assert.deepEqual(Buffer.from(await res.arrayBuffer()), bytes);
     assert.equal(countAuditRows(), beforeAudit + 1, 'only a verified PDF is recorded as a download');
   } finally {
