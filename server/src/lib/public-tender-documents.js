@@ -525,7 +525,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       const buffer = Buffer.concat(chunks, size);
       const documentMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (String(sourceKey).toLowerCase() === 'apc' && isApcSharePointFolderUrl(rawUrl) &&
-          (responseMime === 'text/html' || responseMime === 'application/xhtml+xml' ||
+          (documentMime === 'text/html' || documentMime === 'application/xhtml+xml' ||
            /^\s*(?:<!doctype\s+html|<html)\b/i.test(buffer.subarray(0, 512).toString('utf8')))) {
         const fileUrls = extractApcFolderFileUrls(buffer.toString('utf8'), rawUrl);
         for (const fileUrl of fileUrls) {
