@@ -129,6 +129,8 @@ function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
       /^\/:([bfxwpi]):\//i.test(path) ||
       path === '/_layouts/15/onedrive.aspx';
     if (!isApcSharePointDocumentPath) return null;
+    // The generic OneDrive handler must not turn the tenant root into a downloadable folder.
+    if (path === '/_layouts/15/onedrive.aspx' && !url.searchParams.get('id')) return null;
     // SharePoint's download representation works for both file and folder links.
     url.searchParams.set('download', '1');
     return url.toString();
