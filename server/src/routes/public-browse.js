@@ -5,7 +5,7 @@ const express = require('express');
 const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
-const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
+const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
 const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
@@ -326,6 +326,16 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     // Public download entitlement only; leave all source fetching and storage logic intact.
     trialContext = TrialAccess.accessContext(req, res);
     if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
+
+    // The APC OneDrive folder opens in the user's browser session; Render's
+    // server-side fetch cannot inherit that session. Hand this exact official
+    // tenant URL to the browser after entitlement checks.
+    const apcBrowserDownload = apcOneDriveFolderDownloadUrl(doc.document_source_key||doc.source_key, doc.document_url);
+    if (apcBrowserDownload) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      return res.redirect(302, apcBrowserDownload);
+    }
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
