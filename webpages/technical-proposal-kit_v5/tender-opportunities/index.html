@@ -274,12 +274,11 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     const setStatus=message=>{if(status)status.textContent=message;};
     link.setAttribute('aria-busy','true');
     try{
-     // The server HEAD endpoint checks entitlement without fetching the upstream PDF.
-     // Navigate for the actual GET so browser downloads and official-source redirects
-     // work without cross-origin blob/CORS restrictions.
-     const response=await fetch(link.href,{method:'HEAD',credentials:'same-origin',cache:'no-store'});
-     if(response.status===402){
-      let payload=null;try{payload=await response.json();}catch(_){}
+     // Keep the server-side entitlement check, then fetch the same-origin MMC
+     // download response as a Blob (the previously working browser flow).
+     const check=await fetch(link.href,{method:'HEAD',credentials:'same-origin',cache:'no-store'});
+     if(check.status===402){
+      let payload=null;try{payload=await check.json();}catch(_){}
       const registrationUrl=String(payload?.error?.registrationUrl||'/portal/pt-9f3c7a1e5b2d/register.html');
       const message=payload?.error?.message||(en?'Please complete your Tender Directory registration and activate a paid subscription after payment verification to download this tender.':'يرجى إكمال التسجيل في دليل العطاءات وتفعيل الاشتراك المدفوع بعد إتمام الدفع والتحقق منه حتى تتمكن من تنزيل هذا العطاء.');
       setStatus('');
@@ -299,27 +298,38 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
       link.style.opacity='.55';
       return;
      }
-     if(response.ok){
-      setStatus(en?'Starting secure PDF download...':'جارٍ بدء تنزيل ملف PDF...');
-      window.location.assign(link.href);
-      return;
+     if(!check.ok){
+      let payload={};try{payload=await check.json();}catch(_){}
+      throw new Error(payload.error?.message||(en?'The download check failed (HTTP '+check.status+')':'فشل التحقق من التنزيل (HTTP '+check.status+')'));
      }
-     if([405,500,502,503,504].includes(response.status)){
-      // If the metadata check is unavailable, let the actual GET endpoint make
-      // the authoritative access decision and stream/redirect the document.
-      setStatus(en?'Opening the secure download...':'جارٍ فتح التنزيل الآمن...');
-      window.location.assign(link.href);
-      return;
+     setStatus(en?'Downloading through MMC...':'جارٍ تنزيل الملف عبر MMC...');
+     const fileRes=await fetch(link.href,{credentials:'same-origin',cache:'no-store'});
+     if(!fileRes.ok){
+      let payload={};try{payload=await fileRes.json();}catch(_){}
+      throw new Error(payload.error?.message||(en?'The file could not be downloaded (HTTP '+fileRes.status+')':'تعذر تنزيل الملف (HTTP '+fileRes.status+')'));
      }
-     let message='HTTP '+response.status;
-     try{const payload=await response.json();message=payload?.error?.message||message;}catch(_){}
-     setStatus((en?'Download check failed: ':'تعذر التحقق من التنزيل: ')+message);
+     const blob=await fileRes.blob();
+     if(!blob.size)throw new Error(en?'The downloaded file is empty':'الملف الذي استلمه MMC فارغ');
+     const objectUrl=URL.createObjectURL(blob);
+     const anchor=document.createElement('a');
+     const disposition=fileRes.headers.get('content-disposition')||'';
+     const utf8=disposition.match(/filename\\*=UTF-8''([^;]+)/i);
+     const plain=disposition.match(/filename="?([^";]+)"?/i);
+     let filename=link.getAttribute('data-doc-name')||'tender-document';
+     if(utf8){try{filename=decodeURIComponent(utf8[1]);}catch(_){}}
+     else if(plain)filename=plain[1];
+     anchor.href=objectUrl;
+     anchor.download=filename;
+     document.body.appendChild(anchor);
+     anchor.click();
+     anchor.remove();
+     setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
+     setStatus(en?'Downloaded through MMC':'تم تنزيل الملف عبر MMC');
     }catch(error){
-     // Navigation GET preserves attachment headers and supports TED's official
-     // cross-origin redirect; entitlement is rechecked by the server.
-     setStatus(en?'Opening the secure download...':'جارٍ فتح التنزيل الآمن...');
-     window.location.assign(link.href);
-    }finally{link.removeAttribute('aria-busy');}
+     setStatus(error.message||(en?'The file could not be downloaded':'تعذر تنزيل الملف'));
+    }finally{
+     link.removeAttribute('aria-busy');
+    }
    }));
 
   }catch(err){panel.textContent=err.message;}
