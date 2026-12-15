@@ -121,13 +121,27 @@ router.get('/contractor/opportunities', (req,res) => {
     received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0,
     error:r.error?String(r.error).slice(0,240):null
   }));
+  const statusCountsBySource=Object.fromEntries(db.prepare(`
+    SELECT source_key,
+      COUNT(*) AS total,
+      SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
+      SUM(CASE WHEN status='closed' OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
+      SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
+      SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' THEN 1 ELSE 0 END) AS undated
+    FROM tender_opportunities
+    WHERE source_key IS NOT NULL AND source_key!=''
+    GROUP BY source_key
+  `).all(today,today).map(row=>[row.source_key,{
+    total:Number(row.total)||0,open:Number(row.open)||0,closed:Number(row.closed)||0,
+    cancelled:Number(row.cancelled)||0,undated:Number(row.undated)||0
+  }]));
   res.json({opportunities:rows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.status==='cancelled'?'cancelled':(r.status==='closed'||(r.closing_at&&String(r.closing_at).slice(0,10)<today)?'closed':(!r.closing_at?'undated':r.status)),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth});
+  })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
 });
 
 router.get('/consulting/requests', (req,res) => {
