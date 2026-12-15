@@ -108,6 +108,8 @@ test('APC OneDrive folder URL is handed to the browser only for the official ten
   assert.ok(apcOneDriveFolderDownloadUrl('legacy-apc-alias', raw));
   assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://evil.example/personal/a/_layouts/15/onedrive.aspx?id=x'), null);
   assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/_layouts/15/onedrive.aspx'), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/personal/ehab_bt_arabpotash_com/_layouts/15/onedrive.aspx'), null,
+    'a nested OneDrive UI path without its folder id is not a downloadable folder link');
 });
 
 test('downloadPublicDocument refuses an official URL that responds with a login page', async () => {
