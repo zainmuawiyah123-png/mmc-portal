@@ -33,5 +33,6 @@ function extractForm(html, base) {
  const html2=await second.text();
  console.log('PAGE2_HTTP',second.status,'FINAL_URL',second.url,'BYTES',Buffer.byteLength(html2),'PAGER',pageNo(html2),'UNIQUE_TENDER_LINKS',countRows(html2));
  console.log('PAGE2_HAS_DIFFERENT_ROWS',countRows(html2)>0 && countRows(html2)!==countRows(html));
- console.log('PAGE2_SAMPLE_LINKS',JSON.stringify([...new Set([...html2.matchAll(/href=["']([^"']*\/Ar\/TendersDetails\/[^"']+)["']/gi)].slice(0,3).map(m=>m[1]))));
+ const sampleLinks = [...html2.matchAll(/href=["']([^"']*\/Ar\/TendersDetails\/[^"']+)["']/gi)].slice(0,3).map(m => m[1]);
+ console.log('PAGE2_SAMPLE_LINKS', JSON.stringify([...new Set(sampleLinks)]));
 })().catch(e=>{console.error('DIAGNOSTIC_FAILED',e.stack||e);process.exitCode=1});
