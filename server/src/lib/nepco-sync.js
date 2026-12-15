@@ -143,15 +143,15 @@ async function syncNEPCO(options = {}) {
     enriched.push(row);
   }
   const db = getDB();
-  const upsert = db.prepare(\`INSERT INTO tender_opportunities
+  const upsert = db.prepare(`INSERT INTO tender_opportunities
     (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
     VALUES (@rowId,'nepco',@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language,@detailsJson)
     ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,country=excluded.country,
     sector=excluded.sector,tender_number=excluded.tender_number,summary=excluded.summary,published_at=excluded.published_at,
     closing_at=excluded.closing_at,source_url=excluded.source_url,status=excluded.status,language=excluded.language,
-    details_json=excluded.details_json,updated_at=unixepoch()\`);
-  const insertDoc = db.prepare(\`INSERT OR IGNORE INTO tender_opportunity_public_documents
-    (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)\`);
+    details_json=excluded.details_json,updated_at=unixepoch()`);
+  const insertDoc = db.prepare(`INSERT OR IGNORE INTO tender_opportunity_public_documents
+    (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)`);
   const tx = db.transaction(items => {
     let added = 0, updated = 0, detailsReceived = 0, documentsAdded = 0;
     for (const row of items) {
