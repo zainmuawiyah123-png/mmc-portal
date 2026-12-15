@@ -207,7 +207,8 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     if(!detail){detail=document.createElement('small');detail.className='authority-sync-detail';badge.insertAdjacentElement('afterend',detail)}
     const syncedAt=health?.lastAttemptAt?new Date(health.lastAttemptAt):null;
     const timeLabel=syncedAt&&!Number.isNaN(syncedAt.getTime())?(en?'Last attempt: ':'آخر محاولة: ')+syncedAt.toLocaleString(en?'en-GB':'ar-JO'):'';
-    detail.textContent=health?timeLabel+(Number(health.updated)||0)+' '+(en?'updated':'محدّث')+(status==='failed'?' · '+(en?'check sync log':'راجع سجل المزامنة'):''):(en?'No recorded sync attempt':'لا توجد محاولة مزامنة مسجلة');
+    const errorText=health?.error?String(health.error).slice(0,180):'';
+    detail.textContent=health?timeLabel+(Number(health.updated)||0)+' '+(en?'updated':'محدّث')+(status==='failed'?' · '+(en?'check sync log':'راجع سجل المزامنة'):'')+(errorText?' · '+errorText:''):(en?'No recorded sync attempt':'لا توجد محاولة مزامنة مسجلة');
     detail.hidden=!detail.textContent;
    });
    rebuildFacetSelect(country,facets.countries,countryNames,'كل الدول','All countries');
