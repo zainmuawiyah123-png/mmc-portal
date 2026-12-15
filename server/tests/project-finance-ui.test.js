@@ -79,7 +79,7 @@ test('MMCUI-03 — دليل العطاءات العامة يبقى في بواب
   assert.ok(!contractorPortal.includes('id="external"'), 'يجب إزالة قسم السوق من الصفحة الأولى للمقاول');
   assert.ok(contractorMarket.includes("'/public/contractor/opportunities?limit='"), 'مسار سوق المقاول العام يبقى متاحاً للواجهات التي تستخدمه');
   assert.ok(contractorMarket.includes('سوق العطاءات'), 'صفحة سوق المقاول المستقلة لا تُحذف من النظام');
-  assert.doesNotMatch(procurementPortal, /tender-opportunities\\/index\\.html/);
+  assert.ok(!procurementPortal.includes('tender-opportunities/index.html'), 'دليل العطاءات لا يُضاف إلى بوابة المشتريات');
 });
 
 
