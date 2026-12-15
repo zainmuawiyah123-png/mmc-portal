@@ -7,7 +7,7 @@ test('APC SharePoint folder links are opened as folders and their actual file li
   const originalFetch = global.fetch;
   const folderUrl = 'https://arabpotash-my.sharepoint.com/:f:/p/team/Folder?e=folder-token';
   const fileUrl = 'https://arabpotash-my.sharepoint.com/:b:/p/team/Tender.pdf?e=file-token';
-  const pdf = Buffer.from('%PDF-1.7\\nMMC APC folder test\\n%%EOF');
+  const pdf = Buffer.from('%PDF-1.7\nMMC APC folder test\n%%EOF');
   const requested = [];
   global.fetch = async input => {
     const url = new URL(String(input));
