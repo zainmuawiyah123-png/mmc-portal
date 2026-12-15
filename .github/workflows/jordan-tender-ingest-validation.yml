@@ -13,6 +13,7 @@ on:
       - 'server/tests/nepco-sync.test.js'
       - 'server/tests/jordan-public-documents.test.js'
       - '.github/workflows/jordan-tender-ingest-validation.yml'
+      - '.github/workflows/jordan-source-pagination-diagnostic.yml'
       - 'server/src/lib/ipv4-fetch.js'
       - 'server/scripts/check-nepco-syntax.cjs'
       - 'server/scripts/external-tender-collector.js'
