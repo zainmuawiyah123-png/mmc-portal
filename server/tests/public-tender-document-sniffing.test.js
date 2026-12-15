@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fileInfo } = require('../src/lib/public-tender-documents');
+const { fileInfo, downloadPublicDocument } = require('../src/lib/public-tender-documents');
 
 test('verified signature overrides a misleading filename extension', () => {
   const pdf = Buffer.from('%PDF-1.7\nMMC fixture\n%%EOF');
@@ -59,6 +59,54 @@ test('downloadPublicDocument fetches an extensionless official PDF and returns v
     assert.deepEqual(result.buffer, pdf);
   } finally {
     global.fetch = originalFetch;
+  }
+});
+
+test('TED uses the configured Frankfurt relay and verifies the returned PDF bytes', async () => {
+  const oldUrl = process.env.TED_RELAY_URL;
+  const oldToken = process.env.TED_RELAY_TOKEN;
+  const originalFetch = global.fetch;
+  const bytes = Buffer.from('%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n');
+  process.env.TED_RELAY_URL = 'https://relay.example.test/api/ted/download';
+  process.env.TED_RELAY_TOKEN = 'test-relay-token';
+  global.fetch = async (url, options) => {
+    assert.equal(String(url), process.env.TED_RELAY_URL);
+    assert.equal(options.method, 'POST');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.Authorization, 'Bearer test-relay-token');
+    assert.equal(options.headers.Accept, 'application/pdf');
+    assert.deepEqual(JSON.parse(options.body), { url: 'https://ted.europa.eu/en/notice/806685-2026/pdf' });
+    return new Response(bytes, { status: 200, headers: { 'content-type': 'application/pdf', 'content-length': String(bytes.length) } });
+  };
+  try {
+    const result = await downloadPublicDocument('ted', 'https://ted.europa.eu/en/notice/806685-2026/pdf');
+    assert.deepEqual(result.buffer, bytes);
+    assert.equal(result.mime, 'application/pdf');
+    assert.equal(result.extension, '.pdf');
+    assert.equal(result.finalUrl, 'https://ted.europa.eu/en/notice/806685-2026/pdf');
+  } finally {
+    global.fetch = originalFetch;
+    if (oldUrl == null) delete process.env.TED_RELAY_URL; else process.env.TED_RELAY_URL = oldUrl;
+    if (oldToken == null) delete process.env.TED_RELAY_TOKEN; else process.env.TED_RELAY_TOKEN = oldToken;
+  }
+});
+
+test('TED relay rejects HTML challenges and never returns them as documents', async () => {
+  const oldUrl = process.env.TED_RELAY_URL;
+  const oldToken = process.env.TED_RELAY_TOKEN;
+  const originalFetch = global.fetch;
+  process.env.TED_RELAY_URL = 'https://relay.example.test/api/ted/download';
+  process.env.TED_RELAY_TOKEN = 'test-relay-token';
+  global.fetch = async () => new Response('<html>challenge</html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  try {
+    await assert.rejects(
+      downloadPublicDocument('ted', 'https://ted.europa.eu/en/notice/806685-2026/pdf'),
+      error => error.code === 'TED_RELAY_INVALID_PDF' && error.status === 415
+    );
+  } finally {
+    global.fetch = originalFetch;
+    if (oldUrl == null) delete process.env.TED_RELAY_URL; else process.env.TED_RELAY_URL = oldUrl;
+    if (oldToken == null) delete process.env.TED_RELAY_TOKEN; else process.env.TED_RELAY_TOKEN = oldToken;
   }
 });
 

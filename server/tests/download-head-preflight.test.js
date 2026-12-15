@@ -159,6 +159,37 @@ test('an anonymous HEAD is refused with 402 and still no upstream fetch', async 
   assert.equal(upstreamCalls, before);
 });
 
+test('authenticated TED document downloads use the shared relay and stream verified PDF bytes', async () => {
+  const oldUrl = process.env.TED_RELAY_URL;
+  const oldToken = process.env.TED_RELAY_TOKEN;
+  const previousFetch = global.fetch;
+  const beforeAudit = countAuditRows();
+  const bytes = Buffer.from('%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n');
+  process.env.TED_RELAY_URL = 'https://relay.example.test/api/ted/download';
+  process.env.TED_RELAY_TOKEN = 'test-relay-token';
+  global.fetch = async (input, options) => {
+    if (String(input) === process.env.TED_RELAY_URL) {
+      assert.equal(options.headers.Authorization, 'Bearer test-relay-token');
+      assert.deepEqual(JSON.parse(options.body), { url: TED_DOCUMENT_URL });
+      return new Response(bytes, { status: 200, headers: { 'content-type': 'application/pdf', 'content-length': String(bytes.length) } });
+    }
+    return previousFetch(input, options);
+  };
+  try {
+    const res = await fetch(`${base}/api/opportunities/${TED_OPP}/documents/${TED_DOC}/download`, {
+      headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
+    });
+    assert.equal(res.status, 200);
+    assert.ok(String(res.headers.get('content-type') || '').toLowerCase().startsWith('application/pdf'));
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), bytes);
+    assert.equal(countAuditRows(), beforeAudit + 1, 'only a verified PDF is recorded as a download');
+  } finally {
+    global.fetch = previousFetch;
+    if (oldUrl == null) delete process.env.TED_RELAY_URL; else process.env.TED_RELAY_URL = oldUrl;
+    if (oldToken == null) delete process.env.TED_RELAY_TOKEN; else process.env.TED_RELAY_TOKEN = oldToken;
+  }
+});
+
 test('a TED WAF challenge on the authenticated subscriber route returns MMC HTML without storage or audit', async () => {
   const beforeCalls = upstreamCalls;
   const beforeAudit = countAuditRows();
