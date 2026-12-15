@@ -175,7 +175,7 @@ test('a TED WAF challenge on the authenticated subscriber route returns MMC HTML
   assert.ok(html.includes(TED_DOCUMENT_URL), 'failure page should link the official TED document');
   assert.ok(html.includes(TED_NOTICE_URL), 'failure page should link the official TED notice');
   assert.equal(res.headers.get('location'), null, 'MMC must not redirect to TED');
-  assert.equal(upstreamCalls, beforeCalls + 1);
+  assert.ok(upstreamCalls > beforeCalls, 'TED downloader may try its documented alternate public PDF URL');
   assert.deepEqual(storedFiles(), beforeFiles, 'a WAF challenge must never be stored as a tender document');
   assert.equal(countAuditRows(), beforeAudit, 'a failed TED relay must not create a download audit row');
   assert.equal(getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n, beforeTrials);
