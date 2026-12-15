@@ -70,7 +70,10 @@ function resolveNoticeRefresh(existing,incoming,preserveMissingDeadline=true){
  if(!old)return {status:incoming.status,closingAt:incoming.closingAt||null,retireDocuments:!!incoming.closingAt&&incoming.status!=='open'};
  const closingAt=incoming.closingAt||old.closing_at||null;
  if(old.status==='cancelled')return {status:'cancelled',closingAt,retireDocuments:!!incoming.closingAt};
- if(!incoming.closingAt){\n  if(preserveMissingDeadline)return {status:old.status,closingAt,retireDocuments:false};\n  return {status:incoming.status,closingAt:null,retireDocuments:incoming.status!=='open'};\n }
+ if(!incoming.closingAt){
+  if(preserveMissingDeadline)return {status:old.status,closingAt,retireDocuments:false};
+  return {status:incoming.status,closingAt:null,retireDocuments:incoming.status!=='open'};
+ }
  return {status:incoming.status,closingAt,retireDocuments:incoming.status!=='open'};
 };
 function allowedUrl(raw,base){
