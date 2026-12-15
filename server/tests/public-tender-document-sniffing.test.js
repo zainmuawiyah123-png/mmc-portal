@@ -205,3 +205,14 @@ test('APC importer ignores OneDrive folder UI links even when the label says ten
   assert.equal(result.documents.length, 1);
   assert.equal(result.documents[0].url, 'https://arabpotash.com/files/specification.pdf');
 });
+
+
+test('APC direct SharePoint files stay on the MMC download path; only folder UI hands off', () => {
+  const { apcOneDriveFolderDownloadUrl } = require('../src/lib/public-tender-documents');
+  const directFile = 'https://arabpotash-my.sharepoint.com/personal/team/Documents/specification.pdf';
+  const shareFile = 'https://arabpotash-my.sharepoint.com/:b:/p/team/file?e=abcd';
+  const folderUi = 'https://arabpotash-my.sharepoint.com/personal/team/_layouts/15/onedrive.aspx?id=%2FDocuments%2FTender%20Docs';
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', directFile), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', shareFile), null);
+  assert.ok(apcOneDriveFolderDownloadUrl('apc', folderUi));
+});
