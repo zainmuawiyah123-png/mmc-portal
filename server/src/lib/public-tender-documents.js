@@ -12,6 +12,7 @@ const SOURCE_HOSTS = Object.freeze({
   gtd_results: ['gtd.gov.jo','www.gtd.gov.jo'],
   gtd_referrals: ['gtd.gov.jo','www.gtd.gov.jo'],
   gpd: ['gpd.gov.jo','www.gpd.gov.jo','joneps.gov.jo','www.joneps.gov.jo'],
+  joneps: ['joneps.gov.jo','www.joneps.gov.jo'],
   aseza: ['aseza.jo','www.aseza.jo'],
   adc: ['adc.jo','www.adc.jo'],
   mpwh: ['mpwh.gov.jo','www.mpwh.gov.jo'],
