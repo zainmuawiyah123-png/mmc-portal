@@ -523,7 +523,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         throw appError(502, 'DOCUMENT_EMPTY', 'الملف المستلم من المصدر فارغ.');
       }
       const buffer = Buffer.concat(chunks, size);
-      const responseMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const documentMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (String(sourceKey).toLowerCase() === 'apc' && isApcSharePointFolderUrl(rawUrl) &&
           (responseMime === 'text/html' || responseMime === 'application/xhtml+xml' ||
            /^\s*(?:<!doctype\s+html|<html)\b/i.test(buffer.subarray(0, 512).toString('utf8')))) {
@@ -537,7 +537,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         }
         throw appError(502, 'APC_FOLDER_DOCUMENTS_NOT_FOUND', 'فتح MMC مجلد وثائق البوتاس لكنه لم يعثر على رابط ملف عام قابل للتنزيل داخله.');
       }
-      const type = fileInfo(current.toString(), responseMime, sourceKey, buffer);
+      const type = fileInfo(current.toString(), documentMime, sourceKey, buffer);
       // Never trust a .pdf URL or MIME header by itself. Reject HTML/login pages
       // and any response that does not contain a real PDF header near the start.
       if (type.ext === '.pdf' && !buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
