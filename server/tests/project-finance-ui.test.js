@@ -301,10 +301,11 @@ test('OPP-27 — سوق العطاءات يعرض المصادر المتصلة 
   assert.ok(market.includes("jprc:['مصفاة البترول الأردنية','Jordan Petroleum Refinery']"));
   assert.ok(market.includes("jpmc:['مناجم الفوسفات الأردنية','Jordan Phosphate Mines']"));
   assert.ok(market.includes("nepco:['الكهرباء الوطنية','National Electric Power Company']"));
-  assert.ok(route.includes('connectedSources:['));
-  for (const source of ['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','ted','etimad-saudi','uae-mof']) {
-    assert.ok(route.includes("'" + source + "'"), 'مصدر العطاءات متصل: ' + source);
-  }
+  assert.ok(route.includes('opportunity_sync_runs'), 'حالة المصدر يجب أن تُقرأ من سجل المزامنة الفعلي');
+  assert.ok(route.includes('ROW_NUMBER() OVER (PARTITION BY source_key'), 'يجب اختيار أحدث نتيجة مزامنة لكل مصدر');
+  assert.ok(route.includes('sourceHealth'), 'يجب إرجاع حالة مزامنة المصادر بدلاً من قائمة اتصال ثابتة');
+  assert.ok(route.includes("r.status==='success'"), 'لا يعد المصدر ناجحاً إلا إذا نجحت آخر مزامنة له');
+  assert.ok(!route.includes('connectedSources:['), 'يُمنع إعلان اتصال مصادر ثابتة دون تحقق من نتيجة المزامنة');
   assert.ok(market.includes('https://www.jopetrol.com.jo/ar/modules/tenders'));
   assert.ok(market.includes('https://www.jpmc.com.jo/en/tender'));
   assert.ok(market.includes('https://www.nepco.com.jo/en/Tenders.aspx'));
