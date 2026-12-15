@@ -674,6 +674,7 @@ function upgradeTenderOpportunityDocuments(db) {
   const documentCols = new Set(db.prepare('PRAGMA table_info(tender_opportunity_public_documents)').all().map(c => c.name));
   const additions = {
     availability: "TEXT NOT NULL DEFAULT 'public-source-link'",
+    source_key: 'TEXT',
     storage_key: 'TEXT',
     storage_driver: 'TEXT',
     content_type: 'TEXT',
