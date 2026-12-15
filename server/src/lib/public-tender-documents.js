@@ -288,7 +288,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
   // Restrict this rewrite to the official Arab Potash tenant and file/folder links.
   if (String(sourceKey).toLowerCase() === 'apc' &&
       current.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
-      /^\\/:(?:b|f|x|w|p|i):\\//i.test(current.pathname)) {
+      ['/:b:/', '/:f:/', '/:x:/', '/:w:/', '/:p:/', '/:i:/'].some(prefix => current.pathname.toLowerCase().startsWith(prefix))) {
     current.searchParams.set('download', '1');
   }
   // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.
