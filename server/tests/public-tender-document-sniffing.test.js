@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fileInfo, downloadPublicDocument } = require('../src/lib/public-tender-documents');
+const { fileInfo, downloadPublicDocument, isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
 
 test('verified signature overrides a misleading filename extension', () => {
   const pdf = Buffer.from('%PDF-1.7\nMMC fixture\n%%EOF');
@@ -151,4 +151,21 @@ test('APC SharePoint redirect loop is stopped without fetching the same URL twic
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+
+test('APC accepts only official Microsoft SharePoint and OneDrive redirect domains', () => {
+  for (const url of [
+    'https://arabpotash-my.sharepoint.com/:b:/file',
+    'https://tenant.sharepoint.com/download/file',
+    'https://tenant.sharepointonline.com/download/file',
+    'https://redirect.svc.ms/file',
+    'https://download.files.1drv.com/file'
+  ]) assert.equal(isAllowedPublicDocumentUrl('apc', url), true, url);
+  for (const url of [
+    'https://evil.example/file',
+    'https://sharepoint.com.evil.example/file',
+    'http://tenant.sharepoint.com/file',
+    'https://tenant.sharepoint.com.evil.example/file'
+  ]) assert.equal(isAllowedPublicDocumentUrl('apc', url), false, url);
 });
