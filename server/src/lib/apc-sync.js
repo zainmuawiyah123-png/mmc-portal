@@ -7,9 +7,27 @@ const { getDB, uid } = require('../db');
 const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
 const LIST_URL = 'https://arabpotash.com/EN/Modules/Tenders';
 const ORIGIN = 'https://arabpotash.com';
-const text = s => String(s || '').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
-  .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
-  .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/\s+/g, ' ').trim();
+function decodeHtmlEntities(value) {
+  return String(value || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&#(\d+);/g, (_, code) => {
+      const point = Number(code);
+      return Number.isFinite(point) && point >= 0 && point <= 0x10ffff
+        ? String.fromCodePoint(point) : _;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => {
+      const point = parseInt(code, 16);
+      return Number.isFinite(point) && point >= 0 && point <= 0x10ffff
+        ? String.fromCodePoint(point) : _;
+    });
+}
+const text = s => decodeHtmlEntities(String(s || '').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
+  .replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 function dmyToISO(v) {
   const m = String(v || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (!m) return null;
@@ -43,7 +61,7 @@ function parseApcRows(html, today) {
     const copyPrice = field(body, 'Copy Price', 'Bid Bond Value');
     const bond = field(body, 'Bid Bond Value', 'Vendor Qualifications');
     const quals = field(body, 'Vendor Qualifications', 'Remarks');
-    const url = allowedApcUrl(m[1], LIST_URL) || (ORIGIN + '/En/TendersDetails?PID=' + encodeURIComponent(pid));
+    const url = allowedApcUrl(decodeHtmlEntities(m[1]), LIST_URL) || (ORIGIN + '/En/TendersDetails?PID=' + encodeURIComponent(pid));
     const ref = (title.match(/(?:IFB|RFQ|RFP)\.?\s*(?:NO\.?|No)?\s*:?\s*(\d{6,}(?:\/[A-Za-z]+)?)/i) || [])[1];
     const intl = /international/i.test(quals);
     seen.add(pid);
@@ -79,7 +97,7 @@ function parseApcDetail(html, baseUrl) {
   const documents = [];
   const seen = new Set();
   for (const match of String(html || '').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-    const url = allowedApcUrl(match[1], baseUrl);
+    const url = allowedApcUrl(decodeHtmlEntities(match[1]), baseUrl);
     if (!url || seen.has(url)) continue;
     const label = text(match[2]) || 'وثيقة العطاء';
     const filePath = new URL(url).pathname;
