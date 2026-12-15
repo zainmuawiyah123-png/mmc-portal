@@ -108,6 +108,9 @@ test('APC OneDrive folder URL is handed to the browser only for the official ten
   assert.ok(apcOneDriveFolderDownloadUrl('legacy-apc-alias', raw));
   assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://evil.example/personal/a/_layouts/15/onedrive.aspx?id=x'), null);
   assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/_layouts/15/onedrive.aspx'), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/personal/user/_layouts/15/onedrive.aspx'), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/personal/user/_layouts/15/onedrive.aspx?id='), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/sites/project/_layouts/15/onedrive.aspx?id=x'), null);
 });
 
 test('downloadPublicDocument refuses an official URL that responds with a login page', async () => {
