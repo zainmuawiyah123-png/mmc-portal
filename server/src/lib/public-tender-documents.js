@@ -121,15 +121,10 @@ function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
     if (url.protocol !== 'https:' ||
         url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
         url.username || url.password || (url.port && url.port !== '443')) return null;
-    const path = url.pathname.toLowerCase();
-    const isApcSharePointDocumentPath =
-      path.startsWith('/personal/') ||
-      path.startsWith('/sites/') ||
-      path.startsWith('/teams/') ||
-      /^\/:([bfxwpi]):\//i.test(path) ||
-      path === '/_layouts/15/onedrive.aspx';
-    if (!isApcSharePointDocumentPath) return null;
-    // SharePoint's download representation works for both file and folder links.
+    // Accept only the known APC personal OneDrive folder route with a
+    // non-empty folder id. Generic SharePoint pages are not download links.
+    if (!/^\/personal\/[^/]+\/_layouts\/15\/onedrive\.aspx$/i.test(url.pathname) ||
+        !url.searchParams.has('id') || !url.searchParams.get('id').trim()) return null;
     url.searchParams.set('download', '1');
     return url.toString();
   } catch (_) { return null; }
