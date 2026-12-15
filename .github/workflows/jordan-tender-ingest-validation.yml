@@ -9,6 +9,7 @@ on:
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/src/lib/nepco-sync.js'
       - 'server/src/lib/public-tender-documents.js'
+      - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
       - 'server/tests/nepco-sync.test.js'
       - '.github/workflows/jordan-tender-ingest-validation.yml'
       - 'server/src/lib/ipv4-fetch.js'
