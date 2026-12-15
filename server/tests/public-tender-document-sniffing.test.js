@@ -107,3 +107,48 @@ test('verified PDF signature overrides an upstream text/plain MIME header', () =
   assert.equal(result.ext, '.pdf');
   assert.equal(result.mime, 'application/pdf');
 });
+
+
+test('APC SharePoint download follows a legitimate chain longer than three redirects', async () => {
+  const originalFetch = global.fetch;
+  const pdf = Buffer.from('%PDF-1.7\\nMMC APC redirect-chain fixture\\n%%EOF');
+  const requested = [];
+  global.fetch = async input => {
+    const url = new URL(String(input));
+    requested.push(url.toString());
+    const step = Number(url.searchParams.get('step') || 0);
+    if (step < 5) {
+      return new Response(null, { status: 302, headers: {
+        location: 'https://arabpotash-my.sharepoint.com/:b:/p/team/file?step=' + (step + 1)
+      }});
+    }
+    return new Response(pdf, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+  };
+  try {
+    const result = await downloadPublicDocument('apc', 'https://arabpotash-my.sharepoint.com/:b:/p/team/file?step=0');
+    assert.equal(result.extension, '.pdf');
+    assert.deepEqual(result.buffer, pdf);
+    assert.equal(requested.length, 6);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('APC SharePoint redirect loop is stopped without fetching the same URL twice', async () => {
+  const originalFetch = global.fetch;
+  const requested = [];
+  global.fetch = async input => {
+    const url = String(input);
+    requested.push(url);
+    return new Response(null, { status: 302, headers: { location: url } });
+  };
+  try {
+    await assert.rejects(
+      downloadPublicDocument('apc', 'https://arabpotash-my.sharepoint.com/:b:/p/team/loop'),
+      error => error.code === 'DOCUMENT_REDIRECT_LOOP'
+    );
+    assert.equal(requested.length, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
