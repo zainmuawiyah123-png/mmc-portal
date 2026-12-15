@@ -1581,13 +1581,13 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
     .run('market-feed-'+uniq(), feedUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
-  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'المنتهي بالتاريخ لا يظهر ضمن المفتوحة، والترتيب بالأقرب إغلاقاً وبلا موعد آخراً');
-  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?status=closed&limit=60')).includes('mk_3'), true);
+  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2'], 'يجب استبعاد العطاء المنتهي والعطاء الذي لا يملك موعد إغلاق موثقاً');
+  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?status=closed&limit=60')).includes('mk_3'), false, 'طلب الحالة المغلقة لا يعيد عطاءات قديمة إلى السوق');
   assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?closing=7&limit=60')), ['mk_1']);
-  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_2', 'mk_4', 'mk_1'], 'sort=new يحافظ على تنويع المصادر ثم يرتب داخل النتائج حسب موعد الإغلاق');
+  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_2', 'mk_1'], 'sort=new يرتب الفرص النشطة فقط');
   const p1 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=0'); const p2 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=1');
-  assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 3 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
-  assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 2 && open.data.stats.open >= 3);
+  assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 2 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
+  assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 1 && open.data.stats.open >= 2);
   // Saving opportunities is a paid tender-directory feature; approve and subscribe this fixture.
   const marketUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
   db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
