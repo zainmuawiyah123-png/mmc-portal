@@ -253,7 +253,7 @@ test('JPRC parser imports only offered rows, validates official files, and withh
   assert.deepEqual(rows.map(row => row.id), ['64/2026','153/2026']);
   assert.equal(rows[0].status, 'open');
   assert.equal(rows[0].documents.length, 1);
-  assert.equal(new URL(rows[0].documents[0].url).hostname, 'www.jopetrol.com.jo');
+  assert.equal(new URL(rows[0].documents[0].url).hostname, 'www.jopetrol.jo');
   assert.equal(rows[1].documents.length, 0);
   assert.match(rows[1].details.qualityNote, /اختلاف/);
 });
