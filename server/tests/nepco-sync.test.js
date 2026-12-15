@@ -33,3 +33,23 @@ test('NEPCO detail parser accepts a named-month submission deadline', () => {
   const result = parseNEPCODetails(html, 'https://www.nepco.com.jo/en/TenderPage.aspx?id=90');
   assert.equal(result.closingAt, '2099-12-30');
 });
+
+test('NEPCO listing parser preserves verified closing dates and marks expired notices closed', () => {
+  const { parseNEPCORows } = require('../src/lib/nepco-sync');
+  const card = (i, no, title, close) => `
+    <div class="col-lg-6 tender-hover">
+      <span id="ContentPlaceHolder1_tenders_tenderNo_${i}">${no}</span>
+      <span id="ContentPlaceHolder1_tenders_tenderDesc_${i}">${title}</span>
+      <span id="ContentPlaceHolder1_tenders_closeDate_${i}">${close}</span>
+      <span id="ContentPlaceHolder1_tenders_copyPrice_${i}">75 JOD</span>
+      <a href="/en/TenderPage.aspx?q=${i}">Details</a>
+    </div>`;
+  const html = card(1, '90/2026', 'Active transformer maintenance', '2099-12-30') +
+    card(2, '12/2026', 'Old closed notice', '2026-09-01');
+  const rows = parseNEPCORows(html, '2026-12-15');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].status, 'open');
+  assert.equal(rows[0].closingAt, '2099-12-30');
+  assert.equal(rows[1].status, 'closed');
+  assert.equal(rows[1].closingAt, '2026-09-01');
+});
