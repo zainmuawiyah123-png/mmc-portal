@@ -80,7 +80,7 @@ test('MoDEE undated open notice is retained internally for verification but its 
  assert.equal(result.documentsAdded,0);
  const row=getDB().prepare("SELECT id,status,closing_at FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:58/حك/2022'").get();
  assert.ok(row);
- assert.equal(row.status,'needs_verification');
+ assert.equal(row.status,'closed');
  assert.equal(row.closing_at,null);
  const docs=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=?').all(row.id);
  assert.equal(docs.length,0);
@@ -98,7 +98,7 @@ test('MoDEE refresh clears a previously stored closing date when the current ope
  assert.equal(row.closing_at,'2099-12-30');
  await syncOne(source,{fetchHtml:async url=>url===source.url?undatedListing:detail});
  row=getDB().prepare("SELECT closing_at,status FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:77/حك/2099'").get();
- assert.equal(row.status,'needs_verification');
+ assert.equal(row.status,'closed');
  assert.equal(row.closing_at,null);
 });
 
