@@ -61,7 +61,7 @@ function parseNEPCORows(html, today = new Intl.DateTimeFormat('en-CA', { timeZon
   return rows;
 }
 async function syncNEPCO(options = {}) {
-  const requestHtml = options.fetchHtml || async url => {
+  const requestHtml = options.fetchHtml || (async url => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
     try {
@@ -70,7 +70,7 @@ async function syncNEPCO(options = {}) {
       if (response.url && !safeNepcoUrl(response.url, url)) throw new Error('NEPCO page redirected outside its official domain.');
       return await response.text();
     } finally { clearTimeout(timer); }
-  };
+  });
   const html = await requestHtml(LIST_URL);
   const rows = parseNEPCORows(html);
   if (!rows.length) throw new Error('NEPCO loaded but no recognizable tender cards were found; existing records were left unchanged.');
