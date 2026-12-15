@@ -329,13 +329,7 @@ function parseBAU(html,source,today=ammanToday()){
 }
 function parseMutah(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
- const dateUS=value=>{
-  const text=String(value||'').trim();
-  const m=text.match(/\\b(\\d{1,2})\\/(\\d{1,2})\\/(20\\d{2})\\b/);
-  if(m)return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');
-  return dateISO(text);
- };
- for(const table of raw.matchAll(/<table\\b[\\s\\S]*?<\\/table>/gi)){
+ const dateUS=value=>dateISO(String(value||'').trim());\n for(const table of raw.matchAll(/<table\\b[\\s\\S]*?<\\/table>/gi)){
   const rows=[...table[0].matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)];
   if(!rows.length)continue;
   const headers=[...rows[0][0].matchAll(/<t[hd]\\b[^>]*>([\\s\\S]*?)<\\/t[hd]>/gi)].map(x=>decode(x[1]).replace(/\\s+/g,'').toLowerCase());
