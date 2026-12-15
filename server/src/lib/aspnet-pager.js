@@ -10,7 +10,7 @@ function decode(value) {
 }
 function pageInfo(html) {
   const m = String(html || '').match(/(?:Page\s*(\d+)\s*of\s*(\d+)|صفحة\s*(\d+)\s*من\s*(\d+))/i);
-  if (!m) throw new Error('ASP.NET listing page number was not found; refusing a partial import.');
+  if (!m) { const sample = String(html || '').match(/.{0,100}(?:Page|page|pager|pagination|صفحة).{0,180}/i); throw new Error('ASP.NET listing page number was not found; refusing a partial import. Pager context: ' + (sample ? sample[0].replace(/\\s+/g, ' ') : String(html || '').slice(0, 350))); }
   return { current: Number(m[1] || m[3]), total: Number(m[2] || m[4]) };
 }
 function attrs(tag) {
@@ -55,7 +55,7 @@ function pagePostback(html, wantedPage) {
       if (result) return result;
     }
   }
-  throw new Error('ASP.NET page ' + wantedPage + ' and Next postback links were not found; refusing a partial import.');
+  const controls = anchors.map(match => { const tag = match[0]; const a = attrs((tag.match(/^<a\\b([^>]*)>/i) || [,''])[1]); return { text: decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\\s+/g, ' ').trim(), href: a.href || '', title: a.title || '' }; }).slice(-16);\n  throw new Error('ASP.NET page ' + wantedPage + ' and Next postback links were not found; refusing a partial import. Pager controls: ' + JSON.stringify(controls));
 }
 function setCookies(previous, response) {
   const next = new Map((previous || '').split(/;\s*/).filter(Boolean).map(v => {
