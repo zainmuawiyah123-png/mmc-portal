@@ -27,3 +27,9 @@ test('NEPCO detail parser does not treat a purchase deadline as the submission d
 test('NEPCO attachment URL validation rejects non-official hosts', () => {
   assert.equal(safeNepcoUrl('https://example.com/file.pdf'), null);
 });
+
+test('NEPCO detail parser accepts a named-month submission deadline', () => {
+  const html = '<p>Last date for submission: 30 December 2099</p>';
+  const result = parseNEPCODetails(html, 'https://www.nepco.com.jo/en/TenderPage.aspx?id=90');
+  assert.equal(result.closingAt, '2099-12-30');
+});
