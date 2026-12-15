@@ -75,8 +75,8 @@ async function fetchAllAspNetPages({ url, headers = {}, maxPages = 50, sourceNam
     const action = new URL(formAttrs.action || currentUrl, currentUrl).toString();
     const body = new URLSearchParams();
     for (const [name, value] of hiddenFields(html)) body.append(name, value);
-    body.append('__EVENTTARGET', postback.target);
-    body.append('__EVENTARGUMENT', postback.argument);
+    body.set('__EVENTTARGET', postback.target);
+    body.set('__EVENTARGUMENT', postback.argument);
     const response = await request(action, {
       method: 'POST',
       headers: {
