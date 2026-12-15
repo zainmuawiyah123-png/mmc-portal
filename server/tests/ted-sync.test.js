@@ -92,7 +92,7 @@ test('TED notice links prefer API-provided PDF URL in official language',()=>{
 
 test('TED downloader accepts a real PDF even when the upstream MIME is generic',async()=>{
  const originalFetch=global.fetch;
- const bytes=Buffer.from('%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n');
+ const bytes=Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n');
  global.fetch=async(url,options)=>{
   assert.equal(url,'https://ted.europa.eu/en/notice/806685-2026/pdf');
   assert.equal(options.redirect,'manual');
