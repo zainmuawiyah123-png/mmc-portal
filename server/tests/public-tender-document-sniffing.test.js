@@ -199,6 +199,7 @@ test('APC accepts only official Microsoft SharePoint and OneDrive redirect domai
 test('APC importer ignores OneDrive folder UI links even when the label says tender documents', () => {
   const { parseApcDetail } = require('../src/lib/apc-sync');
   const html = '<a href="https://arabpotash-my.sharepoint.com/personal/team/_layouts/15/onedrive.aspx?id=%2FDocuments%2FTender%20Docs">Tender Documents</a>' +
+    '<a href="https://arabpotash-my.sharepoint.com/personal/team/Documents/Forms/All.aspx?ga=1&FolderCTID=0x012000&id=%2Fpersonal%2Fteam%2FDocuments%2FTender%20Docs">Tender Docs - All files</a>' +
     '<a href="https://arabpotash.com/files/specification.pdf">Download PDF</a>';
   const result = parseApcDetail(html, 'https://arabpotash.com/En/TendersDetails?PID=123');
   assert.equal(result.documents.length, 1);
