@@ -310,3 +310,56 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
   syncJPMCCurated({now:Date.parse('2026-12-24T09:00:00Z')});
   assert.equal(getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='jpmc' AND external_id='T2026/35 SH'").get().status,'closed');
 });
+
+
+test('JONEPS retries the alternate official hostname after a primary connection failure', async () => {
+  const calls=[];
+  const html='<table><tr><td>2026-992</td><td>توريد معدات اختبار</td><td>وزارة الأشغال</td><td>توريد</td><td>01/12/2026</td><td>31/12/2099</td></tr></table>';
+  const result=await require('../src/lib/joneps-sync').syncJONEPS({maxPages:1,fetchImpl:async(url)=>{
+    calls.push(url);
+    if(new URL(url).hostname==='www.joneps.gov.jo') throw new Error('network unreachable');
+    return {ok:true,status:200,url,text:async()=>html};
+  }});
+  assert.equal(result.received,1);
+  assert.equal(calls.length,2);
+  assert.equal(new URL(calls[0]).hostname,'www.joneps.gov.jo');
+  assert.equal(new URL(calls[1]).hostname,'joneps.gov.jo');
+  assert.equal(new URL(calls[0]).searchParams.get('menuId'),'EP03000000');
+  assert.equal(new URL(calls[1]).searchParams.get('menuId'),'EP03000000');
+});
+
+test('JONEPS refuses redirects outside both official hostnames', async () => {
+  await assert.rejects(()=>require('../src/lib/joneps-sync').syncJONEPS({maxPages:1,fetchImpl:async()=>({
+    ok:true,status:200,url:'https://evil.example/tenders',text:async()=>'<table></table>'
+  })}),/could not be reached/);
+});
+
+
+test('JONEPS follows pagination windows until all pages are visited or the configured cap is reached', async () => {
+  const { syncJONEPS }=require('../src/lib/joneps-sync');
+  const calls=[];
+  const row=(id)=>'<table><tr><td>2026-'+id+'</td><td>توريد مواد '+id+'</td><td>وزارة الأشغال</td><td>توريد</td><td>01/12/2026</td><td>31/12/2099</td></tr></table>';
+  const fetchImpl=async(url)=>{
+    calls.push(url);
+    const page=Number(new URL(url).searchParams.get('page')||1);
+    const next=page<4?'<a href="/ep/invt/selectListTendInvitAL.do?page='+(page+1)+'">'+(page+1)+'</a>':'';
+    return {ok:true,status:200,url,text:async()=>row(page)+next};
+  };
+  const result=await syncJONEPS({maxPages:4,fetchImpl});
+  assert.equal(result.pagesFetched,4);
+  assert.equal(result.received,4);
+  assert.equal(new Set(calls).size,4);
+});
+
+
+
+test('JONEPS starts from the official public invitation-list route with its menu context', () => {
+  const { LIST_URL, LIST_URL_FALLBACK } = require('../src/lib/joneps-sync');
+  for (const value of [LIST_URL, LIST_URL_FALLBACK]) {
+    const url = new URL(value);
+    assert.equal(url.pathname, '/ep/invt/selectListTendInvitAL.do');
+    assert.equal(url.searchParams.get('menuId'), 'EP03000000');
+    if (url.hostname === 'joneps.gov.jo') assert.equal(url.searchParams.get('noneMn'), 'Y');
+    else assert.equal(url.searchParams.has('noneMn'), false);
+  }
+});

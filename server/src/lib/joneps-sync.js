@@ -4,7 +4,9 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
-const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
+const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do?menuId=EP03000000';
+const LIST_URL_FALLBACK='https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do?menuId=EP03000000&noneMn=Y';
+const ALLOWED_HOSTS=new Set(['www.joneps.gov.jo','joneps.gov.jo']);
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function dateISO(value){
  const m=String(value||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -21,7 +23,11 @@ function extractPageUrls(html,maxPage=100){
   if(!/^\d+$/.test(label)||number<2||number>Math.min(500,Math.max(2,Number(maxPage)||100)))continue;
   try{
    const url=new URL(match[1],LIST_URL);
-   if(url.origin==='https://www.joneps.gov.jo'&&url.pathname==='/ep/invt/selectListTendInvitAL.do')found.set(url.toString(),number);
+   if(ALLOWED_HOSTS.has(url.hostname)&&url.protocol==='https:'&&url.pathname==='/ep/invt/selectListTendInvitAL.do'){
+    const routeParams=new URL(LIST_URL).searchParams;
+    for(const [key,value] of routeParams){if(!url.searchParams.has(key))url.searchParams.set(key,value);}
+    found.set(url.toString(),number);
+   }
   }catch(_){}
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
@@ -38,7 +44,7 @@ function parseJonepsRows(html){
   const hrefMatch=(cells[1].match(/<a\b[^>]*href=["']([^"']+)["']/i)||cells[0].match(/<a\b[^>]*href=["']([^"']+)["']/i)||[])[1];
   let sourceUrl=LIST_URL;
   if(hrefMatch){
-   try{const u=new URL(hrefMatch,LIST_URL);if(u.origin==='https://www.joneps.gov.jo')sourceUrl=u.toString();}catch(_){}
+   try{const u=new URL(hrefMatch,LIST_URL);if(u.protocol==='https:'&&ALLOWED_HOSTS.has(u.hostname))sourceUrl=u.toString();}catch(_){}
   }
   const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
   const stateText=clean(tr)+(nextCells.length<6?clean(trs[rowIndex+1]||''):'');
@@ -48,19 +54,41 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100}={}){
+async function syncJONEPS({maxPages=100,fetchImpl=fetch}={}){
  const fetchPage=async url=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{
-   const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
-   if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
-   return await response.text();
-  }finally{clearTimeout(timer);}
+  const parsedUrl=new URL(url);
+  const candidates=[...new Set([url,...[...ALLOWED_HOSTS].map(host=>{const alternate=new URL(parsedUrl);alternate.hostname=host;return alternate.toString();})])];
+  const errors=[];
+  for(const candidate of candidates){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+   try{
+    const response=await fetchImpl(candidate,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const finalUrl=response.url||candidate;
+    const final=new URL(finalUrl);
+    if(final.protocol!=='https:'||!ALLOWED_HOSTS.has(final.hostname))throw new Error('redirected outside the official JONEPS hosts');
+    return await response.text();
+   }catch(error){
+    errors.push(candidate+': '+(error.cause?.code||error.message||String(error)));
+   }finally{clearTimeout(timer);}
+  }
+  throw new Error('JONEPS could not be reached on either official hostname: '+errors.join(' | '));
  };
- const firstHtml=await fetchPage(LIST_URL);
- const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
- const htmlPages=[firstHtml];
- for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
+ const pageLimit=Math.min(100,Math.max(1,Number(maxPages)||100));
+ const queue=[LIST_URL],queued=new Set(queue),visited=new Set(),htmlPages=[];
+ while(queue.length&&htmlPages.length<pageLimit){
+  const url=queue.shift();
+  if(visited.has(url))continue;
+  visited.add(url);
+  const html=await fetchPage(url);
+  htmlPages.push(html);
+  for(const nextUrl of extractPageUrls(html,pageLimit)){
+   if(!queued.has(nextUrl)&&!visited.has(nextUrl)&&queued.size<pageLimit){
+    queued.add(nextUrl);
+    queue.push(nextUrl);
+   }
+  }
+ }
  const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
  if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
  const db=getDB();
@@ -80,6 +108,6 @@ async function syncJONEPS({maxPages=100}={}){
   }
   return {added,updated};
  });
- return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
+ return {...tx(notices),received:notices.length,normalized:notices.length,pagesFetched:htmlPages.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,LIST_URL};
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,LIST_URL,LIST_URL_FALLBACK};
