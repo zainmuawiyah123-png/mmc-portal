@@ -53,16 +53,16 @@ function documentStorageState(id) {
 test.before(async () => {
   migrate(process.env.DB_PATH);
   const db = getDB();
-  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,details_json)
-    VALUES (?, 'apc', 'head-1', 'HEAD preflight tender', 'https://arabpotash.com/EN/Modules/Tenders', 'open', '{}')`).run(OPP);
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,closing_at,details_json)
+    VALUES (?, 'apc', 'head-1', 'HEAD preflight tender', 'https://arabpotash.com/EN/Modules/Tenders', 'open', '2099-12-31', '{}')`).run(OPP);
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?, ?, 'إعلان العطاء', ?, 'public-source-link')`).run(DOC, OPP, SOURCE_URL);
-  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,details_json)
-    VALUES (?, 'apc', 'head-extensionless-1', 'Extensionless document fixture', 'https://arabpotash.com/EN/Modules/Tenders', 'open', '{}')`).run(EXTENSIONLESS_OPP);
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,closing_at,details_json)
+    VALUES (?, 'apc', 'head-extensionless-1', 'Extensionless document fixture', 'https://arabpotash.com/EN/Modules/Tenders', 'open', '2099-12-31', '{}')`).run(EXTENSIONLESS_OPP);
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?, ?, 'وثيقة عطاء', ?, 'public-source-link')`).run(EXTENSIONLESS_DOC, EXTENSIONLESS_OPP, EXTENSIONLESS_URL);
-  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,details_json)
-    VALUES (?, 'ted', 'ted-waf-1', 'TED WAF fixture', ?, 'open', '{}')`).run(TED_OPP, TED_NOTICE_URL);
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,closing_at,details_json)
+    VALUES (?, 'ted', 'ted-waf-1', 'TED WAF fixture', ?, 'open', '2099-12-31', '{}')`).run(TED_OPP, TED_NOTICE_URL);
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?, ?, 'TED notice PDF', ?, 'public-source-link')`).run(TED_DOC, TED_OPP, TED_DOCUMENT_URL);
   db.prepare(`INSERT INTO users (id,email,password_hash,name,role) VALUES (?, ?, 'x', 'Paid Subscriber', 'contractor')`)
