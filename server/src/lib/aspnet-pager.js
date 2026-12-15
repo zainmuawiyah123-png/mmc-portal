@@ -1,0 +1,104 @@
+'use strict';
+
+function decode(value) {
+  return String(value || '')
+    .replace(/&amp;/gi, '&').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"').replace(/&#x27;/gi, "'")
+    .replace(/&lt;/gi, '<').replace(/&gt;/gi, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+function pageInfo(html) {
+  const m = String(html || '').match(/(?:Page\s*(\d+)\s*of\s*(\d+)|صفحة\s*(\d+)\s*من\s*(\d+))/i);
+  if (!m) throw new Error('ASP.NET listing page number was not found; refusing a partial import.');
+  return { current: Number(m[1] || m[3]), total: Number(m[2] || m[4]) };
+}
+function attrs(tag) {
+  const out = {};
+  for (const m of String(tag || '').matchAll(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+    out[m[1].toLowerCase()] = decode(m[2] ?? m[3] ?? m[4] ?? '');
+  }
+  return out;
+}
+function hiddenFields(html) {
+  const fields = [];
+  for (const m of String(html || '').matchAll(/<input\b[^>]*>/gi)) {
+    const a = attrs(m[0]);
+    if ((a.type || '').toLowerCase() === 'hidden' && a.name) fields.push([a.name, a.value || '']);
+  }
+  return fields;
+}
+function pagePostback(html, wantedPage) {
+  for (const m of String(html || '').matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)) {
+    const tag = m[0], a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
+    const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (visible !== String(wantedPage)) continue;
+    const href = decode(a.href || '');
+    const postback = href.match(/__doPostBack\s*\(\s*['"]([^'"]*)['"]\s*,\s*['"]([^'"]*)['"]\s*\)/i);
+    if (postback) return { target: postback[1], argument: postback[2] };
+  }
+  throw new Error('ASP.NET page ' + wantedPage + ' postback link was not found; refusing a partial import.');
+}
+function setCookies(previous, response) {
+  const next = new Map((previous || '').split(/;\s*/).filter(Boolean).map(v => {
+    const i = v.indexOf('='); return [v.slice(0, i), v.slice(i + 1)];
+  }));
+  let cookies = [];
+  if (typeof response.headers.getSetCookie === 'function') cookies = response.headers.getSetCookie();
+  else if (response.headers.get('set-cookie')) cookies = [response.headers.get('set-cookie')];
+  for (const raw of cookies) {
+    const pair = raw.split(';', 1)[0], i = pair.indexOf('=');
+    if (i > 0) next.set(pair.slice(0, i), pair.slice(i + 1));
+  }
+  return [...next].map(([k, v]) => k + '=' + v).join('; ');
+}
+async function request(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try { return await fetch(url, { ...options, signal: controller.signal, redirect: 'follow' }); }
+  finally { clearTimeout(timer); }
+}
+async function fetchAllAspNetPages({ url, headers = {}, maxPages = 50, sourceName = 'source' }) {
+  const first = await request(url, { headers });
+  if (!first.ok) throw new Error(sourceName + ' returned HTTP ' + first.status);
+  let html = await first.text(), currentUrl = first.url || url, cookies = setCookies('', first);
+  let info = pageInfo(html);
+  if (info.current !== 1 || info.total < 1 || info.total > maxPages) {
+    throw new Error(sourceName + ' returned unexpected pagination ' + info.current + '/' + info.total);
+  }
+  const pages = [{ html, page: 1 }];
+  for (let nextPage = 2; nextPage <= info.total; nextPage++) {
+    const postback = pagePostback(html, nextPage);
+    const formTag = (html.match(/<form\b[^>]*>/i) || [])[0];
+    if (!formTag) throw new Error(sourceName + ' page ' + (nextPage - 1) + ' has no ASP.NET form.');
+    const formAttrs = attrs((formTag.match(/^<form\b([^>]*)>/i) || [,''])[1]);
+    const action = new URL(formAttrs.action || currentUrl, currentUrl).toString();
+    const body = new URLSearchParams();
+    for (const [name, value] of hiddenFields(html)) body.append(name, value);
+    body.append('__EVENTTARGET', postback.target);
+    body.append('__EVENTARGUMENT', postback.argument);
+    const response = await request(action, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        Origin: new URL(currentUrl).origin,
+        Referer: currentUrl,
+        ...(cookies ? { Cookie: cookies } : {})
+      },
+      body: body.toString()
+    });
+    if (!response.ok) throw new Error(sourceName + ' page ' + nextPage + ' returned HTTP ' + response.status);
+    const nextHtml = await response.text();
+    const nextInfo = pageInfo(nextHtml);
+    if (nextInfo.current !== nextPage || nextInfo.total !== info.total) {
+      throw new Error(sourceName + ' pagination mismatch: requested ' + nextPage + ', received ' + nextInfo.current + '/' + nextInfo.total);
+    }
+    html = nextHtml;
+    currentUrl = response.url || action;
+    cookies = setCookies(cookies, response);
+    pages.push({ html, page: nextPage });
+  }
+  return { pages, pageCount: info.total };
+}
+module.exports = { fetchAllAspNetPages, pageInfo, pagePostback };

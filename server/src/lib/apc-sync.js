@@ -5,6 +5,7 @@
  */
 const { getDB, uid } = require('../db');
 const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
+const { fetchAllAspNetPages } = require('./aspnet-pager');
 const LIST_URL = 'https://arabpotash.com/EN/Modules/Tenders';
 const ORIGIN = 'https://arabpotash.com';
 function decodeHtmlEntities(value) {
@@ -125,24 +126,24 @@ async function fetchApcDetail(url) {
   } finally { clearTimeout(timer); }
 }
 async function syncAPC() {
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
-  let html;
-  try {
-    const response = await fetch(LIST_URL, {
-      headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' },
-      signal: controller.signal
-    });
-    if (!response.ok) throw new Error('APC returned HTTP ' + response.status);
-    html = await response.text();
-  } finally { clearTimeout(timer); }
-  const rows = parseApcRows(html);
+  const { pages, pageCount } = await fetchAllAspNetPages({
+    url: LIST_URL,
+    headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' },
+    maxPages: 50,
+    sourceName: 'APC'
+  });
+  const rows = pages.flatMap(page => parseApcRows(page.html));
   if (!rows.length) throw new Error('APC page loaded but no recognizable tender rows were found; importer stopped without changing records.');
 
   const enriched = [];
-  for (let i = 0; i < rows.length; i += 4) {
-    const details = await Promise.all(rows.slice(i, i + 4).map(row => fetchApcDetail(row.sourceUrl)));
-    rows.slice(i, i + 4).forEach((row, offset) => enriched.push({ ...row, detail: details[offset] }));
+  const currentRows = rows.filter(row => row.status === 'open');
+  for (let i = 0; i < currentRows.length; i += 4) {
+    const batch = currentRows.slice(i, i + 4);
+    const details = await Promise.all(batch.map(row => fetchApcDetail(row.sourceUrl)));
+    batch.forEach((row, offset) => enriched.push({ ...row, detail: details[offset] }));
   }
+  const enrichedById = new Map(enriched.map(row => [row.id, row]));
+  const allRows = rows.map(row => enrichedById.get(row.id) || { ...row, detail: null });
 
   const db = getDB();
   const upsert = db.prepare(`INSERT INTO tender_opportunities
@@ -178,6 +179,6 @@ async function syncAPC() {
     }
     return { added, updated, documentsFound, detailsReceived };
   });
-  return { ...tx(enriched), received: rows.length, normalized: rows.length, source: 'apc', sourceUrl: LIST_URL };
+  return { ...tx(allRows), received: rows.length, normalized: rows.length, pagesFetched: pages.length, pageCount, source: 'apc', sourceUrl: LIST_URL, firstPageOnly: false };
 }
 module.exports = { parseApcRows, parseApcDetail, syncAPC, LIST_URL };
