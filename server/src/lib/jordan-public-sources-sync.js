@@ -16,6 +16,10 @@ const SOURCES=[
  {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/EN/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
  {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان'},
+
+ {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://moh.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الصحة',allowEmpty:true},
+ {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://www.mol.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة العمل',allowEmpty:true},
+ {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'mola',name:'وزارة الإدارة المحلية - العطاءات المطروحة',url:'https://mola.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الإدارة المحلية'},
  {key:'modee',name:'وزارة الاقتصاد الرقمي والريادة - العطاءات المتقدمة',url:'https://modee.gov.jo/AR/Modules/AdvancedTenders',country:'JO',authority:'وزارة الاقتصاد الرقمي والريادة'},
  {key:'ideco',name:'شركة كهرباء محافظة إربد - العطاءات المتاحة',url:'https://www.ideco.com.jo/ideconewsite/Tenders/',country:'JO',authority:'شركة كهرباء محافظة إربد'},
@@ -234,7 +238,23 @@ function parseMOA(html,source,today=ammanToday()){
  }
  return items;
 }
+function parseJRMS(html,source,today=ammanToday()){
+ const items=[],seen=new Set();
+ for(const match of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+  const row=match[0],cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<3||/الرقم|رقم العطاء|tender/i.test(cells[0]))continue;
+  const number=cells[0].trim(),title=cells[1].trim(),closingAt=dateISO(cells[2]);
+  if(!number||!title||!closingAt||seen.has(number))continue;
+  const detail=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
+   .find(a=>a.url&&/تفاصيل|details/i.test(a.label));
+  seen.add(number);
+  items.push({id:source.key+':'+number.replace(/\\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'آخر موعد للإغلاق حسب صفحة الخدمات الطبية الملكية: '+closingAt,publishedAt:null,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+ }
+ return items;
+}
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='jrms')return parseJRMS(html,source,today);
  if(source.key==='ideco'){const parsed=parseIDECO(html,source,today);return parsed.length?parsed:parseGenericSource(html,source,today);}
  if(source.key==='modee')return parseMODEE(html,source,today);
  if(source.key==='ssc')return parseSSC(html,source,today);
@@ -477,4 +497,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseJRMS,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
