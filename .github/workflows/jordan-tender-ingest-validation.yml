@@ -7,6 +7,7 @@ on:
       - 'server/src/lib/github-actions-oidc.js'
       - 'server/src/routes/tender-ingest.js'
       - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/src/lib/joneps-sync.js'
       - 'server/src/lib/ipv4-fetch.js'
       - 'server/src/lib/public-tender-documents.js'
       - 'server/scripts/external-tender-collector.js'
@@ -47,6 +48,7 @@ jobs:
           node --check src/lib/github-actions-oidc.js
           node --check src/routes/tender-ingest.js
           node --check src/lib/jordan-public-sources-sync.js
+          node --check src/lib/joneps-sync.js
           node --check src/lib/ipv4-fetch.js
           node --check scripts/external-tender-collector.js
           node --check src/index.js
@@ -55,4 +57,4 @@ jobs:
         run: npm test
       - name: Jordan public document regression tests
         working-directory: server
-        run: node --test tests/jordan-public-documents.test.js
+        run: node --test tests/jordan-public-documents.test.js tests/joneps-sync.test.js
