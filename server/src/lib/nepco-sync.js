@@ -37,6 +37,22 @@ function safeNepcoUrl(raw, base = LIST_URL) {
 function ammanToday(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
+function parseNEPCODate(raw) {
+  const value = String(raw || '').trim();
+  let year, month, day, match;
+  if ((match = value.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/))) {
+    [, year, month, day] = match.map(Number);
+  } else if ((match = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/))) {
+    [, day, month, year] = match.map(Number);
+  } else if ((match = value.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/))) {
+    day = Number(match[1]); year = Number(match[3]);
+    month = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(match[2].slice(0,3).toLowerCase()) + 1;
+  } else return null;
+  if (!year || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return [year, String(month).padStart(2,'0'), String(day).padStart(2,'0')].join('-');
+}
 function parseNEPCORows(html, today = ammanToday()) {
   const source = String(html || ''), rows = [], seen = new Set();
   const refs = [...source.matchAll(/<span\b[^>]*id=["']ContentPlaceHolder1_tenders_tenderNo_(\d+)["'][^>]*>/gi)];
@@ -63,8 +79,8 @@ function parseNEPCORows(html, today = ammanToday()) {
     rows.push({
       id: externalId, title: title.slice(0, 300), authority: 'شركة الكهرباء الوطنية (NEPCO)', country: 'JO',
       sector: 'الكهرباء والطاقة', tenderNumber: externalId, summary: summary.slice(0, 3000),
-      publishedAt: null, closingAt: close, sourceUrl, applicationUrl: null,
-      status: close < today ? 'closed' : 'open', language: /[\u0600-\u06FF]/.test(title) ? 'ar' : 'en',
+      publishedAt: null, closingAt, sourceUrl, applicationUrl: null,
+      status: closingAt < today ? 'closed' : 'open', language: /[\u0600-\u06FF]/.test(title) ? 'ar' : 'en',
       details: { copyPrice: copyPrice || null, accessNotes, hasPublicAttachment: false }
     });
   }
@@ -194,4 +210,4 @@ async function syncNEPCO(options = {}) {
   });
   return { ...tx(enriched), received: enriched.length, normalized: enriched.length, source: 'nepco', sourceUrl: LIST_URL };
 }
-module.exports = { LIST_URL, parseNEPCORows, parseNEPCODetails, syncNEPCO, htmlText, safeNepcoUrl, ammanToday };
+module.exports = { LIST_URL, parseNEPCORows, parseNEPCODetails, parseNEPCODate, syncNEPCO, htmlText, safeNepcoUrl, ammanToday };
