@@ -3,6 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fileInfo, downloadPublicDocument, isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
 
+test('JONEPS documents are allowed under the dedicated joneps source key', () => {
+  assert.equal(isAllowedPublicDocumentUrl('joneps', 'https://www.joneps.gov.jo/um/attachment/123/download'), true);
+  assert.equal(isAllowedPublicDocumentUrl('joneps', 'https://joneps.gov.jo/ep/comn/fileDown.do?unikey=ABC12345678'), true);
+  assert.equal(isAllowedPublicDocumentUrl('joneps', 'https://evil.example/um/attachment/123/download'), false);
+});
+
 test('GPD notices may download attachments hosted by the official JONEPS portal', () => {
   assert.equal(isAllowedPublicDocumentUrl('gpd', 'https://www.joneps.gov.jo/um/attachment/123/download'), true);
   assert.equal(isAllowedPublicDocumentUrl('gpd', 'https://joneps.gov.jo/um/attachment/123/download'), true);
