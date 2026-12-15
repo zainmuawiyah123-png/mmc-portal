@@ -110,7 +110,10 @@ function parseApcDetail(html, baseUrl) {
     // label alone is not proof that the target is a file (it may be a folder,
     // login page, or SharePoint landing page).
     const looksLikeFile = /\.(?:pdf|dwg|dxf|jpe?g|png|webp|tiff?|xlsx?|docx?|txt|csv|zip)$/i.test(filePath);
-    if (!looksLikeFile) continue;
+    // SharePoint file-sharing URLs often hide the extension behind an opaque
+    // token. Keep known file-type share markers, but never the :f: folder marker.
+    const isSharePointFileShare = /^\/:(?:b|x|w|p|i):\//i.test(filePath);
+    if (!looksLikeFile && !isSharePointFileShare) continue;
     seen.add(url);
     documents.push({ label: label.slice(0, 240), url, availability: 'public-source-link' });
   }
