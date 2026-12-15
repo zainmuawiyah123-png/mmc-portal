@@ -326,7 +326,7 @@ test('OPP-28 — تفاصيل سوق العطاءات تعرض مرفقات MMC 
   assert.ok(publicBrowse.includes('TrialAccess.hasDocumentAccess(trialContext)'));
   assert.ok(publicBrowse.includes('TrialAccess.subscriptionRequiredResponse(res, trialContext)'));
   assert.ok(!publicBrowse.includes('TrialAccess.reserveTrial('));
-  assert.ok(publicBrowse.includes('downloadPublicDocument(doc.source_key, doc.document_url)'));
+  assert.ok(publicBrowse.includes('downloadPublicDocument(doc.document_source_key||doc.source_key, doc.document_url)'));
   // TED answers server-side fetches with an AWS WAF challenge. Downloads must
   // stay inside MMC: no redirect to the upstream TED URL, only the readable
   // failure page with the official notice link.
@@ -364,11 +364,12 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(!tenderDirectory.includes('response.blob()'));
   assert.ok(route.includes("router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
   assert.ok(route.includes("'/:id/documents/:documentId/download'"));
-  assert.ok(route.includes("'public-tenders/'+doc.source_key+'/'+doc.id"));
+  assert.ok(route.includes("'public-tenders/'+documentSourceKey+'/'+doc.id"));
   assert.ok(route.includes("res.setHeader('Content-Disposition',`attachment;"));
   assert.ok(downloader.includes("redirect: 'manual'"));
   assert.ok(downloader.includes('DOCUMENT_REDIRECT_NOT_ALLOWED'));
   assert.ok(downloader.includes('MAX_REDIRECTS'));
   assert.ok(migration.includes('tender_opportunity_public_documents'));
+  assert.ok(migration.includes("source_key: 'TEXT'"));
   assert.ok(migration.includes('details_json'));
 });

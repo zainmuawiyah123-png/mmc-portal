@@ -121,11 +121,11 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
      insertLegacyDoc.run(uid('tdoc_'),row.id,clean(item.title||'Official TED notice PDF',160),url);
    }
  }
- const documents=db.prepare(`SELECT id,label,availability,document_url,storage_key,content_type,file_size,downloaded_at
+ const documents=db.prepare(`SELECT id,label,availability,document_url,source_key AS document_source_key,storage_key,content_type,file_size,downloaded_at
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
      id:doc.id,label:doc.label,availability:doc.availability,
-     downloadUrl:isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
+     downloadUrl:isAllowedPublicDocumentUrl(doc.document_source_key||row.source_key,doc.document_url)
        ? '/api/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
    }));
@@ -140,11 +140,11 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
 // browser has even started the real download.
 router.head('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const db=getDB();
- const doc=db.prepare(`SELECT d.id,d.availability,d.document_url,o.source_key
+ const doc=db.prepare(`SELECT d.id,d.availability,d.document_url,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
    WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
- if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
+ if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
  const context=TrialAccess.accessContext(req,res);
@@ -156,11 +156,11 @@ router.head('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(
 
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const db=getDB();
- const doc=db.prepare(`SELECT d.*,o.source_key,o.source_url AS opportunity_source_url,o.status AS opportunity_status,o.title AS opportunity_title
+ const doc=db.prepare(`SELECT d.*,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.source_url AS opportunity_source_url,o.status AS opportunity_status,o.title AS opportunity_title
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
    WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
- if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
+ if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
  }
  const context=TrialAccess.accessContext(req,res);
@@ -171,7 +171,8 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();
  let buffer=null, mime=doc.content_type||'', filename='', cacheState='hit';
- const expectedPrefix='public-tenders/'+doc.source_key+'/';
+ const documentSourceKey=doc.document_source_key||doc.source_key;
+ const expectedPrefix='public-tenders/'+documentSourceKey+'/';
  if(doc.storage_key && doc.storage_key.startsWith(expectedPrefix)) {
    try {
      buffer=await storage.get(doc.storage_key);
@@ -181,13 +182,13 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  if(!buffer) {
    let fetched;
    try {
-     fetched=await downloadPublicDocument(doc.source_key,doc.document_url);
+     fetched=await downloadPublicDocument(doc.document_source_key||doc.source_key,doc.document_url);
    } catch (err) {
      // TED may return an AWS WAF challenge to server-side requests. Keep the
      // authenticated subscriber in MMC and do not store, audit, or consume trial
      // access for a response that is not the requested document.
      if (String(doc.source_key).toLowerCase()==='ted' && req.accepts(['html','json'])==='html') {
-       const officialDocument=isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)?doc.document_url:null;
+       const officialDocument=isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)?doc.document_url:null;
        const officialNotice=isAllowedPublicDocumentUrl(doc.source_key,doc.opportunity_source_url)?doc.opportunity_source_url:null;
        return res.status(err.status || 502).type('html').send(
          subscriberDownloadFailurePage(err,officialDocument,officialNotice)
@@ -198,8 +199,8 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
    buffer=fetched.buffer; mime=fetched.mime; cacheState='stored';
    filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime,{mime:fetched.mime,ext:fetched.extension});
    storageApi.assertAllowed(filename,buffer.length);
-   if(!/^[a-z0-9_]+$/.test(doc.source_key) || !/^[A-Za-z0-9_-]+$/.test(doc.id)) throw E.badRequest('معرّف ملف العطاء غير صالح.');
-   const storageKey='public-tenders/'+doc.source_key+'/'+doc.id+fetched.extension;
+   if(!/^[a-z0-9_]+$/.test(documentSourceKey) || !/^[A-Za-z0-9_-]+$/.test(doc.id)) throw E.badRequest('معرّف ملف العطاء غير صالح.');
+   const storageKey='public-tenders/'+documentSourceKey+'/'+doc.id+fetched.extension;
    try {
      const stored=await storage.put(storageKey,buffer,{mime,originalName:filename});
      db.prepare(`UPDATE tender_opportunity_public_documents SET storage_key=?,storage_driver=?,content_type=?,file_size=?,checksum_sha256=?,downloaded_at=unixepoch()
@@ -215,7 +216,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
      filename=(String(doc.label||'وثيقة العطاء').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,90)||'وثيقة العطاء')+ext;
    }
  }
- audit({action:'opportunity_document_download',entity:'tender_opportunity_document',entityId:doc.id,userId:req.user.id,ip:req.ip,detail:{opportunityId:doc.opportunity_id,sourceKey:doc.source_key,bytes:buffer.length,cache:cacheState}});
+ audit({action:'opportunity_document_download',entity:'tender_opportunity_document',entityId:doc.id,userId:req.user.id,ip:req.ip,detail:{opportunityId:doc.opportunity_id,sourceKey:doc.document_source_key||doc.source_key,bytes:buffer.length,cache:cacheState}});
  const fallback=filename.replace(/[^\x20-\x7e]/g,'_').replace(/["\\]/g,'_').slice(0,140)||'tender-document';
  const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
  res.setHeader('Content-Type',mime||'application/octet-stream');

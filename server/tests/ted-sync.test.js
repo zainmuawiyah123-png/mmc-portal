@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {normalizeTEDNotice,firstText,tedLanguageCode,noticeLinks}=require('../src/lib/ted-sync');
-const {downloadPublicDocument}=require('../src/lib/public-tender-documents');
+const {downloadPublicDocument,sourceKeyForDocumentUrl,isAllowedPublicDocumentUrl}=require('../src/lib/public-tender-documents');
 
 test('TED notice is normalized with one canonical PDF representation and a separate official notice URL',()=>{
  const row={
@@ -29,6 +29,34 @@ test('TED notice is normalized with one canonical PDF representation and a separ
  assert.equal(item.language,'de');
  assert.equal(item.sourceUrl,'https://ted.europa.eu/de/notice/-/detail/806685-2026');
  assert.equal(item.details.officialLinks.length,1);
+});
+
+
+
+test('document source resolver accepts only explicitly allowlisted official hosts',()=>{
+ assert.equal(sourceKeyForDocumentUrl('https://arabpotash.com/docs/file.pdf'),'apc');
+ assert.equal(sourceKeyForDocumentUrl('https://arabpotash-my.sharepoint.com/:b:/r/docs/file.pdf'),'apc');
+ assert.equal(sourceKeyForDocumentUrl('https://ted.europa.eu/en/notice/1/pdf'),'ted');
+ assert.equal(sourceKeyForDocumentUrl('https://unknown-buyer.example/file.pdf'),null);
+ assert.equal(sourceKeyForDocumentUrl('http://arabpotash.com/docs/file.pdf'),null);
+ assert.equal(isAllowedPublicDocumentUrl('apc','https://arabpotash-my.sharepoint.com/:b:/r/docs/file.pdf'),true);
+});
+
+test('TED buyer attachments are attributed only to known allowlisted source hosts',()=>{
+ const row={
+  'publication-number':'991122-2026',
+  'notice-title':{'eng':'Buyer document attribution test'},
+  'buyer-name':{'eng':'Test contracting authority'},
+  'buyer-country':'JOR',
+  'document-url-lot':['https://arabpotash.com/documents/notice.pdf','https://unknown-buyer.example/documents/file.pdf'],
+  'document-restricted-url-lot':['https://arabpotash.com/vendor/private.pdf']
+ };
+ const item=normalizeTEDNotice(row,Date.parse('2026-12-01T00:00:00Z'));
+ assert.equal(item.documents.length,2);
+ assert.equal(item.documents[0].sourceKey,'ted');
+ assert.equal(item.documents[1].sourceKey,'apc');
+ assert.equal(item.documents.some(doc=>doc.url.includes('private.pdf')),false);
+ assert.equal(item.documents.some(doc=>doc.url.includes('unknown-buyer.example')),false);
 });
 
 test('TED notice without a stable publication number or title is ignored',()=>{
@@ -64,7 +92,7 @@ test('TED notice links prefer API-provided PDF URL in official language',()=>{
 
 test('TED downloader accepts a real PDF even when the upstream MIME is generic',async()=>{
  const originalFetch=global.fetch;
- const bytes=Buffer.from('%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n');
+ const bytes=Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n');
  global.fetch=async(url,options)=>{
   assert.equal(url,'https://ted.europa.eu/en/notice/806685-2026/pdf');
   assert.equal(options.redirect,'manual');
