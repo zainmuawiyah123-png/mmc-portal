@@ -31,6 +31,24 @@ test('TED notice is normalized with one canonical PDF representation and a separ
  assert.equal(item.details.officialLinks.length,1);
 });
 
+
+test('TED buyer attachments are attributed only to known allowlisted source hosts',()=>{
+ const row={
+  'publication-number':'991122-2026',
+  'notice-title':{'eng':'Buyer document attribution test'},
+  'buyer-name':{'eng':'Test contracting authority'},
+  'buyer-country':'JOR',
+  'document-url-lot':['https://arabpotash.com/documents/notice.pdf','https://unknown-buyer.example/documents/file.pdf'],
+  'document-restricted-url-lot':['https://arabpotash.com/vendor/private.pdf']
+ };
+ const item=normalizeTEDNotice(row,Date.parse('2026-12-01T00:00:00Z'));
+ assert.equal(item.documents.length,2);
+ assert.equal(item.documents[0].sourceKey,'ted');
+ assert.equal(item.documents[1].sourceKey,'apc');
+ assert.equal(item.documents.some(doc=>doc.url.includes('private.pdf')),false);
+ assert.equal(item.documents.some(doc=>doc.url.includes('unknown-buyer.example')),false);
+});
+
 test('TED notice without a stable publication number or title is ignored',()=>{
  assert.equal(normalizeTEDNotice({'notice-title':'Missing number'}),null);
  assert.equal(normalizeTEDNotice({'publication-number':'123-2026'}),null);
