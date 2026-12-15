@@ -220,13 +220,13 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   // TED can provide either /pdf or /pdfs representations; filtering to a
   // reconstructed canonical URL hid valid stored links from the detail panel.
   const documents=db.prepare(`
-    SELECT id,label,availability,document_url,storage_key,downloaded_at
+    SELECT id,label,availability,document_url,source_key AS document_source_key,storage_key,downloaded_at
     FROM tender_opportunity_public_documents
     WHERE opportunity_id=?
     ORDER BY created_at,id
   `).all(row.id).map(doc=>({
     id:doc.id,label:doc.label,availability:doc.availability,
-    downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(row.source_key,doc.document_url)
+    downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(doc.document_source_key||row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
     // Never expose the upstream TED PDF URL in the public details response.
     // All downloads must pass through the entitlement-checked download endpoint;
@@ -252,13 +252,13 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
   try {
     const db=getDB();
     const doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,d.content_type,o.source_key,o.status,o.source_url
+      SELECT d.id,d.label,d.availability,d.document_url,d.content_type,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).end();
-    if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) return res.status(403).end();
+    if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
     if (!TrialAccess.hasDocumentAccess(trialContext)) return TrialAccess.subscriptionRequiredResponse(res, trialContext);
     // HEAD is only an entitlement/metadata check. Do not infer the file type
@@ -310,13 +310,13 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
   try {
     const db=getDB();
     doc=db.prepare(`
-      SELECT d.id,d.label,d.availability,d.document_url,o.source_key,o.status,o.source_url
+      SELECT d.id,d.label,d.availability,d.document_url,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
     `).get(req.params.documentId,req.params.id);
     if(!doc) return res.status(404).json({error:{code:'NOT_FOUND',message:'وثيقة الإعلان غير موجودة أو غير منشورة.'}});
-    if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.source_key,doc.document_url)) {
+    if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
     }
 
@@ -326,7 +326,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
 
     // Use the shared, source-allow-listed downloader for every public source.
     // It validates MIME/signature and applies redirect, retry and size limits.
-    const fetched = await downloadPublicDocument(doc.source_key, doc.document_url);
+    const fetched = await downloadPublicDocument(doc.document_source_key||doc.source_key, doc.document_url);
     const filename=safeDocumentFilename(doc.label,fetched.finalUrl,fetched.mime);
     const fallback=filename.replace(/[^\\x20-\\x7e]/g,'_').replace(/["\\\\]/g,'_').slice(0,140)||'tender-notice';
     const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase());
@@ -345,8 +345,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     // Downloads open as a normal browser navigation, so answer with a readable
     // page (plus the official links) instead of a raw JSON error document.
     if (req.method === 'GET' && req.accepts(['html','json']) === 'html') {
-      const officialDocument = doc && isAllowedPublicDocumentUrl(doc.source_key, doc.document_url) ? doc.document_url : null;
-      const officialNotice = doc && doc.source_url && isAllowedPublicDocumentUrl(doc.source_key, doc.source_url) ? doc.source_url : null;
+      const officialDocument = doc && isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key, doc.document_url) ? doc.document_url : null;
+      const officialNotice = doc && doc.source_url && isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key, doc.source_url) ? doc.source_url : null;
       return res.status(err.status || 502).type('html').send(downloadFailurePage(err, officialDocument, officialNotice));
     }
     // Keep the download inside MMC. Surface source restrictions/errors instead
