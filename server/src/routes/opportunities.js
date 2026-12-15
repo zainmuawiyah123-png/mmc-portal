@@ -170,7 +170,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
 
  // For APC's OneDrive folder UI URL, let the user's browser use its existing
  // Microsoft session instead of making a sessionless server-side fetch.
- const apcBrowserDownload=apcOneDriveFolderDownloadUrl(documentSourceKey,doc.document_url);
+ const apcBrowserDownload=apcOneDriveFolderDownloadUrl(doc.document_source_key||doc.source_key,doc.document_url);
  if(apcBrowserDownload) {
    res.setHeader('Cache-Control','no-store');
    res.setHeader('Referrer-Policy','no-referrer');
