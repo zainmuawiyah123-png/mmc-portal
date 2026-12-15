@@ -241,6 +241,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
     detail.textContent=health?timeLabel+(Number(health.updated)||0)+' '+(en?'updated':'محدّث')+(status==='failed'?' · '+(en?'check sync log':'راجع سجل المزامنة'):'')+(errorText?' · '+errorText:''):(en?'No recorded sync attempt':'لا توجد محاولة مزامنة مسجلة');
     detail.hidden=!detail.textContent;
    });
+   document.querySelectorAll('.authority-card[data-source-key]').forEach(card=>{const key=card.dataset.sourceKey,title=card.querySelector('strong')?.textContent?.trim();if(key&&title&&!sourceNames[key])sourceNames[key]=[title,title]});
    rebuildFacetSelect(country,facets.countries,countryNames,'كل الدول','All countries');
    rebuildFacetSelect(source,facets.sources,sourceNames,'كل المصادر','All sources');
    if(dateFrom.value&&dateTo.value&&dateFrom.value>dateTo.value){results.textContent=en?'The start date must be before the end date.':'يجب أن يكون تاريخ البداية قبل تاريخ النهاية.';document.getElementById('opp-count').textContent='';return;}
