@@ -329,23 +329,28 @@ function parseBAU(html,source,today=ammanToday()){
 }
 function parseMutah(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
- const dateUS=value=>dateISO(String(value||'').trim());\n for(const table of raw.matchAll(/<table\\b[\\s\\S]*?<\\/table>/gi)){
-  const rows=[...table[0].matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)];
+ const dateUS=value=>{
+  const text=String(value||'').trim();
+  const m=text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+  if(m)return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');
+  return dateISO(text);
+ };
+ for(const table of raw.matchAll(/<table\b[\s\S]*?<\/table>/gi)){
+  const rows=[...table[0].matchAll(/<tr\b[\s\S]*?<\/tr>/gi)];
   if(!rows.length)continue;
-  const headers=[...rows[0][0].matchAll(/<t[hd]\\b[^>]*>([\\s\\S]*?)<\\/t[hd]>/gi)].map(x=>decode(x[1]).replace(/\\s+/g,'').toLowerCase());
+  const headers=[...rows[0][0].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(x=>decode(x[1]).replace(/\s+/g,'').toLowerCase());
   const index=name=>headers.indexOf(name.toLowerCase());
   const noIndex=index('tenderno'),dateIndex=index('tenderdate'),closingIndex=index('closingdate'),titleIndex=index('tendername');
-  // SharePoint exposes explicit field names; do not guess based on the last date in a row.
   if(noIndex<0||dateIndex<0||closingIndex<0||titleIndex<0)continue;
   for(const match of rows.slice(1)){
-   const row=match[0],cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
+   const row=match[0],cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
    const number=(cells[noIndex]||'').trim(),title=(cells[titleIndex]||'').trim();
    const publishedAt=dateUS(cells[dateIndex]),closingAt=dateUS(cells[closingIndex]);
    if(!number||!title||!closingAt)continue;
-   const id=source.key+':'+number.replace(/\\s+/g,'');
+   const id=source.key+':'+number.replace(/\s+/g,'');
    if(seen.has(id))continue;
    seen.add(id);
-   const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+   const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
     .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
    const documents=links.filter(a=>/[.](?:pdf|docx?|xlsx?|zip)(?:$|[?#])/i.test(a.url)||/(?:وثائق|مرفق|تحميل|كراسة|download|attachment|document)/i.test(a.label+' '+a.url))
     .map(a=>({label:a.label||'وثيقة العطاء',url:a.url,availability:'public-source-link'}));
@@ -361,7 +366,8 @@ function parseMutah(html,source,today=ammanToday()){
  return items;
 }
 function parseSource(html,source,today=ammanToday()){
- if(source.key==='mutah')return parseMutah(html,source,today);\n if(source.key==='bau')return parseBAU(html,source,today);
+ if(source.key==='mutah')return parseMutah(html,source,today);
+ if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
  if(source.key==='yu')return parseYarmouk(html,source,today);
  if(source.key==='hu')return parseHashemite(html,source,today);
