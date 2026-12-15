@@ -105,7 +105,7 @@ test('OPP-03 — قاعدة البيانات تدعم معرف المصدر ال
 test('OPP-04 — واجهة API تعرض بيانات منشورة فقط وتفرض المصادقة على الإدارة', () => {
   const route = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
   assert.ok(route.includes("router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
-  assert.ok(route.includes("status IN ('open','closed')"));
+  assert.ok(route.includes("status='open'") && route.includes("closing_at IS NOT NULL"), "السوق العام يجب أن يعرض العطاءات المفتوحة ذات موعد الإغلاق الموثق فقط");
   assert.match(route, /router\.use\(A\.requireAuth, A\.requireRole\('admin'\)\)/);
   assert.match(route, /protocol !== 'https:'/);
 });
