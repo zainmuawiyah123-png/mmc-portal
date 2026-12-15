@@ -360,8 +360,19 @@ function persistGAMNotices(notices) {
   return tx(notices);
 }
 
+function assertCompleteGAMFetch(fetched) {
+  const listed = Number(fetched && fetched.listed) || 0;
+  const attempted = Number(fetched && fetched.attempted) || 0;
+  const warnings = Array.isArray(fetched && fetched.warnings) ? fetched.warnings : [];
+  if (attempted < listed || warnings.length) {
+    throw new Error('مزامنة أمانة عمّان غير مكتملة: تمت محاولة ' + attempted + ' من ' + listed +
+      ' إعلاناً، مع ' + warnings.length + ' تحذيراً؛ أُبقيت السجلات الحالية دون اعتماد نتائج جزئية.');
+  }
+}
+
 async function syncGAMLive(options = {}) {
   const fetched = await fetchGAMNotices(options);
+  assertCompleteGAMFetch(fetched);
   if (!fetched.notices.length) {
     throw new Error('تعذر استخراج مواعيد إيداع من صفحات أمانة عمّان (' + (fetched.warnings[0] || 'بدون تفاصيل') + ')؛ أُبقيت السجلات الحالية.');
   }
@@ -387,5 +398,6 @@ module.exports = {
   createGAMClient,
   fetchGAMNotices,
   persistGAMNotices,
+  assertCompleteGAMFetch,
   syncGAMLive
 };
