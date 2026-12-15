@@ -90,6 +90,27 @@ test('public browse feeds are readable without a session and return safe collect
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
+test('public contractor market shows only currently actionable tenders with verified future deadlines',async()=>{
+ const db=getDB();
+ const rows=[
+  ['active-future','open','2099-12-31'],
+  ['open-no-deadline','open',null],
+  ['expired-but-stale-open','open','2020-01-01'],
+  ['closed-record','closed','2020-01-01'],
+  ['cancelled-record','cancelled','2099-12-31']
+ ];
+ for(const [id,status,closing] of rows){
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'test-source',id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
+ }
+ const all=await get('/api/public/contractor/opportunities');
+ assert.deepEqual(all.data.opportunities.map(item=>item.id),['active-future']);
+ const closedFilter=await get('/api/public/contractor/opportunities?status=closed');
+ assert.deepEqual(closedFilter.data.opportunities.map(item=>item.id),['active-future'],
+  'legacy closed-status query parameters must never expose historical notices in the public market');
+ assert.equal(all.data.facets.sources['test-source'],1,
+  'source facets must count only currently actionable tenders');
+});
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
  for(const url of ['/api/public/procurement/tenders','/api/public/contractor/opportunities','/api/public/consulting/requests','/api/public/consulting/firm-tenders']){
   const r=await get(url);const body=JSON.stringify(r.data);
