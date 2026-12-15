@@ -10,6 +10,7 @@ on:
       - 'server/src/lib/ipv4-fetch.js'
       - 'server/src/lib/public-tender-documents.js'
       - 'server/src/lib/nepco-sync.js'
+      - 'server/scripts/check-nepco-syntax.cjs'
       - 'server/scripts/external-tender-collector.js'
       - 'server/src/config.js'
       - 'server/src/index.js'
