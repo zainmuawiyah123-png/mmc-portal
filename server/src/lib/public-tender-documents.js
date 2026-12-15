@@ -3,7 +3,7 @@
 const config = require('../config');
 const { AppError } = require('./errors');
 
-const MAX_REDIRECTS = 3;
+const MAX_REDIRECTS = 8;
 const REQUEST_TIMEOUT_MS = 25000;
 const SOURCE_HOSTS = Object.freeze({
   // Jordanian public authorities whose tender notices are imported by the
@@ -296,6 +296,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
     current.pathname = current.pathname.replace(/\/pdfs?\/?$/i, '/pdf');
   }
   let tedEmptyRetries = 0;
+  const visitedUrls = new Set();
   // TED exposes both unsigned (/pdf) and signed (/pdfs) direct links.
   // If one representation returns an empty CMS response, try the other format
   // and the English rendition before reporting DOCUMENT_EMPTY.
@@ -334,7 +335,12 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       if (!isAllowedPublicDocumentUrl(sourceKey, current.toString())) {
         throw appError(403, 'DOCUMENT_REDIRECT_NOT_ALLOWED', 'أعاد المصدر رابطاً خارج نطاقه الرسمي؛ أوقف MMC التنزيل.');
       }
-      const response = await fetch(current.toString(), {
+      const currentUrl = current.toString();
+      if (visitedUrls.has(currentUrl)) {
+        throw appError(502, 'DOCUMENT_REDIRECT_LOOP', 'اكتشف MMC حلقة تحويل متكررة من المصدر الرسمي وأوقف التنزيل بأمان.');
+      }
+      visitedUrls.add(currentUrl);
+      const response = await fetch(currentUrl, {
         method: 'GET',
         redirect: 'manual',
         headers: {
