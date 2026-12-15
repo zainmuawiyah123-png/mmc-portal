@@ -46,7 +46,8 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
   const db=getDB(); refreshExpiredOpportunities(db);
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), status=clean(req.query.status,20), source=clean(req.query.source,80);
-  const clauses=["status IN ('open','closed')"], vals=[];
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
+  const clauses=["status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?"], vals=[today];
   if(country){clauses.push('country=?');vals.push(country);}
   if(sector){clauses.push('sector=?');vals.push(sector);}
   if(source){clauses.push('source_key=?');vals.push(source);}
@@ -67,12 +68,12 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const me=req.user.id;
  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(me,'tenders');
  const q=clean(req.query.q,120), source=clean(req.query.source,80), country=clean(req.query.country,3).toUpperCase();
- const state=req.query.status==='closed'?'closed':'open', sort=req.query.sort==='new'?'new':'closing';
+ const state='open', sort=req.query.sort==='new'?'new':'closing';
  const within=[7,14,30].includes(Number(req.query.closing))?Number(req.query.closing):0;
  const limit=Math.min(Math.max(parseInt(req.query.limit,10)||24,1),60), offset=Math.max(parseInt(req.query.offset,10)||0,0);
  const today=ymd(0);
  // العطاء مفتوح إذا لم يحن تاريخ إغلاقه، حتى لو لم تُحدَّث حالته بعد في المزامنة
- const OPEN="status IN ('open','closed') AND (closing_at IS NULL OR closing_at>=?)";
+ const OPEN="status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
  const cl=["status IN ('open','closed')"], vals=[];
  if(state==='open'){cl.push('('+OPEN+')');vals.push(today);} else {cl.push("(status='closed' OR closing_at<?)");vals.push(today);}
  if(source){cl.push('source_key=?');vals.push(source);}
