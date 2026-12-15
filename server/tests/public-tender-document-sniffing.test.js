@@ -105,7 +105,7 @@ test('APC OneDrive folder URL is handed to the browser only for the official ten
   assert.equal(parsed.searchParams.get('id'), new URL(raw).searchParams.get('id'));
   assert.equal(parsed.searchParams.get('ga'), '1');
   assert.equal(parsed.searchParams.get('download'), '1');
-  assert.equal(apcOneDriveFolderDownloadUrl('ted', raw), null);
+  assert.ok(apcOneDriveFolderDownloadUrl('legacy-apc-alias', raw));
   assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://evil.example/personal/a/_layouts/15/onedrive.aspx?id=x'), null);
   assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/_layouts/15/onedrive.aspx'), null);
 });

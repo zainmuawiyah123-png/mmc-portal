@@ -121,7 +121,7 @@ function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
     const url = new URL(String(rawUrl));
     if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
         url.username || url.password || (url.port && url.port !== '443') ||
-        !/^\\/personal\\/[^/]+\\/_layouts\\/15\\/onedrive\\.aspx$/i.test(url.pathname) ||
+        !new RegExp('^/personal/[^/]+/_layouts/15/onedrive[.]aspx$', 'i').test(url.pathname) ||
         !url.searchParams.has('id')) return null;
     url.searchParams.set('download', '1');
     return url.toString();
