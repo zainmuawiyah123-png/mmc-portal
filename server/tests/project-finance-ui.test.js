@@ -61,7 +61,7 @@ test('MMCUI-01 — دليل الجهات يعرض مصادر الأردن وال
   }
   const cards = [...tenderDirectory.matchAll(/class="authority-card"[^>]*data-source-key=/g)];
   assert.ok(cards.length >= 20, 'يجب عرض الجهات المتصلة كبطاقات موحدة');
-  assert.ok(tenderDirectory.includes('data-source-key="gam"'), 'بطاقة أمانة عمّان مفقودة');
+  assert.ok(tenderDirectory.includes('data-source-key="amman"'), 'بطاقة أمانة عمّان مفقودة');
   assert.ok(tenderDirectory.includes('data-source-key="apc"'), 'بطاقة البوتاس مفقودة');
 });
 
@@ -227,7 +227,7 @@ test('OPP-18 — تعطل مصدر عطاءات لا يمنع تشغيل بقي�
 
 
 test('OPP-19 — دليل المصادر الأردنية يعرض الجهات ذات الموصلات الحالية ولا يعرض مصدر المياه المتوقف', () => {
-  for (const key of ['mpwh', 'gtd', 'gam', 'moh', 'mol', 'jrms', 'mutah', 'yu', 'just', 'hu', 'bau']) {
+  for (const key of ['mpwh', 'gtd', 'amman', 'moh', 'mol', 'jrms', 'mutah', 'yu', 'just', 'hu', 'bau']) {
     assert.ok(tenderDirectory.includes('data-source-key="'+key+'"'), 'بطاقة المصدر مفقودة: '+key);
   }
   assert.ok(!tenderDirectory.includes('data-source-key="mwi"'), 'يجب إخفاء مصدر المياه المتوقف');
@@ -382,8 +382,8 @@ test('MMCUI-04 — كل بطاقات الجهات لها فلاتر مصدر ف�
   const options = new Set([...selectMatch[0].matchAll(/<option value="([^"]+)"/g)].map(match => match[1]));
   const cardKeys = [...tenderDirectory.matchAll(/data-source-key="([^"]+)"/g)].map(match => match[1]);
   for (const key of new Set(cardKeys)) assert.ok(options.has(key), 'مصدر البطاقة غير موجود في القائمة: ' + key);
-  assert.ok(options.has('gam'), 'يجب استخدام مفتاح أمانة عمّان الصحيح gam');
-  assert.ok(!options.has('amman'), 'يجب إزالة مفتاح أمانة عمّان القديم amman');
+  assert.ok(options.has('amman'), 'يجب استخدام مفتاح أمانة عمّان المحفوظ في سجلات العطاءات');
+  assert.ok(!options.has('gam'), 'يجب عدم استخدام مفتاح gam كفلتر للسجلات المحفوظة باسم amman');
   assert.ok(tenderDirectory.includes('configuredSourceKeys.forEach(key=>keys.add(key))'), 'يجب إبقاء كل المصادر حتى عند عدم وجود عطاءات');
   assert.ok(tenderDirectory.includes('const count=Object.prototype.hasOwnProperty.call(counts||{},key)?counts[key]:0'), 'المصادر بلا نتائج يجب أن تظهر بعدّاد صفر');
 });
