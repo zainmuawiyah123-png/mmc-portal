@@ -131,21 +131,26 @@ async function syncNEPCO(options = {}) {
   const rows = parseNEPCORows(await fetchHtml(LIST_URL));
   if (!rows.length) throw new Error('NEPCO loaded but no recognizable tender cards were found; existing records were left unchanged.');
   const enriched = [];
-  for (const row of rows) {
-    let details = row.details;
-    try {
-      const parsed = parseNEPCODetails(await fetchHtml(row.sourceUrl), row.sourceUrl);
-      details = { ...details, ...parsed };
-      if (parsed.closingAt) row.closingAt = parsed.closingAt;
-      if (parsed.title) row.title = parsed.title;
-      if (parsed.documentFeeJod != null) row.summary = (row.summary + ' · قيمة الوثائق: ' + parsed.documentFeeJod + ' JOD').slice(0, 3000);
-      if (parsed.tenderSecurityJod != null) row.summary = (row.summary + ' · كفالة الدخول: ' + parsed.tenderSecurityJod + ' JOD').slice(0, 3000);
-      row.status = row.closingAt < ammanToday() ? 'closed' : 'open';
-    } catch (error) {
-      details = { ...details, detailFetchError: String(error.message || error).slice(0, 180) };
-    }
-    row.details = details;
-    enriched.push(row);
+  // Fetch details in small bounded batches; a serial 20-second timeout per
+  // notice would make a full NEPCO cycle unreasonably long.
+  for (let offset = 0; offset < rows.length; offset += 4) {
+    const batch = await Promise.all(rows.slice(offset, offset + 4).map(async row => {
+      let details = row.details;
+      try {
+        const parsed = parseNEPCODetails(await fetchHtml(row.sourceUrl), row.sourceUrl);
+        details = { ...details, ...parsed };
+        if (parsed.closingAt) row.closingAt = parsed.closingAt;
+        if (parsed.title) row.title = parsed.title;
+        if (parsed.documentFeeJod != null) row.summary = (row.summary + ' · قيمة الوثائق: ' + parsed.documentFeeJod + ' JOD').slice(0, 3000);
+        if (parsed.tenderSecurityJod != null) row.summary = (row.summary + ' · كفالة الدخول: ' + parsed.tenderSecurityJod + ' JOD').slice(0, 3000);
+        row.status = row.closingAt < ammanToday() ? 'closed' : 'open';
+      } catch (error) {
+        details = { ...details, detailFetchError: String(error.message || error).slice(0, 180) };
+      }
+      row.details = details;
+      return row;
+    }));
+    enriched.push(...batch);
   }
   const db = getDB();
   const upsert = db.prepare(`INSERT INTO tender_opportunities
@@ -166,7 +171,12 @@ async function syncNEPCO(options = {}) {
         country: row.country, sector: row.sector, tenderNumber: row.tenderNumber, summary: row.summary,
         publishedAt: row.publishedAt, closingAt: row.closingAt, sourceUrl: row.sourceUrl,
         applicationUrl: row.applicationUrl, status: row.status, language: row.language, detailsJson: JSON.stringify(row.details) });
-      if (!row.details.detailFetchError) detailsReceived++;
+      if (!row.details.detailFetchError) {
+        detailsReceived++;
+        // Remove stale public links only after the official detail page was
+        // fetched successfully. Failed detail fetches never erase known files.
+        db.prepare("DELETE FROM tender_opportunity_public_documents WHERE opportunity_id=? AND availability='public-source-link'").run(opportunityId);
+      }
       for (const doc of row.details.documents || []) {
         if (!safeNepcoUrl(doc.url, row.sourceUrl)) continue;
         const result = insertDoc.run(uid('oppdoc_'), opportunityId, String(doc.label || 'وثيقة NEPCO').slice(0, 240), doc.url, 'public-source-link');
