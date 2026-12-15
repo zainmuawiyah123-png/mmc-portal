@@ -327,7 +327,46 @@ function parseBAU(html,source,today=ammanToday()){
  }
  return items;
 }
+function parseMutah(html,source,today=ammanToday()){
+ const raw=String(html||''),items=[],seen=new Set();
+ const dateUS=value=>{
+  const text=String(value||'').trim();
+  const m=text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+  if(m)return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');
+  return dateISO(text);
+ };
+ for(const table of raw.matchAll(/<table\b[\s\S]*?<\/table>/gi)){
+  const rows=[...table[0].matchAll(/<tr\b[\s\S]*?<\/tr>/gi)];
+  if(!rows.length)continue;
+  const headers=[...rows[0][0].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(x=>decode(x[1]).replace(/\s+/g,'').toLowerCase());
+  const index=name=>headers.indexOf(name.toLowerCase());
+  const noIndex=index('tenderno'),dateIndex=index('tenderdate'),closingIndex=index('closingdate'),titleIndex=index('tendername');
+  if(noIndex<0||dateIndex<0||closingIndex<0||titleIndex<0)continue;
+  for(const match of rows.slice(1)){
+   const row=match[0],cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+   const number=(cells[noIndex]||'').trim(),title=(cells[titleIndex]||'').trim();
+   const publishedAt=dateUS(cells[dateIndex]),closingAt=dateUS(cells[closingIndex]);
+   if(!number||!title||!closingAt)continue;
+   const id=source.key+':'+number.replace(/\s+/g,'');
+   if(seen.has(id))continue;
+   seen.add(id);
+   const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
+   const documents=links.filter(a=>/[.](?:pdf|docx?|xlsx?|zip)(?:$|[?#])/i.test(a.url)||/(?:وثائق|مرفق|تحميل|كراسة|download|attachment|document)/i.test(a.label+' '+a.url))
+    .map(a=>({label:a.label||'وثيقة العطاء',url:a.url,availability:'public-source-link'}));
+   const detail=links.find(a=>!documents.some(d=>d.url===a.url));
+   const priceIndex=index('tenderprice');
+   const price=priceIndex>=0?(cells[priceIndex]||'').trim():'';
+   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
+    summary:'تاريخ الإعلان: '+(publishedAt||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt+(price?' | ثمن النسخة: '+price:''),
+    publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,
+    status:closingAt<today?'closed':'open',language:'ar'});
+  }
+ }
+ return items;
+}
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='mutah')return parseMutah(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
  if(source.key==='yu')return parseYarmouk(html,source,today);
@@ -589,4 +628,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,parseMutah,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
