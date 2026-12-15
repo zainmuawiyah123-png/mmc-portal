@@ -84,7 +84,7 @@ router.get('/contractor/opportunities', (req,res) => {
   const clauses=['1=1'];
   const values=[];
   if(statusFilter==='open'){clauses.push("status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?");values.push(today);}
-  if(statusFilter==='closed'){clauses.push("(status='closed' OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today);}
+  if(statusFilter==='closed'){clauses.push("((status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today);}
   if(statusFilter==='cancelled'){clauses.push("status='cancelled'");}
   if(statusFilter==='undated'){clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled'");}
   if(country){clauses.push('country=?');values.push(country);}
@@ -125,7 +125,7 @@ router.get('/contractor/opportunities', (req,res) => {
     SELECT source_key,
       COUNT(*) AS total,
       SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN status='closed' OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
+      SUM(CASE WHEN (status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
       SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
       SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' THEN 1 ELSE 0 END) AS undated
     FROM tender_opportunities
