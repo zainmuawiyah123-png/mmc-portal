@@ -291,7 +291,7 @@ function logRejectedDocumentRedirect(sourceKey, fromUrl, toUrl, status, redirect
     fromHost: from.hostname,
     toHost: to.hostname,
     toProtocol: to.protocol,
-    status: Number.isFinite(Number(status)) ? Number(status) : null,
+    status: status == null || !Number.isFinite(Number(status)) ? null : Number(status),
     redirectIndex: Number.isFinite(Number(redirectIndex)) ? Number(redirectIndex) : null
   }));
 }
@@ -356,7 +356,7 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
     }
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
       if (!isAllowedPublicDocumentUrl(sourceKey, current.toString())) {
-        logRejectedDocumentRedirect(sourceKey, visitedUrls.size ? Array.from(visitedUrls).at(-1) : rawUrl, current.toString(), null, redirects);
+        logRejectedDocumentRedirect(sourceKey, visitedUrls.size ? Array.from(visitedUrls)[visitedUrls.size - 1] : rawUrl, current.toString(), null, redirects);
         throw appError(403, 'DOCUMENT_REDIRECT_NOT_ALLOWED', 'أعاد المصدر رابطاً خارج نطاقه الرسمي؛ أوقف MMC التنزيل.');
       }
       const currentUrl = current.toString();
