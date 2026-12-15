@@ -56,7 +56,7 @@ test('NEPCO listing parser preserves verified closing dates and marks expired no
 
 test('NEPCO closed notices do not trigger detail-page fetches', async () => {
   const { syncNEPCO } = require('../src/lib/nepco-sync');
-  const { getDB, closeDB } = require('../src/db');
+  let db;
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
@@ -66,7 +66,7 @@ test('NEPCO closed notices do not trigger detail-page fetches', async () => {
   process.env.UPLOAD_DIR = path.join(dir, 'uploads');
   process.env.BACKUP_DIR = path.join(dir, 'backups');
   try {
-    require('../src/migrate').migrate(process.env.DB_PATH);
+    db = require('../src/migrate').migrate(process.env.DB_PATH);
     const today = '2026-12-15';
     const listing = '<div class="col-lg-6 tender-hover">' +
       '<span id="ContentPlaceHolder1_tenders_tenderNo_1">OLD/2026</span>' +
@@ -75,13 +75,13 @@ test('NEPCO closed notices do not trigger detail-page fetches', async () => {
       '<span id="ContentPlaceHolder1_tenders_copyPrice_1">10 JD</span>' +
       '<a href="/en/TenderPage.aspx?id=old">Details</a></div>';
     const calls = [];
-    await syncNEPCO({ fetchHtml: async url => { calls.push(url); return listing; } });
+    await syncNEPCO({ db, fetchHtml: async url => { calls.push(url); return listing; } });
     assert.equal(calls.length, 1);
     assert.equal(calls[0], 'https://www.nepco.com.jo/en/Tenders.aspx');
-    const row = getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='nepco'").get();
+    const row = db.prepare("SELECT status FROM tender_opportunities WHERE source_key='nepco'").get();
     assert.equal(row.status, 'closed');
   } finally {
-    closeDB();
+    if (db) db.close();
     fs.rmSync(dir, { recursive: true, force: true });
     delete process.env.DB_PATH;
   }
