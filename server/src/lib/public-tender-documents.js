@@ -217,7 +217,7 @@ function isApcSharePointFolderUrl(rawUrl) {
 function extractApcFolderFileUrls(html, folderUrl) {
   const source = String(html || '')
     .replace(/&amp;/gi, '&')
-    .replace(/\\u0026/gi, '&')
+    .replace(/\u0026/gi, '&')
     .replace(/\\\//g, '/');
   const candidates = new Set();
   const add = raw => {
@@ -228,14 +228,16 @@ function extractApcFolderFileUrls(html, folderUrl) {
       if (path.startsWith('/:f:/')) return;
       const isFile = Boolean(urlExtension(url.toString())) ||
         path.startsWith('/:b:/') ||
-        /\\/_layouts\\/15\\/download\\.aspx$/i.test(path);
+        /\/_layouts\/15\/download\.aspx$/i.test(path);
       if (isFile) candidates.add(url.toString());
     } catch (_) {}
   };
-  for (const match of source.matchAll(/\\b(?:href|data-url|downloadurl)\\s*=\\s*["']([^"'<>]+)["']/gi)) add(match[1]);
-  for (const match of source.matchAll(/https?:\\/\\/[^"'<>\\s\\\\]+/gi)) add(match[0]);
+  for (const match of source.matchAll(/\b(?:href|data-url|downloadurl)\s*=\s*["']([^"'<>]+)["']/gi)) add(match[1]);
+  for (const match of source.matchAll(/https?:\/\/[^"'<>\\s\\]+/gi)) add(match[0]);
   return [...candidates];
-}async function downloadTedViaRelay(rawUrl, maxBytes, signal) {
+}
+
+async function downloadTedViaRelay(rawUrl, maxBytes, signal) {
   const relayUrl = String(process.env.TED_RELAY_URL || '').trim();
   const relayToken = String(process.env.TED_RELAY_TOKEN || '').trim();
   if (!relayUrl && !relayToken) return null;
