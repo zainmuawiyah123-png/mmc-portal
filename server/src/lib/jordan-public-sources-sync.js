@@ -410,7 +410,13 @@ async function syncOne(source,options={}){
    try{
     const detailHtml=await requestHtml(item.sourceUrl);
     return {id:item.id,details:extractNoticeDetails(detailHtml,source,item)};
-   }catch(_){return {id:item.id,details:null};}
+   }catch(error){
+   let host='unknown';
+   try{host=new URL(item.sourceUrl).hostname;}catch(_){}
+   const code=String(error&&(error.code||(error.cause&&error.cause.code))||'UPSTREAM_ERROR').slice(0,80);
+   console.warn('[jordan-public-detail] source='+source.key+' host='+host+' code='+code+' message='+String(error&&error.message||error).slice(0,180));
+   return {id:item.id,details:null,error:code};
+  }
   }));
   batch.forEach(x=>{if(x.details)detailById.set(x.id,x.details);});
  }
