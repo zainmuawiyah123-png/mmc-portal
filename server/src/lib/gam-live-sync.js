@@ -14,7 +14,6 @@ const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
 const LIST_URL = 'https://www.gamtenders.gov.jo/adlocaltenders.aspx';
 const HOST = 'www.gamtenders.gov.jo';
 const AUTHORITY = 'أمانة عمّان الكبرى';
-const MAX_NOTICES = 40;
 const DOC_EXT = /\.(?:pdf|docx?|xlsx?|zip|rar|7z|dwg|dxf|jpe?g|png|tiff?|txt|csv)(?:$|[?#])/i;
 
 function decode(value) {
@@ -256,14 +255,15 @@ function networkError(error, url) {
   return new Error('تعذر الاتصال بموقع أمانة عمّان (' + new URL(url).hostname + '); code=' + code + '; ' + String((error && error.message) || error).slice(0, 180));
 }
 
-async function fetchGAMNotices({ request, now = new Date(), maxNotices = MAX_NOTICES, delayMs = 120 } = {}) {
+async function fetchGAMNotices({ request, now = new Date(), maxNotices, delayMs = 120 } = {}) {
   const client = request ? { request } : createGAMClient();
   const listResponse = await client.request(LIST_URL).catch(error => { throw networkError(error, LIST_URL); });
   if (listResponse.status !== 200) throw new Error('صفحة عطاءات أمانة عمّان أعادت HTTP ' + listResponse.status + '؛ لم تُعدّل السجلات الحالية.');
   const { form, rows } = parseGAMList(listResponse.body);
   if (!form.viewState) throw new Error('تعذر قراءة نموذج صفحة أمانة عمّان الرسمي؛ لم تُعدّل السجلات الحالية.');
   if (!rows.length) throw new Error('لم يظهر أي عطاء في قائمة أمانة عمّان الرسمية؛ لم تُعدّل السجلات الحالية.');
-  const selected = rows.slice(0, maxNotices);
+  // Default to every row returned by the official list. A caller may pass an explicit cap for diagnostics only.
+  const selected = Number.isInteger(maxNotices) && maxNotices > 0 ? rows.slice(0, maxNotices) : rows;
   const notices = [];
   const warnings = [];
   for (let index = 0; index < selected.length; index++) {
