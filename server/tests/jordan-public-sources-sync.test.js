@@ -29,7 +29,7 @@ test('cancellation is preserved across later refreshes', () => {
   assert.deepEqual(result, { status: 'cancelled', closingAt: '2027-01-10', retireDocuments: true });
 });
 
-test('a new undated notice does not create a false open state', () => {
+test('MoDEE may explicitly clear a missing deadline while other sources preserve prior verified data', () => {\n  const modee = resolveNoticeRefresh({ status: 'open', closing_at: '2026-12-30' }, { status: 'open', closingAt: null }, false);\n  assert.deepEqual(modee, { status: 'open', closingAt: null, retireDocuments: false });\n  const other = resolveNoticeRefresh({ status: 'open', closing_at: '2026-12-30' }, { status: 'closed', closingAt: null }, true);\n  assert.deepEqual(other, { status: 'open', closingAt: '2026-12-30', retireDocuments: false });\n});\n\ntest('a new undated notice does not create a false open state', () => {
   const result = resolveNoticeRefresh(null, { status: 'closed', closingAt: null });
   assert.deepEqual(result, { status: 'closed', closingAt: null, retireDocuments: false });
 });
