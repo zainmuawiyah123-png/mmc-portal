@@ -329,7 +329,7 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
       WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?
-    `).get(req.params.documentId,req.params.id);
+    `).get(req.params.documentId,req.params.id,ammanToday());
     if(!doc) return res.status(404).json({error:{code:'NOT_FOUND',message:'وثيقة الإعلان غير موجودة أو غير منشورة.'}});
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});
