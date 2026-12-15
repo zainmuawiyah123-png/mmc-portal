@@ -103,9 +103,13 @@ test('public contractor market returns per-source status distribution for the fu
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
    VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source,id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
  }
- const all=await get('/api/public/contractor/opportunities');
- assert.deepEqual(all.data.statusCountsBySource.ssc,{total:3,open:1,closed:1,cancelled:0,undated:1});
- assert.deepEqual(all.data.statusCountsBySource.mutah,{total:2,open:1,closed:0,cancelled:0,undated:1});
+ try{
+  const all=await get('/api/public/contractor/opportunities');
+  assert.deepEqual(all.data.statusCountsBySource.ssc,{total:3,open:1,closed:1,cancelled:0,undated:1});
+  assert.deepEqual(all.data.statusCountsBySource.mutah,{total:2,open:1,closed:0,cancelled:0,undated:1});
+ }finally{
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('ssc-open','ssc-closed','ssc-undated','mutah-open','mutah-undated')").run();
+ }
 });
 test('public contractor market supports open, closed, cancelled and undated archive filters',async()=>{
  const db=getDB();
