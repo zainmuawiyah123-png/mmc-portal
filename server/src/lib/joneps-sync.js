@@ -52,7 +52,7 @@ function parseJonepsRows(html){
   const cells=[...tr.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>m[1]);
   if(cells.length<6)continue;
   const number=clean(cells[0]),title=clean(cells[1]),authority=clean(cells[2]),sector=clean(cells[3]);
-  if(!/^\d{4,}(?:-\d+)+$/.test(number)||!title)continue;
+  if(!/^\d{4,}(?:-\d+)*$/.test(number)||!title)continue;
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
   const hrefMatch=(cells[1].match(/<a\b[^>]*href=["']([^"']+)["']/i)||cells[0].match(/<a\b[^>]*href=["']([^"']+)["']/i)||[])[1];
   // JONEPS detail pages use the tender's number and sequence, not the
