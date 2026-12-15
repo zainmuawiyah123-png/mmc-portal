@@ -38,8 +38,8 @@ test.before(async()=>{
 
 test('public tender detail restores legacy public attachments for non-TED sources',async()=>{
  const db=getDB();
- db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,details_json)
-  VALUES('legacy-apc-tender','apc','legacy-apc-1','Legacy APC tender','https://arabpotash.com/EN/Modules/Tenders','open',?)`)
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,details_json)
+  VALUES('legacy-apc-tender','apc','legacy-apc-1','Legacy APC tender','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31',?)`)
   .run(JSON.stringify({documents:[{label:'وثائق العطاء',url:'https://arabpotash.com/documents/legacy-tender.pdf'}]}));
  const detail=await get('/api/public/contractor/opportunities/legacy-apc-tender');
  assert.equal(detail.status,200);
@@ -53,8 +53,8 @@ test('public tender detail restores legacy public attachments for non-TED source
 
 test('legacy TED notice without saved link restores MMC PDF download and streams bytes',async()=>{
  const db=getDB();
- db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,tender_number,language,source_url,status,details_json)
-  VALUES('legacy-ted-no-links','ted','222222-2026','Legacy TED notice','Test authority','JO','222222-2026','en','https://ted.europa.eu/en/notice/222222-2026/detail','open',?)`)
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,tender_number,language,source_url,status,closing_at,details_json)
+  VALUES('legacy-ted-no-links','ted','222222-2026','Legacy TED notice','Test authority','JO','222222-2026','en','https://ted.europa.eu/en/notice/222222-2026/detail','open','2099-12-31',?)`)
   .run(JSON.stringify({publicationNumber:'222222-2026',officialLanguage:'en'}));
  const detail=await get('/api/public/contractor/opportunities/legacy-ted-no-links');
  assert.equal(detail.status,200);
@@ -174,8 +174,8 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
 test('public tender attachments require paid subscription; admin and preview demo stay unrestricted',async()=>{
  const db=getDB();
  function seedOpportunity(id,number){
-  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
-    VALUES(?,'ted',?,?,?,'open')`).run(id,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+    VALUES(?,'ted',?,?,?,'open','2099-12-31')`).run(id,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
   db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
     VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
  }
