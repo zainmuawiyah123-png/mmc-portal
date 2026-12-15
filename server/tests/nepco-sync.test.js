@@ -86,3 +86,17 @@ test('NEPCO closed notices do not trigger detail-page fetches', async () => {
     delete process.env.DB_PATH;
   }
 });
+
+test('NEPCO date parser validates numeric and named-month formats without rollover', () => {
+  const { parseNEPCODate } = require('../src/lib/nepco-sync');
+  assert.equal(parseNEPCODate('30/12/2099'), '2099-12-30');
+  assert.equal(parseNEPCODate('30 December 2099'), '2099-12-30');
+  assert.equal(parseNEPCODate('2099-02-30'), null);
+});
+test('NEPCO detail parser accepts extensionless official links only when labeled as downloads', () => {
+  const html = '<a href="/downloadTender?id=77">Download tender documents</a>' +
+    '<a href="/account/profile">My account</a>';
+  const result = parseNEPCODetails(html, 'https://www.nepco.com.jo/en/TenderPage.aspx?id=77');
+  assert.equal(result.documents.length, 1);
+  assert.equal(result.documents[0].url, 'https://www.nepco.com.jo/downloadTender?id=77');
+});
