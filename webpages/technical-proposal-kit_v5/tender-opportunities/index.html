@@ -187,6 +187,23 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
    if(!res.ok){const error=new Error(data.error?.message||(en?'Could not load notices':'تعذر تحميل الإعلانات'));error.status=res.status;throw error;}
    const allOpportunities=Array.isArray(data.opportunities)?data.opportunities:[];
    const facets=data.facets||{};
+   const healthBySource=new Map((Array.isArray(data.sourceHealth)?data.sourceHealth:[]).map(x=>[x.sourceKey,x]));
+   document.querySelectorAll('.authority-card[data-source-key]').forEach(card=>{
+    const key=card.dataset.sourceKey, health=healthBySource.get(key);
+    const status=health?.status||'unknown';
+    const label=!health?(en?'No MMC sync record':'لا يوجد سجل مزامنة في MMC')
+      :status==='success'?(en?'Synced in last 24h':'تمت المزامنة خلال آخر 24 ساعة')
+      :status==='stale'?(en?'Last sync is older than 24h':'آخر مزامنة أقدم من 24 ساعة')
+      :status==='failed'?(en?'Latest sync failed':'فشلت آخر مزامنة')
+      :status==='skipped'?(en?'Sync skipped':'تم تخطي المزامنة')
+      :(en?'Sync status unavailable':'حالة المزامنة غير متاحة');
+    const count=health?(' · '+(Number(health.received)||0)+' '+(en?'received':'مستلم')):'';
+    card.querySelectorAll('.authority-status').forEach((node,i)=>{if(i>0)node.remove()});
+    let badge=card.querySelector('.authority-status');
+    if(!badge){badge=document.createElement('span');badge.className='authority-status';card.insertBefore(badge,card.firstChild)}
+    badge.textContent=label+count;
+    badge.dataset.syncStatus=status;
+   });
    rebuildFacetSelect(country,facets.countries,countryNames,'كل الدول','All countries');
    rebuildFacetSelect(source,facets.sources,sourceNames,'كل المصادر','All sources');
    if(dateFrom.value&&dateTo.value&&dateFrom.value>dateTo.value){results.textContent=en?'The start date must be before the end date.':'يجب أن يكون تاريخ البداية قبل تاريخ النهاية.';document.getElementById('opp-count').textContent='';return;}
