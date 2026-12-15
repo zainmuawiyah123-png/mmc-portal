@@ -222,10 +222,11 @@ test('OPP-18 — تعطل مصدر عطاءات لا يمنع تشغيل بقي�
 });
 
 
-test('OPP-19 — دليل المصادر الأردنية يعرض بطاقات وزارة الأشغال والمياه وGTD وأمانة عمّان', () => {
-  for (const key of ['mpwh', 'mwi', 'gtd', 'amman']) {
+test('OPP-19 — دليل المصادر الأردنية يعرض الجهات ذات الموصلات الحالية ولا يعرض مصدر المياه المتوقف', () => {
+  for (const key of ['mpwh', 'gtd', 'gam', 'moh', 'mol', 'jrms', 'mutah', 'yu', 'just', 'hu', 'bau']) {
     assert.ok(tenderDirectory.includes('data-source-key="'+key+'"'), 'بطاقة المصدر مفقودة: '+key);
   }
+  assert.ok(!tenderDirectory.includes('data-source-key="mwi"'), 'يجب إخفاء مصدر المياه المتوقف');
 });
 
 test('OPP-20 — لا يظهر زر مزامنة لدائرة العطاءات الحكومية دون موصل API فعال', () => {
