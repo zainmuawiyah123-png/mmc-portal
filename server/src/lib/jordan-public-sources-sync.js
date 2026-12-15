@@ -401,12 +401,12 @@ async function syncOne(source,options={}){
  // Keep dated historical records closed; never promote an undated notice to open.
  const items=source.archivedOnly
   ? parsedItems.map(item=>({...item,status:'closed'}))
-  : parsedItems.filter(item=>Boolean(item.closingAt)||(source.key==='modee'&&item.status==='open')).map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt&&source.key==='modee'?'open':(item.closingAt>=today?'open':'closed'))}));
- const undated=parsedItems.length-items.length;
+  : parsedItems.map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt?'needs_verification':(item.closingAt>=today?'open':'closed'))}));
+ const undated=items.filter(item=>item.status==='needs_verification').length;
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
  const detailById=new Map();
- const detailItems=source.key==='modee'?items:(options.fetchDetails===false?[]:items.filter(item=>!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url));
+ const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
@@ -440,7 +440,13 @@ async function syncOne(source,options={}){
    const opportunityId=old?old.id:uid('opp_'),detail=detailById.get(n.id)||null;
    upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
    if(detail) detailsReceived++;
-   const documentCandidates=[...(Array.isArray(n.documents)?n.documents:[]),...((detail&&Array.isArray(detail.documents))?detail.documents:[])];
+   // Documents are actionable only while the notice has a verified future
+   // submission deadline. Retire stale public links when a notice closes,
+   // is cancelled, or loses its verified deadline on a later source refresh.
+   if(n.status!=='open'){
+    db.prepare("DELETE FROM tender_opportunity_public_documents WHERE opportunity_id=? AND availability='public-source-link'").run(opportunityId);
+   }
+   const documentCandidates=n.status==='open'?[...(Array.isArray(n.documents)?n.documents:[]),...((detail&&Array.isArray(detail.documents))?detail.documents:[])]:[];
    if(documentCandidates.length){
     const ins=db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
       VALUES (?,?,?,?,?) ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,availability=excluded.availability`);
