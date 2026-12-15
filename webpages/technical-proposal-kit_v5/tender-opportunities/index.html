@@ -493,6 +493,8 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
  const cards=document.querySelectorAll('.authority-card[data-source-key]');
  cards.forEach(card=>card.addEventListener('click',event=>{
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  // Direct official links must navigate; only internal cards filter MMC results.
+  if(card.target==='_blank' && /^https:\/\//i.test(card.href))return;
   event.preventDefault();
   const key=card.dataset.sourceKey;
   const selector=document.getElementById('opp-source');
