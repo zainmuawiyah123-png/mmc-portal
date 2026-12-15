@@ -74,13 +74,18 @@ function parseNEPCODetails(html, baseUrl) {
   const source = String(html || ''), text = htmlText(source, 16000);
   const titleMatch = source.match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i);
   const title = titleMatch ? htmlText(titleMatch[1], 500) : '';
-  const dateMatch = text.match(/(?:last date for submission|submission\s+deadline|closing\s+date)[^0-9]{0,100}(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/20\d{2})/i);
+  const dateMatch = text.match(/(?:last\s+date\s+for\s+submission|submission\s+deadline|closing\s+date)[^0-9]{0,140}(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/20\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+20\d{2})/i);
   let closingAt = null;
   if (dateMatch) {
     const raw = dateMatch[1];
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) closingAt = raw;
+    let year, month, day;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) [year, month, day] = raw.split('-').map(Number);
+    else if (raw.includes('/')) [day, month, year] = raw.split('/').map(Number);
     else {
-      const [day, month, year] = raw.split('/').map(Number);
+      const parsed = new Date(raw);
+      if (Number.isFinite(parsed.getTime())) { year = parsed.getUTCFullYear(); month = parsed.getUTCMonth() + 1; day = parsed.getUTCDate(); }
+    }
+    if (year && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
       const d = new Date(Date.UTC(year, month - 1, day));
       if (d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day) {
         closingAt = [year, String(month).padStart(2, '0'), String(day).padStart(2, '0')].join('-');
