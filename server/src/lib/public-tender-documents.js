@@ -11,7 +11,8 @@ const SOURCE_HOSTS = Object.freeze({
   gtd: ['gtd.gov.jo','www.gtd.gov.jo'],
   gtd_results: ['gtd.gov.jo','www.gtd.gov.jo'],
   gtd_referrals: ['gtd.gov.jo','www.gtd.gov.jo'],
-  gpd: ['gpd.gov.jo','www.gpd.gov.jo'],
+  gpd: ['gpd.gov.jo','www.gpd.gov.jo','joneps.gov.jo','www.joneps.gov.jo'],
+  joneps: ['joneps.gov.jo','www.joneps.gov.jo'],
   aseza: ['aseza.jo','www.aseza.jo'],
   adc: ['adc.jo','www.adc.jo'],
   mpwh: ['mpwh.gov.jo','www.mpwh.gov.jo'],
@@ -43,7 +44,6 @@ const SOURCE_HOSTS = Object.freeze({
   emrc: ['emrc.gov.jo'],
   unicef_jo: ['unicef.org'],
   unhcr_jo: ['unhcr.org'],
-  joneps: ['joneps.gov.jo'],
   ungm: ['ungm.org'],
   worldbank: ['worldbank.org'],
   ted: ['ted.europa.eu','api.ted.europa.eu'],
@@ -129,6 +129,8 @@ function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
       /^\/:([bfxwpi]):\//i.test(path) ||
       path === '/_layouts/15/onedrive.aspx';
     if (!isApcSharePointDocumentPath) return null;
+    // The generic OneDrive handler must not turn the tenant root into a downloadable folder.
+    if (path === '/_layouts/15/onedrive.aspx' && !url.searchParams.get('id')) return null;
     // SharePoint's download representation works for both file and folder links.
     url.searchParams.set('download', '1');
     return url.toString();

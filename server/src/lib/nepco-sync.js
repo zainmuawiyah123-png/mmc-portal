@@ -6,6 +6,7 @@
  */
 const { getDB, uid } = require('../db');
 const { isAllowedPublicDocumentUrl } = require('./public-tender-documents');
+const { extractNoticeDetails } = require('./jordan-public-sources-sync');
 
 const LIST_URL = 'https://www.nepco.com.jo/en/Tenders.aspx';
 const HEADERS = { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' };
@@ -59,17 +60,40 @@ function parseNEPCORows(html, today = new Intl.DateTimeFormat('en-CA', { timeZon
   }
   return rows;
 }
-async function syncNEPCO() {
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 25000);
-  let html;
-  try {
-    const response = await fetch(LIST_URL, { headers: HEADERS, signal: controller.signal });
-    if (!response.ok) throw new Error('NEPCO returned HTTP ' + response.status);
-    if (response.url && !safeNepcoUrl(response.url, LIST_URL)) throw new Error('NEPCO list redirected outside its official domain.');
-    html = await response.text();
-  } finally { clearTimeout(timer); }
+async function syncNEPCO(options = {}) {
+  const requestHtml = options.fetchHtml || (async url => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      const response = await fetch(url, { headers: HEADERS, signal: controller.signal, redirect: 'follow' });
+      if (!response.ok) { const error = new Error('NEPCO returned HTTP ' + response.status); error.status = response.status; throw error; }
+      if (response.url && !safeNepcoUrl(response.url, url)) throw new Error('NEPCO page redirected outside its official domain.');
+      return await response.text();
+    } finally { clearTimeout(timer); }
+  });
+  const html = await requestHtml(LIST_URL);
   const rows = parseNEPCORows(html);
   if (!rows.length) throw new Error('NEPCO loaded but no recognizable tender cards were found; existing records were left unchanged.');
+  const detailById = new Map();
+  const detailSource = { key: 'nepco', authority: 'شركة الكهرباء الوطنية (NEPCO)' };
+  for (let i = 0; i < rows.length; i += 4) {
+    const batch = await Promise.all(rows.slice(i, i + 4).map(async row => {
+      if (!row.sourceUrl || row.sourceUrl === LIST_URL) return { id: row.id, details: null };
+      try {
+        const detailHtml = await requestHtml(row.sourceUrl);
+        const details = extractNoticeDetails(detailHtml, detailSource, row);
+        const documents = (Array.isArray(details.documents) ? details.documents : []).filter(doc => doc && isAllowedPublicDocumentUrl('nepco', doc.url));
+        return { id: row.id, details: { ...details, documents, hasPublicAttachment: documents.length > 0 } };
+      } catch (error) {
+        let host = 'invalid'; try { host = new URL(row.sourceUrl).hostname; } catch (_) {}
+        console.warn('[nepco] detail fetch failed', JSON.stringify({ tender: row.id, host,
+          status: Number.isFinite(Number(error && error.status)) ? Number(error.status) : null,
+          code: String(error && error.code || 'DETAIL_FETCH_FAILED').slice(0, 80) }));
+        return { id: row.id, details: null };
+      }
+    }));
+    for (const item of batch) if (item.details) detailById.set(item.id, item.details);
+  }
   const db = getDB();
   const upsert = db.prepare(`INSERT INTO tender_opportunities
     (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
@@ -77,18 +101,28 @@ async function syncNEPCO() {
     ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,country=excluded.country,
     sector=excluded.sector,tender_number=excluded.tender_number,summary=excluded.summary,published_at=excluded.published_at,
     closing_at=excluded.closing_at,source_url=excluded.source_url,status=excluded.status,language=excluded.language,
-    details_json=excluded.details_json,updated_at=unixepoch()`);
+    details_json=COALESCE(excluded.details_json,tender_opportunities.details_json),updated_at=unixepoch()`);
   const tx = db.transaction(items => {
-    let added = 0, updated = 0;
+    let added = 0, updated = 0, detailsReceived = 0, documentsAdded = 0;
+    const insertDocument = db.prepare(`INSERT INTO tender_opportunity_public_documents
+      (id,opportunity_id,label,document_url,availability)
+      VALUES (?,?,?,?,?) ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,availability=excluded.availability`);
     for (const row of items) {
       const old = db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('nepco', row.id);
-      upsert.run({ rowId: old ? old.id : uid('opp_'), externalId: row.id, title: row.title, authority: row.authority,
-        country: row.country, sector: row.sector, tenderNumber: row.tenderNumber, summary: row.summary,
-        publishedAt: row.publishedAt, closingAt: row.closingAt, sourceUrl: row.sourceUrl,
-        applicationUrl: row.applicationUrl, status: row.status, language: row.language, detailsJson: JSON.stringify(row.details) });
+      const opportunityId = old ? old.id : uid('opp_'), details = detailById.get(row.id) || null;
+      upsert.run({ rowId: opportunityId, externalId: row.id, title: row.title, authority: row.authority, country: row.country,
+        sector: row.sector, tenderNumber: row.tenderNumber, summary: row.summary, publishedAt: row.publishedAt,
+        closingAt: row.closingAt, sourceUrl: row.sourceUrl, applicationUrl: row.applicationUrl, status: row.status,
+        language: row.language, detailsJson: details ? JSON.stringify(details) : JSON.stringify(row.details) });
+      if (details) detailsReceived++;
+      for (const doc of details && Array.isArray(details.documents) ? details.documents : []) {
+        if (!isAllowedPublicDocumentUrl('nepco', doc.url)) continue;
+        insertDocument.run(uid('oppdoc_'), opportunityId, String(doc.label || 'وثيقة العطاء').slice(0, 240), doc.url, 'public-source-link');
+        documentsAdded++;
+      }
       if (old) updated++; else added++;
     }
-    return { added, updated };
+    return { added, updated, detailsReceived, documentsAdded };
   });
   return { ...tx(rows), received: rows.length, normalized: rows.length, source: 'nepco', sourceUrl: LIST_URL };
 }

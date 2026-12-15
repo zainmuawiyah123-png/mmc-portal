@@ -13,6 +13,7 @@ const {migrate}=require('../src/migrate');
 const {getDB,closeDB}=require('../src/db');
 migrate(process.env.DB_PATH);
 const {syncOne,SOURCES,parseMODEE}=require('../src/lib/jordan-public-sources-sync');
+const {syncNEPCO,LIST_URL:NEPCO_LIST_URL}=require('../src/lib/nepco-sync');
 
 test('IDECO official document link is retained and persisted for in-platform download', async()=>{
  const source=SOURCES.find(x=>x.key==='ideco');
@@ -173,6 +174,19 @@ test('FreeTender aggregator feed never scrapes its homepage into per-notice atta
  assert.equal(refreshed.documentsAdded,0);
  const docs=getDB().prepare('SELECT COUNT(*) n FROM tender_opportunity_public_documents WHERE opportunity_id=?').get(row.id);
  assert.equal(docs.n,0);
+});
+
+
+test('NEPCO follows official tender detail links and stores only allowlisted attachment URLs', async()=>{
+ const listing='<div class="col-lg-6 tender-hover"><span id="ContentPlaceHolder1_tenders_tenderNo_1">88/2099</span><span id="ContentPlaceHolder1_tenders_tenderDesc_1">توريد معدات كهربائية</span><span id="ContentPlaceHolder1_tenders_closeDate_1">2099-12-30</span><span id="ContentPlaceHolder1_tenders_copyPrice_1">25 JOD</span><a href="/en/TenderPage.aspx?q=signed-query&sig=signed-token">Details</a></div>';
+ const detail='<h2>توريد معدات كهربائية</h2><h3>Attachments</h3><a href="/store/DOCS/88-2099.pdf">Attachment No: 1</a><a href="https://evil.example/private.pdf">Attachment No: 2</a>';
+ const result=await syncNEPCO({fetchHtml:async url=>url===NEPCO_LIST_URL?listing:detail});
+ assert.equal(result.received,1); assert.equal(result.detailsReceived,1); assert.equal(result.documentsAdded,1);
+ const row=getDB().prepare("SELECT id,details_json FROM tender_opportunities WHERE source_key='nepco' AND external_id='88/2099'").get();
+ assert.ok(row); assert.equal(JSON.parse(row.details_json).hasPublicAttachment,true);
+ const docs=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=?').all(row.id);
+ assert.equal(docs.length,1); assert.equal(docs[0].document_url,'https://www.nepco.com.jo/store/DOCS/88-2099.pdf');
+ assert.equal(docs[0].availability,'public-source-link');
 });
 
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
