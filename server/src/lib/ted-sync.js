@@ -5,6 +5,7 @@
  * is anonymous; this connector never submits or modifies notices.
  */
 const { getDB, uid } = require('../db');
+const { sourceKeyForDocumentUrl, isAllowedPublicDocumentUrl } = require('./public-tender-documents');
 
 const API_URL='https://api.ted.europa.eu/v3/notices/search';
 const PAGE_SIZE=100;
