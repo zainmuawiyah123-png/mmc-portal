@@ -20,6 +20,14 @@ test('extracts public attachment download links from an official JONEPS detail p
  assert.equal(docs[0].availability,'public-source-link');
 });
 
+test('extracts the official JONEPS fileDown.do attachment links shown in tender details',()=>{
+ const url='https://www.joneps.gov.jo/ep/comn/fileDown.do?token=&unikey=EP0980202603261421273875848_1';
+ const html='<a href="'+url+'">مستند التزام لقاح تسمم معوي.jpeg</a>';
+ const docs=parseJonepsDetailDocuments(html,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026000568&tendSeq=02');
+ assert.equal(docs.length,1);
+ assert.equal(docs[0].url,url);
+});
+
 test('deduplicates JONEPS attachment links and ignores non-attachment links',()=>{
  const id='123e4567-e89b-12d3-a456-426614174000';
  const html='<a href="/um/attachment/'+id+'/download">ملف 1</a><a href="/um/attachment/'+id+'/download">نسخة</a><a href="/ep/invt/selectListTendInvitAL.do">القائمة</a>';
