@@ -71,11 +71,15 @@ test('MMCUI-02 — روابط المصادر الخارجية تفتح بأما�
   assert.match(tenderDirectory, /does not bypass vendor registration or document purchases/);
 });
 
-test('MMCUI-03 — دليل العطاءات الخارجية متاح للمقاول والاستشاري وغير مربوط ببوابة المشتريات', () => {
-  assert.ok(contractorPortal.includes('href="market.html"'), 'بوابة المقاول يجب أن تقود إلى سوق العطاءات المخصص');
-  assert.ok(contractorMarket.includes("'/public/contractor/opportunities?limit='"), 'سوق المقاول العام يجب أن يستخدم واجهة الفرص العامة');
-  assert.ok(contractorMarket.includes('سوق العطاءات'), 'سوق المقاول يجب أن يكون واضحاً بعنوانه');
-  assert.doesNotMatch(procurementPortal, /tender-opportunities\/index\.html/);
+test('MMCUI-03 — دليل العطاءات العامة يبقى في بوابة المقاول وتُزال بطاقات السوق والدولي من لوحة المقاول', () => {
+  assert.ok(contractorPortal.includes('href="../tender-opportunities/index.html"'), 'دليل العطاءات العام يجب أن يبقى متاحاً للمقاول');
+  assert.ok(!contractorPortal.includes('href="market.html"'), 'يجب إزالة رابط سوق العطاءات من قائمة المقاول');
+  assert.ok(!contractorPortal.includes('href="../international-tenders/index.html"'), 'يجب إزالة رابط العطاءات الدولية من قائمة المقاول');
+  assert.ok(!contractorPortal.includes('id="international-tenders-entry"'), 'يجب إزالة قسم العطاءات الدولية من الصفحة الأولى للمقاول');
+  assert.ok(!contractorPortal.includes('id="external"'), 'يجب إزالة قسم السوق من الصفحة الأولى للمقاول');
+  assert.ok(contractorMarket.includes("'/public/contractor/opportunities?limit='"), 'مسار سوق المقاول العام يبقى متاحاً للواجهات التي تستخدمه');
+  assert.ok(contractorMarket.includes('سوق العطاءات'), 'صفحة سوق المقاول المستقلة لا تُحذف من النظام');
+  assert.ok(!procurementPortal.includes('tender-opportunities/index.html'), 'دليل العطاءات لا يُضاف إلى بوابة المشتريات');
 });
 
 
