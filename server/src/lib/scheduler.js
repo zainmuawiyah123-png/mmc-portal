@@ -104,14 +104,8 @@ async function runOpportunitySyncJob() {
     console.log('[scheduler] بدء المصدر '+name);
     try { results[name]={ok:true,...await fn()}; }
     catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
-    // Persist each underlying Jordan authority separately so the public directory
-    // can resolve sourceHealth by its actual source_key (ssc, gtd, aseza, etc.).
-    // Keep the aggregate job row as well for cycle-level diagnostics.
-    if (name === 'jordan-public' && results[name].sources && typeof results[name].sources === 'object') {
-      for (const [sourceKey, sourceResult] of Object.entries(results[name].sources)) {
-        persistOpportunitySync(sourceKey,sourceStarted,sourceResult);
-      }
-    }
+    // Per-authority Jordan health is persisted incrementally by onSourceResult,
+    // while this aggregate row remains useful for cycle-level diagnostics.
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
@@ -126,7 +120,10 @@ async function runOpportunitySyncJob() {
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jpmc',()=>require('./jpmc-curated-sync').syncJPMCCurated());
-  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo']}));
+  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({
+    includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
+    onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
+  }));
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());

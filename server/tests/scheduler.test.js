@@ -35,11 +35,11 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.indexOf('const general = await runOpportunitySyncJob()') < source.indexOf('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
-  assert.ok(source.includes("if (name === 'jordan-public' && results[name].sources"));
-  assert.ok(source.includes("for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))"));
-  assert.ok(source.includes("persistOpportunitySync(sourceKey,sourceStarted,sourceResult)"));
+  assert.ok(source.includes('onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)'));
+  assert.ok(source.includes('// Per-authority Jordan health is persisted incrementally by onSourceResult'));
+  assert.ok(!source.includes("for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))"));
 
-  const jordanBatch = source.match(/runSource\('jordan-public',\(\)=>require\('\.\/jordan-public-sources-sync'\)\.syncJordanPublicSources\(\{includeKeys:\[([^\]]+)\]\}\)\)/);
+  const jordanBatch = source.match(/runSource\('jordan-public',\(\)=>require\('\.\/jordan-public-sources-sync'\)\.syncJordanPublicSources\(\{\s*includeKeys:\[([^\]]+)\]/);
   assert.ok(jordanBatch, 'the scheduled Jordan public-source batch must be configured');
   for (const key of ['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo']) {
     assert.ok(jordanBatch[1].includes("'"+key+"'"), 'missing scheduled Jordan source: '+key);
@@ -61,4 +61,15 @@ test('startup does not launch a duplicate tender sync when the scheduler owns th
   const source = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
   assert.ok(source.includes('if (!config.OPPORTUNITY_SYNC_ENABLED)'));
   assert.ok(source.includes('const general = await scheduler.runOpportunitySyncJob()'));
+});
+
+
+test('Jordan authority sync health is persisted immediately after each source finishes', () => {
+  const schedulerSource = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
+  const connectorSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
+  assert.ok(connectorSource.includes("if(typeof options.onSourceResult==='function')"));
+  assert.ok(connectorSource.includes('options.onSourceResult(source.key,sourceResult,sourceStarted)'));
+  assert.ok(schedulerSource.includes('onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)'));
+  assert.ok(schedulerSource.includes('// Per-authority Jordan health is persisted incrementally by onSourceResult'));
+  assert.ok(!schedulerSource.includes('for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))'));
 });
