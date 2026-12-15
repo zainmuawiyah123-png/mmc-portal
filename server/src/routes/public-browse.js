@@ -102,16 +102,18 @@ router.get('/contractor/opportunities', (req,res) => {
   `).all(today).reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
-  const latestRuns=db.prepare(`SELECT source_key,finished_at,status,received,added,updated
-    FROM (SELECT source_key,finished_at,status,received,added,updated,
-      ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY finished_at DESC,started_at DESC) AS rn
+  const latestRuns=db.prepare(`SELECT source_key,started_at,finished_at,status,received,added,updated,error
+    FROM (SELECT source_key,started_at,finished_at,status,received,added,updated,error,
+      ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY started_at DESC,finished_at DESC) AS rn
       FROM opportunity_sync_runs)
     WHERE rn=1 ORDER BY source_key`).all();
   const sourceHealth=latestRuns.map(r=>({
     sourceKey:r.source_key,
     status:r.status==='success'?(Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400?'success':'stale'):r.status,
-    lastAttemptAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
-    received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0
+    lastAttemptAt:r.started_at?new Date(r.started_at*1000).toISOString():null,
+    finishedAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
+    received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0,
+    error:r.error?String(r.error).slice(0,240):null
   }));
   res.json({opportunities:rows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
