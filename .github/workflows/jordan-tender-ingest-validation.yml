@@ -35,6 +35,10 @@ on:
       - 'server/src/config.js'
       - 'server/src/index.js'
       - 'server/tests/github-actions-oidc.test.js'
+      - 'server/tests/jordan-public-documents.test.js'
+      - 'server/tests/nepco-sync.test.js'
+      - 'server/src/routes/public-browse.js'
+      - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
 permissions:
   contents: read
 jobs:
