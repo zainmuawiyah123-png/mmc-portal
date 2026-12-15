@@ -118,9 +118,9 @@ async function fetchAllAspNetPages({ url, headers = {}, maxPages = 50, sourceNam
   for (let nextPage = 2; nextPage <= (info.total || maxPages); nextPage++) {
     if (!hasEnabledNext(html)) {
       if (info.total !== null && nextPage <= info.total) {
-        const current = String(html || '').match(/<span\\b[^>]*class=["'][^"']*CurrentPageClass[^"']*["'][^>]*>[\\s\\S]{0,80}?<\\/span>/i);
-        const links = [...String(html || '').matchAll(/<a\\b[^>]*>[\\s\\S]*?<\\/a>/gi)].slice(-12).map(m => m[0].replace(/\\s+/g, ' ').slice(0, 260));
-        const inputs = [...String(html || '').matchAll(/<input\\b[^>]*>/gi)].slice(-12).map(m => m[0].replace(/\\s+/g, ' ').slice(0, 260));
+        const current = String(html || '').match(/<span\b[^>]*class=["'][^"']*CurrentPageClass[^"']*["'][^>]*>[\s\S]{0,80}?<\/span>/i);
+        const links = [...String(html || '').matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)].slice(-12).map(m => m[0].replace(/\s+/g, ' ').slice(0, 260));
+        const inputs = [...String(html || '').matchAll(/<input\b[^>]*>/gi)].slice(-12).map(m => m[0].replace(/\s+/g, ' ').slice(0, 260));
         throw new Error(sourceName + ' pagination stopped early at page ' + (nextPage - 1) + ' of ' + info.total +
           '. Current control=' + (current ? current[0] : 'none') +
           '. Last links=' + JSON.stringify(links) + '. Last inputs=' + JSON.stringify(inputs));
