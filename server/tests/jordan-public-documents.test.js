@@ -80,14 +80,14 @@ test('MoDEE undated open notice is retained internally for verification but its 
  assert.equal(result.documentsAdded,0);
  const row=getDB().prepare("SELECT id,status,closing_at FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:58/حك/2022'").get();
  assert.ok(row);
- assert.equal(row.status,'closed');
- assert.equal(row.closing_at,null);
+ assert.equal(row.status,'open');
+ assert.equal(row.closing_at,'2099-12-30');
  const docs=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=?').all(row.id);
  assert.equal(docs.length,0);
 });
 
 
-test('MoDEE refresh clears a previously stored closing date when the current open notice has no deadline', async()=>{
+test('MoDEE refresh preserves a previously verified closing date when the next listing omits it', async()=>{
  const source=SOURCES.find(x=>x.key==='modee');
  const datedListing='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>الحالة</th><th>اخر موعد لشراء العطاء</th><th>اخر موعد لايداع العروض</th><th>موعد فتح العروض</th><th>التفاصيل</th><th>اشتراك</th></tr><tr><td>77/ح ك/2099</td><td>اختبار تحديث تاريخ الإغلاق</td><td>مفتوح</td><td>2099/12/20</td><td>2099/12/30</td><td>2099/12/31</td><td><a href="/Ar/TendersAdvancedDetails/test-77">التفاصيل</a></td><td></td></tr></table>';
  const undatedListing='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>الحالة</th><th>اخر موعد لشراء العطاء</th><th>اخر موعد لايداع العروض</th><th>موعد فتح العروض</th><th>التفاصيل</th><th>اشتراك</th></tr><tr><td>77/ح ك/2099</td><td>اختبار تحديث تاريخ الإغلاق</td><td>مفتوح</td><td>2099/12/20</td><td></td><td></td><td><a href="/Ar/TendersAdvancedDetails/test-77">التفاصيل</a></td><td></td></tr></table>';
