@@ -101,9 +101,16 @@ function parseApcDetail(html, baseUrl) {
     if (!url || seen.has(url)) continue;
     const label = text(match[2]) || 'وثيقة العطاء';
     const filePath = new URL(url).pathname;
+    // A OneDrive UI folder is not a downloadable document. Never register it
+    // as an attachment merely because its anchor label says "Tender Documents".
+    const isOneDriveFolder = /\/\_layouts\/15\/onedrive\.aspx$/i.test(filePath) &&
+      new URL(url).searchParams.has('id');
+    if (isOneDriveFolder) continue;
+    // Only persist links that identify an actual supported file. A descriptive
+    // label alone is not proof that the target is a file (it may be a folder,
+    // login page, or SharePoint landing page).
     const looksLikeFile = /\.(?:pdf|dwg|dxf|jpe?g|png|webp|tiff?|xlsx?|docx?|txt|csv|zip)$/i.test(filePath);
-    const looksLikeAttachment = /(download|attachment|tender document|document|تحميل|وثائق|مرفق)/i.test(label);
-    if (!looksLikeFile && !looksLikeAttachment) continue;
+    if (!looksLikeFile) continue;
     seen.add(url);
     documents.push({ label: label.slice(0, 240), url, availability: 'public-source-link' });
   }
