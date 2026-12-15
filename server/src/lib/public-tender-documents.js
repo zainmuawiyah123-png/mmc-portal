@@ -128,7 +128,7 @@ function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
       (path.startsWith('/personal/') ||
        path.startsWith('/sites/') ||
        path.startsWith('/teams/') ||
-       /^\\/:([bfxwpi]):\\//i.test(path) ||
+       /^\/:([bfxwpi]):\//i.test(path) ||
        path === '/_layouts/15/onedrive.aspx') &&
       (!isOneDriveUiPath || hasFolderId);
     if (!isApcSharePointDocumentPath) return null;
