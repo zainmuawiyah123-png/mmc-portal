@@ -117,11 +117,11 @@ async function syncJONEPS({maxPages=100}={}){
    upsert.run({rowId:old?old.id:uid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language});
    const docs=detailDocuments.get(n.id)||[];
    if(docs.length){
-    const insertDocument=db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
-      VALUES (?,?,?,?,?) ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,availability=excluded.availability`);
+    const insertDocument=db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability,source_key)
+      VALUES (?,?,?,?,?,?) ON CONFLICT(opportunity_id,document_url) DO UPDATE SET label=excluded.label,availability=excluded.availability,source_key=excluded.source_key`);
     for(const doc of docs){
      if(!isAllowedPublicDocumentUrl('joneps',doc.url))continue;
-     insertDocument.run(uid('oppdoc_'),old?old.id:db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('joneps',n.id).id,doc.label,doc.url,'public-source-link');
+     insertDocument.run(uid('oppdoc_'),old?old.id:db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('joneps',n.id).id,doc.label,doc.url,'public-source-link','joneps');
      documentsAdded++;
     }
    }
