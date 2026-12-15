@@ -110,26 +110,19 @@ function sourceKeyForDocumentUrl(rawUrl) {
   return null;
 }
 
-// APC serves tender documents through its own SharePoint tenant. These URLs
-// must be opened by the subscriber's browser: a Render-side fetch cannot inherit
-// the user's Microsoft session and is redirected to Microsoft sign-in.
-// Restrict the handoff to the exact APC tenant; do not hand off arbitrary hosts.
+// Only the OneDrive folder-view page needs a browser handoff. Direct SharePoint
+// file/share URLs must continue through downloadPublicDocument so MMC can fetch,
+// validate, cache and serve the actual bytes. A broad /personal/ or /sites/
+// match incorrectly redirected individual files out of MMC.
 function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
   if (!rawUrl) return null;
   try {
     const url = new URL(String(rawUrl));
     if (url.protocol !== 'https:' ||
         url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
-        url.username || url.password || (url.port && url.port !== '443')) return null;
-    const path = url.pathname.toLowerCase();
-    const isApcSharePointDocumentPath =
-      path.startsWith('/personal/') ||
-      path.startsWith('/sites/') ||
-      path.startsWith('/teams/') ||
-      /^\/:([bfxwpi]):\//i.test(path) ||
-      path === '/_layouts/15/onedrive.aspx';
-    if (!isApcSharePointDocumentPath) return null;
-    // SharePoint's download representation works for both file and folder links.
+        url.username || url.password || (url.port && url.port !== '443') ||
+        !/^\/personal\/[^/]+\/_layouts\/15\/onedrive[.]aspx$/i.test(url.pathname) ||
+        !url.searchParams.has('id')) return null;
     url.searchParams.set('download', '1');
     return url.toString();
   } catch (_) { return null; }

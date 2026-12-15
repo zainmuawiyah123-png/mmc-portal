@@ -195,3 +195,24 @@ test('APC accepts only official Microsoft SharePoint and OneDrive redirect domai
     'https://tenant.sharepoint.com.evil.example/file'
   ]) assert.equal(isAllowedPublicDocumentUrl('apc', url), false, url);
 });
+
+test('APC importer ignores OneDrive folder UI links even when the label says tender documents', () => {
+  const { parseApcDetail } = require('../src/lib/apc-sync');
+  const html = '<a href="https://arabpotash-my.sharepoint.com/personal/team/_layouts/15/onedrive.aspx?id=%2FDocuments%2FTender%20Docs">Tender Documents</a>' +
+    '<a href="https://arabpotash-my.sharepoint.com/personal/team/Documents/Forms/All.aspx?ga=1&FolderCTID=0x012000&id=%2Fpersonal%2Fteam%2FDocuments%2FTender%20Docs">Tender Docs - All files</a>' +
+    '<a href="https://arabpotash.com/files/specification.pdf">Download PDF</a>';
+  const result = parseApcDetail(html, 'https://arabpotash.com/En/TendersDetails?PID=123');
+  assert.equal(result.documents.length, 1);
+  assert.equal(result.documents[0].url, 'https://arabpotash.com/files/specification.pdf');
+});
+
+
+test('APC direct SharePoint files stay on the MMC download path; only folder UI hands off', () => {
+  const { apcOneDriveFolderDownloadUrl } = require('../src/lib/public-tender-documents');
+  const directFile = 'https://arabpotash-my.sharepoint.com/personal/team/Documents/specification.pdf';
+  const shareFile = 'https://arabpotash-my.sharepoint.com/:b:/p/team/file?e=abcd';
+  const folderUi = 'https://arabpotash-my.sharepoint.com/personal/team/_layouts/15/onedrive.aspx?id=%2FDocuments%2FTender%20Docs';
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', directFile), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', shareFile), null);
+  assert.ok(apcOneDriveFolderDownloadUrl('apc', folderUi));
+});
