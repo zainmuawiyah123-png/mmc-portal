@@ -90,7 +90,7 @@ test('public browse feeds are readable without a session and return safe collect
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
-test('public contractor market shows only currently actionable tenders with verified future deadlines',async()=>{
+test('public contractor market supports open, closed, cancelled and undated archive filters',async()=>{
  const db=getDB();
  const rows=[
   ['active-future','open','2099-12-31'],
@@ -104,18 +104,21 @@ test('public contractor market shows only currently actionable tenders with veri
    VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'test-source',id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
  }
  const all=await get('/api/public/contractor/opportunities');
- assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links'],
-  'only tenders with verified future deadlines are listed, including valid legacy fixtures');
- const closedFilter=await get('/api/public/contractor/opportunities?status=closed');
- assert.deepEqual(closedFilter.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links'],
-  'legacy closed-status query parameters must never expose historical notices in the public market');
- assert.equal(all.data.facets.sources['test-source'],1,
-  'source facets must count only currently actionable tenders');
- const activeDetail=await get('/api/public/contractor/opportunities/active-future');
- assert.equal(activeDetail.status,200,'active tender details remain available');
- for(const id of ['open-no-deadline','expired-but-stale-open','closed-record','cancelled-record']){
+ assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),[
+  'active-future','cancelled-record','closed-record','expired-but-stale-open','legacy-apc-tender','legacy-ted-no-links','open-no-deadline'
+ ].sort(),'default directory includes the full archive, not only active tenders');
+ const open=await get('/api/public/contractor/opportunities?status=open');
+ assert.deepEqual(open.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links']);
+ const closed=await get('/api/public/contractor/opportunities?status=closed');
+ assert.deepEqual(closed.data.opportunities.map(item=>item.id).sort(),['closed-record','expired-but-stale-open']);
+ const cancelled=await get('/api/public/contractor/opportunities?status=cancelled');
+ assert.deepEqual(cancelled.data.opportunities.map(item=>item.id),['cancelled-record']);
+ const undated=await get('/api/public/contractor/opportunities?status=undated');
+ assert.deepEqual(undated.data.opportunities.map(item=>item.id),['open-no-deadline']);
+ assert.equal(all.data.facets.sources['test-source'],5,'source facets count the full archive');
+ for(const id of ['active-future','closed-record','cancelled-record','open-no-deadline']){
   const detail=await get('/api/public/contractor/opportunities/'+id);
-  assert.equal(detail.status,404,'non-actionable tender details must not be accessible: '+id);
+  assert.equal(detail.status,200,'published archive detail remains available: '+id);
  }
 });
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
