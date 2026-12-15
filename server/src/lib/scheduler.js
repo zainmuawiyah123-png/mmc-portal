@@ -104,6 +104,14 @@ async function runOpportunitySyncJob() {
     console.log('[scheduler] بدء المصدر '+name);
     try { results[name]={ok:true,...await fn()}; }
     catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
+    // Persist each underlying Jordan authority separately so the public directory
+    // can resolve sourceHealth by its actual source_key (ssc, gtd, aseza, etc.).
+    // Keep the aggregate job row as well for cycle-level diagnostics.
+    if (name === 'jordan-public' && results[name].sources && typeof results[name].sources === 'object') {
+      for (const [sourceKey, sourceResult] of Object.entries(results[name].sources)) {
+        persistOpportunitySync(sourceKey,sourceStarted,sourceResult);
+      }
+    }
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
