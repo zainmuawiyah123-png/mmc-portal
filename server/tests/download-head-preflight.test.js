@@ -127,7 +127,7 @@ test('HEAD preflight accepts an extensionless public document and lets GET verif
     headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
   });
   assert.equal(get.status, 200, 'GET should perform the actual source fetch and signature check');
-  assert.match(get.headers.get('content-type') || '', /^application\\/pdf\\b/i);
+  assert.ok(String(get.headers.get('content-type') || '').toLowerCase().startsWith('application/pdf'), 'GET must advertise PDF after signature validation');
   const body = Buffer.from(await get.arrayBuffer());
   assert.equal(body.subarray(0, 5).toString(), '%PDF-');
   assert.equal(body.length, PDF.length);
