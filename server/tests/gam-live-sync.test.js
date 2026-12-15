@@ -29,7 +29,13 @@ const detailHtml = `<html><body><h1>تفاصيل المناقصة</h1>
 <a class='link2' href='site_doc\\17519589-1-2026(2).pdf'>تحميل وثيقة المناقصة</a>
 <a href='default.aspx'>الرئيسية</a><span>شارك هذا المناقصة:</span></body></html>`;
 
-test('GAM date parser rejects impossible calendar dates', () => {\n  assert.equal(isoDate('31/02/2026'), null);\n  assert.equal(isoDate('29/02/2025'), null);\n  assert.equal(isoDate('29/02/2024'), '2024-02-29');\n});\n\ntest('GAM list rows expose the official ASP.NET detail postback and fees', () => {
+test('GAM date parser rejects impossible calendar dates', () => {
+  assert.equal(isoDate('31/02/2026'), null);
+  assert.equal(isoDate('29/02/2025'), null);
+  assert.equal(isoDate('29/02/2024'), '2024-02-29');
+});
+
+test('GAM list rows expose the official ASP.NET detail postback and fees', () => {
   const parsed = parseGAMList(listHtml);
   assert.equal(parsed.rows.length, 1);
   assert.equal(parsed.rows[0].number, '89/1/2026');
