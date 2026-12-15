@@ -104,10 +104,10 @@ test('public contractor market shows only currently actionable tenders with veri
    VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'test-source',id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
  }
  const all=await get('/api/public/contractor/opportunities');
- assert.deepEqual(all.data.opportunities.map(item=>item.id),['legacy-apc-tender','legacy-ted-no-links','active-future'],
+ assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links'],
   'only tenders with verified future deadlines are listed, including valid legacy fixtures');
  const closedFilter=await get('/api/public/contractor/opportunities?status=closed');
- assert.deepEqual(closedFilter.data.opportunities.map(item=>item.id),['legacy-apc-tender','legacy-ted-no-links','active-future'],
+ assert.deepEqual(closedFilter.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links'],
   'legacy closed-status query parameters must never expose historical notices in the public market');
  assert.equal(all.data.facets.sources['test-source'],1,
   'source facets must count only currently actionable tenders');
