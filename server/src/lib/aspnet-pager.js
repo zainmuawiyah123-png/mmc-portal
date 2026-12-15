@@ -48,17 +48,17 @@ function pagePostback(html, wantedPage) {
     const tag = match[0];
     const a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
     const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
-    const label = [visible, a.title, a['aria-label'], a.rel].filter(Boolean).join(' ').toLowerCase();
-    if (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/.test(label) || /next|التالي/.test(label)) {
-      const result = parse(tag);
-      if (result) return result;
+    const result = parse(tag);
+    if (result && (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/.test(visible.toLowerCase()) || /next|التالي/i.test([a.title,a['aria-label'],a.rel].join(' ')))) return result;
+  }
+  // Both official sources render their forward control as an ASP.NET image button.
+  for (const match of String(html || '').matchAll(/<input\b[^>]*>/gi)) {
+    const a = attrs(match[0]);
+    if ((a.type || '').toLowerCase() === 'image' && /next|التالي/i.test([a.alt,a.title,a.src,a.name].join(' ')) && a.name) {
+      return { imageName: a.name };
     }
   }
-  const controls = anchors.map(match => {
-    const tag = match[0], a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
-    return { text: decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim(), href: a.href || '', title: a.title || '' };
-  }).slice(-16);
-  throw new Error('ASP.NET page ' + wantedPage + ' and Next postback links were not found; refusing a partial import. Pager controls: ' + JSON.stringify(controls));
+  throw new Error('ASP.NET page ' + wantedPage + ' numeric or Next postback control was not found; refusing a partial import.');
 }
 function setCookies(previous, response) {
   const next = new Map((previous || '').split(/;\s*/).filter(Boolean).map(v => {
@@ -97,8 +97,13 @@ async function fetchAllAspNetPages({ url, headers = {}, maxPages = 50, sourceNam
     const action = new URL(formAttrs.action || currentUrl, currentUrl).toString();
     const body = new URLSearchParams();
     for (const [name, value] of hiddenFields(html)) body.append(name, value);
-    body.set('__EVENTTARGET', postback.target);
-    body.set('__EVENTARGUMENT', postback.argument);
+    if (postback.imageName) {
+      body.set(postback.imageName + '.x', '1');
+      body.set(postback.imageName + '.y', '1');
+    } else {
+      body.set('__EVENTTARGET', postback.target);
+      body.set('__EVENTARGUMENT', postback.argument);
+    }
     const response = await request(action, {
       method: 'POST',
       headers: {
