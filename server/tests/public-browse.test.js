@@ -38,8 +38,8 @@ test.before(async()=>{
 
 test('public tender detail restores legacy public attachments for non-TED sources',async()=>{
  const db=getDB();
- db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,details_json)
-  VALUES('legacy-apc-tender','apc','legacy-apc-1','Legacy APC tender','https://arabpotash.com/EN/Modules/Tenders','open',?)`)
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,details_json)
+  VALUES('legacy-apc-tender','apc','legacy-apc-1','Legacy APC tender','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31',?)`)
   .run(JSON.stringify({documents:[{label:'وثائق العطاء',url:'https://arabpotash.com/documents/legacy-tender.pdf'}]}));
  const detail=await get('/api/public/contractor/opportunities/legacy-apc-tender');
  assert.equal(detail.status,200);
@@ -53,8 +53,8 @@ test('public tender detail restores legacy public attachments for non-TED source
 
 test('legacy TED notice without saved link restores MMC PDF download and streams bytes',async()=>{
  const db=getDB();
- db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,tender_number,language,source_url,status,details_json)
-  VALUES('legacy-ted-no-links','ted','222222-2026','Legacy TED notice','Test authority','JO','222222-2026','en','https://ted.europa.eu/en/notice/222222-2026/detail','open',?)`)
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,tender_number,language,source_url,status,closing_at,details_json)
+  VALUES('legacy-ted-no-links','ted','222222-2026','Legacy TED notice','Test authority','JO','222222-2026','en','https://ted.europa.eu/en/notice/222222-2026/detail','open','2099-12-31',?)`)
   .run(JSON.stringify({publicationNumber:'222222-2026',officialLanguage:'en'}));
  const detail=await get('/api/public/contractor/opportunities/legacy-ted-no-links');
  assert.equal(detail.status,200);
@@ -89,6 +89,34 @@ test('public browse feeds are readable without a session and return safe collect
  // The contractor opportunities feed is intentionally not cacheable because it is a live market listing.
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
+});
+test('public contractor market shows only currently actionable tenders with verified future deadlines',async()=>{
+ const db=getDB();
+ const rows=[
+  ['active-future','open','2099-12-31'],
+  ['open-no-deadline','open',null],
+  ['expired-but-stale-open','open','2020-01-01'],
+  ['closed-record','closed','2020-01-01'],
+  ['cancelled-record','cancelled','2099-12-31']
+ ];
+ for(const [id,status,closing] of rows){
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'test-source',id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
+ }
+ const all=await get('/api/public/contractor/opportunities');
+ assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links'],
+  'only tenders with verified future deadlines are listed, including valid legacy fixtures');
+ const closedFilter=await get('/api/public/contractor/opportunities?status=closed');
+ assert.deepEqual(closedFilter.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links'],
+  'legacy closed-status query parameters must never expose historical notices in the public market');
+ assert.equal(all.data.facets.sources['test-source'],1,
+  'source facets must count only currently actionable tenders');
+ const activeDetail=await get('/api/public/contractor/opportunities/active-future');
+ assert.equal(activeDetail.status,200,'active tender details remain available');
+ for(const id of ['open-no-deadline','expired-but-stale-open','closed-record','cancelled-record']){
+  const detail=await get('/api/public/contractor/opportunities/'+id);
+  assert.equal(detail.status,404,'non-actionable tender details must not be accessible: '+id);
+ }
 });
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
  for(const url of ['/api/public/procurement/tenders','/api/public/contractor/opportunities','/api/public/consulting/requests','/api/public/consulting/firm-tenders']){
@@ -147,8 +175,8 @@ test('anonymous users cannot read award, purchase order, invoice, committee or c
 test('public tender attachments require paid subscription; admin and preview demo stay unrestricted',async()=>{
  const db=getDB();
  function seedOpportunity(id,number){
-  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status)
-    VALUES(?,'ted',?,?,?,'open')`).run(id,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+    VALUES(?,'ted',?,?,?,'open','2099-12-31')`).run(id,'test-'+id,'Test tender '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
   db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
     VALUES(?,?,? ,?,'public-source-link')`).run('doc-'+id,id,'Notice '+id,'https://ted.europa.eu/en/notice/'+number+'/pdf');
  }

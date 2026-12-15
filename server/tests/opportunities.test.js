@@ -19,13 +19,14 @@ const { normalizeWorldBankNotice } = require('../src/lib/opportunity-sync');
 const { normalizeUNGMNotice, isDeadlineExpired } = require('../src/lib/ungm-sync');
 const { SOURCES: JORDAN_SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
-test('Jordan public source connectors use the current official tender pages', () => {
+test('Jordan source registry excludes endpoints that repeatedly failed and retains working tender authorities', () => {
   const urls = Object.fromEntries(JORDAN_SOURCES.map(source => [source.key, source.url]));
-  assert.equal(urls.jepco, 'https://www.jepco.com.jo/ar/Home/Tender-Invitation');
-  assert.equal(urls.sepco, 'https://sepco.com.jo/en/tenders-news');
-  assert.equal(urls.jppmc, 'https://jppmc.jo/bids?lang=en');
-  assert.equal(urls.memr, 'https://www.memr.gov.jo/ar/modules/tenders');
-  assert.equal(urls.emrc, 'https://www.emrc.gov.jo/Ar/Modules/Tenders');
+  for (const key of ['jepco', 'sepco', 'jppmc', 'memr', 'emrc', 'mwi']) {
+    assert.equal(urls[key], undefined, 'مصدر الاتصال المتكرر الفشل يجب ألا يبقى في المزامنة: '+key);
+  }
+  for (const key of ['mpwh', 'mutah', 'just', 'yu', 'hu', 'bau', 'moh', 'mol', 'jrms']) {
+    assert.ok(urls[key], 'المصدر الرسمي الجديد مفقود: '+key);
+  }
 });
 
 test('JONEPS parser maps an official tender row and keeps its source on the JONEPS domain', () => {

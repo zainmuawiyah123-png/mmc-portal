@@ -75,11 +75,12 @@ router.get('/procurement/tenders/:id', (req,res) => {
 router.get('/contractor/opportunities', (req,res) => {
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
-  const status=clean(req.query.status,20), source=clean(req.query.source,80), sector=clean(req.query.sector,80);
-  const clauses=["status IN ('open','closed')"], values=[];
+  const source=clean(req.query.source,80), sector=clean(req.query.sector,80);
   const today=ammanToday();
-  if(status==='open'){clauses.push("(closing_at IS NULL OR substr(closing_at,1,10)>=?)");values.push(today);}
-  else if(status==='closed'){clauses.push("(closing_at IS NOT NULL AND substr(closing_at,1,10)<?)");values.push(today);}
+  // The public market is for actionable opportunities only. A missing deadline is
+  // not evidence that a tender is still open, and closed/cancelled notices stay out.
+  const clauses=["status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?"];
+  const values=[today];
   if(country){clauses.push('country=?');values.push(country);}
   if(source){clauses.push('source_key=?');values.push(source);}
   if(sector){clauses.push('sector=?');values.push(sector);}
@@ -95,19 +96,32 @@ router.get('/contractor/opportunities', (req,res) => {
   const facetRows=(column)=>db.prepare(`
     SELECT ${column} AS key, COUNT(*) AS count
     FROM tender_opportunities
-    WHERE status IN ('open','closed') AND ${column} IS NOT NULL AND ${column} != ''
+    WHERE status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? AND ${column} IS NOT NULL AND ${column} != ''
     GROUP BY ${column}
     ORDER BY ${column}
-  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
+  `).all(today).reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
+  const latestRuns=db.prepare(`SELECT source_key,started_at,finished_at,status,received,added,updated,error
+    FROM (SELECT source_key,started_at,finished_at,status,received,added,updated,error,
+      ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY started_at DESC,finished_at DESC) AS rn
+      FROM opportunity_sync_runs)
+    WHERE rn=1 ORDER BY source_key`).all();
+  const sourceHealth=latestRuns.map(r=>({
+    sourceKey:r.source_key,
+    status:r.status==='success'?(Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400?'success':'stale'):r.status,
+    lastAttemptAt:r.started_at?new Date(r.started_at*1000).toISOString():null,
+    finishedAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
+    received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0,
+    error:r.error?String(r.error).slice(0,240):null
+  }));
   res.json({opportunities:rows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
+  })),count:rows.length,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth});
 });
 
 router.get('/consulting/requests', (req,res) => {
@@ -158,7 +172,7 @@ router.get('/consulting/firm-tenders', (req,res) => {
 
 router.get('/contractor/opportunities/:id', (req,res) => {
   const db=getDB();
-  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
+  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?").get(req.params.id,ammanToday());
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   let details={};
   try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
@@ -258,8 +272,8 @@ router.head('/contractor/opportunities/:id/documents/:documentId/download', asyn
       SELECT d.id,d.label,d.availability,d.document_url,d.content_type,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
-      WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
-    `).get(req.params.documentId,req.params.id);
+      WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?
+    `).get(req.params.documentId,req.params.id,ammanToday());
     if(!doc) return res.status(404).end();
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) return res.status(403).end();
     const trialContext = TrialAccess.accessContext(req, res);
@@ -316,8 +330,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
       SELECT d.id,d.label,d.availability,d.document_url,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.status,o.source_url
       FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id
-      WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')
-    `).get(req.params.documentId,req.params.id);
+      WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?
+    `).get(req.params.documentId,req.params.id,ammanToday());
     if(!doc) return res.status(404).json({error:{code:'NOT_FOUND',message:'وثيقة الإعلان غير موجودة أو غير منشورة.'}});
     if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
       return res.status(403).json({error:{code:'DOCUMENT_NOT_PUBLIC',message:'هذه الوثيقة ليست ملفاً عاماً متاحاً للتنزيل دون تسجيل.'}});

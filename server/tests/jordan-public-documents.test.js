@@ -71,20 +71,19 @@ test('MoDEE live listing columns and detail PDF/XLSX attachments are parsed for 
 });
 
 
-test('MoDEE explicitly open notice without a listed deadline is retained with its real attachments', async()=>{
+test('MoDEE undated open notice is retained internally for verification but its documents stay out of the live directory', async()=>{
  const source=SOURCES.find(x=>x.key==='modee');
  const listing='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>الحالة</th><th>اخر موعد لشراء العطاء</th><th>اخر موعد لايداع العروض</th><th>موعد فتح العروض</th><th>التفاصيل</th><th>اشتراك</th></tr><tr><td>58/ح ك/2022</td><td>اتفاقية إطارية مفتوحة لتنفيذ مشاريع التحول الرقمي</td><td>مفتوح</td><td>2022/08/17</td><td></td><td></td><td><a href="/Ar/TendersAdvancedDetails/test-58">التفاصيل</a></td><td></td></tr></table>';
  const detail='<h2>اتفاقية إطارية مفتوحة لتنفيذ مشاريع التحول الرقمي</h2><a href="/ebv4.0/root_storage/ar/eb_tenders/invitation.pdf">دعوة العطاء.pdf</a><a href="/ebv4.0/root_storage/ar/eb_tenders/schedule.xlsx">جدول الكميات.xlsx</a>';
  const result=await syncOne(source,{fetchHtml:async url=>url===source.url?listing:detail});
  assert.equal(result.received,1);
- assert.equal(result.documentsAdded,2);
+ assert.equal(result.documentsAdded,0);
  const row=getDB().prepare("SELECT id,status,closing_at FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:58/حك/2022'").get();
  assert.ok(row);
- assert.equal(row.status,'open');
+ assert.equal(row.status,'closed');
  assert.equal(row.closing_at,null);
  const docs=getDB().prepare('SELECT document_url,availability FROM tender_opportunity_public_documents WHERE opportunity_id=?').all(row.id);
- assert.equal(docs.length,2);
- assert.ok(docs.every(d=>d.availability==='public-source-link'));
+ assert.equal(docs.length,0);
 });
 
 
@@ -99,7 +98,7 @@ test('MoDEE refresh clears a previously stored closing date when the current ope
  assert.equal(row.closing_at,'2099-12-30');
  await syncOne(source,{fetchHtml:async url=>url===source.url?undatedListing:detail});
  row=getDB().prepare("SELECT closing_at,status FROM tender_opportunities WHERE source_key='modee' AND external_id='modee:77/حك/2099'").get();
- assert.equal(row.status,'open');
+ assert.equal(row.status,'closed');
  assert.equal(row.closing_at,null);
 });
 
@@ -176,3 +175,12 @@ test('FreeTender aggregator feed never scrapes its homepage into per-notice atta
 });
 
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
+
+
+test('Jordan source date defaults follow Amman midnight rather than UTC midnight',()=>{
+ const {ammanToday}=require('../src/lib/jordan-public-sources-sync');
+ // 22:30 UTC on Dec 15 is already 01:30 on Dec 16 in Amman.
+ assert.equal(ammanToday(new Date('2026-12-15T22:30:00.000Z')),'2026-12-16');
+ // Before Amman midnight, the local calendar date remains Dec 15.
+ assert.equal(ammanToday(new Date('2026-12-15T20:30:00.000Z')),'2026-12-15');
+});

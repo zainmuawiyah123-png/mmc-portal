@@ -17,6 +17,11 @@ const SOURCE_HOSTS = Object.freeze({
   mpwh: ['mpwh.gov.jo','www.mpwh.gov.jo'],
   mola: ['mola.gov.jo','www.mola.gov.jo'],
   jrms: ['jrms.jaf.mil.jo'],
+  mutah: ['mutah.edu.jo','www.mutah.edu.jo'],
+  yu: ['yu.edu.jo','www.yu.edu.jo','tendering.yu.edu.jo'],
+  just: ['just.edu.jo','www.just.edu.jo'],
+  hu: ['hu.edu.jo','www.hu.edu.jo'],
+  bau: ['bau.edu.jo','www.bau.edu.jo'],
   // International public procurement platforms.
   austender: ['tenders.gov.au'],
   'vendorpanel-australia': ['vendorpanel.com.au','www.vendorpanel.com.au'],
@@ -122,12 +127,15 @@ function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
         url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
         url.username || url.password || (url.port && url.port !== '443')) return null;
     const path = url.pathname.toLowerCase();
+    const isOneDriveUiPath = path.endsWith('/_layouts/15/onedrive.aspx');
+    const hasFolderId = Boolean(String(url.searchParams.get('id') || '').trim());
     const isApcSharePointDocumentPath =
-      path.startsWith('/personal/') ||
-      path.startsWith('/sites/') ||
-      path.startsWith('/teams/') ||
-      /^\/:([bfxwpi]):\//i.test(path) ||
-      path === '/_layouts/15/onedrive.aspx';
+      (path.startsWith('/personal/') ||
+       path.startsWith('/sites/') ||
+       path.startsWith('/teams/') ||
+       /^\/:([bfxwpi]):\//i.test(path) ||
+       path === '/_layouts/15/onedrive.aspx') &&
+      (!isOneDriveUiPath || hasFolderId);
     if (!isApcSharePointDocumentPath) return null;
     // SharePoint's download representation works for both file and folder links.
     url.searchParams.set('download', '1');
@@ -340,8 +348,8 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
       .some(prefix => path.startsWith(prefix));
     // APC also publishes public document folders through the OneDrive UI URL.
     // Ask SharePoint for its download representation for that exact folder URL.
-    const isOneDriveFolder = path === '/_layouts/15/onedrive.aspx' &&
-      current.searchParams.has('id');
+    const isOneDriveFolder = path.endsWith('/_layouts/15/onedrive.aspx') &&
+      Boolean(String(current.searchParams.get('id') || '').trim());
     if (isShareLink || isOneDriveFolder) current.searchParams.set('download', '1');
   }
   // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.

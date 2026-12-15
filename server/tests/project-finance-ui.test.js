@@ -61,7 +61,7 @@ test('MMCUI-01 — دليل الجهات يعرض مصادر الأردن وال
   }
   const cards = [...tenderDirectory.matchAll(/class="authority-card"[^>]*data-source-key=/g)];
   assert.ok(cards.length >= 20, 'يجب عرض الجهات المتصلة كبطاقات موحدة');
-  assert.ok(tenderDirectory.includes('data-source-key="amman"'), 'بطاقة أمانة عمّان مفقودة');
+  assert.ok(tenderDirectory.includes('data-source-key="gam"'), 'بطاقة أمانة عمّان مفقودة');
   assert.ok(tenderDirectory.includes('data-source-key="apc"'), 'بطاقة البوتاس مفقودة');
 });
 
@@ -105,7 +105,7 @@ test('OPP-03 — قاعدة البيانات تدعم معرف المصدر ال
 test('OPP-04 — واجهة API تعرض بيانات منشورة فقط وتفرض المصادقة على الإدارة', () => {
   const route = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
   assert.ok(route.includes("router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
-  assert.ok(route.includes("status IN ('open','closed')"));
+  assert.ok(route.includes("status='open'") && route.includes("closing_at IS NOT NULL"), "السوق العام يجب أن يعرض العطاءات المفتوحة ذات موعد الإغلاق الموثق فقط");
   assert.match(route, /router\.use\(A\.requireAuth, A\.requireRole\('admin'\)\)/);
   assert.match(route, /protocol !== 'https:'/);
 });
@@ -222,10 +222,11 @@ test('OPP-18 — تعطل مصدر عطاءات لا يمنع تشغيل بقي�
 });
 
 
-test('OPP-19 — دليل المصادر الأردنية يعرض بطاقات وزارة الأشغال والمياه وGTD وأمانة عمّان', () => {
-  for (const key of ['mpwh', 'mwi', 'gtd', 'amman']) {
+test('OPP-19 — دليل المصادر الأردنية يعرض الجهات ذات الموصلات الحالية ولا يعرض مصدر المياه المتوقف', () => {
+  for (const key of ['mpwh', 'gtd', 'gam', 'moh', 'mol', 'jrms', 'mutah', 'yu', 'just', 'hu', 'bau']) {
     assert.ok(tenderDirectory.includes('data-source-key="'+key+'"'), 'بطاقة المصدر مفقودة: '+key);
   }
+  assert.ok(!tenderDirectory.includes('data-source-key="mwi"'), 'يجب إخفاء مصدر المياه المتوقف');
 });
 
 test('OPP-20 — لا يظهر زر مزامنة لدائرة العطاءات الحكومية دون موصل API فعال', () => {
@@ -301,10 +302,11 @@ test('OPP-27 — سوق العطاءات يعرض المصادر المتصلة 
   assert.ok(market.includes("jprc:['مصفاة البترول الأردنية','Jordan Petroleum Refinery']"));
   assert.ok(market.includes("jpmc:['مناجم الفوسفات الأردنية','Jordan Phosphate Mines']"));
   assert.ok(market.includes("nepco:['الكهرباء الوطنية','National Electric Power Company']"));
-  assert.ok(route.includes('connectedSources:['));
-  for (const source of ['joneps','apc','worldbank','ungm','amman','jprc','jpmc','nepco','iraq-itp','egypt-eoneps','ted','etimad-saudi','uae-mof']) {
-    assert.ok(route.includes("'" + source + "'"), 'مصدر العطاءات متصل: ' + source);
-  }
+  assert.ok(route.includes('opportunity_sync_runs'), 'حالة المصدر يجب أن تُقرأ من سجل المزامنة الفعلي');
+  assert.ok(route.includes('ROW_NUMBER() OVER (PARTITION BY source_key'), 'يجب اختيار أحدث نتيجة مزامنة لكل مصدر');
+  assert.ok(route.includes('sourceHealth'), 'يجب إرجاع حالة مزامنة المصادر بدلاً من قائمة اتصال ثابتة');
+  assert.ok(route.includes("r.status==='success'"), 'لا يعد المصدر ناجحاً إلا إذا نجحت آخر مزامنة له');
+  assert.ok(!route.includes('connectedSources:['), 'يُمنع إعلان اتصال مصادر ثابتة دون تحقق من نتيجة المزامنة');
   assert.ok(market.includes('https://www.jopetrol.com.jo/ar/modules/tenders'));
   assert.ok(market.includes('https://www.jpmc.com.jo/en/tender'));
   assert.ok(market.includes('https://www.nepco.com.jo/en/Tenders.aspx'));

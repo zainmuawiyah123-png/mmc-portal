@@ -1581,13 +1581,13 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
     .run('market-feed-'+uniq(), feedUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
-  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'المنتهي بالتاريخ لا يظهر ضمن المفتوحة، والترتيب بالأقرب إغلاقاً وبلا موعد آخراً');
-  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?status=closed&limit=60')).includes('mk_3'), true);
+  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2'], 'يجب استبعاد العطاء المنتهي والعطاء الذي لا يملك موعد إغلاق موثقاً');
+  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?status=closed&limit=60')).includes('mk_3'), false, 'طلب الحالة المغلقة لا يعيد عطاءات قديمة إلى السوق');
   assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?closing=7&limit=60')), ['mk_1']);
-  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_2', 'mk_4', 'mk_1'], 'sort=new يحافظ على تنويع المصادر ثم يرتب داخل النتائج حسب موعد الإغلاق');
+  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_2', 'mk_1'], 'sort=new يرتب الفرص النشطة فقط');
   const p1 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=0'); const p2 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=1');
-  assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 3 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
-  assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 2 && open.data.stats.open >= 3);
+  assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 2 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
+  assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 1 && open.data.stats.open >= 2);
   // Saving opportunities is a paid tender-directory feature; approve and subscribe this fixture.
   const marketUser = db.prepare('SELECT id FROM users WHERE email=?').get(email);
   db.prepare("INSERT INTO subscriptions (id,user_id,plan_key,status,source,started_at,ends_at) VALUES (?,?,?,?,?,?,?)")
@@ -1646,8 +1646,8 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
   const db=getDB(), token='doc-download-'+uniq(), opportunityId='doc-opp-'+token, documentId='doc-file-'+token;
   const documentUrl='https://arabpotash.com/public/'+token+'.pdf', apiPath='/api/opportunities/'+opportunityId+'/documents/'+documentId+'/download';
   const bytes=Buffer.from('%PDF-1.7\nMMC tender document\n');
-  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language)
-    VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'Public APC tender','Arab Potash','JO','https://arabpotash.com/EN/Modules/Tenders','open','en');
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'Public APC tender','Arab Potash','JO','2099-01-01','https://arabpotash.com/EN/Modules/Tenders','open','en');
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?,?,?,?,?)`).run(documentId,opportunityId,'كراسة العطاء',documentUrl,'public-source-link');
   const denied=await call('anon-doc-download','GET',apiPath);
@@ -1676,8 +1676,8 @@ test('96 — وثائق العطاء العامة تُنزّل عبر MMC وتُ
 test('97 — تفاصيل العطاء تعيد رابط تنزيل داخلياً للوثيقة الرسمية', async () => {
   const db=getDB(),token='doc-details-'+uniq(),opportunityId='detail-opp-'+token,documentId='detail-file-'+token,user='detail-contractor-'+uniq();
   await call(user,'POST','/api/auth/register',{body:{name:'مقاول تفاصيل',email:user+'@t.com',password:'Password123'}});
-  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language)
-    VALUES (?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'APC notice','Arab Potash','JO','https://arabpotash.com/EN/Modules/Tenders','open','en');
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(opportunityId,'apc',token,'APC notice','Arab Potash','JO','2099-01-01','https://arabpotash.com/EN/Modules/Tenders','open','en');
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?,?,?,?,?)`).run(documentId,opportunityId,'Tender PDF','https://arabpotash.com/docs/'+token+'.pdf','public-source-link');
   try {
@@ -1709,10 +1709,10 @@ test('98 — الزائر يشاهد عدة عطاءات وينزّل مرفقا
   const otherUrl = 'https://ted.europa.eu/en/notice/' + token + '-second/pdf';
   const bytes = Buffer.from('%PDF-1.7\nMMC guest trial\n');
   const insertOpportunity = db.prepare(`INSERT INTO tender_opportunities
-    (id,source_key,external_id,title,authority,country,tender_number,source_url,status,language)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`);
-  insertOpportunity.run(firstOpportunity, 'ted', token, 'TED first public notice', 'TED', 'INT', token, 'https://ted.europa.eu/en/notice/' + token, 'open', 'en');
-  insertOpportunity.run(secondOpportunity, 'ted', token + '-2', 'TED second public notice', 'TED', 'INT', token + '-2', 'https://ted.europa.eu/en/notice/' + token + '-2', 'open', 'en');
+    (id,source_key,external_id,title,authority,country,tender_number,source_url,closing_at,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  insertOpportunity.run(firstOpportunity, 'ted', token, 'TED first public notice', 'TED', 'INT', token, 'https://ted.europa.eu/en/notice/' + token, '2099-12-31', 'open', 'en');
+  insertOpportunity.run(secondOpportunity, 'ted', token + '-2', 'TED second public notice', 'TED', 'INT', token + '-2', 'https://ted.europa.eu/en/notice/' + token + '-2', '2099-12-31', 'open', 'en');
   const insertDocument = db.prepare(`INSERT INTO tender_opportunity_public_documents
     (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)`);
   insertDocument.run(firstDocument, firstOpportunity, 'First TED PDF', firstUrl, 'public-source-link');
@@ -1876,9 +1876,9 @@ test('100 — تنزيل جميع المرفقات يتطلب اشتراك ال�
   const opp1='di-1-'+token,opp2='di-2-'+token,doc1='dd-1-'+token,doc2='dd-2-'+token;
   const url1='https://ted.europa.eu/docs/'+token+'-1.pdf',url2='https://ted.europa.eu/docs/'+token+'-2.pdf';
   const bytes=Buffer.from('%PDF-1.7\\nMMC tender entitlement test\\n');
-  const insertOpp=db.prepare("INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,source_url,status,language) VALUES (?,?,?,?,?,?,?,?,?)");
-  insertOpp.run(opp1,'ted',token+'-1','Tender one','TED','INT','https://ted.europa.eu/notice/'+token+'-1','open','en');
-  insertOpp.run(opp2,'ted',token+'-2','Tender two','TED','INT','https://ted.europa.eu/notice/'+token+'-2','open','en');
+  const insertOpp=db.prepare("INSERT INTO tender_opportunities (id,source_key,external_id,title,authority,country,closing_at,source_url,status,language) VALUES (?,?,?,?,?,?,?,?,?,?)");
+  insertOpp.run(opp1,'ted',token+'-1','Tender one','TED','INT','2099-01-01','https://ted.europa.eu/notice/'+token+'-1','open','en');
+  insertOpp.run(opp2,'ted',token+'-2','Tender two','TED','INT','2099-01-01','https://ted.europa.eu/notice/'+token+'-2','open','en');
   const insertDoc=db.prepare("INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability) VALUES (?,?,?,?,?)");
   insertDoc.run(doc1,opp1,'PDF one',url1,'public-source-link');insertDoc.run(doc2,opp2,'PDF two',url2,'public-source-link');
   const originalFetch=global.fetch;
