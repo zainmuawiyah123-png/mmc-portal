@@ -3,6 +3,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {parseJonepsDetailDocuments}=require('../src/lib/joneps-sync');
 
+test('parses real JONEPS tender rows without inventing a detail endpoint',()=>{
+ const {parseJonepsRows}=require('../src/lib/joneps-sync');
+ const html='<table><tr><td>202600123-01</td><td><a href="/ep/invt/GoodsDetails.do?tendNo=202600123&tendSeq=01">توريد مواد</a></td><td>وزارة الأشغال</td><td>لوازم</td><td>01/12/2026</td><td>30/12/2026</td></tr></table>';
+ const rows=parseJonepsRows(html);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=202600123&tendSeq=01');
+});
+
 test('extracts public attachment download links from an official JONEPS detail page',()=>{
  const id='123e4567-e89b-12d3-a456-426614174000';
  const html='<a href="/um/attachment/'+id+'/download">وثائق العطاء</a>';
