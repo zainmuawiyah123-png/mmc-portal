@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pageInfo, pagePostback } = require('../src/lib/aspnet-pager');
+const { pageInfo, pagePostback, hasEnabledNext } = require('../src/lib/aspnet-pager');
 
 test('ASP.NET pager reads current and total page counts', () => {
   assert.deepEqual(pageInfo('<span>Page 2 of 50</span>'), { current: 2, total: 50 });
