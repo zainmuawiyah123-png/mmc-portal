@@ -40,6 +40,9 @@ const SOURCES=[
  {key:'unhcr_jo',name:'UNHCR Jordan',url:'https://www.unhcr.org/jo/get-involved/become-supplier',country:'JO',authority:'UNHCR Jordan'}
 ];
 const decode=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
+function ammanToday(now=new Date()){
+ return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+}
 const dateISO=s=>{
  const v=String(s||'');
  let m=v.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
@@ -61,7 +64,7 @@ function candidateBlocks(html){
  for(const m of String(html||'').matchAll(/<(?:article|li)\b[\s\S]*?<\/(?:article|li)>/gi))out.push(m[0]);
  return out;
 }
-function parseJprc(html,source,today=new Date().toISOString().slice(0,10)){
+function parseJprc(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
  for(const a of raw.matchAll(/<a\b[^>]*href=["']([^"']*\/(?:Ar|ar)\/TendersDetails\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   const link=allowedUrl(a[1],source.url);if(!link)continue;
@@ -80,7 +83,7 @@ function parseJprc(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
-function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
+function parseGAM(html,source,today=ammanToday()){
  const items=[],seen=new Set();
  for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=m[0];
@@ -98,7 +101,7 @@ function parseGAM(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
-function parseGTD(html,source,today=new Date().toISOString().slice(0,10)){
+function parseGTD(html,source,today=ammanToday()){
  const items=[],seen=new Set();
  for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=m[0];
@@ -120,7 +123,7 @@ function parseGTD(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
-function parseFreeTender(raw,source,today=new Date().toISOString().slice(0,10)){
+function parseFreeTender(raw,source,today=ammanToday()){
  let payload;
  try{payload=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){throw new Error('FreeTender returned invalid JSON');}
  const feedItems=Array.isArray(payload?.items)?payload.items:[];
@@ -143,7 +146,7 @@ function parseFreeTender(raw,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
-function parseIDECO(html,source,today=new Date().toISOString().slice(0,10)){
+function parseIDECO(html,source,today=ammanToday()){
  const raw=String(html||''),heads=[...raw.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)],items=[],seen=new Set();
  for(let i=0;i<heads.length;i++){
   const title=decode(heads[i][1]);if(!/(?:tender|RFI|request for information|call\s*-?\s*off contract)/i.test(title))continue;
@@ -161,7 +164,7 @@ function parseIDECO(html,source,today=new Date().toISOString().slice(0,10)){
  return items;
 }
 
-function parseMODEE(html,source,today=new Date().toISOString().slice(0,10)){
+function parseMODEE(html,source,today=ammanToday()){
  const items=[],seen=new Set();
  for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=m[0];
@@ -190,7 +193,7 @@ function parseMODEE(html,source,today=new Date().toISOString().slice(0,10)){
  return items;
 }
 
-function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
+function parseSSC(html,source,today=ammanToday()){
  const items=[],seen=new Set();
  for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=m[0],cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
@@ -203,7 +206,7 @@ function parseSSC(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
-function parseMOEHRD(html,source,today=new Date().toISOString().slice(0,10)){
+function parseMOEHRD(html,source,today=ammanToday()){
  const items=[],seen=new Set();
  for(const row of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const cells=[...row[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
@@ -222,7 +225,7 @@ function parseMOEHRD(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
-function parseMOA(html,source,today=new Date().toISOString().slice(0,10)){
+function parseMOA(html,source,today=ammanToday()){
  const items=[],seen=new Set();
  for(const a of String(html||'').matchAll(/<a\b[^>]*href=["']([^"']*\/(?:Ar|ar)\/TendersDetails\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   const link=allowedUrl(a[1],source.url);if(!link)continue;
@@ -238,7 +241,7 @@ function parseMOA(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return items;
 }
-function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
+function parseSource(html,source,today=ammanToday()){
  if(source.key==='ideco'){const parsed=parseIDECO(html,source,today);return parsed.length?parsed:parseGenericSource(html,source,today);}
  if(source.key==='modee')return parseMODEE(html,source,today);
  if(source.key==='ssc')return parseSSC(html,source,today);
@@ -252,7 +255,7 @@ function parseSource(html,source,today=new Date().toISOString().slice(0,10)){
  }
  return parseGenericSource(html,source,today);
 }
-function parseGenericSource(html,source,today=new Date().toISOString().slice(0,10)){
+function parseGenericSource(html,source,today=ammanToday()){
  if(source.key==='gam')return parseGAM(html,source,today);
  if(source.key==='jprc')return parseJprc(html,source,today);
  const blocks=candidateBlocks(html),items=[],seen=new Set();
@@ -392,7 +395,7 @@ async function syncOne(source,options={}){
   const pages=await Promise.all(unique.map(async url=>({url,html:await requestHtml(url)})));
   html=pages.map(p=>p.html).join('\n');
  }
- const today=new Date().toISOString().slice(0,10);
+ const today=ammanToday();
  const parsedItems=parseSource(html,source,today);
  // A notice is not eligible for the live directory unless its closing date was explicitly parsed.
  // Keep dated historical records closed; never promote an undated notice to open.
@@ -475,4 +478,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
