@@ -73,3 +73,44 @@ test('ASP.NET pager submits image-button coordinates with hidden state', async (
     assert.equal(body.has('__EVENTTARGET'), false);
   } finally { global.fetch = originalFetch; }
 });
+
+
+test('JPRC pager reads CurrentPageClass when no total label is published', () => {
+  assert.deepEqual(pageInfo('<span class="CurrentPageClass">4</span>'), { current: 4, total: null });
+});
+
+test('JPRC pager stops only when the official Next image button is disabled', () => {
+  const { hasEnabledNext } = require('../src/lib/aspnet-pager');
+  assert.equal(hasEnabledNext('<input type="image" name="pager$next" src="/next-page.png" alt="Next">'), true);
+  assert.equal(hasEnabledNext('<input type="image" name="pager$next" disabled="disabled" src="/next-page.png" alt="Next">'), false);
+});
+
+test('JPRC pager follows the Next image button after the numeric window', () => {
+  const html = '<span class="CurrentPageClass">6</span><a href="javascript:__doPostBack(&#39;pager$numbers&#39;,&#39;&#39;)">...</a><input type="image" name="pager$next" src="/next-page.png" alt="Next">';
+  assert.deepEqual(pagePostback(html, 7), { imageName: 'pager$next' });
+});
+
+test('unknown-total pager follows pages until its Next control is disabled', async () => {
+  const { fetchAllAspNetPages } = require('../src/lib/aspnet-pager');
+  const originalFetch = global.fetch;
+  const calls = [];
+  const pages = [
+    '<span class="CurrentPageClass">1</span><form action="/Tenders"><input type="hidden" name="__VIEWSTATE" value="one"><a href="javascript:__doPostBack(&#39;pager&#39;,&#39;Page$2&#39;)">2</a><input type="image" name="pager$next" src="/next-page.png" alt="Next"></form>',
+    '<span class="CurrentPageClass">2</span><form action="/Tenders"><input type="hidden" name="__VIEWSTATE" value="two"><input type="image" name="pager$next" src="/next-page.png" alt="Next"></form>',
+    '<span class="CurrentPageClass">3</span><form action="/Tenders"><input type="hidden" name="__VIEWSTATE" value="three"><input type="image" name="pager$next" disabled="disabled" src="/next-page.png" alt="Next"></form>'
+  ];
+  global.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    return new Response(pages[calls.length - 1], { status: 200, headers: { 'content-type': 'text/html' } });
+  };
+  try {
+    const result = await fetchAllAspNetPages({ url: 'https://example.test/Tenders', maxPages: 9, sourceName: 'JPRC fixture' });
+    assert.equal(result.pages.length, 3);
+    assert.equal(result.pageCount, 3);
+    assert.equal(calls.length, 3);
+    assert.equal(new URLSearchParams(calls[1].options.body).get('__EVENTTARGET'), 'pager');
+    assert.equal(new URLSearchParams(calls[2].options.body).get('pager$next.x'), '1');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
