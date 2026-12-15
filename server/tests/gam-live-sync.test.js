@@ -12,7 +12,7 @@ process.env.BACKUP_DIR = path.join(TMP, 'backups');
 const { migrate } = require('../src/migrate');
 const { getDB, closeDB } = require('../src/db');
 migrate(process.env.DB_PATH);
-const { parseGAMList, parseGAMDetail, persistGAMNotices, isoDate } = require('../src/lib/gam-live-sync');
+const { parseGAMList, parseGAMDetail, persistGAMNotices, assertCompleteGAMFetch, isoDate } = require('../src/lib/gam-live-sync');
 
 const listHtml = `<form><input type="hidden" id="__VIEWSTATE" value="VS" />
 <input type="hidden" id="__VIEWSTATEGENERATOR" value="GEN" /><input type="hidden" id="__EVENTVALIDATION" value="EV" />
@@ -46,6 +46,12 @@ test('GAM detail page yields real closing date, fees, qualifications and officia
   assert.equal(detail.details.bidBond, '3%');
   assert.match(detail.details.qualifications, /الفوترة الوطني/);
   assert.deepEqual(detail.documents.map(d => d.url), ['https://www.gamtenders.gov.jo/site_doc/17519589-1-2026(2).pdf']);
+});
+
+test('GAM rejects incomplete refreshes before persistence', () => {
+  assert.doesNotThrow(() => assertCompleteGAMFetch({ listed: 2, attempted: 2, warnings: [], notices: [{}, {}] }));
+  assert.throws(() => assertCompleteGAMFetch({ listed: 3, attempted: 2, warnings: [], notices: [{}, {}] }), /غير مكتملة/);
+  assert.throws(() => assertCompleteGAMFetch({ listed: 2, attempted: 2, warnings: ['detail failed'], notices: [{}] }), /غير مكتملة/);
 });
 
 test('GAM live notices upsert without duplicates and keep open/closed status', () => {
