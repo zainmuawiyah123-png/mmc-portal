@@ -174,7 +174,7 @@ async function syncNEPCO(options = {}) {
     }));
     enriched.push(...batch);
   }
-  const db = getDB();
+  const db = options.db || getDB();
   const upsert = db.prepare(`INSERT INTO tender_opportunities
     (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
     VALUES (@rowId,'nepco',@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language,@detailsJson)
