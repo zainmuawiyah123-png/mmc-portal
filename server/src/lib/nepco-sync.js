@@ -67,9 +67,8 @@ function parseNEPCORows(html, today = ammanToday()) {
     const copyPrice = spanById(block, 'ContentPlaceHolder1_tenders_copyPrice_' + index);
     const link = block.match(/<a\b[^>]*href=["']([^"']*TenderPage\.aspx\?[^"']+)["'][^>]*>/i);
     const sourceUrl = link ? safeNepcoUrl(link[1], LIST_URL) : null;
-    if (!externalId || !title || !/^\d{4}-\d{2}-\d{2}$/.test(close) || !sourceUrl || seen.has(externalId)) continue;
-    const deadline = new Date(close + 'T00:00:00Z');
-    if (!Number.isFinite(deadline.getTime()) || deadline.toISOString().slice(0, 10) !== close) continue;
+    const closingAt = parseNEPCODate(close);
+    if (!externalId || !title || !closingAt || !sourceUrl || seen.has(externalId)) continue;
     seen.add(externalId);
     const jonepsNotice = /JONEPS|نظام الشراء الإلكتروني الموحد/i.test(title);
     const accessNotes = jonepsNotice
