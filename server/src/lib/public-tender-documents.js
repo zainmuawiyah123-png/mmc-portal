@@ -22,7 +22,7 @@ const SOURCE_HOSTS = Object.freeze({
   'vendorpanel-australia': ['vendorpanel.com.au','www.vendorpanel.com.au'],
   bahrain: ['tenderboard.gov.bh','www.tenderboard.gov.bh'],
   'bahrain-tender-board': ['tenderboard.gov.bh','www.tenderboard.gov.bh'],
-  apc: ['arabpotash.com'],
+  apc: ['arabpotash.com','arabpotash-my.sharepoint.com'],
   ideco: ['ideco.com.jo','www.ideco.com.jo'],
   modee: ['modee.gov.jo','www.modee.gov.jo'],
   ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
