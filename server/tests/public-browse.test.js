@@ -96,6 +96,7 @@ test('public contractor market returns per-source status distribution for the fu
   ['ssc-open','ssc','open','2099-12-31'],
   ['ssc-closed','ssc','closed','2020-01-01'],
   ['ssc-undated','ssc','open',null],
+  ['ssc-undated-closed','ssc','closed',null],
   ['mutah-open','mutah','open','2099-12-31'],
   ['mutah-undated','mutah','open',null]
  ];
@@ -105,10 +106,10 @@ test('public contractor market returns per-source status distribution for the fu
  }
  try{
   const all=await get('/api/public/contractor/opportunities');
-  assert.deepEqual(all.data.statusCountsBySource.ssc,{total:3,open:1,closed:1,cancelled:0,undated:1});
+  assert.deepEqual(all.data.statusCountsBySource.ssc,{total:4,open:1,closed:1,cancelled:0,undated:2});
   assert.deepEqual(all.data.statusCountsBySource.mutah,{total:2,open:1,closed:0,cancelled:0,undated:1});
  }finally{
-  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('ssc-open','ssc-closed','ssc-undated','mutah-open','mutah-undated')").run();
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('ssc-open','ssc-closed','ssc-undated','ssc-undated-closed','mutah-open','mutah-undated')").run();
  }
 });
 test('public contractor market supports open, closed, cancelled and undated archive filters',async()=>{
@@ -116,6 +117,7 @@ test('public contractor market supports open, closed, cancelled and undated arch
  const rows=[
   ['active-future','open','2099-12-31'],
   ['open-no-deadline','open',null],
+  ['closed-no-deadline','closed',null],
   ['expired-but-stale-open','open','2020-01-01'],
   ['closed-record','closed','2020-01-01'],
   ['cancelled-record','cancelled','2099-12-31']
@@ -126,7 +128,7 @@ test('public contractor market supports open, closed, cancelled and undated arch
  }
  const all=await get('/api/public/contractor/opportunities');
  assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),[
-  'active-future','cancelled-record','closed-record','expired-but-stale-open','legacy-apc-tender','legacy-ted-no-links','open-no-deadline'
+  'active-future','cancelled-record','closed-no-deadline','closed-record','expired-but-stale-open','legacy-apc-tender','legacy-ted-no-links','open-no-deadline'
  ].sort(),'default directory includes the full archive, not only active tenders');
  const open=await get('/api/public/contractor/opportunities?status=open');
  assert.deepEqual(open.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links']);
@@ -135,8 +137,8 @@ test('public contractor market supports open, closed, cancelled and undated arch
  const cancelled=await get('/api/public/contractor/opportunities?status=cancelled');
  assert.deepEqual(cancelled.data.opportunities.map(item=>item.id),['cancelled-record']);
  const undated=await get('/api/public/contractor/opportunities?status=undated');
- assert.deepEqual(undated.data.opportunities.map(item=>item.id),['open-no-deadline']);
- assert.equal(all.data.facets.sources['test-source'],5,'source facets count the full archive');
+ assert.deepEqual(undated.data.opportunities.map(item=>item.id).sort(),['closed-no-deadline','open-no-deadline'].sort());
+ assert.equal(all.data.facets.sources['test-source'],6,'source facets count the full archive');
  for(const id of ['active-future','closed-record','cancelled-record','open-no-deadline']){
   const detail=await get('/api/public/contractor/opportunities/'+id);
   assert.equal(detail.status,200,'published archive detail remains available: '+id);
