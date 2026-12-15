@@ -312,7 +312,11 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
      try{const payload=await response.json();message=payload?.error?.message||message;}catch(_){}
      setStatus((en?'Download check failed: ':'تعذر التحقق من التنزيل: ')+message);
     }catch(error){
-     setStatus(error.message||(en?'The file could not be downloaded':'تعذر تنزيل الملف'));
+     // If the same-origin HEAD preflight fails at the network layer, still let
+     // the authenticated GET endpoint make the authoritative access decision.
+     // The server rechecks subscription and streams/redirects only allowed files.
+     setStatus(en?'Opening the secure download...':'جارٍ فتح التنزيل الآمن...');
+     window.location.assign(link.href);
     }finally{
      link.removeAttribute('aria-busy');
     }
