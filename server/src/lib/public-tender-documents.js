@@ -110,19 +110,26 @@ function sourceKeyForDocumentUrl(rawUrl) {
   return null;
 }
 
-// APC publishes some public tender folders as OneDrive UI URLs rather than
-// direct file links. Return a browser-facing download URL only for that exact
-// official tenant/path; the browser can use its existing Microsoft session.
+// APC serves tender documents through its own SharePoint tenant. These URLs
+// must be opened by the subscriber's browser: a Render-side fetch cannot inherit
+// the user's Microsoft session and is redirected to Microsoft sign-in.
+// Restrict the handoff to the exact APC tenant; do not hand off arbitrary hosts.
 function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
-  // Match the exact Arab Potash-owned tenant and OneDrive folder route.
-  // Imported tender rows may carry a legacy source_key alias rather than "apc".
   if (!rawUrl) return null;
   try {
     const url = new URL(String(rawUrl));
-    if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
-        url.username || url.password || (url.port && url.port !== '443') ||
-        !new RegExp('^/personal/[^/]+/_layouts/15/onedrive[.]aspx$', 'i').test(url.pathname) ||
-        !url.searchParams.has('id')) return null;
+    if (url.protocol !== 'https:' ||
+        url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
+        url.username || url.password || (url.port && url.port !== '443')) return null;
+    const path = url.pathname.toLowerCase();
+    const isApcSharePointDocumentPath =
+      path.startsWith('/personal/') ||
+      path.startsWith('/sites/') ||
+      path.startsWith('/teams/') ||
+      /^\/:([bfxwpi]):\//i.test(path) ||
+      path === '/_layouts/15/onedrive.aspx';
+    if (!isApcSharePointDocumentPath) return null;
+    // SharePoint's download representation works for both file and folder links.
     url.searchParams.set('download', '1');
     return url.toString();
   } catch (_) { return null; }
