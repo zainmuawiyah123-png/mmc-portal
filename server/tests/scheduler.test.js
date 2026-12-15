@@ -47,6 +47,8 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   const transportSource = fs.readFileSync(path.join(__dirname, '../src/lib/ipv4-fetch.js'), 'utf8');
   assert.ok(syncSource.includes('async function fetchHtmlModee(url)'));
   assert.ok(syncSource.includes('for(const family of [4,null])'));
+  assert.ok(syncSource.includes('options.onSourceResult(source.key,sourceStarted,result)'));
+  assert.ok(source.includes('onSourceResult:(source,sourceStarted,result)=>persistOpportunitySync(source,sourceStarted,result)'));
   assert.ok(syncSource.includes("source.key==='modee'?fetchHtmlModee:fetchHtml"));
   assert.ok(transportSource.includes('options.family === null ? undefined : (options.family || 4)'));
   assert.equal((source.match(/addJob\('opportunity-sync',/g) || []).length, 1);
