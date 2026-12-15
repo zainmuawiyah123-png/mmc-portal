@@ -84,6 +84,32 @@ test('APC SharePoint file and folder links request download representation only 
   }
 });
 
+test('APC OneDrive onedrive.aspx folder URL resolves to a browser download URL with folder id preserved', () => {
+  const { apcOneDriveFolderDownloadUrl } = require('../src/lib/public-tender-documents');
+  const folderUrl = 'https://arabpotash-my.sharepoint.com/personal/ehab_bt_arabpotash_com/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fehab%5Fbt_arabpotash%5Fcom%2FDocuments%2FDesktop%2FTenders%20Announcements%2FArwa%2FIFB%20202603498%2FTender%20Docs&ga=1';
+  const result = apcOneDriveFolderDownloadUrl('apc', folderUrl);
+  assert.ok(result);
+  const parsed = new URL(result);
+  assert.equal(parsed.pathname, new URL(folderUrl).pathname);
+  assert.equal(parsed.searchParams.get('id'), new URL(folderUrl).searchParams.get('id'));
+  assert.equal(parsed.searchParams.get('ga'), '1');
+  assert.equal(parsed.searchParams.get('download'), '1');
+});
+
+test('APC OneDrive folder URL is handed to the browser only for the official tenant', () => {
+  const { apcOneDriveFolderDownloadUrl } = require('../src/lib/public-tender-documents');
+  const raw = 'https://arabpotash-my.sharepoint.com/personal/ehab_bt_arabpotash_com/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fehab%5Fbt_arabpotash%5Fcom%2FDocuments%2FTender%20Docs&ga=1';
+  const result = apcOneDriveFolderDownloadUrl('apc', raw);
+  assert.ok(result);
+  const parsed = new URL(result);
+  assert.equal(parsed.searchParams.get('id'), new URL(raw).searchParams.get('id'));
+  assert.equal(parsed.searchParams.get('ga'), '1');
+  assert.equal(parsed.searchParams.get('download'), '1');
+  assert.equal(apcOneDriveFolderDownloadUrl('ted', raw), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://evil.example/personal/a/_layouts/15/onedrive.aspx?id=x'), null);
+  assert.equal(apcOneDriveFolderDownloadUrl('apc', 'https://arabpotash-my.sharepoint.com/_layouts/15/onedrive.aspx'), null);
+});
+
 test('downloadPublicDocument refuses an official URL that responds with a login page', async () => {
   const { downloadPublicDocument } = require('../src/lib/public-tender-documents');
   const originalFetch = global.fetch;

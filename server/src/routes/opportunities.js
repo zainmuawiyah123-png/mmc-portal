@@ -5,7 +5,7 @@ const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
 const TrialAccess = require('../lib/public-tender-download-access');
 const { audit } = require('../lib/audit');
-const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename } = require('../lib/public-tender-documents');
+const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 
 const router = express.Router();
 const clean = (v, n=500) => String(v == null ? '' : v).trim().slice(0,n);
@@ -167,6 +167,15 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  // No free attachment allowance in the Tender Directory; only paid tender subscribers,
  // administrators, and the isolated demo presenter may download.
  if(!TrialAccess.hasDocumentAccess(context)) return TrialAccess.subscriptionRequiredResponse(res,context);
+
+ // For APC's OneDrive folder UI URL, let the user's browser use its existing
+ // Microsoft session instead of making a sessionless server-side fetch.
+ const apcBrowserDownload=apcOneDriveFolderDownloadUrl(doc.document_source_key||doc.source_key,doc.document_url);
+ if(apcBrowserDownload) {
+   res.setHeader('Cache-Control','no-store');
+   res.setHeader('Referrer-Policy','no-referrer');
+   return res.redirect(302,apcBrowserDownload);
+ }
 
  const storageApi=require('../lib/storage');
  const storage=storageApi.getStorage();

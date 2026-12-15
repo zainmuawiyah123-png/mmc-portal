@@ -110,6 +110,22 @@ function sourceKeyForDocumentUrl(rawUrl) {
   return null;
 }
 
+// APC publishes some public tender folders as OneDrive UI URLs rather than
+// direct file links. Return a browser-facing download URL only for that exact
+// official tenant/path; the browser can use its existing Microsoft session.
+function apcOneDriveFolderDownloadUrl(sourceKey, rawUrl) {
+  if (String(sourceKey || '').toLowerCase() !== 'apc' || !rawUrl) return null;
+  try {
+    const url = new URL(String(rawUrl));
+    if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
+        url.username || url.password || (url.port && url.port !== '443') ||
+        !/^\/personal\/[^/]+\/_layouts\/15\/onedrive\.aspx$/i.test(url.pathname) ||
+        !url.searchParams.has('id')) return null;
+    url.searchParams.set('download', '1');
+    return url.toString();
+  } catch (_) { return null; }
+}
+
 function urlExtension(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -310,9 +326,15 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
   // SharePoint sharing links support an explicit download representation.
   // Restrict this rewrite to the official Arab Potash tenant and file/folder links.
   if (String(sourceKey).toLowerCase() === 'apc' &&
-      current.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
-      ['/:b:/', '/:f:/', '/:x:/', '/:w:/', '/:p:/', '/:i:/'].some(prefix => current.pathname.toLowerCase().startsWith(prefix))) {
-    current.searchParams.set('download', '1');
+      current.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com') {
+    const path = current.pathname.toLowerCase();
+    const isShareLink = ['/:b:/', '/:f:/', '/:x:/', '/:w:/', '/:p:/', '/:i:/']
+      .some(prefix => path.startsWith(prefix));
+    // APC also publishes public document folders through the OneDrive UI URL.
+    // Ask SharePoint for its download representation for that exact folder URL.
+    const isOneDriveFolder = path === '/_layouts/15/onedrive.aspx' &&
+      current.searchParams.has('id');
+    if (isShareLink || isOneDriveFolder) current.searchParams.set('download', '1');
   }
   // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.
   if (String(sourceKey).toLowerCase() === 'ted') {
@@ -526,6 +548,7 @@ module.exports = {
   SOURCE_HOSTS,
   isAllowedPublicDocumentUrl,
   sourceKeyForDocumentUrl,
+  apcOneDriveFolderDownloadUrl,
   urlExtension,
   fileInfo,
   safeDocumentFilename,
