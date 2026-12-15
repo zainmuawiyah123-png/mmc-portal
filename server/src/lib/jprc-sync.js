@@ -121,11 +121,14 @@ async function syncJPRC() {
   const tx = db.transaction(items => {
     let added = 0, updated = 0, documentsFound = 0;
     for (const row of items) {
-      const old = db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('jprc', row.id);
+      const old = db.prepare('SELECT id, closing_at, status FROM tender_opportunities WHERE source_key=? AND external_id=?').get('jprc', row.id);
+      const closingAt = row.closingAt || (old && old.closing_at) || null;
+      const todayISO = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman' }).format(new Date());
+      const status = closingAt ? (closingAt < todayISO ? 'closed' : 'open') : ((old && old.status) || row.status);
       upsert.run({ rowId: old ? old.id : uid('opp_'), externalId: row.id, title: row.title, authority: row.authority,
         country: row.country, sector: row.sector, tenderNumber: row.tenderNumber, summary: row.summary,
-        publishedAt: row.publishedAt, closingAt: row.closingAt, sourceUrl: row.sourceUrl,
-        applicationUrl: row.applicationUrl, status: row.status, language: row.language, detailsJson: JSON.stringify(row.details) });
+        publishedAt: row.publishedAt, closingAt, sourceUrl: row.sourceUrl,
+        applicationUrl: row.applicationUrl, status, language: row.language, detailsJson: JSON.stringify(row.details) });
       const opportunityId = old ? old.id : db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('jprc', row.id).id;
       if (old) updated++; else added++;
       for (const doc of row.documents) {
