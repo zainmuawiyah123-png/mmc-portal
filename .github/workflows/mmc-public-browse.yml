@@ -28,5 +28,5 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - name: Test public and authenticated tender access
-        run: node --test tests/public-browse.test.js tests/opportunities.test.js
+        run: node --test tests/public-browse.test.js tests/opportunities.test.js tests/download-head-preflight.test.js
       - run: node --test tests/consulting.test.js

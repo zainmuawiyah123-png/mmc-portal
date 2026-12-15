@@ -26,6 +26,9 @@ const OPP = 'opp_head_preflight';
 const DOC = 'tdoc_head_preflight';
 const USER = 'usr_head_preflight';
 const SOURCE_URL = 'https://arabpotash.com/Documents/head-preflight.pdf';
+const EXTENSIONLESS_OPP = 'opp_head_preflight_extensionless';
+const EXTENSIONLESS_DOC = 'tdoc_head_preflight_extensionless';
+const EXTENSIONLESS_URL = 'https://arabpotash.com/document/download?id=42';
 const TED_OPP = 'opp_ted_waf_preflight';
 const TED_DOC = 'tdoc_ted_waf_preflight';
 const TED_DOCUMENT_URL = 'https://ted.europa.eu/en/notice/123456-2026/pdf';
@@ -55,6 +58,10 @@ test.before(async () => {
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?, ?, 'إعلان العطاء', ?, 'public-source-link')`).run(DOC, OPP, SOURCE_URL);
   db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,details_json)
+    VALUES (?, 'apc', 'head-extensionless-1', 'Extensionless document fixture', 'https://arabpotash.com/EN/Modules/Tenders', 'open', '{}')`).run(EXTENSIONLESS_OPP);
+  db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
+    VALUES (?, ?, 'وثيقة عطاء', ?, 'public-source-link')`).run(EXTENSIONLESS_DOC, EXTENSIONLESS_OPP, EXTENSIONLESS_URL);
+  db.prepare(`INSERT INTO tender_opportunities (id,source_key,external_id,title,source_url,status,details_json)
     VALUES (?, 'ted', 'ted-waf-1', 'TED WAF fixture', ?, 'open', '{}')`).run(TED_OPP, TED_NOTICE_URL);
   db.prepare(`INSERT INTO tender_opportunity_public_documents (id,opportunity_id,label,document_url,availability)
     VALUES (?, ?, 'TED notice PDF', ?, 'public-source-link')`).run(TED_DOC, TED_OPP, TED_DOCUMENT_URL);
@@ -70,6 +77,10 @@ test.before(async () => {
     if (url.startsWith(SOURCE_URL)) {
       upstreamCalls += 1;
       return new Response(PDF, { status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(PDF.length) } });
+    }
+    if (url.startsWith(EXTENSIONLESS_URL)) {
+      upstreamCalls += 1;
+      return new Response(PDF, { status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(PDF.length) } });
     }
     if (url.startsWith(TED_DOCUMENT_URL)) {
       upstreamCalls += 1;
@@ -100,6 +111,27 @@ test('HEAD on the public route checks entitlement without touching the source', 
   assert.equal(await res.text(), '');
   assert.equal(upstreamCalls, before, 'HEAD must not fetch the upstream document');
   assert.equal(getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n, 0);
+});
+
+test('HEAD preflight accepts an extensionless public document and lets GET verify its actual bytes', async () => {
+  const before = upstreamCalls;
+  const url = `${base}/api/public/contractor/opportunities/${EXTENSIONLESS_OPP}/documents/${EXTENSIONLESS_DOC}/download`;
+  const head = await fetch(url, {
+    method: 'HEAD', headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
+  });
+  assert.equal(head.status, 200, 'metadata-only HEAD must not reject an unknown extension');
+  assert.equal(head.headers.get('x-mmc-document-preflight'), 'metadata-only');
+  assert.equal(upstreamCalls, before, 'HEAD must not fetch the upstream document');
+
+  const get = await fetch(url, {
+    headers: { Authorization: 'Bearer ' + token }, redirect: 'manual'
+  });
+  assert.equal(get.status, 200, 'GET should perform the actual source fetch and signature check');
+  assert.ok(String(get.headers.get('content-type') || '').toLowerCase().startsWith('application/pdf'), 'GET must advertise PDF after signature validation');
+  const body = Buffer.from(await get.arrayBuffer());
+  assert.equal(body.subarray(0, 5).toString(), '%PDF-');
+  assert.equal(body.length, PDF.length);
+  assert.equal(upstreamCalls, before + 1);
 });
 
 test('HEAD on the subscriber route is metadata-only: no fetch, no storage, no audit', async () => {
@@ -143,7 +175,7 @@ test('a TED WAF challenge on the authenticated subscriber route returns MMC HTML
   assert.ok(html.includes(TED_DOCUMENT_URL), 'failure page should link the official TED document');
   assert.ok(html.includes(TED_NOTICE_URL), 'failure page should link the official TED notice');
   assert.equal(res.headers.get('location'), null, 'MMC must not redirect to TED');
-  assert.equal(upstreamCalls, beforeCalls + 1);
+  assert.ok(upstreamCalls > beforeCalls, 'TED downloader may try its documented alternate public PDF URL');
   assert.deepEqual(storedFiles(), beforeFiles, 'a WAF challenge must never be stored as a tender document');
   assert.equal(countAuditRows(), beforeAudit, 'a failed TED relay must not create a download audit row');
   assert.equal(getDB().prepare('SELECT COUNT(*) AS n FROM public_tender_download_trials').get().n, beforeTrials);
