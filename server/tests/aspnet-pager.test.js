@@ -114,3 +114,18 @@ test('unknown-total pager follows pages until its Next control is disabled', asy
     global.fetch = originalFetch;
   }
 });
+
+
+test('JPRC RTL pager chooses enabled Next alt, not disabled Previous image filename', () => {
+  const html = '<span class="CurrentPageClass">1</span>' +
+    '<input type="image" name="pager$previous" disabled="disabled" class="aspNetDisabled" src="/next-page.png" alt="Previous">' +
+    '<input type="image" name="pager$next" class="rotateImg" src="/prev-page.png" alt="Next">';
+  assert.equal(hasEnabledNext(html), true);
+  assert.deepEqual(pagePostback(html, 2), { imageName: 'pager$next' });
+});
+
+test('JPRC RTL pager reports no next when only disabled Previous image exists', () => {
+  const html = '<span class="CurrentPageClass">9</span>' +
+    '<input type="image" name="pager$previous" disabled="disabled" class="aspNetDisabled" src="/next-page.png" alt="Previous">';
+  assert.equal(hasEnabledNext(html), false);
+});
