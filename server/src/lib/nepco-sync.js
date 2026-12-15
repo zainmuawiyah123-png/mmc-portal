@@ -136,6 +136,12 @@ async function syncNEPCO(options = {}) {
   for (let offset = 0; offset < rows.length; offset += 4) {
     const batch = await Promise.all(rows.slice(offset, offset + 4).map(async row => {
       let details = row.details;
+      // Closed notices remain historical metadata only; do not spend requests
+      // fetching their attachments or refreshing their document links.
+      if (row.status !== 'open') {
+        row.details = { ...details, detailFetchSkipped: 'notice is not currently open' };
+        return row;
+      }
       try {
         const parsed = parseNEPCODetails(await fetchHtml(row.sourceUrl), row.sourceUrl);
         details = { ...details, ...parsed };
@@ -171,7 +177,7 @@ async function syncNEPCO(options = {}) {
         country: row.country, sector: row.sector, tenderNumber: row.tenderNumber, summary: row.summary,
         publishedAt: row.publishedAt, closingAt: row.closingAt, sourceUrl: row.sourceUrl,
         applicationUrl: row.applicationUrl, status: row.status, language: row.language, detailsJson: JSON.stringify(row.details) });
-      if (!row.details.detailFetchError) {
+      if (!row.details.detailFetchError && !row.details.detailFetchSkipped) {
         detailsReceived++;
         // Remove stale public links only after the official detail page was
         // fetched successfully. Failed detail fetches never erase known files.
