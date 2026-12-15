@@ -21,6 +21,7 @@ const SOURCE_HOSTS = Object.freeze({
   yu: ['yu.edu.jo','www.yu.edu.jo','tendering.yu.edu.jo'],
   just: ['just.edu.jo','www.just.edu.jo'],
   hu: ['hu.edu.jo','www.hu.edu.jo'],
+  bau: ['bau.edu.jo','www.bau.edu.jo'],
   // International public procurement platforms.
   austender: ['tenders.gov.au'],
   'vendorpanel-australia': ['vendorpanel.com.au','www.vendorpanel.com.au'],
