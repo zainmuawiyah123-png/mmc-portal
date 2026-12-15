@@ -113,7 +113,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
 router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
- const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status IN ('open','closed')").get(req.params.id);
+ const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?").get(req.params.id, ymd(0));
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
@@ -153,7 +153,7 @@ router.head('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(
  const db=getDB();
  const doc=db.prepare(`SELECT d.id,d.availability,d.document_url,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
-   WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
+   WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?`).get(req.params.documentId,req.params.id,ymd(0));
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
@@ -169,7 +169,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.source_url AS opportunity_source_url,o.status AS opportunity_status,o.title AS opportunity_title
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
-   WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
+   WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?`).get(req.params.documentId,req.params.id,ymd(0));
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
