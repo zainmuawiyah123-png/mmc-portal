@@ -50,6 +50,7 @@ jobs:
           node --check src/lib/jordan-public-sources-sync.js
           node --check src/lib/ipv4-fetch.js
           node --check src/lib/nepco-sync.js
+          node --check src/lib/nepco-sync.js
           node --check scripts/external-tender-collector.js
           node --check src/index.js
       - name: Server regression suite
