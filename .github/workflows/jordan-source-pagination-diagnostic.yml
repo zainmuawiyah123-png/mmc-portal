@@ -10,11 +10,11 @@ permissions:
 jobs:
   inspect-public-pagination:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Inspect official public listing pagination without changing data
+      - name: Inspect every official public listing page without changing data
         run: node scripts/jordan-source-pagination-diagnostic.js
