@@ -30,7 +30,12 @@ test('downloads never leave MMC for a blocked upstream source', () => {
   // the subscriber path may hand the user over to the upstream TED URL.
   assert.ok(!route.includes('res.redirect(302, doc.document_url)'));
   assert.ok(!route.includes("String(doc.source_key).toLowerCase() === 'ted'"));
-  assert.ok(!subscriberRoute.includes('res.redirect('));
+  // The subscriber route may redirect only the tightly validated APC
+  // OneDrive folder URL; it must never redirect arbitrary upstream documents.
+  assert.ok(subscriberRoute.includes('apcOneDriveFolderDownloadUrl'));
+  assert.ok(subscriberRoute.includes('return res.redirect(302,apcBrowserDownload)'));
+  assert.ok(!subscriberRoute.includes('res.redirect(302, doc.document_url)'));
+  assert.ok(!subscriberRoute.includes('res.redirect(302, documentUrl)'));
   // The readable failure page still exposes the official document and notice.
   assert.ok(route.includes('downloadFailurePage(err, officialDocument, officialNotice)'));
   assert.ok(route.includes('isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key, doc.document_url) ? doc.document_url : null'));
