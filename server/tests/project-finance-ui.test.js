@@ -355,7 +355,7 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(tenderDirectory.includes('fileRes.status===402'));
   assert.ok(tenderDirectory.includes('fileRes.blob()'));
   assert.ok(tenderDirectory.includes('URL.createObjectURL(blob)'));
-  assert.ok(tenderDirectory.includes('anchor.download=filename'));
+  assert.ok(tenderDirectory.includes('a.download=filename'));
   assert.ok(tenderDirectory.includes('credentials:\'same-origin\''));
   assert.ok(route.includes("router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES)"));
   assert.ok(route.includes("'/:id/documents/:documentId/download'"));
