@@ -206,6 +206,37 @@ async function cancelBody(response) {
   try { if (response.body && typeof response.body.cancel === 'function') await response.body.cancel(); } catch (_) {}
 }
 
+function isApcSharePointFolderUrl(rawUrl) {
+  try {
+    const url = new URL(String(rawUrl));
+    return url.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
+      url.pathname.toLowerCase().startsWith('/:f:/');
+  } catch (_) { return false; }
+}
+
+function extractApcFolderFileUrls(html, folderUrl) {
+  const source = String(html || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/\u0026/gi, '&')
+    .replace(/\\\//g, '/');
+  const candidates = new Set();
+  const add = raw => {
+    try {
+      const url = new URL(String(raw).replace(/&amp;/gi, '&'), folderUrl);
+      if (!isAllowedPublicDocumentUrl('apc', url.toString())) return;
+      const path = url.pathname.toLowerCase();
+      if (path.startsWith('/:f:/')) return;
+      const isFile = Boolean(urlExtension(url.toString())) ||
+        path.startsWith('/:b:/') ||
+        /\/_layouts\/15\/download\.aspx$/i.test(path);
+      if (isFile) candidates.add(url.toString());
+    } catch (_) {}
+  };
+  for (const match of source.matchAll(/\b(?:href|data-url|downloadurl)\s*=\s*["']([^"'<>]+)["']/gi)) add(match[1]);
+  for (const match of source.matchAll(/https?:\/\/[^"'<> \s]+/gi)) add(match[0]);
+  return [...candidates];
+}
+
 async function downloadTedViaRelay(rawUrl, maxBytes, signal) {
   const relayUrl = String(process.env.TED_RELAY_URL || '').trim();
   const relayToken = String(process.env.TED_RELAY_TOKEN || '').trim();
@@ -307,11 +338,12 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
   const requestTimeoutMs = String(sourceKey).toLowerCase() === 'ted' && process.env.TED_RELAY_URL && process.env.TED_RELAY_TOKEN ? 90000 : REQUEST_TIMEOUT_MS;
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   let current = new URL(String(rawUrl));
-  // SharePoint sharing links support an explicit download representation.
-  // Restrict this rewrite to the official Arab Potash tenant and file/folder links.
+  // SharePoint file links can request a download directly. Folder links must
+  // first be opened as HTML so MMC can discover the individual file links.
   if (String(sourceKey).toLowerCase() === 'apc' &&
       current.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
-      ['/:b:/', '/:f:/', '/:x:/', '/:w:/', '/:p:/', '/:i:/'].some(prefix => current.pathname.toLowerCase().startsWith(prefix))) {
+      !current.pathname.toLowerCase().startsWith('/:f:/') &&
+      ['/:b:/', '/:x:/', '/:w:/', '/:p:/', '/:i:/'].some(prefix => current.pathname.toLowerCase().startsWith(prefix))) {
     current.searchParams.set('download', '1');
   }
   // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.
@@ -364,11 +396,16 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         throw appError(502, 'DOCUMENT_REDIRECT_LOOP', 'اكتشف MMC حلقة تحويل متكررة من المصدر الرسمي وأوقف التنزيل بأمان.');
       }
       visitedUrls.add(currentUrl);
+      const apcSharePointFolderRequest = String(sourceKey).toLowerCase() === 'apc' &&
+        current.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
+        current.pathname.toLowerCase().startsWith('/:f:/');
       const response = await fetch(currentUrl, {
         method: 'GET',
         redirect: 'manual',
         headers: {
-          Accept: 'application/pdf,application/zip,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.*,image/*,text/csv,text/plain,application/octet-stream;q=0.8',
+          Accept: apcSharePointFolderRequest
+            ? 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+            : 'application/pdf,application/zip,application/msword,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.*,image/*,text/csv,text/plain,application/octet-stream;q=0.8',
           'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'
         },
         signal: controller.signal
@@ -491,7 +528,21 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
         throw appError(502, 'DOCUMENT_EMPTY', 'الملف المستلم من المصدر فارغ.');
       }
       const buffer = Buffer.concat(chunks, size);
-      const type = fileInfo(current.toString(), response.headers.get('content-type') || '', sourceKey, buffer);
+      const documentMime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (String(sourceKey).toLowerCase() === 'apc' && isApcSharePointFolderUrl(rawUrl) &&
+          (documentMime === 'text/html' || documentMime === 'application/xhtml+xml' ||
+           /^\s*(?:<!doctype\s+html|<html)\b/i.test(buffer.subarray(0, 512).toString('utf8')))) {
+        const fileUrls = extractApcFolderFileUrls(buffer.toString('utf8'), rawUrl);
+        for (const fileUrl of fileUrls) {
+          try { return await downloadPublicDocument('apc', fileUrl); } catch (candidateError) {
+            console.warn('[public-document] APC folder item could not be downloaded', JSON.stringify({
+              code: candidateError && candidateError.code || 'APC_FOLDER_ITEM_FAILED'
+            }));
+          }
+        }
+        throw appError(502, 'APC_FOLDER_DOCUMENTS_NOT_FOUND', 'فتح MMC مجلد وثائق البوتاس لكنه لم يعثر على رابط ملف عام قابل للتنزيل داخله.');
+      }
+      const type = fileInfo(current.toString(), documentMime, sourceKey, buffer);
       // Never trust a .pdf URL or MIME header by itself. Reject HTML/login pages
       // and any response that does not contain a real PDF header near the start.
       if (type.ext === '.pdf' && !buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
