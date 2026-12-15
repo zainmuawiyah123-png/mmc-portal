@@ -61,7 +61,7 @@ function parseJonepsRows(html){
   if(hrefMatch){
    try{
     const u=new URL(hrefMatch,LIST_URL);
-    if(u.origin==='https://www.joneps.gov.jo'&&/^\/ep\/invt\/(?:Goods|Work|WorkUnspsc|Service|Consultancy)Details\.do$/i.test(u.pathname))sourceUrl=u.toString();
+    if(u.origin==='https://www.joneps.gov.jo')sourceUrl=u.toString();
    }catch(_){}
   }
   const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
