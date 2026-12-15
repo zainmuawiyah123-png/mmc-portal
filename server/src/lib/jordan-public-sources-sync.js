@@ -65,12 +65,12 @@ const dateISO=s=>{
  if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].slice(0,3).toLowerCase())+1;return valid(m[3],n,m[2]);}
  return null;
 };
-function resolveNoticeRefresh(existing,incoming){
+function resolveNoticeRefresh(existing,incoming,preserveMissingDeadline=true){
  const old=existing||null;
  if(!old)return {status:incoming.status,closingAt:incoming.closingAt||null,retireDocuments:!!incoming.closingAt&&incoming.status!=='open'};
  const closingAt=incoming.closingAt||old.closing_at||null;
  if(old.status==='cancelled')return {status:'cancelled',closingAt,retireDocuments:!!incoming.closingAt};
- if(!incoming.closingAt)return {status:old.status,closingAt,retireDocuments:false};
+ if(!incoming.closingAt){\n  if(preserveMissingDeadline)return {status:old.status,closingAt,retireDocuments:false};\n  return {status:incoming.status,closingAt:null,retireDocuments:incoming.status!=='open'};\n }
  return {status:incoming.status,closingAt,retireDocuments:incoming.status!=='open'};
 };
 function allowedUrl(raw,base){
@@ -543,7 +543,7 @@ async function syncOne(source,options={}){
   for(const n of rows){
    const old=db.prepare('SELECT id,status,closing_at FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,n.id);
    const opportunityId=old?old.id:uid('opp_'),detail=detailById.get(n.id)||null;
-   const refresh=resolveNoticeRefresh(old,n);
+   const refresh=resolveNoticeRefresh(old,n,source.key!=='modee');
    upsert.run({rowId:opportunityId,sourceKey:source.key,externalId:n.id,title:detail?.title||n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:refresh.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:refresh.status,language:n.language,detailsJson:detail?JSON.stringify(detail):null});
    if(detail) detailsReceived++;
    // Missing deadline data is an incomplete refresh, not proof the notice closed.
