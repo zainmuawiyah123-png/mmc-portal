@@ -298,7 +298,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
      if(!blob.size)throw new Error(en?'The downloaded file is empty':'الملف المستلم فارغ');
      const url=URL.createObjectURL(blob),a=document.createElement('a');
      const disposition=fileRes.headers.get('content-disposition')||'';
-     const match=disposition.match(/filename\\*=UTF-8''([^;]+)/i);
+     const match=disposition.match(/filename\*=UTF-8''([^;]+)/i);
      let filename=link.getAttribute('data-doc-name')||'tender-document';
      if(match){try{filename=decodeURIComponent(match[1]);}catch(_){}}
      else {const plain=disposition.match(/filename="?([^";]+)"?/i);if(plain)filename=plain[1];}
