@@ -206,6 +206,74 @@ async function cancelBody(response) {
   try { if (response.body && typeof response.body.cancel === 'function') await response.body.cancel(); } catch (_) {}
 }
 
+async function downloadTedViaRelay(rawUrl, maxBytes, signal) {
+  const relayUrl = String(process.env.TED_RELAY_URL || '').trim();
+  const relayToken = String(process.env.TED_RELAY_TOKEN || '').trim();
+  if (!relayUrl && !relayToken) return null;
+  if (!relayUrl || !relayToken) {
+    throw appError(503, 'TED_RELAY_NOT_CONFIGURED', 'خدمة تنزيل TED غير مهيأة بالكامل حالياً.');
+  }
+
+  let endpoint;
+  try { endpoint = new URL(relayUrl); } catch (_) {
+    throw appError(503, 'TED_RELAY_INVALID_CONFIG', 'عنوان خدمة تنزيل TED غير صالح.');
+  }
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
+    throw appError(503, 'TED_RELAY_INVALID_CONFIG', 'يجب أن يكون عنوان خدمة تنزيل TED آمناً عبر HTTPS.');
+  }
+
+  const response = await fetch(endpoint.toString(), {
+    method: 'POST',
+    redirect: 'error',
+    headers: {
+      Authorization: 'Bearer ' + relayToken,
+      'Content-Type': 'application/json',
+      Accept: 'application/pdf'
+    },
+    body: JSON.stringify({ url: rawUrl }),
+    signal
+  });
+  const mime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!response.ok) {
+    await cancelBody(response);
+    console.error('[TED-RELAY] upstream rejected download', { status: response.status, contentType: mime });
+    throw appError(502, 'TED_RELAY_UPSTREAM_ERROR', 'تعذّر جلب ملف PDF من خدمة TED.');
+  }
+  if (mime !== 'application/pdf') {
+    await cancelBody(response);
+    console.error('[TED-RELAY] response was not PDF', { status: response.status, contentType: mime });
+    throw appError(415, 'TED_RELAY_INVALID_PDF', 'استجابة خدمة TED ليست ملف PDF صالحاً.');
+  }
+  const declaredLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await cancelBody(response);
+    throw appError(413, 'DOCUMENT_TOO_LARGE', 'حجم وثيقة TED يتجاوز الحد المسموح في MMC.');
+  }
+  if (!response.body) throw appError(502, 'DOCUMENT_EMPTY', 'لم تُرجع خدمة TED محتوى الملف.');
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    const part = Buffer.from(chunk);
+    size += part.length;
+    if (size > maxBytes) throw appError(413, 'DOCUMENT_TOO_LARGE', 'حجم وثيقة TED يتجاوز الحد المسموح في MMC.');
+    chunks.push(part);
+  }
+  if (!size) throw appError(502, 'DOCUMENT_EMPTY', 'الملف المستلم من خدمة TED فارغ.');
+  const buffer = Buffer.concat(chunks, size);
+  if (!buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
+    console.error('[TED-RELAY] PDF signature validation failed', { bytes: size });
+    throw appError(415, 'TED_RELAY_INVALID_PDF', 'استجابة خدمة TED لا تحتوي على توقيع PDF صالح.');
+  }
+  return {
+    buffer,
+    mime: 'application/pdf',
+    extension: '.pdf',
+    filename: safeDocumentFilename('وثيقة العطاء', rawUrl, 'application/pdf'),
+    finalUrl: rawUrl
+  };
+}
+
 async function downloadPublicDocument(sourceKey, rawUrl) {
   if (!isAllowedPublicDocumentUrl(sourceKey, rawUrl)) {
     throw appError(403, 'DOCUMENT_SOURCE_NOT_ALLOWED', 'لا يمكن تنزيل هذا الملف لأن نطاقه ليس ضمن مصادر العطاء الرسمية المعتمدة.');
@@ -213,8 +281,16 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
 
   const maxBytes = Math.max(1, Number(config.MAX_FILE_BYTES) || (25 * 1024 * 1024));
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const requestTimeoutMs = String(sourceKey).toLowerCase() === 'ted' && process.env.TED_RELAY_URL && process.env.TED_RELAY_TOKEN ? 90000 : REQUEST_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   let current = new URL(String(rawUrl));
+  // SharePoint sharing links support an explicit download representation.
+  // Restrict this rewrite to the official Arab Potash tenant and file/folder links.
+  if (String(sourceKey).toLowerCase() === 'apc' &&
+      current.hostname.toLowerCase() === 'arabpotash-my.sharepoint.com' &&
+      ['/:b:/', '/:f:/', '/:x:/', '/:w:/', '/:p:/', '/:i:/'].some(prefix => current.pathname.toLowerCase().startsWith(prefix))) {
+    current.searchParams.set('download', '1');
+  }
   // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.
   if (String(sourceKey).toLowerCase() === 'ted') {
     current.pathname = current.pathname.replace(/\/pdfs?\/?$/i, '/pdf');
@@ -250,6 +326,10 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
   };
 
   try {
+    if (String(sourceKey).toLowerCase() === 'ted') {
+      const relayed = await downloadTedViaRelay(rawUrl, maxBytes, controller.signal);
+      if (relayed) return relayed;
+    }
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
       if (!isAllowedPublicDocumentUrl(sourceKey, current.toString())) {
         throw appError(403, 'DOCUMENT_REDIRECT_NOT_ALLOWED', 'أعاد المصدر رابطاً خارج نطاقه الرسمي؛ أوقف MMC التنزيل.');
