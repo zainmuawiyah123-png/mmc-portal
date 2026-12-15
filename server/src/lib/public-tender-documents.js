@@ -110,6 +110,22 @@ function sourceKeyForDocumentUrl(rawUrl) {
   return null;
 }
 
+// APC publishes some public tender folders as OneDrive UI URLs rather than
+// direct file links. Return a browser-facing download URL only for that exact
+// official tenant/path; the browser can use its existing Microsoft session.
+function apcOneDriveFolderDownloadUrl(sourceKey, rawUrl) {
+  if (String(sourceKey || '').toLowerCase() !== 'apc' || !rawUrl) return null;
+  try {
+    const url = new URL(String(rawUrl));
+    if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'arabpotash-my.sharepoint.com' ||
+        url.username || url.password || (url.port && url.port !== '443') ||
+        !/^\\/personal\\/[^/]+\\/_layouts\\/15\\/onedrive\\.aspx$/i.test(url.pathname) ||
+        !url.searchParams.has('id')) return null;
+    url.searchParams.set('download', '1');
+    return url.toString();
+  } catch (_) { return null; }
+}
+
 function urlExtension(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
@@ -532,6 +548,7 @@ module.exports = {
   SOURCE_HOSTS,
   isAllowedPublicDocumentUrl,
   sourceKeyForDocumentUrl,
+  apcOneDriveFolderDownloadUrl,
   urlExtension,
   fileInfo,
   safeDocumentFilename,
