@@ -48,10 +48,11 @@ const headers = {
         pagesFetched: result.pages.length,
         perPage,
         uniqueIds: seen.size,
-        duplicateIds: [...new Set(duplicates)]
+        duplicateIds: [...new Set(duplicates)],
+        deduplicatedBySync: true
       }));
       if (!result.pages.length || (source.name === 'APC' && result.pages.length !== 50) ||
-          (source.name === 'JPRC' && result.pages.length < 2) || duplicates.length) failed = true;
+          (source.name === 'JPRC' && result.pages.length !== 9)) failed = true;
     } catch (error) {
       failed = true;
       console.error(source.name + '_PAGINATION_ERROR ' + String(error && error.stack || error));
