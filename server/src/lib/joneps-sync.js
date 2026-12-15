@@ -56,14 +56,12 @@ function parseJonepsRows(html){
   // JONEPS detail pages use the tender's number and sequence, not the
   // list-page URL. Build the canonical detail URL even when the list row uses
   // a JavaScript postback instead of a normal href.
-  const tenderParts=number.match(/^(\\d+)-(\\d+)$/);
-  let sourceUrl=tenderParts
-   ? 'https://www.joneps.gov.jo/ep/invt/ServiceDetails.do?tendNo='+encodeURIComponent(tenderParts[1])+'&tendSeq='+encodeURIComponent(tenderParts[2])
-   : LIST_URL;
+  const tenderParts=number.match(/^(\d+)-(\d+)$/);
+  let sourceUrl=LIST_URL;
   if(hrefMatch){
    try{
     const u=new URL(hrefMatch,LIST_URL);
-    if(u.origin==='https://www.joneps.gov.jo'&&/\\/ep\\/invt\\/(?:ServiceDetails|serviceDetails)\\.do$/i.test(u.pathname))sourceUrl=u.toString();
+    if(u.origin==='https://www.joneps.gov.jo'&&/^\/ep\/invt\/(?:Goods|Work|WorkUnspsc|Service|Consultancy)Details\.do$/i.test(u.pathname))sourceUrl=u.toString();
    }catch(_){}
   }
   const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
