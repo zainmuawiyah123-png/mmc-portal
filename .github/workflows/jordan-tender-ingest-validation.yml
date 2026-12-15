@@ -7,6 +7,10 @@ on:
       - 'server/src/lib/github-actions-oidc.js'
       - 'server/src/routes/tender-ingest.js'
       - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/src/lib/nepco-sync.js'
+      - 'server/src/lib/public-tender-documents.js'
+      - 'server/tests/nepco-sync.test.js'
+      - '.github/workflows/jordan-tender-ingest-validation.yml'
       - 'server/src/lib/ipv4-fetch.js'
       - 'server/src/lib/public-tender-documents.js'
       - 'server/src/lib/nepco-sync.js'
@@ -19,6 +23,7 @@ on:
   push:
     branches:
       - feature/jordan-tender-ingest-isolated-2026-12-13
+      - fix/jordan-active-tenders-only
     paths:
       - 'server/src/routes/tender-ingest.js'
       - 'server/src/lib/jordan-public-sources-sync.js'
@@ -50,8 +55,6 @@ jobs:
           node --check src/routes/tender-ingest.js
           node --check src/lib/jordan-public-sources-sync.js
           node --check src/lib/ipv4-fetch.js
-          node --check src/lib/nepco-sync.js
-          node scripts/check-nepco-syntax.cjs
           node --check src/lib/nepco-sync.js
           node --check scripts/external-tender-collector.js
           node --check src/index.js
