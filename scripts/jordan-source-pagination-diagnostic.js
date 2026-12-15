@@ -32,7 +32,10 @@ function extractForm(html, base) {
  const second=await fetch(form.action,{method:'POST',headers:{...headers,'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',Origin:new URL(url).origin,Referer:first.url,Cookie:cookies},body:body.toString(),redirect:'follow',signal:AbortSignal.timeout(25000)});
  const html2=await second.text();
  console.log('PAGE2_HTTP',second.status,'FINAL_URL',second.url,'BYTES',Buffer.byteLength(html2),'PAGER',pageNo(html2),'UNIQUE_TENDER_LINKS',countRows(html2));
- console.log('PAGE2_HAS_DIFFERENT_ROWS',countRows(html2)>0 && countRows(html2)!==countRows(html));
+ const ids1=[...new Set([...html.matchAll(/\\/Ar\\/TendersDetails\\/([^\"'?#]+)/gi)].map(m=>m[1]))];
+ const ids2=[...new Set([...html2.matchAll(/\\/Ar\\/TendersDetails\\/([^\"'?#]+)/gi)].map(m=>m[1]))];
+ const firstSet=new Set(ids1);
+ console.log('PAGE2_NEW_IDS',ids2.filter(id=>!firstSet.has(id)).length,'PAGE1_SAMPLE',JSON.stringify(ids1.slice(0,3)),'PAGE2_SAMPLE',JSON.stringify(ids2.slice(0,3)));
  const sampleLinks = [...html2.matchAll(/href=["']([^"']*\/Ar\/TendersDetails\/[^"']+)["']/gi)].slice(0,3).map(m => m[1]);
  console.log('PAGE2_SAMPLE_LINKS', JSON.stringify([...new Set(sampleLinks)]));
 })().catch(e=>{console.error('DIAGNOSTIC_FAILED',e.stack||e);process.exitCode=1});
