@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'server/src/lib/github-actions-oidc.js'
+      - 'server/src/lib/github-actions-oidc.js'
       - 'server/src/routes/tender-ingest.js'
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/src/lib/nepco-sync.js'
@@ -13,14 +14,15 @@ on:
       - 'server/tests/nepco-sync.test.js'
       - 'server/tests/jordan-public-documents.test.js'
       - '.github/workflows/jordan-tender-ingest-validation.yml'
-      - '.github/workflows/jordan-source-pagination-diagnostic.yml'
       - 'server/src/lib/ipv4-fetch.js'
+      - 'server/src/lib/public-tender-documents.js'
+      - 'server/src/lib/nepco-sync.js'
       - 'server/scripts/check-nepco-syntax.cjs'
       - 'server/scripts/external-tender-collector.js'
       - 'server/src/config.js'
       - 'server/src/index.js'
       - 'server/tests/**'
-      - 'scripts/jordan-source-pagination-diagnostic.js'
+      - '.github/workflows/jordan-tender-ingest-validation.yml'
   push:
     branches:
       - feature/jordan-tender-ingest-isolated-2026-12-13
@@ -72,5 +74,3 @@ jobs:
       - name: Jordan public document and refresh-safety regression tests
         working-directory: server
         run: node --test tests/jordan-public-sources-sync.test.js tests/jordan-public-documents.test.js tests/nepco-sync.test.js tests/jprc-sync.test.js tests/gam-live-sync.test.js
-      - name: Inspect official Jordan pagination request metadata (read-only)
-        run: node scripts/jordan-source-pagination-diagnostic.js
