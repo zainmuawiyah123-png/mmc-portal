@@ -176,3 +176,12 @@ test('FreeTender aggregator feed never scrapes its homepage into per-notice atta
 });
 
 test.after(()=>{closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
+
+
+test('Jordan source date defaults follow Amman midnight rather than UTC midnight',()=>{
+ const {ammanToday}=require('../src/lib/jordan-public-sources-sync');
+ // 22:30 UTC on Dec 15 is already 01:30 on Dec 16 in Amman.
+ assert.equal(ammanToday(new Date('2026-12-15T22:30:00.000Z')),'2026-12-16');
+ // Before Amman midnight, the local calendar date remains Dec 15.
+ assert.equal(ammanToday(new Date('2026-12-15T20:30:00.000Z')),'2026-12-15');
+});
