@@ -90,6 +90,23 @@ test('public browse feeds are readable without a session and return safe collect
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
+test('public contractor market returns per-source status distribution for the full archive',async()=>{
+ const db=getDB();
+ const rows=[
+  ['ssc-open','ssc','open','2099-12-31'],
+  ['ssc-closed','ssc','closed','2020-01-01'],
+  ['ssc-undated','ssc','open',null],
+  ['mutah-open','mutah','open','2099-12-31'],
+  ['mutah-undated','mutah','open',null]
+ ];
+ for(const [id,source,status,closing] of rows){
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source,id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
+ }
+ const all=await get('/api/public/contractor/opportunities');
+ assert.deepEqual(all.data.statusCountsBySource.ssc,{total:3,open:1,closed:1,cancelled:0,undated:1});
+ assert.deepEqual(all.data.statusCountsBySource.mutah,{total:2,open:1,closed:0,cancelled:0,undated:1});
+});
 test('public contractor market supports open, closed, cancelled and undated archive filters',async()=>{
  const db=getDB();
  const rows=[
