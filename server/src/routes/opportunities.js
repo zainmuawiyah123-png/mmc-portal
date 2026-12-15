@@ -156,7 +156,7 @@ router.head('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(
 
 router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const db=getDB();
- const doc=db.prepare(`SELECT d.*,o.source_key,o.source_url AS opportunity_source_url,o.status AS opportunity_status,o.title AS opportunity_title
+ const doc=db.prepare(`SELECT d.*,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.source_url AS opportunity_source_url,o.status AS opportunity_status,o.title AS opportunity_title
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
    WHERE d.id=? AND o.id=? AND o.status IN ('open','closed')`).get(req.params.documentId,req.params.id);
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
