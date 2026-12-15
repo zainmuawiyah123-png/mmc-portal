@@ -1,5 +1,6 @@
 'use strict';
 // Full traversal check: verifies every server-reported page and deduplicates external tender IDs.
+// This revision reruns against the hardened pager-control diagnostics.
 const { fetchAllAspNetPages } = require('../server/src/lib/aspnet-pager');
 const sources = [
  {name:'JPRC',url:'https://www.jopetrol.jo/AR/Modules/Tenders',maxPages:9,pattern:/\/Ar\/TendersDetails\/([^"'?#]+)/gi},

@@ -10,7 +10,7 @@ function decode(value) {
 }
 function pageInfo(html) {
   const m = String(html || '').match(/(?:Page\s*(\d+)\s*of\s*(\d+)|صفحة\s*(\d+)\s*من\s*(\d+))/i);
-  if (!m) { const sample = String(html || '').match(/.{0,100}(?:Page|page|pager|pagination|صفحة).{0,180}/i); throw new Error('ASP.NET listing page number was not found; refusing a partial import. Pager context: ' + (sample ? sample[0].replace(/\\s+/g, ' ') : String(html || '').slice(0, 350))); }
+  if (!m) { const sample = String(html || '').match(/.{0,100}(?:Page|page|pager|pagination|صفحة).{0,180}/i); throw new Error('ASP.NET listing page number was not found; refusing a partial import. Pager context: ' + (sample ? sample[0].replace(/\s+/g, ' ') : String(html || '').slice(0, 350))); }
   return { current: Number(m[1] || m[3]), total: Number(m[2] || m[4]) };
 }
 function attrs(tag) {
