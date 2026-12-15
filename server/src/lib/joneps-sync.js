@@ -32,11 +32,11 @@ function parseJonepsDetailDocuments(html,detailUrl){
  let page;
  try{page=new URL(String(detailUrl||''));}catch(_){return out;}
  if(page.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(page.hostname.toLowerCase()))return out;
- for(const match of String(html||'').matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)){
+ for(const match of String(html||'').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   let url;
   try{url=new URL(match[1],page);}catch(_){continue;}
   if(url.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(url.hostname.toLowerCase()))continue;
-  if(!/^\\/um\\/attachment\\/[0-9a-f-]{36}\\/download\\/?$/i.test(url.pathname))continue;
+  if(!/^\/um\/attachment\/[0-9a-f-]{36}\/download\/?$/i.test(url.pathname))continue;
   const key=url.toString();if(seen.has(key))continue;seen.add(key);
   const label=clean(match[2]).slice(0,240)||'وثيقة العطاء';
   out.push({label,url:key,availability:'public-source-link'});
