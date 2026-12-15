@@ -401,7 +401,7 @@ async function syncOne(source,options={}){
  // Keep dated historical records closed; never promote an undated notice to open.
  const items=source.archivedOnly
   ? parsedItems.map(item=>({...item,status:'closed'}))
-  : parsedItems.map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt?'needs_verification':(item.closingAt>=today?'open':'closed'))}));
+  : parsedItems.map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt?'closed':(item.closingAt>=today?'open':'closed'))}));
  const undated=items.filter(item=>item.status==='needs_verification').length;
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
