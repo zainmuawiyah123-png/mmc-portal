@@ -127,7 +127,7 @@ function apcOneDriveFolderDownloadUrl(_sourceKey, rawUrl) {
       path.startsWith('/sites/') ||
       path.startsWith('/teams/') ||
       /^\/:([bfxwpi]):\//i.test(path) ||
-      path === '/_layouts/15/onedrive.aspx';
+      (path === '/_layouts/15/onedrive.aspx' && url.searchParams.has('id'));
     if (!isApcSharePointDocumentPath) return null;
     // SharePoint's download representation works for both file and folder links.
     url.searchParams.set('download', '1');
