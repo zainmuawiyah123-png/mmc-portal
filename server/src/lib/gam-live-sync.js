@@ -73,7 +73,7 @@ function parseGAMList(html) {
 }
 
 function isoDate(value) {
-  const match = String(value || '').match(/(\\d{1,2})\\s*\\/\\s*(\\d{1,2})\\s*\\/\\s*(\\d{4})/);
+  const match = String(value || '').match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})/);
   if (!match) return null;
   const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
   if (!Number.isInteger(year) || year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
