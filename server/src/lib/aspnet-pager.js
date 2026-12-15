@@ -41,11 +41,15 @@ function hasEnabledNext(html) {
       return !/\bdisabled(?:\s|=|>)/i.test(match[0]);
     }
   }
+  const currentMatch = source.match(/<span\b[^>]*class=["'][^"']*CurrentPageClass[^"']*["'][^>]*>\s*(\d+)\s*<\/span>/i);
+  const currentPage = currentMatch ? Number(currentMatch[1]) : null;
   for (const match of source.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)) {
     const tag = match[0], a = attrs((tag.match(/^<a\b([^>]*)>/i) || [,''])[1]);
     const visible = decode(tag.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
     if (/^(next|next page|>|»|›|التالي|الصفحة التالية)$/i.test(visible) ||
         /next|التالي/i.test([a.title, a['aria-label'], a.rel].join(' '))) return true;
+    if (currentPage !== null && /^\d+$/.test(visible) && Number(visible) > currentPage &&
+        /__doPostBack/i.test(a.href || '')) return true;
   }
   return false;
 }
