@@ -22,9 +22,16 @@ async function jprc(t){
 }
 async function apc(t){
  const r=await fetch(t.url,{headers:H,redirect:'follow',signal:AbortSignal.timeout(25000)}),h=await r.text(),found=ids(h,t.re);
- const links=[...h.matchAll(/<a\b([^>]*)href=["']([^"']+)["']([^>]*)>([\s\S]*?)<\/a>/gi)].map(m=>({href:decode(m[2]),text:m[4].replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),attrs:(m[1]+' '+m[3]).slice(0,240)})).filter(x=>/page|next|التالي|»|›|2/.test(x.href+' '+x.text+' '+x.attrs)).slice(0,30);
- const forms=[...h.matchAll(/<form\b([^>]*)>/gi)].map(m=>m[1].slice(0,500));
- const scripts=[...h.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)].map(m=>new URL(decode(m[1]),r.url).toString()).slice(0,15);
- console.log('APC',JSON.stringify({status:r.status,url:r.url,bytes:Buffer.byteLength(h),page:page(h),ids:found.length,sample:found.slice(0,5),forms,links,scripts,bodyStart:h.slice(0,500)}));
+ const form=(h.match(/<form\b([^>]*)>/i)||[])[1]||'';
+ const action=decode((form.match(/\baction=["']([^"']*)/i)||[])[1]||r.url),fields=[];
+ for(const m of h.matchAll(/<input\b([^>]*)>/gi)){const a=m[1],type=(a.match(/\btype=["']?([^"'\s>]+)/i)||[])[1]||'text',n=(a.match(/\bname=["']([^"']+)["']/i)||[])[1],v=(a.match(/\bvalue=["']([^"']*)["']/i)||[])[1]||'';if(type.toLowerCase()==='hidden'&&n)fields.push([decode(n),decode(v)])}
+ let pg=null;
+ for(const m of h.matchAll(/<a\b[^>]*href=["']javascript:__doPostBack\('([^']+)','([^']*)'\)["'][^>]*>([\s\S]*?)<\/a>/gi)){if(m[3].replace(/<[^>]*>/g,'').trim()==='2'){pg={target:decode(m[1]),arg:decode(m[2])};break}}
+ if(!pg)for(const m of h.matchAll(/<a\b[^>]*href=["']javascript:__doPostBack\(&#39;([^&]+?)&#39;,&#39;([^&]*?)&#39;\)["'][^>]*>([\s\S]*?)<\/a>/gi)){if(m[3].replace(/<[^>]*>/g,'').trim()==='2'){pg={target:decode(m[1]),arg:decode(m[2])};break}}
+ if(!pg)throw Error('APC page-2 postback not found');
+ const body=new URLSearchParams(fields);body.set('__EVENTTARGET',pg.target);body.set('__EVENTARGUMENT',pg.arg);
+ const cookies=typeof r.headers.getSetCookie==='function'?r.headers.getSetCookie().map(x=>x.split(';')[0]).join('; '):(r.headers.get('set-cookie')||'').split(',').map(x=>x.split(';')[0]).join('; ');
+ const r2=await fetch(new URL(action,r.url),{method:'POST',headers:{...H,'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',Origin:new URL(t.url).origin,Referer:r.url,Cookie:cookies},body:body.toString(),redirect:'follow',signal:AbortSignal.timeout(25000)}),h2=await r2.text(),two=ids(h2,t.re),set=new Set(found);
+ console.log('APC',JSON.stringify({status:r.status,bytes:Buffer.byteLength(h),page1:page(h),ids1:found.length,status2:r2.status,bytes2:Buffer.byteLength(h2),page2:page(h2),ids2:two.length,newIds:two.filter(x=>!set.has(x)).length,sample1:found.slice(0,4),sample2:two.slice(0,4),target:pg.target,formAction:action}));
 }
 (async()=>{for(const t of targets){try{if(t.name==='JPRC')await jprc(t);else await apc(t)}catch(e){console.log(t.name+'_ERROR',e.stack||String(e))}}})();
