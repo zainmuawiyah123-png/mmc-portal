@@ -269,7 +269,11 @@ async function downloadPublicDocument(sourceKey, rawUrl) {
 
   const maxBytes = Math.max(1, Number(config.MAX_FILE_BYTES) || (25 * 1024 * 1024));
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  // The historical TED relay may need longer than a direct source request.
+  // Keep the timeout bounded, but allow up to 90 seconds for its PDF response.
+  const requestTimeoutMs = String(sourceKey).toLowerCase() === 'ted' &&
+    process.env.TED_RELAY_URL && process.env.TED_RELAY_TOKEN ? 90000 : REQUEST_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
   let current = new URL(String(rawUrl));
   // TED's /pdf endpoint serves the actual PDF; /pdfs may serve an HTML viewer.
   if (String(sourceKey).toLowerCase() === 'ted') {
