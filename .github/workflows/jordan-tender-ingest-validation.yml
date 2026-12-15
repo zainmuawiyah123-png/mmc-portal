@@ -63,6 +63,9 @@ jobs:
           node --check src/lib/jordan-public-sources-sync.js
           node --check src/lib/ipv4-fetch.js
           node --check src/lib/nepco-sync.js
+          node --check src/lib/apc-sync.js
+          node --check src/lib/jprc-sync.js
+          node --check src/lib/gam-live-sync.js
           node --check scripts/external-tender-collector.js
           node --check src/index.js
       - name: Server regression suite
@@ -70,4 +73,4 @@ jobs:
         run: npm test
       - name: Jordan public document and refresh-safety regression tests
         working-directory: server
-        run: node --test tests/jordan-public-sources-sync.test.js tests/jordan-public-documents.test.js tests/nepco-sync.test.js
+        run: node --test tests/jordan-public-sources-sync.test.js tests/jordan-public-documents.test.js tests/nepco-sync.test.js tests/jprc-sync.test.js tests/gam-live-sync.test.js
