@@ -44,7 +44,6 @@ const SOURCE_HOSTS = Object.freeze({
   emrc: ['emrc.gov.jo'],
   unicef_jo: ['unicef.org'],
   unhcr_jo: ['unhcr.org'],
-  joneps: ['joneps.gov.jo'],
   ungm: ['ungm.org'],
   worldbank: ['worldbank.org'],
   ted: ['ted.europa.eu','api.ted.europa.eu'],
