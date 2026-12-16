@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
+const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, getVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
 
 test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
