@@ -36,9 +36,9 @@ test('MoDEE may explicitly clear a missing deadline while other sources preserve
   assert.deepEqual(other, { status: 'open', closingAt: '2026-12-30', retireDocuments: false });
 });
 
-test('a new undated notice does not create a false open state', () => {
-  const result = resolveNoticeRefresh(null, { status: 'closed', closingAt: null });
-  assert.deepEqual(result, { status: 'closed', closingAt: null, retireDocuments: false });
+test('a new undated notice stays visible but is not treated as deadline-confirmed open', () => {
+  const result = resolveNoticeRefresh(null, { status: 'open', closingAt: null });
+  assert.deepEqual(result, { status: 'open', closingAt: null, retireDocuments: false });
 });
 
 test('Yarmouk imports official tender rows without a published closing date as undated', () => {
@@ -52,8 +52,8 @@ test('Yarmouk imports official tender rows without a published closing date as u
   assert.match(rows[0].summary, /غير منشور في الجدول/);
 });
 
-test('public tender status preserves undated notices without marking them open', () => {
-  assert.equal(normalizeOpportunityStatus({ closingAt: null }, { archivedOnly: false }, '2026-12-16'), 'closed');
+test('public tender status preserves undated notices for the directory', () => {
+  assert.equal(normalizeOpportunityStatus({ closingAt: null, status: 'open' }, { archivedOnly: false }, '2026-12-16'), 'open');
   assert.equal(normalizeOpportunityStatus({ closingAt: '2026-12-20' }, { archivedOnly: false }, '2026-12-16'), 'open');
   assert.equal(normalizeOpportunityStatus({ closingAt: '2026-12-10' }, { archivedOnly: false }, '2026-12-16'), 'closed');
   assert.equal(normalizeOpportunityStatus({ closingAt: null }, { archivedOnly: true }, '2026-12-16'), 'closed');
