@@ -31,10 +31,10 @@ jobs:
               signal: AbortSignal.timeout(25000)
             });
             const html = await response.text();
-            const rows = [...html.matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)].map(x => x[0]);
-            const anchors = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+            const rows = [...html.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].map(x => x[0]);
+            const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
               .slice(0, 20)
-              .map(x => ({ href: x[1].slice(0, 500), label: x[2].replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 100) }));
+              .map(x => ({ href: x[1].slice(0, 500), label: x[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) }));
             const onclicks = [...html.matchAll(/<[^>]+onclick=["']([^"']+)["'][^>]*>/gi)]
               .slice(0, 15).map(x => x[1].slice(0, 300));
             console.log(JSON.stringify({
@@ -43,7 +43,7 @@ jobs:
               finalUrl: response.url,
               contentType: response.headers.get('content-type'),
               bytes: Buffer.byteLength(html),
-              title: (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '').replace(/<[^>]+>/g, ' ').trim().slice(0, 200),
+              title: (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, ' ').trim().slice(0, 200),
               rowCount: rows.length,
               firstRowSamples: rows.slice(0, 3).map(x => x.slice(0, 1800)),
               anchors,
