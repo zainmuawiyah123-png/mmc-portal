@@ -44,11 +44,13 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
  if(!match||!rawUrl)return false;
  try{
   const u=new URL(String(rawUrl));
-  if(u.protocol!=='https:'||u.origin!=='https://www.joneps.gov.jo')return false;
-  if(u.pathname==='/ep/invt/GoodsDetails.do'){
-   return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
-  }
-  return false;
+  const host=u.hostname.toLowerCase();
+  if(u.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(host)||u.username||u.password||(u.port&&u.port!=='443'))return false;
+  // JONEPS currently serves public individual invitation details through
+  // selectDetailTendInvitCommon.do. Keep the older GoodsDetails route valid
+  // for previously verified legacy records during migration.
+  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do'].includes(u.pathname))return false;
+  return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
  }catch(_){return false;}
 }
 function getVerifiedJonepsNoticeUrl(externalId){
@@ -85,12 +87,15 @@ function parseJonepsRows(html){
   const number=clean(cells[0]),title=clean(cells[1]),authority=clean(cells[2]),sector=clean(cells[3]);
   if(!/^\d{4,}(?:-\d+)+$/.test(number)||!title)continue;
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
-  const hrefMatch=(cells[1].match(/<a\b[^>]*href=["']([^"']+)["']/i)||cells[0].match(/<a\b[^>]*href=["']([^"']+)["']/i)||[])[1];
+  // Official links can appear in different cells depending on JONEPS page layout.
+  // Inspect every anchor in this row and accept only a URL matching this exact tender.
+  const hrefMatches=[...tr.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)].map(match=>match[1]);
   let sourceUrl=getVerifiedJonepsNoticeUrl(number);
-  if(hrefMatch && hrefMatch.trim() && hrefMatch.trim()!=='#' && !/^javascript:/i.test(hrefMatch.trim())){
+  for(const hrefMatch of hrefMatches){
+   if(!hrefMatch || hrefMatch.trim()==='#' || /^javascript:/i.test(hrefMatch.trim()))continue;
    try{
     const candidate=new URL(hrefMatch,LIST_URL).toString();
-    if(isVerifiedJonepsNoticeUrl(number,candidate))sourceUrl=candidate;
+    if(isVerifiedJonepsNoticeUrl(number,candidate)){sourceUrl=candidate;break;}
    }catch(_){}
   }
   const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
