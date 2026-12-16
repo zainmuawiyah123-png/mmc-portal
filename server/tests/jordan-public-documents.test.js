@@ -143,8 +143,8 @@ test('MOEHRD paginated listings import notices from all configured pages',async(
 
 
 test('GAM tender rows retain public attachment links for MMC downloads',()=>{
- const source=SOURCES.find(x=>x.key==='gam');
- assert.ok(source);
+ // GAM now has one dedicated live connector; exercise its parser with the canonical source metadata.
+ const source={key:'amman',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',authority:'أمانة عمّان الكبرى'};
  const html='<table><tr><th>رقم المناقصة</th><th>اسم المناقصة</th><th>كفالة الدخول</th><th>ثمن النسخة</th></tr><tr><td>1325/2/2026</td><td>إبرام عقد سنوي لطباعة وتركيب لوحات إعلانات</td><td>حسب الشروط</td><td>25 دينار</td><td><a href="/uploads/1325-notice.pdf">تنزيل الإعلان</a><a href="/uploads/1325-docs.zip">وثائق العطاء</a></td></tr></table>';
  const {parseGAM}=require('../src/lib/jordan-public-sources-sync');
  const items=parseGAM(html,source);
