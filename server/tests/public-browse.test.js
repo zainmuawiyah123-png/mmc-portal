@@ -112,25 +112,28 @@ test('directory detail is available to administrators and active Tender Director
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('subscription-entitled-notice','joneps','2026004851-01','Entitled JONEPS notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
- const admin=await getAsAdmin('/api/public/contractor/opportunities/subscription-entitled-notice');
- assert.equal(admin.status,200);
- assert.match(admin.data.opportunity.sourceUrl,/GoodsDetails\.do/,'admin receives the verified individual notice, not a list URL');
  const userId='active-tender-directory-user';
- db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
-  VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(userId,'active-tender-user@example.test');
- db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
-  VALUES('active-tenders-subscription',?,'tenders_10','active','manual',?)`).run(userId,Math.floor(Date.now()/1000)+86400);
- const subscriber=await get('/api/public/contractor/opportunities/subscription-entitled-notice',{
-  headers:{Cookie:'tpkit_session='+signToken({id:userId,email:'active-tender-user@example.test'})}
- });
- assert.equal(subscriber.status,200);
- assert.match(subscriber.data.opportunity.sourceUrl,/GoodsDetails\.do/);
- const anonymous=await get('/api/public/contractor/opportunities/subscription-entitled-notice');
- assert.equal(anonymous.status,402);
- assert.equal(anonymous.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
- db.prepare("DELETE FROM subscriptions WHERE id='active-tenders-subscription'").run();
- db.prepare("DELETE FROM users WHERE id=?").run(userId);
- db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-entitled-notice'").run();
+ try {
+  const admin=await getAsAdmin('/api/public/contractor/opportunities/subscription-entitled-notice');
+  assert.equal(admin.status,200);
+  assert.match(admin.data.opportunity.sourceUrl,/GoodsDetails\.do/,'admin receives the verified individual notice, not a list URL');
+  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+   VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(userId,'active-tender-user@example.test');
+  db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+   VALUES('active-tenders-subscription',?,'tenders_10','active','manual',?)`).run(userId,Math.floor(Date.now()/1000)+86400);
+  const subscriber=await get('/api/public/contractor/opportunities/subscription-entitled-notice',{
+   headers:{Cookie:'tpkit_session='+signToken({id:userId,email:'active-tender-user@example.test'})}
+  });
+  assert.equal(subscriber.status,200);
+  assert.match(subscriber.data.opportunity.sourceUrl,/GoodsDetails\.do/);
+  const anonymous=await get('/api/public/contractor/opportunities/subscription-entitled-notice');
+  assert.equal(anonymous.status,402);
+  assert.equal(anonymous.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ } finally {
+  db.prepare("DELETE FROM subscriptions WHERE id='active-tenders-subscription'").run();
+  db.prepare("DELETE FROM users WHERE id=?").run(userId);
+  db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-entitled-notice'").run();
+ }
 });
 
 test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
@@ -304,6 +307,24 @@ test('public tender attachments require paid subscription; admin and preview dem
   headers:{Cookie:'tpkit_session='+signToken({id:adminId,email:'download-admin@example.test'})}
  });
  assert.equal(admin.status,200,'administrator is unrestricted');
+
+ const subscriberId='test-public-download-subscriber';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(subscriberId,'download-subscriber@example.test');
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+  VALUES('test-download-tenders-subscription',?,'tenders_10','active','manual',?)`).run(subscriberId,Math.floor(Date.now()/1000)+86400);
+ try {
+  const subscriber=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
+   headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'download-subscriber@example.test'})}
+  });
+  assert.equal(subscriber.status,200,'active Tender Directory subscribers can download available PDFs');
+  const pdf=Buffer.from(await subscriber.arrayBuffer());
+  assert.ok(pdf.subarray(0,8).toString().startsWith('%PDF-1.'));
+  assert.ok(pdf.length>20);
+ } finally {
+  db.prepare("DELETE FROM subscriptions WHERE id='test-download-tenders-subscription'").run();
+  db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
+ }
 
  // The allowlisted presenter remains unrestricted even with a legacy stored ID.
  const presenterId='legacy_demo_presenter_for_test';
