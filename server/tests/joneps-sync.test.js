@@ -126,3 +126,21 @@ test('JONEPS parser accepts explicit data-href detail URLs but rejects mismatche
   const [badNotice] = parseJonepsRows(badHtml);
   assert.equal(badNotice.sourceUrl, null);
 });
+
+
+test('JONEPS accepts the WorkDetails endpoint only for the exact tender number and sequence', () => {
+  const matching = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&tendNo=2026005164&tendSeq=00';
+  const wrongSequence = matching.replace('tendSeq=00', 'tendSeq=01');
+  const wrongTender = matching.replace('2026005164', '2026005165');
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', matching), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', wrongSequence), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', wrongTender), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', matching.replace('www.joneps.gov.jo', 'evil.example')), false);
+});
+
+test('JONEPS parser extracts WorkDetails from a row only when tender identity matches', () => {
+  const detail = '/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&tendNo=2026005164&tendSeq=00';
+  const html = '<table><tr><td>2026005164-00</td><td><a href="' + detail + '">Road works</a></td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
