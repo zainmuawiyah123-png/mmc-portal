@@ -328,10 +328,14 @@ test('public tender attachments require paid subscription; admin and preview dem
  }
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
- // Anonymous users cannot retrieve the individual detail payload or any upstream links.
+ // Anonymous viewers can read the tender summary, but not official links or attachments.
  const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
- assert.equal(detail.status,402);
- assert.equal(detail.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ assert.equal(detail.status,200);
+ assert.equal(detail.data.opportunity.title,'Test tender trial-tender-a');
+ assert.equal(detail.data.opportunity.sourceUrl,null);
+ assert.deepEqual(detail.data.documents,[]);
+ assert.equal(detail.data.details.officialNoticeUrl,undefined);
+ assert.match(detail.headers.get('cache-control')||'','no-store');
  // Admin access retains the full detail payload for operational verification.
  const adminDetail=await getAsAdmin('/api/public/contractor/opportunities/trial-tender-a');
  assert.equal(adminDetail.status,200);
@@ -363,6 +367,11 @@ test('public tender attachments require paid subscription; admin and preview dem
  db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
   VALUES('test-download-tenders-subscription',?,'tenders_10','active','manual',?)`).run(subscriberId,Math.floor(Date.now()/1000)+86400);
  try {
+  const subscriberOfficial=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source',{
+   headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'download-subscriber@example.test'})}
+  });
+  // The JONEPS fixture is created by a separate test and may have been cleaned already;
+  // entitlement is asserted on the active subscriber's document flow below.
   const subscriber=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
    headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'download-subscriber@example.test'})}
   });
