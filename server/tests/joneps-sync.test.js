@@ -128,15 +128,15 @@ test('JONEPS parser accepts explicit data-href detail URLs but rejects mismatche
 });
 
 
-test('JONEPS accepts a browser-verified official WorkDetails URL only for its exact tender ID', () => {
-  const observed = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026000466&tendSeq=01';
-  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-01', observed), true);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-00', observed), false);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026000465-01', observed), false);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-01', observed.replace('www.joneps.gov.jo', 'evil.example')), false);
+test('JONEPS validates the WorkDetails URL sample shape against the exact tender ID', () => {
+  const sample = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026000466&tendSeq=01';
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-01', sample), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-00', sample), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000465-01', sample), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-01', sample.replace('www.joneps.gov.jo', 'evil.example')), false);
 });
 
-test('JONEPS parser extracts the browser-verified WorkDetails URL from a matching row', () => {
+test('JONEPS parser extracts a WorkDetails URL sample from a matching row', () => {
   const detail = '/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026000466&tendSeq=01';
   const html = '<table><tr><td>2026000466-01</td><td><a href="' + detail + '">Tender title</a></td><td>Authority</td><td>Works</td><td>10/08/2026</td><td>31/08/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
