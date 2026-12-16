@@ -10,37 +10,27 @@ permissions:
 jobs:
   inspect-public-source:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Inspect JONEPS public listing and detail route
+      - name: Diagnose DNS TLS and HTTP paths
         shell: bash
         run: |
-          node <<'NODE'
-          const listing = 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
-          const knownDetail = 'https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?frameworkAgreementSeq=&menuId=EP03000000&noneMn=Y&peTypeCd=UM0305&screenType=DETAIL_ALL_USERSS&subMenuId=EP03010100&tendCategCd=EP1313&tendNo=2025002999&tendSeq=01&tendTypeCd1=EP0011&upperMenuId=EP03010000';
-          const headers = { 'user-agent': 'Mozilla/5.0 (compatible; MMC-JONEPS-Diagnostic/1.0)', accept: 'text/html,application/xhtml+xml' };
-          async function get(url) {
-            const response = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(25000) });
-            const body = await response.text();
-            console.log(JSON.stringify({ requested:url, status:response.status, finalUrl:response.url, bytes:Buffer.byteLength(body), contentType:response.headers.get('content-type'), prefix:body.slice(0,350).replace(/\s+/g,' ') }));
-            return body;
-          }
-          (async()=>{
-            const html = await get(listing);
-            const rows = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
-            let shown = 0;
-            for (const row of rows) {
-              if (!/20\d{8,}-\d+/.test(row)) continue;
-              console.log('ROW_'+(++shown)+' '+row.slice(0,6500).replace(/\s+/g,' '));
-              if (shown >= 4) break;
-            }
-            for (const term of ['selectDetailTendInvitCommon.do','tendNo','tendSeq','GoodsDetails.do','onclick','invtYn']) {
-              let from = 0, count = 0;
-              while ((from = html.toLowerCase().indexOf(term.toLowerCase(), from)) >= 0 && count < 5) {
-                console.log('MATCH_'+term+' '+html.slice(Math.max(0,from-700),Math.min(html.length,from+1100)).replace(/\s+/g,' '));
-                from += term.length; count++;
-              }
-            }
-            await get(knownDetail);
-          })().catch(error=>{ console.error('DIAGNOSTIC_FAILED '+(error.stack||error)); process.exitCode=1; });
-          NODE
+          set +e
+          HOST=www.joneps.gov.jo
+          URL=https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do
+          echo '=== DNS ==='
+          getent ahosts "$HOST" | head -10
+          echo '=== CURL IPv4 HTTP1.1 ==='
+          curl -4 -v --http1.1 --connect-timeout 10 --max-time 35 -A 'Mozilla/5.0' -H 'Accept: text/html' "$URL" -o /tmp/joneps.html 2>/tmp/curl-v4.log
+          echo "curl_exit=$?"
+          tail -45 /tmp/curl-v4.log
+          test -f /tmp/joneps.html && { wc -c /tmp/joneps.html; head -c 500 /tmp/joneps.html; echo; }
+          echo '=== CURL IPv6 ==='
+          curl -6 -v --connect-timeout 8 --max-time 15 "$URL" -o /dev/null 2>&1 | tail -20
+          echo '=== TLS SNI ==='
+          timeout 15 openssl s_client -connect "$HOST:443" -servername "$HOST" -brief </dev/null 2>&1 | tail -25
+          echo '=== KNOWN DETAIL VIA CURL ==='
+          curl -4 -sS -L --connect-timeout 10 --max-time 30 -A 'Mozilla/5.0' -w '\nHTTP=%{http_code} FINAL=%{url_effective} BYTES=%{size_download}\n' 'https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?frameworkAgreementSeq=&menuId=EP03000000&noneMn=Y&peTypeCd=UM0305&screenType=DETAIL_ALL_USERSS&subMenuId=EP03010100&tendCategCd=EP1313&tendNo=2025002999&tendSeq=01&tendTypeCd1=EP0011&upperMenuId=EP03010000' -o /tmp/joneps-detail.html
+          echo "detail_curl_exit=$?"
+          test -f /tmp/joneps-detail.html && { wc -c /tmp/joneps-detail.html; head -c 400 /tmp/joneps-detail.html; echo; }
+          exit 0
