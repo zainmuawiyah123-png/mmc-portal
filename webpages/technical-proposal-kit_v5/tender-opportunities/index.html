@@ -220,7 +220,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   results.textContent=en?'Loading opportunities...':'جارٍ تحميل النتائج...';
   const p=new URLSearchParams();if(q.value.trim())p.set('q',q.value.trim());if(country.value)p.set('country',country.value);if(status.value)p.set('status',status.value);if(source.value)p.set('source',source.value);
   try{
-   const res=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin'});
+   const res=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin',signal:AbortSignal.timeout(15000)});
    const data=await res.json().catch(()=>({}));
    if(!res.ok){const error=new Error(data.error?.message||(en?'Could not load notices':'تعذر تحميل الإعلانات'));error.status=res.status;throw error;}
    const allOpportunities=Array.isArray(data.opportunities)?data.opportunities:[];
@@ -305,7 +305,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    stat('opp-stat-count',opportunities.length);
    stat('opp-stat-open',opportunities.filter(item=>item.status==='open').length);
    stat('opp-stat-jo',opportunities.filter(item=>item.country==='JO').length);
-  }catch(e){showOpportunityLoadError(e.status,e.message);}
+  }catch(e){showOpportunityLoadError(e.status,e.name==='TimeoutError'?'انتهت مهلة تحميل العطاءات. أعد المحاولة.':e.message);}
  }
  function showOpportunityLoadError(status,message){
   const en=isEn(),needsLogin=status===401,forbidden=status===403;
@@ -324,7 +324,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   if(!panel.hidden){panel.hidden=true;return;}
   panel.hidden=false;panel.textContent=en?'Loading notice details and public attachments...':'جارٍ تحميل تفاصيل الإعلان والمرفقات العامة...';
   try{
-   const res=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id),{credentials:'same-origin'});
+   const res=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id),{credentials:'same-origin',signal:AbortSignal.timeout(15000)});
    const data=await res.json();if(!res.ok)throw new Error(data.error?.message||(en?'Could not load details':'تعذر تحميل التفاصيل'));
    const d=data.details||{},op=data.opportunity||o;
    const fields=[
@@ -403,7 +403,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     }
    }));
 
-  }catch(err){panel.textContent=err.message;}
+  }catch(err){panel.textContent=err.name==='TimeoutError'?'انتهت مهلة تحميل تفاصيل الإعلان. أعد المحاولة.':err.message;}
  }
  document.querySelectorAll('#opp-categories [data-category]').forEach(button=>button.addEventListener('click',()=>{
   selectedCategory=button.dataset.category||'all';

@@ -271,11 +271,22 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
   res.setHeader('Cache-Control','public, max-age=30');
+  const publicNoticeUrl = (() => {
+    if (!isAllowedPublicDocumentUrl(row.source_key,row.source_url)) return null;
+    try {
+      const parsed = new URL(String(row.source_url));
+      if (/\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname) || ((parsed.hostname==='ted.europa.eu'||parsed.hostname.endsWith('.ted.europa.eu')) && /\/(?:pdf|pdfs)\/?$/i.test(parsed.pathname))) return null;
+      if (String(row.source_key).toLowerCase()==='joneps' &&
+          parsed.hostname.toLowerCase()==='www.joneps.gov.jo' &&
+          parsed.pathname==='/ep/invt/selectListTendInvitAL.do') return null;
+      return parsed.toString();
+    } catch (_) { return null; }
+  })();
   res.json({
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,sourceUrl:null,applicationUrl:null,
+      closingAt:row.closing_at,sourceUrl:publicNoticeUrl,applicationUrl:null,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details,documents
