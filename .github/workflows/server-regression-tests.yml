@@ -1,4 +1,4 @@
-name: Server regression tests (isolated tender repairs)
+name: Server regression tests (UNGM URL correction)
 
 on:
   push:
