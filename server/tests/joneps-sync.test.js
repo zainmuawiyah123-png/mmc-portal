@@ -84,3 +84,18 @@ test('JONEPS parser finds the individual notice link outside the title cell', ()
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
 });
+
+
+test('JONEPS accepts the official de-invt individual detail endpoint with an exact tender and sequence match', () => {
+  const detail = 'https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002350&tendSeq=00&workType=&tendMthodCd=EP0024&tendTypeCd1=EP0012&peTypeCd=UM0305&tendCategCd=EP1311&screenType=&invtYn=Y&searchConditions=_csrf%3Dfixture&isPQEOI=null&currentPageNo=1&frameworkAgreementSeq=';
+  assert.equal(isVerifiedJonepsNoticeUrl('2026002350-00', detail), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026002350-01', detail), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026002350-00', detail.replace('www.joneps.gov.jo', 'evil.example')), false);
+});
+
+test('JONEPS parser extracts the official de-invt detail link from the tender row', () => {
+  const detail = '/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002350&tendSeq=00&workType=&tendMthodCd=EP0024&tendTypeCd1=EP0012&peTypeCd=UM0305&tendCategCd=EP1311&screenType=&invtYn=Y&searchConditions=_csrf%3Dfixture&isPQEOI=null&currentPageNo=1&frameworkAgreementSeq=';
+  const html = '<table><tr><td>2026002350-00</td><td><a href="' + detail + '">Tender title</a></td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
