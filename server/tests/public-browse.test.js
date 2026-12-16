@@ -114,7 +114,9 @@ test('anonymous viewers can read tender details but cannot access official sourc
   assert.ok(response.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
   assert.match(response.headers.get('cache-control')||'','no-store');
   const serialized=JSON.stringify(response.data);
-  assert.doesNotMatch(serialized,/arabpotash\\.com\\/(?:notice|submit|files)/);
+  assert.ok(!serialized.includes('https://arabpotash.com/notice/123'));
+  assert.ok(!serialized.includes('https://arabpotash.com/submit/123'));
+  assert.ok(!serialized.includes('https://arabpotash.com/files/123.pdf'));
  } finally {
   db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-gated-notice'").run();
  }
