@@ -107,13 +107,13 @@ async function runOpportunitySyncJob() {
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
-  // Run MoDEE first so its official documents are not held behind slower public feeds.
+  // Run JONEPS first so slower unrelated public sources cannot delay the Jordan tender feed.
+  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('gam',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
-  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
