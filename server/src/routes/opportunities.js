@@ -47,7 +47,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), source=clean(req.query.source,80);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
-  const clauses=["status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?"], vals=[today];
+  const clauses=["status='open' AND (closing_at IS NULL OR substr(closing_at,1,10)>=?)"], vals=[today];
   if(country){clauses.push('country=?');vals.push(country);}
   if(sector){clauses.push('sector=?');vals.push(sector);}
   if(source){clauses.push('source_key=?');vals.push(source);}
@@ -72,7 +72,8 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const limit=Math.min(Math.max(parseInt(req.query.limit,10)||24,1),60), offset=Math.max(parseInt(req.query.offset,10)||0,0);
  const today=ymd(0);
  // لا تظهر في السوق إلا الفرص التي حالتها مفتوحة ولها موعد إغلاق موثق لم ينتهِ.
- const OPEN="status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
+ const OPEN="status='open' AND (closing_at IS NULL OR substr(closing_at,1,10)>=?)";
+ const CONFIRMED_OPEN="status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
  const cl=['('+OPEN+')'], vals=[today];
  if(source){cl.push('source_key=?');vals.push(source);}
  if(country){cl.push('country=?');vals.push(country);}
@@ -84,8 +85,9 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const order=sort==='new'?'imported_at DESC, COALESCE(closing_at,\'9999-12-31\') ASC':'COALESCE(closing_at,\'9999-12-31\') ASC, imported_at DESC';
  const rows=db.prepare('WITH filtered AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY '+order+') AS source_rank FROM tender_opportunities WHERE '+where+') SELECT * FROM filtered ORDER BY source_rank ASC, COALESCE(closing_at,\'9999-12-31\') ASC, imported_at DESC LIMIT ? OFFSET ?').all(...vals,limit,offset);
  const savedSet=new Set(rows.length?db.prepare('SELECT opportunity_id FROM opportunity_saved WHERE user_id=? AND opportunity_id IN ('+rows.map(()=>'?').join(',')+')').all(me,...rows.map(r=>r.id)).map(r=>r.opportunity_id):[]);
- const openN=(extra,...v)=>db.prepare('SELECT COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+')'+(extra?' AND '+extra:'')).get(today,...v).n;
- const group=(col)=>Object.fromEntries(db.prepare('SELECT '+col+' k, COUNT(*) n FROM tender_opportunities WHERE ('+OPEN+') GROUP BY '+col).all(today).map(r=>[r.k,r.n]));
+ const openN=(extra,...v)=>db.prepare('SELECT COUNT(*) n FROM tender_opportunities WHERE ('+CONFIRMED_OPEN+')'+(extra?' AND '+extra:'')).get(today,...v).n;
+ const group=(col)=>Object.fromEntries(db.prepare('SELECT '+col+' k, COUNT(*) n FROM tender_opportunities WHERE ('+CONFIRMED_OPEN+') GROUP BY '+col).all(today).map(r=>[r.k,r.n]));
+ const undatedBySource=Object.fromEntries(db.prepare("SELECT source_key k,COUNT(*) n FROM tender_opportunities WHERE status='open' AND closing_at IS NULL GROUP BY source_key").all().map(r=>[r.k,r.n]));
  const latestRuns=db.prepare(`SELECT source_key,finished_at,status,received,added,updated,error
    FROM (SELECT source_key,finished_at,status,received,added,updated,error,
      ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY finished_at DESC,started_at DESC) AS rn
@@ -102,7 +104,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const lastSyncBySource=Object.fromEntries(sourceHealth.filter(r=>r.status==='success'||r.status==='stale').map(r=>[r.sourceKey,r.lastAttemptAt]));
  res.setHeader('Cache-Control','private, max-age=20');
  res.json({
-  opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
+  opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):(r.status==='open'?'undated':r.status),saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
@@ -113,7 +115,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
 router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
- const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?").get(req.params.id, ymd(0));
+ const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND (closing_at IS NULL OR substr(closing_at,1,10)>=?)").get(req.params.id, ymd(0));
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
@@ -153,7 +155,7 @@ router.head('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(
  const db=getDB();
  const doc=db.prepare(`SELECT d.id,d.availability,d.document_url,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
-   WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?`).get(req.params.documentId,req.params.id,ymd(0));
+   WHERE d.id=? AND o.id=? AND o.status='open' AND (o.closing_at IS NULL OR substr(o.closing_at,1,10)>=?)`).get(req.params.documentId,req.params.id,ymd(0));
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
@@ -169,7 +171,7 @@ router.get('/:id/documents/:documentId/download', A.requireAuth, A.requireRole(.
  const db=getDB();
  const doc=db.prepare(`SELECT d.*,COALESCE(d.source_key,o.source_key) AS document_source_key,o.source_key,o.source_url AS opportunity_source_url,o.status AS opportunity_status,o.title AS opportunity_title
    FROM tender_opportunity_public_documents d JOIN tender_opportunities o ON o.id=d.opportunity_id
-   WHERE d.id=? AND o.id=? AND o.status='open' AND o.closing_at IS NOT NULL AND substr(o.closing_at,1,10)>=?`).get(req.params.documentId,req.params.id,ymd(0));
+   WHERE d.id=? AND o.id=? AND o.status='open' AND (o.closing_at IS NULL OR substr(o.closing_at,1,10)>=?)`).get(req.params.documentId,req.params.id,ymd(0));
  if(!doc) throw E.notFound('وثيقة العطاء غير موجودة أو غير منشورة.');
  if(doc.availability!=='public-source-link' || !isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key,doc.document_url)) {
    throw E.forbidden('هذا الملف ليس رابطاً عاماً من نطاق المصدر الرسمي المعتمد.');
