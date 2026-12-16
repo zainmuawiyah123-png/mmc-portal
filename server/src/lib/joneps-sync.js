@@ -78,6 +78,22 @@ function extractPageUrls(html,maxPage=100){
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
+function extractRowUrlCandidates(rowHtml){
+ const candidates=[];
+ const tags=String(rowHtml||'').match(/<[^>]+>/g)||[];
+ for(const tag of tags){
+  const attrs=[...tag.matchAll(/\b(href|data-href|data-url|onclick)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)];
+  for(const attr of attrs){
+   const value=String(attr[2]??attr[3]??'').replace(/&amp;/gi,'&').replace(/&#38;/gi,'&').replace(/\\\//g,'/');
+   if(/^(?:href|data-href|data-url)$/i.test(attr[1])&&!/^javascript:/i.test(value.trim()))candidates.push(value);
+   // Extract only explicit official endpoint URLs embedded in inline handlers.
+   // Never synthesize missing JONEPS query parameters.
+   const matches=value.match(/(?:https?:\/\/[^"'\s)]+)?\/ep\/(?:supp|invt|de-invt)\/[A-Za-z0-9_.-]+\.do\?[^"'\s)]+/gi)||[];
+   candidates.push(...matches);
+  }
+ }
+ return [...new Set(candidates)];
+}
 function parseJonepsRows(html){
  const out=[],trs=String(html||'').match(/<tr\b[\s\S]*?<\/tr>/gi)||[];
  for(let rowIndex=0;rowIndex<trs.length;rowIndex++){
@@ -89,13 +105,12 @@ function parseJonepsRows(html){
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
   // Official links can appear in different cells depending on JONEPS page layout.
   // Inspect every anchor in this row and accept only a URL matching this exact tender.
-  const hrefMatches=[...tr.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)].map(match=>match[1]);
+  const hrefMatches=extractRowUrlCandidates(tr);
   let sourceUrl=getVerifiedJonepsNoticeUrl(number);
   for(const hrefMatch of hrefMatches){
    if(!hrefMatch || hrefMatch.trim()==='#' || /^javascript:/i.test(hrefMatch.trim()))continue;
    try{
-    const decodedHref=String(hrefMatch).replace(/&amp;/gi,'&').replace(/&#38;/gi,'&');
-    const candidate=new URL(decodedHref,LIST_URL).toString();
+    const candidate=new URL(hrefMatch,LIST_URL).toString();
     if(isVerifiedJonepsNoticeUrl(number,candidate)){sourceUrl=candidate;break;}
    }catch(_){}
   }
