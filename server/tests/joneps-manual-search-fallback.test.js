@@ -21,7 +21,9 @@ test('JONEPS without a verified individual notice opens the official manual-sear
 
 test('JONEPS manual-search fallback is scoped to JONEPS and preserves verified individual links', () => {
   assert.ok(route.includes('hasIndividualNotice=isAllowedPublicDocumentUrl'));
-  assert.ok(route.includes("parsedCandidate.pathname!=='/ep/invt/selectListTendInvitAL.do'"));
+  assert.ok(route.includes("individualNoticePaths.has(parsedCandidate.pathname)"));
+  assert.ok(route.includes("'/ep/invt/WorkDetails.do'"));
+  assert.ok(route.includes("'/ep/invt/GoodsDetails.do'"));
   assert.ok(route.includes("if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl))"));
 });
 
