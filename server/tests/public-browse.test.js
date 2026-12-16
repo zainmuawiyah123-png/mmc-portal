@@ -90,6 +90,24 @@ test('public browse feeds are readable without a session and return safe collect
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
+test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('joneps-detail-link','joneps','2026-7777-01','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('joneps-list-only','joneps','2026-7778-01','JONEPS list only','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('joneps-untrusted-link','joneps','2026-7779-01','JONEPS untrusted','https://evil.example/notice/7779','open','2099-12-31')`).run();
+ const individual=await get('/api/public/contractor/opportunities/joneps-detail-link');
+ assert.equal(individual.status,200);
+ assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ assert.equal(individual.data.opportunity.applicationUrl,null);
+ const listOnly=await get('/api/public/contractor/opportunities/joneps-list-only');
+ assert.equal(listOnly.data.opportunity.sourceUrl,null);
+ const untrusted=await get('/api/public/contractor/opportunities/joneps-untrusted-link');
+ assert.equal(untrusted.data.opportunity.sourceUrl,null);
+});
+
 test('public contractor market returns per-source status distribution for the full archive',async()=>{
  const db=getDB();
  const rows=[
