@@ -97,15 +97,26 @@ test('public browse feeds are readable without a session and return safe collect
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
-test('anonymous users cannot retrieve individual official notice or buyer document links',async()=>{
+test('anonymous viewers can read tender details but receive no official or document links',async()=>{
  const db=getDB();
- db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
-  VALUES('subscription-gated-notice','apc','apc-gated-1','Subscription gated notice','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31')`).run();
- const response=await get('/api/public/contractor/opportunities/subscription-gated-notice');
- assert.equal(response.status,402);
- assert.equal(response.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
- assert.match(response.data.error.registrationUrl,/purpose=tenders/);
- db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-gated-notice'").run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,details_json)
+  VALUES('subscription-gated-notice','apc','apc-gated-1','Subscription gated notice','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31',?)`)
+  .run(JSON.stringify({remarks:'Public tender summary',officialNoticeUrl:'https://arabpotash.com/notice/123',submissionUrl:'https://arabpotash.com/submit/123',documents:[{label:'Tender PDF',url:'https://arabpotash.com/files/123.pdf'}]}));
+ try {
+  const response=await get('/api/public/contractor/opportunities/subscription-gated-notice');
+  assert.equal(response.status,200);
+  assert.equal(response.data.opportunity.title,'Subscription gated notice');
+  assert.equal(response.data.opportunity.sourceUrl,null);
+  assert.equal(response.data.details.remarks,'Public tender summary');
+  assert.equal(response.data.details.officialNoticeUrl,undefined);
+  assert.equal(response.data.details.submissionUrl,undefined);
+  assert.deepEqual(response.data.documents,[]);
+  assert.match(response.headers.get('cache-control')||'','no-store');
+  const serialized=JSON.stringify(response.data);
+  assert.doesNotMatch(serialized,/arabpotash\\.com\\/(?:notice|submit|files)/);
+ } finally {
+  db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-gated-notice'").run();
+ }
 });
 
 test('external official-source navigation requires an active directory entitlement',async()=>{
