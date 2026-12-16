@@ -352,8 +352,8 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     '<h4>'+(en?'Official notice copies':'نسخ الإعلان الرسمية')+'</h4>'+
     '<p><a class="btn" href="/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source" data-official-source>'+ (o.sourceKey==='joneps'?(en?'Open this individual JONEPS notice ↗':'فتح الإعلان الفردي المحدد على JONEPS ↗'):(en?'Open official individual notice ↗':'فتح الإعلان الفردي لدى المصدر الرسمي ↗'))+'</a></p>'+
     (docRows?'<ul>'+docRows+'</ul>':'<p class="muted">'+(en?'No directly downloadable public attachment was supplied by the source. The individual official notice link above opens the source record; vendor registration or document fees may still apply.':'لم يوفّر المصدر مرفقاً عاماً مباشراً قابلاً للتنزيل. الرابط أعلاه يفتح الإعلان الفردي نفسه لدى الجهة، وقد يظل تنزيل وثائق العطاء مشروطاً بتسجيل المورد أو دفع الرسوم.')+'</p>')+
-    '<p class="muted">'+(en?'MMC stores a public file only after a successful first download; it does not bypass vendor registration or document fees.':'يحفظ MMC الملف العام بعد نجاح أول تنزيل فقط، ولا يتجاوز تسجيل المورد أو رسوم الوثائق.')+'</p>'+
-    (()=>{const candidate=op.sourceUrl||o.sourceUrl;let noticeUrl=null;try{const parsed=new URL(String(candidate||''));if(parsed.protocol==='https:'&&!(o.sourceKey==='joneps'&&parsed.hostname==='www.joneps.gov.jo'&&parsed.pathname==='/ep/invt/selectListTendInvitAL.do'))noticeUrl=parsed.href;}catch(_){}return noticeUrl?'':'<p class="muted">'+(en?'An individual official notice link is not available for this record.':'رابط الإعلان الفردي غير متاح لهذا السجل حالياً.')+'</p>';})();
+    '<p class="muted">'+(en?'MMC stores a public file only after an authorized download succeeds; it does not bypass vendor registration or document fees.':'يحفظ MMC نسخة الملف بعد نجاح تنزيل مصرح به، ولا يتجاوز تسجيل المورد أو رسوم الوثائق.')+'</p>'+
+
    panel.querySelectorAll('[data-official-source]').forEach(link=>link.addEventListener('click',async event=>{
     event.preventDefault();
     link.setAttribute('aria-busy','true');
