@@ -47,7 +47,7 @@ async function main() {
     const allowedKeys = new Set(['ideco','ssc','freetender_jo','modee','joneps']);
     const sourceKeys = requestedKeys.filter((key) => allowedKeys.has(key));
     if (!sourceKeys.length || sourceKeys.length !== requestedKeys.length) {
-      throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo,modee.');
+      throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo,modee,joneps.');
     }
     const generalKeys = sourceKeys.filter((key) => key !== 'joneps');
     const cycles = {};
