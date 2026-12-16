@@ -5,6 +5,11 @@
  */
 const {getDB,uid}=require('../db');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
+// Individually verified JONEPS notice links. Add entries only after following
+// the source's own "open tender" link and confirming the exact tender/sequence.
+const VERIFIED_NOTICE_URLS={
+ '2026004851-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType='
+};
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
 async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
@@ -63,8 +68,8 @@ function parseJonepsRows(html){
   if(!/^\d{4,}(?:-\d+)+$/.test(number)||!title)continue;
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
   const hrefMatch=(cells[1].match(/<a\b[^>]*href=["']([^"']+)["']/i)||cells[0].match(/<a\b[^>]*href=["']([^"']+)["']/i)||[])[1];
-  let sourceUrl=null;
-  if(hrefMatch && hrefMatch.trim() && hrefMatch.trim()!=='#' && !/^javascript:/i.test(hrefMatch.trim())){
+  let sourceUrl=VERIFIED_NOTICE_URLS[number]||null;
+  if(!sourceUrl && hrefMatch && hrefMatch.trim() && hrefMatch.trim()!=='#' && !/^javascript:/i.test(hrefMatch.trim())){
    try{
     const u=new URL(hrefMatch,LIST_URL);
     if(u.protocol==='https:' && u.origin==='https://www.joneps.gov.jo' && u.pathname!='/ep/invt/selectListTendInvitAL.do')sourceUrl=u.toString();
