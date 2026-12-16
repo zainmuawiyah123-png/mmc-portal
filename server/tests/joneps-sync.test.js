@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchJonepsPage, parseJonepsRows, LIST_URL } = require('../src/lib/joneps-sync');
+const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
 
 test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
@@ -47,4 +47,19 @@ test('JONEPS records preserve a real external individual notice URL', () => {
   const html = '<table><tr><td>2026005164-00</td><td><a href="' + detail + '">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
+
+
+test('JONEPS detail URLs must match the exact notice number and sequence', () => {
+  const matching = 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=00';
+  const mismatched = 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=01';
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', matching), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', mismatched), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', 'https://evil.example/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=00'), false);
+});
+
+test('JONEPS parser rejects a detail link whose notice ID differs from its row', () => {
+  const html = '<table><tr><td>2026005164-00</td><td><a href="/ep/invt/viewTenderInvitation.do?noticeId=2026005164-01">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, null);
 });
