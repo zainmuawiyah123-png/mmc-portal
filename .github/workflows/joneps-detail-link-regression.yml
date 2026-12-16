@@ -1,0 +1,32 @@
+name: JONEPS detail-link regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/joneps-sync.js'
+      - 'server/tests/joneps-sync.test.js'
+      - '.github/workflows/joneps-detail-link-regression.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/src/lib/joneps-sync.js'
+      - 'server/tests/joneps-sync.test.js'
+      - '.github/workflows/joneps-detail-link-regression.yml'
+permissions:
+  contents: read
+jobs:
+  test-joneps-parser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        working-directory: server
+        run: npm ci
+      - name: Test JONEPS parser and verified individual notice links
+        working-directory: server
+        run: node --test tests/joneps-sync.test.js
