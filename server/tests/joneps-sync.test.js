@@ -43,7 +43,7 @@ test('JONEPS records without an individual detail URL do not fall back to the li
 });
 
 test('JONEPS records preserve a real external individual notice URL', () => {
-  const detail = '/ep/invt/viewTenderInvitation.do?noticeId=2026005164-00';
+  const detail = '/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType=';
   const html = '<table><tr><td>2026005164-00</td><td><a href="' + detail + '">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
