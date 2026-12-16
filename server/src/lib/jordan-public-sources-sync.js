@@ -8,6 +8,8 @@ const {fetchHtmlIPv4}=require('./ipv4-fetch');
 // Prefer IPv4 for public-source connections on the isolated collector while diagnosing IPv6 routing.
 const {isAllowedPublicDocumentUrl}=require('./public-tender-documents');
 const SOURCES=[
+ // GAM is synchronized only by the dedicated live connector under source_key='amman' in scheduler.js.
+ // Do not register a second date-less 'gam' importer here; it would duplicate authority sync and health records.
  {key:'apc',name:'شركة البوتاس العربية - العطاءات والمشتريات',url:'https://arabpotash.com/EN/Modules/Tenders',country:'JO',authority:'شركة البوتاس العربية'},
  {key:'gtd',name:'دائرة العطاءات الحكومية - قيد الطرح',url:'https://gtd.gov.jo/AR/Modules/TendersUnderOffering',country:'JO',authority:'دائرة العطاءات الحكومية'},
  {key:'gtd_results',name:'دائرة العطاءات الحكومية - نتائج الفتح',url:'https://gtd.gov.jo/AR/Modules/TendersOpeningResults',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
@@ -34,7 +36,6 @@ const SOURCES=[
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة'},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
- {key:'gam',name:'أمانة عمّان الكبرى',url:'https://gamtenders.gov.jo/adlocaltenders.aspx',country:'JO',authority:'أمانة عمّان الكبرى'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
@@ -268,7 +269,7 @@ function parseYarmouk(html,source,today=ammanToday()){
   const cells=[...row[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
   if(cells.length<6||/رقم المناقصة|رقم العطاء|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim(),closingAt=dateISO(cells[4]);
-  if(!title||!closingAt)continue;
+  if(!title)continue;
   const id=source.key+':'+(number||BufferlessHash(title));
   if(seen.has(id))continue;seen.add(id);
   const links=[...row[0].matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
@@ -278,8 +279,8 @@ function parseYarmouk(html,source,today=ammanToday()){
    .map(a=>({label:a.label||'وثيقة المناقصة',url:a.url,availability:'public-source-link'}));
   const publishedAt=dateISO(cells[3]);
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number||null,
-   summary:'ثمن النسخة: '+(cells[2]||'غير مذكور')+' | آخر موعد لشراء الوثائق: '+(cells[3]||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt+' | موعد فتح العروض: '+(cells[5]||'غير محدد'),
-   publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
+   summary:'ثمن النسخة: '+(cells[2]||'غير مذكور')+' | آخر موعد لشراء الوثائق: '+(cells[3]||'غير محدد')+' | آخر موعد لتقديم العروض: '+(closingAt||'غير منشور في الجدول')+' | موعد فتح العروض: '+(cells[5]||'غير محدد'),
+   publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:!closingAt?'undated':(closingAt<today?'closed':'open'),language:'ar'});
  }
  return items;
 }
@@ -480,6 +481,13 @@ function extractNoticeDetails(html,source,item){
   extractionStatus:'public-page-extracted',documents:docs
  };
 }
+function normalizeOpportunityStatus(item,source,today=ammanToday()){
+ if(source&&source.archivedOnly)return 'closed';
+ if(item&&item.status==='cancelled')return 'cancelled';
+ // SQLite stores only open/closed/cancelled/draft; the public API derives 'undated' from a missing closing_at.
+ if(!item||!item.closingAt)return 'closed';
+ return item.closingAt>=today?'open':'closed';
+}
 async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
  let html=await requestHtml(source.url);
@@ -507,12 +515,10 @@ async function syncOne(source,options={}){
  const parsedItems=parseSource(html,source,today);
  // A notice is not eligible for the live directory unless its closing date was explicitly parsed.
  // Keep dated historical records closed; never promote an undated notice to open.
- const items=source.archivedOnly
-  ? parsedItems.map(item=>({...item,status:'closed'}))
-  : parsedItems.map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt?'closed':(item.closingAt>=today?'open':'closed'))}));
- const undated=items.filter(item=>item.status==='needs_verification').length;
+ const undated=parsedItems.filter(item=>!item.closingAt&&item.status!=='cancelled').length;
+ const items=parsedItems.map(item=>({...item,status:normalizeOpportunityStatus(item,source,today)}));
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
- if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
+ if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
  const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
  for(let i=0;i<detailItems.length;i+=4){
@@ -607,4 +613,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};

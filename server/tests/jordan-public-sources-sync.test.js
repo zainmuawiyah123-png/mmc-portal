@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -39,4 +39,28 @@ test('MoDEE may explicitly clear a missing deadline while other sources preserve
 test('a new undated notice does not create a false open state', () => {
   const result = resolveNoticeRefresh(null, { status: 'closed', closingAt: null });
   assert.deepEqual(result, { status: 'closed', closingAt: null, retireDocuments: false });
+});
+
+test('Yarmouk imports official tender rows without a published closing date as undated', () => {
+  const html = '<table><tr><th>رقم المناقصة</th><th>موضوع المناقصة</th><th>ثمن النسخة</th><th>آخر موعد للشراء</th><th>آخر موعد للتقديم</th><th>موعد الفتح</th></tr>' +
+    '<tr><td>12/2026</td><td>توريد مواد مختبرية</td><td>25 دينار</td><td>10/12/2026</td><td></td><td>غير محدد</td></tr></table>';
+  const rows = parseYarmouk(html, { key: 'yu', authority: 'جامعة اليرموك', url: 'https://tendering.yu.edu.jo/tendering/' }, '2026-12-16');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tenderNumber, '12/2026');
+  assert.equal(rows[0].closingAt, null);
+  assert.equal(rows[0].status, 'undated');
+  assert.match(rows[0].summary, /غير منشور في الجدول/);
+});
+
+test('public tender status preserves undated notices without marking them open', () => {
+  assert.equal(normalizeOpportunityStatus({ closingAt: null }, { archivedOnly: false }, '2026-12-16'), 'closed');
+  assert.equal(normalizeOpportunityStatus({ closingAt: '2026-12-20' }, { archivedOnly: false }, '2026-12-16'), 'open');
+  assert.equal(normalizeOpportunityStatus({ closingAt: '2026-12-10' }, { archivedOnly: false }, '2026-12-16'), 'closed');
+  assert.equal(normalizeOpportunityStatus({ closingAt: null }, { archivedOnly: true }, '2026-12-16'), 'closed');
+  assert.equal(normalizeOpportunityStatus({ status: 'cancelled', closingAt: null }, { archivedOnly: false }, '2026-12-16'), 'cancelled');
+});
+
+test('GAM is registered only through the dedicated live amman scheduler source', () => {
+  assert.equal(SOURCES.some(source => source.key === 'gam'), false);
+  assert.equal(SOURCES.some(source => source.key === 'amman'), false);
 });
