@@ -198,9 +198,9 @@ router.get('/contractor/directory-access', (req,res) => {
 });
 
 router.get('/contractor/opportunities/:id', (req,res) => {
-  // Require a Tender Directory entitlement before returning official notice,
-  // buyer-document, or submission URLs. This is enforced server-side.
-  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  // Public summaries remain readable. Official notice and document links
+  // are returned only to admins and active Tender Directory subscribers.
+  const directoryAccess = TrialAccess.hasDirectoryAccess(req);
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
@@ -280,7 +280,20 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // that endpoint retains the browser redirect fallback when TED blocks relay.
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
-  res.setHeader('Cache-Control','public, max-age=30');
+  const safePublicDetails = (value) => {
+    if (typeof value === 'string') {
+      if (/^https?:\/\//i.test(value.trim())) return null;
+      return value.replace(/https?:\/\/[^\s"'<>]+/gi, '[رابط محمي]');
+    }
+    if (Array.isArray(value)) return value.map(safePublicDetails).filter(item => item !== null);
+    if (!value || typeof value !== 'object') return value;
+    const protectedKeys = /^(?:url|uri|href|link|links|sourceUrl|applicationUrl|submissionUrl|officialNoticeUrl|officialLinks|documents|attachments|publicDocuments|procurementDocuments|downloadUrl)$/i;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => !protectedKeys.test(key))
+      .map(([key,item]) => [key,safePublicDetails(item)])
+      .filter(([,item]) => item !== null));
+  };
+  res.setHeader('Cache-Control','no-store');
   const publicNoticeUrl = (() => {
     const sourceKey=String(row.source_key||'').toLowerCase();
     // Existing production rows may still store the generic JONEPS list URL
@@ -303,10 +316,11 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,sourceUrl:publicNoticeUrl,applicationUrl:null,
+      closingAt:row.closing_at,sourceUrl:directoryAccess?publicNoticeUrl:null,applicationUrl:null,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
-    details,documents
+    details:directoryAccess?details:safePublicDetails(details),
+    documents:directoryAccess?documents:[]
   });
 });
 
