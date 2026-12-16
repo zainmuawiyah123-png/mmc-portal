@@ -10,27 +10,20 @@ permissions:
 jobs:
   inspect-public-source:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
-      - name: Diagnose DNS TLS and HTTP paths
+      - name: Compare JONEPS host and protocol routes
         shell: bash
         run: |
           set +e
-          HOST=www.joneps.gov.jo
-          URL=https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do
-          echo '=== DNS ==='
-          getent ahosts "$HOST" | head -10
-          echo '=== CURL IPv4 HTTP1.1 ==='
-          curl -4 -v --http1.1 --connect-timeout 10 --max-time 35 -A 'Mozilla/5.0' -H 'Accept: text/html' "$URL" -o /tmp/joneps.html 2>/tmp/curl-v4.log
-          echo "curl_exit=$?"
-          tail -45 /tmp/curl-v4.log
-          test -f /tmp/joneps.html && { wc -c /tmp/joneps.html; head -c 500 /tmp/joneps.html; echo; }
-          echo '=== CURL IPv6 ==='
-          curl -6 -v --connect-timeout 8 --max-time 15 "$URL" -o /dev/null 2>&1 | tail -20
-          echo '=== TLS SNI ==='
-          timeout 15 openssl s_client -connect "$HOST:443" -servername "$HOST" -brief </dev/null 2>&1 | tail -25
-          echo '=== KNOWN DETAIL VIA CURL ==='
-          curl -4 -sS -L --connect-timeout 10 --max-time 30 -A 'Mozilla/5.0' -w '\nHTTP=%{http_code} FINAL=%{url_effective} BYTES=%{size_download}\n' 'https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?frameworkAgreementSeq=&menuId=EP03000000&noneMn=Y&peTypeCd=UM0305&screenType=DETAIL_ALL_USERSS&subMenuId=EP03010100&tendCategCd=EP1313&tendNo=2025002999&tendSeq=01&tendTypeCd1=EP0011&upperMenuId=EP03010000' -o /tmp/joneps-detail.html
-          echo "detail_curl_exit=$?"
-          test -f /tmp/joneps-detail.html && { wc -c /tmp/joneps-detail.html; head -c 400 /tmp/joneps-detail.html; echo; }
+          for HOST in joneps.gov.jo www.joneps.gov.jo; do
+            echo "=== DNS $HOST ==="
+            getent ahosts "$HOST" | head -3
+            echo "=== HTTPS IPv4 $HOST ==="
+            curl -4 -sS -L --connect-timeout 6 --max-time 9 -A 'Mozilla/5.0' -w "HTTP=%{http_code} CONNECT=%{time_connect} TLS=%{time_appconnect} BYTES=%{size_download} FINAL=%{url_effective}\n" "https://$HOST/ep/invt/selectListTendInvitAL.do" -o /tmp/"$HOST".html
+            echo "HTTPS_EXIT=$?"
+            echo "=== HTTP IPv4 $HOST ==="
+            curl -4 -sS -L --connect-timeout 6 --max-time 9 -A 'Mozilla/5.0' -w "HTTP=%{http_code} CONNECT=%{time_connect} TLS=%{time_appconnect} BYTES=%{size_download} FINAL=%{url_effective}\n" "http://$HOST/ep/invt/selectListTendInvitAL.do" -o /dev/null
+            echo "HTTP_EXIT=$?"
+          done
           exit 0
