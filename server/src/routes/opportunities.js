@@ -93,14 +93,17 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
      ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY finished_at DESC,started_at DESC) AS rn
      FROM opportunity_sync_runs)
    WHERE rn=1 ORDER BY source_key`).all();
- const sourceHealth=latestRuns.map(r=>({
-   sourceKey:r.source_key,
-   status:r.status==='success'?(Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400?'success':'stale'):r.status,
-   lastAttemptAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
-   received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0,
-   error:r.error?String(r.error).slice(0,240):null
- }));
- const connectedSources=sourceHealth.filter(r=>r.status==='success').map(r=>r.sourceKey);
+ const storedCounts=Object.fromEntries(db.prepare('SELECT source_key,COUNT(*) n FROM tender_opportunities GROUP BY source_key').all().map(r=>[r.source_key,Number(r.n)||0]));
+ const sourceHealth=latestRuns.map(r=>{
+   const received=Number(r.received)||0,storedCount=storedCounts[r.source_key]||0;
+   const fresh=Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400;
+   let status=r.status;
+   if(status==='success')status=!fresh?'stale':received>0?'success':'empty';
+   return {sourceKey:r.source_key,status,lastAttemptAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
+     received,added:Number(r.added)||0,updated:Number(r.updated)||0,storedCount,
+     error:r.error?String(r.error).slice(0,240):null};
+ });
+ const connectedSources=sourceHealth.filter(r=>r.status==='success'&&r.received>0&&r.storedCount>0).map(r=>r.sourceKey);
  const lastSyncBySource=Object.fromEntries(sourceHealth.filter(r=>r.status==='success'||r.status==='stale').map(r=>[r.sourceKey,r.lastAttemptAt]));
  res.setHeader('Cache-Control','private, max-age=20');
  res.json({
