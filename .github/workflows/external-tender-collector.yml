@@ -33,7 +33,7 @@ jobs:
           test -n "$token"
           echo "::add-mask::$token"
           echo "oidc_token=$token" >> "$GITHUB_OUTPUT"
-      - name: Collect official Jordan public tenders and push to MMC production
+      - name: Collect JONEPS tenders and push to MMC production
         working-directory: server
         env:
           NODE_ENV: test
@@ -44,6 +44,6 @@ jobs:
           OPPORTUNITY_SYNC_ENABLED: 'false'
           PORTAL_URL: https://mmc-portal-1.onrender.com
           ALLOW_PRODUCTION_TARGET: 'true'
-          COLLECTOR_SOURCE_KEYS: ideco,ssc,freetender_jo,modee,joneps
+          COLLECTOR_SOURCE_KEYS: joneps
           OIDC_TOKEN: ${{ steps.oidc.outputs.oidc_token }}
         run: node scripts/external-tender-collector.js
