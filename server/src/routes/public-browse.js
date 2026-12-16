@@ -7,6 +7,7 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
+const { getVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
@@ -272,9 +273,16 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   }));
   res.setHeader('Cache-Control','public, max-age=30');
   const publicNoticeUrl = (() => {
-    if (!isAllowedPublicDocumentUrl(row.source_key,row.source_url)) return null;
+    const sourceKey=String(row.source_key||'').toLowerCase();
+    // Existing production rows may still store the generic JONEPS list URL
+    // because their original import predates the verified individual-link map.
+    // Resolve the exact notice at read time without a production sync or DB write.
+    const candidateUrl=sourceKey==='joneps'
+      ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
+      : row.source_url;
+    if (!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return null;
     try {
-      const parsed = new URL(String(row.source_url));
+      const parsed = new URL(String(candidateUrl));
       if (/\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname) || ((parsed.hostname==='ted.europa.eu'||parsed.hostname.endsWith('.ted.europa.eu')) && /\/(?:pdf|pdfs)\/?$/i.test(parsed.pathname))) return null;
       if (String(row.source_key).toLowerCase()==='joneps' &&
           parsed.hostname.toLowerCase()==='www.joneps.gov.jo' &&
