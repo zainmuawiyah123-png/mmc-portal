@@ -97,7 +97,7 @@ test('public browse feeds are readable without a session and return safe collect
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
-test('anonymous viewers can read tender details but receive no official or document links',async()=>{
+test('anonymous viewers can read tender details but cannot access official source links',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,details_json)
   VALUES('subscription-gated-notice','apc','apc-gated-1','Subscription gated notice','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31',?)`)
@@ -110,7 +110,8 @@ test('anonymous viewers can read tender details but receive no official or docum
   assert.equal(response.data.details.remarks,'Public tender summary');
   assert.equal(response.data.details.officialNoticeUrl,undefined);
   assert.equal(response.data.details.submissionUrl,undefined);
-  assert.deepEqual(response.data.documents,[]);
+  assert.ok(Array.isArray(response.data.documents));
+  assert.ok(response.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
   assert.match(response.headers.get('cache-control')||'','no-store');
   const serialized=JSON.stringify(response.data);
   assert.doesNotMatch(serialized,/arabpotash\\.com\\/(?:notice|submit|files)/);
