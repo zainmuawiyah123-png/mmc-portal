@@ -267,8 +267,28 @@ router.delete('/:id/save', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requ
  res.json({ok:true,saved:false});
 }));
 
+// UNGM OAuth callback is protected by a one-time state issued only to an administrator.
+router.get('/admin/ungm/oauth/callback', wrap(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store');
+ res.setHeader('Referrer-Policy','no-referrer');
+ if(req.query.error) return res.redirect(303,'/admin/?ungm=failed');
+ const oauth=require('../lib/ungm-oauth');
+ try {
+  await oauth.completeAuthorization(clean(req.query.state,256),clean(req.query.code,2048));
+  return res.redirect(303,'/admin/?ungm=connected');
+ } catch(err) {
+  audit({action:'ungm_oauth_callback_failed',entity:'opportunity_source',ip:req.ip,detail:{reason:String(err.message||err).slice(0,180)}});
+  return res.redirect(303,'/admin/?ungm=failed');
+ }
+}));
+
 // MMC administrators curate/import official notices. No public write access.
 router.use(A.requireAuth, A.requireRole('admin'));
+router.get('/admin/ungm/oauth/start', wrap(async(req,res)=>{
+ const url=require('../lib/ungm-oauth').beginAuthorization(req.user.id);
+ res.setHeader('Cache-Control','no-store');
+ res.json({ok:true,authorizationUrl:url});
+}));
 router.get('/admin/sync-history', wrap(async(req,res)=>{
  const source=clean(req.query.source,80);
  const limit=Math.min(100,Math.max(1,Number(req.query.limit)||30));
