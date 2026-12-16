@@ -6,6 +6,7 @@ on:
     paths:
       - 'server/src/lib/joneps-sync.js'
       - 'server/tests/joneps-sync.test.js'
+      - 'server/tests/public-browse.test.js'
       - '.github/workflows/joneps-parser-regression.yml'
   pull_request:
     paths:
@@ -31,3 +32,6 @@ jobs:
       - name: Run JONEPS parser regression tests
         working-directory: server
         run: node --test tests/joneps-sync.test.js
+      - name: Run public browse route regression tests
+        working-directory: server
+        run: node --test tests/public-browse.test.js
