@@ -163,7 +163,7 @@ test('OPP-09 — واجهة المدير توفر زر مزامنة UNGM مع ع
 
 test('OPP-10 — مستورد JONEPS يقرأ صفوف دعوات العطاءات المنشورة ويطبع المواعيد', () => {
   const { parseJonepsRows } = require('../src/lib/joneps-sync');
-  const fixture = '<table><tr><th>رقم</th></tr><tr><td><a href="/ep/invt/view.do?id=1">2026004514-00</a></td><td><a href="/ep/invt/view.do?id=1">شراء قطع غيار</a></td><td>وزارة النقل</td><td>لوازم</td><td>02/11/2026</td><td>15/11/2026</td></tr></table>';
+  const fixture = '<table><tr><th>رقم</th></tr><tr><td><a href="/ep/invt/GoodsDetails.do?tendNo=2026004514&tendSeq=00">2026004514-00</a></td><td><a href="/ep/invt/GoodsDetails.do?tendNo=2026004514&tendSeq=00">شراء قطع غيار</a></td><td>وزارة النقل</td><td>لوازم</td><td>02/11/2026</td><td>15/11/2026</td></tr></table>';
   const rows = parseJonepsRows(fixture);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].id, '2026004514-00');
@@ -258,7 +258,7 @@ test('OPP-22 — JONEPS marks cancelled tenders separately from expired tenders'
   const rows = parseJonepsRows(html);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].status, 'cancelled');
-  assert.ok(rows[0].sourceUrl.includes('/detail?id=1'));
+  assert.equal(rows[0].sourceUrl, null, 'unverified generic detail paths must not be exposed as official links');
 });
 
 

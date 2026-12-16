@@ -7,9 +7,71 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
-const { getVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
+const { getVerifiedJonepsNoticeUrl, isLegacyUnverifiedJonepsNoticeUrl, isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
+
+// Server-owned allowlist for authority directory links. URLs are never embedded in public HTML.
+const AUTHORITY_SOURCE_URLS = Object.freeze({
+  "joneps": "https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do",
+  "ungm": "https://www.ungm.org/Public/Notice",
+  "aseza": "https://www.aseza.jo/EN/Modules/Tenders",
+  "modee": "https://modee.gov.jo/AR/Modules/AdvancedTenders",
+  "gtd": "https://gtd.gov.jo/AR/Modules/TendersUnderOffering",
+  "mpwh": "https://mpwh.gov.jo/AR/Modules/Tenders",
+  "nepco": "https://www.nepco.com.jo/Tenders.aspx",
+  "jprc": "https://www.jopetrol.com.jo/ar/modules/tenders",
+  "apc": "https://arabpotash.com/EN/Modules/Tenders",
+  "ssc": "https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/",
+  "ideco": "https://www.ideco.com.jo/ideconewsite/Tenders/",
+  "mutah": "https://mutah.edu.jo/Lists/Tenders/Tenders.aspx",
+  "just": "https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx",
+  "adc": "https://www.adc.jo/procurement-tenders?lang=en",
+  "mola": "https://mola.gov.jo/AR/Modules/Tenders",
+  "jordan_bromine": "https://www.jordanbromine.com/tenders/",
+  "unhcr_jo": "https://www.unhcr.org/jo/get-involved/become-supplier",
+  "moh": "https://www.moh.gov.jo/en/modules/tenders",
+  "mol": "https://www.mol.gov.jo/En/Modules/Tenders",
+  "jrms": "https://jrms.jaf.mil.jo/Tendersar.aspx",
+  "yu": "https://tendering.yu.edu.jo/tendering/",
+  "hu": "https://hu.edu.jo/unitcenter/tender_anno.aspx?t=0",
+  "bau": "https://www.bau.edu.jo/bauar/Units/Tenders/Tender_Main.aspx",
+  "moehrd": "https://moehrd.gov.jo/ar/international-tenders-edit?page=1",
+  "moa": "https://www.moa.gov.jo/ar/modules/tenders",
+  "freetender_jo": "https://freetender.net/",
+  "unicef_jo": "https://www.unicef.org/jordan/supply-and-procurement",
+  "worldbank": "https://www.worldbank.org/en/projects-operations/procurement",
+  "ted": "https://ted.europa.eu/en/",
+  "austender": "https://www.tenders.gov.au/",
+  "findatender": "https://www.find-tender.service.gov.uk/Search",
+  "contractsfinder": "https://www.contractsfinder.service.gov.uk/Search",
+  "pcs": "https://www.publiccontractsscotland.gov.uk/search/Search_MainPage.aspx",
+  "sell2wales": "https://www.sell2wales.gov.wales/Search/Search_MainPage.aspx",
+  "amman": "https://gamtenders.gov.jo/adlocaltenders.aspx",
+  "jpmc": "https://www.jpmc.com.jo/ar/tender",
+  "gtd_opening_results": "https://www.gtd.gov.jo/EN/modules/tendersopening",
+  "gtd_preliminary_referrals": "https://www.gtd.gov.jo/AR/Modules/TendersReferrals",
+  "gtd_results": "https://www.gtd.gov.jo/EN/modules/tendersopening",
+  "gtd_referrals": "https://www.gtd.gov.jo/AR/Modules/TendersReferrals",
+  "gpd": "https://www.gpd.gov.jo/Default/EN/",
+  "mca_jordan": "https://www.mca-jordan.gov.jo/",
+  "tender_jo": "https://www.tender.jo/default.aspx?country=jo&lang=ar",
+  "moj": "https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA",
+  "moy": "https://www.moy.gov.jo/AR/ListDetails/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA/23/1",
+  "mwi": "https://www.mwi.gov.jo/ar/modules/tenders",
+  "mohe": "https://www.mohe.gov.jo/EN/Modules/Tenders",
+  "aabu": "https://www.aabu.edu.jo/EN/Departments/tenders/pages/default.aspx",
+  "ahu": "https://www.ahu.edu.jo/TenderAr.aspx",
+  "carc": "https://carc.gov.jo/en/tenders",
+  "ungm_global": "https://www.ungm.org/Public/Notice",
+  "unrwa": "https://www.unrwa.org/procurement/tenders",
+  "undp": "https://procurement-notices.undp.org/search.cfm",
+  "unops": "https://esourcing.unops.org/",
+  "devbusiness": "https://devbusiness.un.org/",
+  "worldbank_framework": "https://www.worldbank.org/en/projects-operations/products-and-services/brief/procurement-new-framework",
+  "etimad": "https://tenders.etimad.sa/",
+  "uae_procurement": "https://procurement.gov.ae/page.aspx/en/rfp/request_browse_public",
+});
 
 router.get('/procurement/tenders', (req,res) => {
   const db=getDB();
@@ -197,6 +259,17 @@ router.get('/contractor/directory-access', (req,res) => {
   return res.status(204).end();
 });
 
+// Resolve a source key only after server-side Tender Directory entitlement.
+// Never accept a destination URL from the browser.
+router.get('/contractor/authority-sources/:sourceKey', (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  const sourceKey=clean(req.params.sourceKey,80).toLowerCase();
+  const url=AUTHORITY_SOURCE_URLS[sourceKey];
+  if (!url) return res.status(404).json({error:{code:'OFFICIAL_SOURCE_NOT_FOUND',message:'المصدر الرسمي غير مسجل.'}});
+  return res.json({url});
+});
+
 router.get('/contractor/opportunities/:id', (req,res) => {
   // Public summaries remain readable. Official notice and document links
   // are returned only to admins and active Tender Directory subscribers.
@@ -299,9 +372,10 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // Existing production rows may still store the generic JONEPS list URL
     // because their original import predates the verified individual-link map.
     // Resolve the exact notice at read time without a production sync or DB write.
-    const candidateUrl=sourceKey==='joneps'
-      ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
-      : row.source_url;
+    const rawCandidate=getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url;
+const candidateUrl=sourceKey==='joneps'
+  ? (isVerifiedJonepsNoticeUrl(row.external_id,rawCandidate)?rawCandidate:null)
+  : row.source_url;
     if (!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return null;
     try {
       const parsed = new URL(String(candidateUrl));
@@ -334,9 +408,10 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const row=db.prepare("SELECT id,source_key,external_id,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'الإعلان غير موجود.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  const candidateUrl=sourceKey==='joneps'
-    ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
-    : row.source_url;
+  const rawCandidate=getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url;
+    const candidateUrl=sourceKey==='joneps'
+      ? (isVerifiedJonepsNoticeUrl(row.external_id,rawCandidate)?rawCandidate:null)
+      : row.source_url;
   if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
   try {
     const parsed=new URL(String(candidateUrl));

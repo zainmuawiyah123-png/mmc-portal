@@ -152,7 +152,7 @@ test('public directory detail stays open while official notice links require ent
  try {
   const admin=await getAsAdmin('/api/public/contractor/opportunities/subscription-entitled-notice');
   assert.equal(admin.status,200);
-  assert.match(admin.data.opportunity.sourceUrl,/GoodsDetails\.do/,'admin receives the verified individual notice, not a list URL');
+  assert.equal(admin.data.opportunity.sourceUrl,null,'unverified legacy JONEPS URL is not exposed to admin');
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
    VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(userId,'active-tender-user@example.test');
   db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
@@ -161,7 +161,7 @@ test('public directory detail stays open while official notice links require ent
    headers:{Cookie:'tpkit_session='+signToken({id:userId,email:'active-tender-user@example.test'})}
   });
   assert.equal(subscriber.status,200);
-  assert.match(subscriber.data.opportunity.sourceUrl,/GoodsDetails\.do/);
+  assert.equal(subscriber.data.opportunity.sourceUrl,null,'unverified legacy JONEPS URL is not exposed to subscribers');
   const anonymous=await get('/api/public/contractor/opportunities/subscription-entitled-notice');
   assert.equal(anonymous.status,200,'anonymous viewer can read the public tender details');
   assert.equal(anonymous.data.opportunity.title,'Entitled JONEPS notice');
@@ -180,7 +180,7 @@ test('public directory detail stays open while official notice links require ent
 test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
-  VALUES('joneps-detail-link','joneps','2026-7777-01','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01','open','2099-12-31')`).run();
+  VALUES('joneps-detail-link','joneps','2026777701-01','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026777701&tendSeq=01','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-list-only','joneps','2026-7778-01','JONEPS list only','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
@@ -195,10 +195,10 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(blockedSource.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
  const individual=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
- assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026777701&tendSeq=01');
  const official=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source');
  assert.equal(official.status,200);
- assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026777701&tendSeq=01');
  const subscriberId='joneps-official-source-subscriber';
  try {
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
@@ -209,7 +209,7 @@ test('public tender detail exposes only verified individual official notice URLs
    headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'joneps-official-subscriber@example.test'})}
   });
   assert.equal(subscriberOfficial.status,200);
-  assert.equal(subscriberOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+  assert.equal(subscriberOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026777701&tendSeq=01');
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id='joneps-official-active-sub'").run();
   db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
@@ -225,8 +225,44 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(untrustedOfficial.status,404);
  const mapped=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice');
  assert.equal(mapped.status,200);
- assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
+ assert.equal(mapped.data.opportunity.sourceUrl,null,'legacy unverified JONEPS URL must never be exposed');
+ const mappedOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice/official-source');
+ assert.equal(mappedOfficial.status,404,'legacy unverified JONEPS URL must not be opened');
  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice')").run();
+});
+
+
+test('authority source URLs are server-protected and absent from public directory HTML',async()=>{
+ const page=fs.readFileSync(path.join(__dirname,'../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html'),'utf8');
+ const cards=page.match(/<a class="authority-card"[^>]*>/g)||[];
+ assert.ok(cards.length>0,'authority cards should remain visible');
+ assert.ok(cards.every(card=>!card.includes('https://')),
+  'authority card attributes must not expose external URLs');
+ assert.ok(cards.every(card=>/data-source-key="[a-z0-9_-]+"/i.test(card)),
+  'every authority card must resolve through a server-side source key');
+ assert.ok(cards.some(card=>/data-source-key="joneps"/i.test(card)));
+ const guest=await get('/api/public/contractor/authority-sources/joneps');
+ assert.equal(guest.status,402,'anonymous visitors cannot resolve official source URLs');
+ const admin=await getAsAdmin('/api/public/contractor/authority-sources/joneps');
+ assert.equal(admin.status,200);
+ assert.equal(admin.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+ const unknown=await getAsAdmin('/api/public/contractor/authority-sources/not-registered');
+ assert.equal(unknown.status,404,'clients cannot submit arbitrary source URLs');
+ const subscriberId='authority-source-active-subscriber';
+ try{
+  getDB().prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+   VALUES(?,?,'x','Authority Subscriber','contractor','JO','free','active')`).run(subscriberId,'authority-source-subscriber@example.test');
+  getDB().prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+   VALUES('authority-source-active-sub',?,'tenders_10','active','manual',?)`).run(subscriberId,Math.floor(Date.now()/1000)+86400);
+  const subscriber=await get('/api/public/contractor/authority-sources/joneps',{
+   headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'authority-source-subscriber@example.test'})}
+  });
+  assert.equal(subscriber.status,200);
+  assert.equal(subscriber.data.url,admin.data.url);
+ }finally{
+  getDB().prepare("DELETE FROM subscriptions WHERE id='authority-source-active-sub'").run();
+  getDB().prepare("DELETE FROM users WHERE id=?").run(subscriberId);
+ }
 });
 
 test('public contractor market returns per-source status distribution for the full archive',async()=>{

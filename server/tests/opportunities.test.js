@@ -30,24 +30,26 @@ test('Jordan source registry excludes endpoints that repeatedly failed and retai
 });
 
 test('JONEPS parser maps an official tender row and keeps its source on the JONEPS domain', () => {
-  const html = '<table><tr><td>2026-001</td><td><a href="/ep/invt/viewTender.do?id=2026-001">أعمال طرق</a></td><td>وزارة الأشغال</td><td>أشغال</td><td>01/11/2026</td><td>31/12/2099</td></tr></table>';
+  const html = '<table><tr><td>2026000001-00</td><td><a href="/ep/invt/GoodsDetails.do?tendNo=2026000001&tendSeq=00">أعمال طرق</a></td><td>وزارة الأشغال</td><td>أشغال</td><td>01/11/2026</td><td>31/12/2099</td></tr></table>';
   const [row] = parseJonepsRows(html);
   assert.ok(row);
-  assert.equal(row.id, '2026-001');
+  assert.equal(row.id, '2026000001-00');
   assert.equal(row.title, 'أعمال طرق');
   assert.equal(row.authority, 'وزارة الأشغال');
   assert.equal(row.country, 'JO');
   assert.equal(row.publishedAt, '2026-11-01');
   assert.equal(row.closingAt, '2099-12-31');
   assert.equal(row.status, 'open');
-  assert.equal(new URL(row.sourceUrl).origin, 'https://www.joneps.gov.jo');
+  assert.equal(new URL(row.sourceUrl).pathname, '/ep/invt/GoodsDetails.do');
+  assert.equal(new URL(row.sourceUrl).searchParams.get('tendNo'), '2026000001');
+  assert.equal(new URL(row.sourceUrl).searchParams.get('tendSeq'), '00');
 });
 
 test('JONEPS parser resolves the verified individual notice URL for tender 2026004851-01', () => {
   const html = '<table><tr><td>2026004851-01</td><td>العطاء المحلي (ش/2026/70)</td><td>وزارة الأشغال العامة والإسكان</td><td>أشغال</td><td>03/12/2026</td><td>16/12/2026</td></tr></table>';
   const [row] = parseJonepsRows(html);
   assert.ok(row);
-  assert.equal(row.sourceUrl, 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
+  assert.equal(row.sourceUrl, null, 'a notice without an extracted individual JONEPS link must not receive a guessed URL');
 });
 
 test('JONEPS parser rejects impossible calendar dates instead of importing them', () => {
@@ -161,7 +163,7 @@ test('JONEPS sync deduplicates by source and tender ID while updating a closed t
     const rows = getDB().prepare("SELECT title,status,source_url FROM tender_opportunities WHERE source_key='joneps' AND external_id='2026-991'").all();
     assert.equal(rows.length, 1, 'the same external notice must not create a duplicate');
     assert.equal(rows[0].title, 'تأهيل طريق تجريبي — تحديث');
-    assert.equal(rows[0].source_url, savedDetailUrl, 'a later list-only response must not erase a previously verified individual notice URL');
+    assert.equal(rows[0].source_url, savedDetailUrl, 'a later list-only response must preserve a previously verified individual notice URL');
     assert.equal(rows[0].status, 'closed', 'a passed closing date must update the existing status');
   } finally {
     // Injected fixture avoids depending on JONEPS network availability in CI.
