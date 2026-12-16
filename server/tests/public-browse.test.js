@@ -112,7 +112,7 @@ test('anonymous viewers can read tender details but cannot access official sourc
   assert.equal(response.data.details.submissionUrl,undefined);
   assert.ok(Array.isArray(response.data.documents));
   assert.ok(response.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
-  assert.match(response.headers.get('cache-control')||'','no-store');
+  assert.ok((response.headers.get('cache-control')||'').includes('no-store'));
   const serialized=JSON.stringify(response.data);
   assert.ok(!serialized.includes('https://arabpotash.com/notice/123'));
   assert.ok(!serialized.includes('https://arabpotash.com/submit/123'));
@@ -167,7 +167,7 @@ test('public directory detail stays open while official notice links require ent
   assert.equal(anonymous.data.opportunity.title,'Entitled JONEPS notice');
   assert.equal(anonymous.data.opportunity.sourceUrl,null,'anonymous viewer must not receive the individual official notice URL');
   assert.deepEqual(anonymous.data.documents,[]);
-  assert.match(anonymous.headers.get('cache-control')||'','no-store');
+  assert.ok((anonymous.headers.get('cache-control')||'').includes('no-store'));
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id='active-tenders-subscription'").run();
   db.prepare("DELETE FROM users WHERE id=?").run(userId);
@@ -324,8 +324,10 @@ test('original portal screens and contractor market expose their intended public
 test('public tender directory requires a paid subscription for every document',async()=>{
  const page=await get('/tender-opportunities/');
  assert.equal(page.status,200);
- assert.ok(page.data.includes('لا يوجد تنزيل مجاني لأول عطاء'));
- assert.ok(page.data.includes('There is no free first download.'));
+ assert.ok(page.data.includes('تصفح القوائم والملخصات العامة متاح للجميع'));
+ assert.ok(page.data.includes('يتطلب اشتراكاً فعالاً في دليل العطاءات'));
+ assert.ok(page.data.includes('Opening an individual notice at its official source'));
+
  assert.ok(!page.data.includes('أول عطاء وتنزيل مرفقاته مجاناً'));
  assert.ok(!page.data.includes('view one tender with its attachments for free'));
 });
@@ -355,7 +357,7 @@ test('public tender attachments require paid subscription; admin and preview dem
  assert.ok(detail.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
  assert.ok(!JSON.stringify(detail.data.documents).includes('ted.europa.eu'));
  assert.equal(detail.data.details.officialNoticeUrl,undefined);
- assert.match(detail.headers.get('cache-control')||'','no-store');
+ assert.ok((detail.headers.get('cache-control')||'').includes('no-store'));
  // Admin access retains the full detail payload for operational verification.
  const adminDetail=await getAsAdmin('/api/public/contractor/opportunities/trial-tender-a');
  assert.equal(adminDetail.status,200);
