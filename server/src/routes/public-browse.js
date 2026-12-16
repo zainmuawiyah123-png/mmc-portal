@@ -7,7 +7,7 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
-const { getVerifiedJonepsNoticeUrl, isLegacyUnverifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
+const { getVerifiedJonepsNoticeUrl, isLegacyUnverifiedJonepsNoticeUrl, isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
@@ -372,11 +372,10 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // Existing production rows may still store the generic JONEPS list URL
     // because their original import predates the verified individual-link map.
     // Resolve the exact notice at read time without a production sync or DB write.
-    const candidateUrl=sourceKey==='joneps'
-      ? (isLegacyUnverifiedJonepsNoticeUrl(row.external_id,row.source_url)
-          ? null
-          : (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url))
-      : row.source_url;
+    const rawCandidate=getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url;
+const candidateUrl=sourceKey==='joneps'
+  ? (isVerifiedJonepsNoticeUrl(row.external_id,rawCandidate)?rawCandidate:null)
+  : row.source_url;
     if (!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return null;
     try {
       const parsed = new URL(String(candidateUrl));
@@ -409,11 +408,10 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const row=db.prepare("SELECT id,source_key,external_id,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'الإعلان غير موجود.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  const candidateUrl=sourceKey==='joneps'
-    ? (isLegacyUnverifiedJonepsNoticeUrl(row.external_id,row.source_url)
-        ? null
-        : (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url))
-    : row.source_url;
+  const rawCandidate=getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url;
+    const candidateUrl=sourceKey==='joneps'
+      ? (isVerifiedJonepsNoticeUrl(row.external_id,rawCandidate)?rawCandidate:null)
+      : row.source_url;
   if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
   try {
     const parsed=new URL(String(candidateUrl));
