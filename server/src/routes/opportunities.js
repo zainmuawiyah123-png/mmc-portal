@@ -98,12 +98,12 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
    const received=Number(r.received)||0,storedCount=storedCounts[r.source_key]||0;
    const fresh=Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400;
    let status=r.status;
-   if(status==='success')status=!fresh?'stale':received>0?'success':'empty';
+   if(status==='success')status=!fresh?'stale':storedCount>0?'success':'empty';
    return {sourceKey:r.source_key,status,lastAttemptAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
      received,added:Number(r.added)||0,updated:Number(r.updated)||0,storedCount,
      error:r.error?String(r.error).slice(0,240):null};
  });
- const connectedSources=sourceHealth.filter(r=>r.status==='success'&&r.received>0&&r.storedCount>0).map(r=>r.sourceKey);
+ const connectedSources=sourceHealth.filter(r=>r.status==='success'&&r.storedCount>0).map(r=>r.sourceKey);
  const lastSyncBySource=Object.fromEntries(sourceHealth.filter(r=>r.status==='success'||r.status==='stale').map(r=>[r.sourceKey,r.lastAttemptAt]));
  res.setHeader('Cache-Control','private, max-age=20');
  res.json({
