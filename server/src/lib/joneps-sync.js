@@ -44,11 +44,13 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
  if(!match||!rawUrl)return false;
  try{
   const u=new URL(String(rawUrl));
-  if(u.protocol!=='https:'||u.origin!=='https://www.joneps.gov.jo')return false;
-  if(u.pathname==='/ep/invt/GoodsDetails.do'){
-   return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
-  }
-  return false;
+  const host=u.hostname.toLowerCase();
+  if(u.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(host)||u.username||u.password||(u.port&&u.port!=='443'))return false;
+  // JONEPS currently serves public individual invitation details through
+  // selectDetailTendInvitCommon.do. Keep the older GoodsDetails route valid
+  // for previously verified legacy records during migration.
+  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do'].includes(u.pathname))return false;
+  return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
  }catch(_){return false;}
 }
 function getVerifiedJonepsNoticeUrl(externalId){
