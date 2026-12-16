@@ -27,12 +27,12 @@ function normalizeUNGMNotice(row, now=Date.now()){
  const expired=isDeadlineExpired(deadline,now);
  const reference=clean(row.Reference,120);
  const description=clean(row.Description,2500);
- const publicUrl='https://www.ungm.org/Public/Notice';
+ const noticeUrl='https://www.ungm.org/Public/Notice/'+encodeURIComponent(id);
  return {
   id,title,authority:'United Nations agency (UNGM)',country,sector:null,
   tenderNumber:reference||id,summary:description||'UNGM notice · '+clean(row.Type,100),
-  publishedAt:published||null,closingAt:deadline||null,sourceUrl:publicUrl,
-  applicationUrl:null,status:expired?'closed':'open',language:'en'
+  publishedAt:published||null,closingAt:deadline||null,sourceUrl:noticeUrl,
+  applicationUrl:noticeUrl,status:expired?'closed':'open',language:'en'
  };
 }
 async function syncUNGM({accessToken,rows=100,pages=5}={}){
