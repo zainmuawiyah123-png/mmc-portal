@@ -233,10 +233,22 @@ test('public tender detail exposes only verified individual official notice URLs
  const deInvtOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-de-invt-detail/official-source');
  assert.equal(deInvtOfficial.status,200);
  assert.equal(deInvtOfficial.data.url,'https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002350&tendSeq=00&workType=&tendMthodCd=EP0024');
+ // Exact source-linked WorkDetails mapping must work through the actual route.
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('joneps-workdetails-mapped','joneps','2026005164-00','Basaliya Municipality works','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('joneps-workdetails-unmapped','joneps','2026005164-01','Unmapped sequence','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
+ const expectedWorkDetails='https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType=';
+ const mappedWorkDetails=await getAsAdmin('/api/public/contractor/opportunities/joneps-workdetails-mapped/official-source');
+ assert.equal(mappedWorkDetails.status,200);
+ assert.equal(mappedWorkDetails.data.url,expectedWorkDetails);
+ const unmappedWorkDetails=await getAsAdmin('/api/public/contractor/opportunities/joneps-workdetails-unmapped/official-source');
+ assert.equal(unmappedWorkDetails.status,404);
+ assert.equal(unmappedWorkDetails.data.error.code,'OFFICIAL_NOTICE_UNAVAILABLE');
  const mapped=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice');
  assert.equal(mapped.status,200);
  assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
- db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice','joneps-de-invt-detail')").run();
+ db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice','joneps-de-invt-detail','joneps-workdetails-mapped','joneps-workdetails-unmapped')").run();
 });
 
 test('public contractor market returns per-source status distribution for the full archive',async()=>{
