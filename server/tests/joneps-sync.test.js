@@ -3,21 +3,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fetchJonepsPage } = require('../src/lib/joneps-sync');
 
-test('JONEPS retries IPv4 failure using dual-stack before succeeding', async () => {
-  const families = [];
+test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
   const html = '<html><body>official JONEPS list</body></html>';
   const result = await fetchJonepsPage('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do', {
     sleep: async () => {},
-    fetchHtml: async (_url, options) => {
-      families.push(options.family);
+    fetchImpl: async (_url, options) => {
       calls += 1;
+      assert.equal(options.method, 'GET');
+      assert.equal(options.redirect, 'follow');
       if (calls === 1) throw Object.assign(new Error('connect timeout'), { code: 'ETIMEDOUT' });
       return { ok: true, status: 200, text: async () => html };
     }
   });
   assert.equal(result, html);
-  assert.deepEqual(families, [4, null]);
+  assert.equal(calls, 2);
 });
 
 test('JONEPS does not retry permanent HTTP 403 responses', async () => {
@@ -25,7 +25,7 @@ test('JONEPS does not retry permanent HTTP 403 responses', async () => {
   await assert.rejects(
     fetchJonepsPage('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do', {
       sleep: async () => {},
-      fetchHtml: async () => {
+      fetchImpl: async () => {
         calls += 1;
         return { ok: false, status: 403, text: async () => '' };
       }
