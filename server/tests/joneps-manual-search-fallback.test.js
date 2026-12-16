@@ -34,6 +34,11 @@ test('MMC keeps the complete JONEPS tender card and adds an inline copy-number b
   assert.ok(cardHandler.includes("navigator.clipboard.writeText(number)"));
   assert.ok(cardHandler.includes("window.location.assign(payload.url)"));
   assert.ok(cardHandler.includes("event.stopPropagation()"));
+  assert.ok(cardHandler.includes("data-copy-joneps-number"));
+  assert.ok(cardHandler.includes("response.status===402"),'copy-number action must show the subscription prompt to viewers');
+  assert.ok(cardHandler.includes("payload.tenderNumber"),'copy must use the server-verified tender number');
+  assert.ok(cardHandler.includes("await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"),'copy must verify entitlement through the protected server endpoint');
+  assert.ok(cardHandler.indexOf("response.status===402") < cardHandler.indexOf("navigator.clipboard.writeText(number)"),'the subscription check must happen before copying');
 });
 
 test('Non-JONEPS sources are not changed by the JONEPS route', () => {
