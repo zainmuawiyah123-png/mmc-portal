@@ -369,7 +369,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
       notice.append(action);link.insertAdjacentElement('afterend',notice);return;
      }
      if(!response.ok||!payload.url)throw new Error(payload.error?.message||(en?'Official notice link is unavailable.':'رابط الإعلان الفردي غير متاح حالياً.'));
-     window.open(payload.url,'_blank','noopener');
+     window.location.assign(payload.url);
     }catch(error){alert(error.message||'تعذر فتح الإعلان الرسمي.');}
     finally{link.removeAttribute('aria-busy');}
    }));
