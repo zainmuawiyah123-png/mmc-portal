@@ -30,7 +30,7 @@ test('Jordan source registry excludes endpoints that repeatedly failed and retai
 });
 
 test('JONEPS parser maps an official tender row and keeps its source on the JONEPS domain', () => {
-  const html = '<table><tr><td>2026-001</td><td><a href="/ep/invt/viewTender.do?id=2026-001">أعمال طرق</a></td><td>وزارة الأشغال</td><td>أشغال</td><td>01/11/2026</td><td>31/12/2099</td></tr></table>';
+  const html = '<table><tr><td>2026-001</td><td><a href="/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=001">أعمال طرق</a></td><td>وزارة الأشغال</td><td>أشغال</td><td>01/11/2026</td><td>31/12/2099</td></tr></table>';
   const [row] = parseJonepsRows(html);
   assert.ok(row);
   assert.equal(row.id, '2026-001');
