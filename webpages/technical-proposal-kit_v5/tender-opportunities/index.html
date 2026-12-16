@@ -350,10 +350,29 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    panel.innerHTML='<h4>'+esc(op.title||o.title)+'</h4>'+detailRows+
     (portalRows?'<h4>'+(en?'Tender documents at the contracting authority':'وثائق المناقصة لدى الجهة صاحبة العطاء')+'</h4><ul>'+portalRows+'</ul>':'')+submissionRow+
     '<h4>'+(en?'Official notice copies':'نسخ الإعلان الرسمية')+'</h4>'+
-    (()=>{const candidate=op.sourceUrl||o.sourceUrl;let noticeUrl=null;try{const parsed=new URL(String(candidate||''));if(parsed.protocol==='https:'&&parsed.hostname.toLowerCase().endsWith('joneps.gov.jo')&&parsed.pathname==='/ep/invt/selectListTendInvitAL.do'){}else if(parsed.protocol==='https:')noticeUrl=parsed.href;}catch(_){}return noticeUrl?'<p><a class="btn" href="'+esc(noticeUrl)+'" target="_blank" rel="noopener noreferrer">'+(o.sourceKey==='joneps'?(en?'Open this individual JONEPS notice ↗':'فتح الإعلان الفردي المحدد على JONEPS ↗'):(en?'Open official individual notice ↗':'فتح الإعلان الفردي لدى المصدر الرسمي ↗'))+'</a></p>':'';})()+
+    '<p><a class="btn" href="/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source" data-official-source>'+ (o.sourceKey==='joneps'?(en?'Open this individual JONEPS notice ↗':'فتح الإعلان الفردي المحدد على JONEPS ↗'):(en?'Open official individual notice ↗':'فتح الإعلان الفردي لدى المصدر الرسمي ↗'))+'</a></p>'+
     (docRows?'<ul>'+docRows+'</ul>':'<p class="muted">'+(en?'No directly downloadable public attachment was supplied by the source. The individual official notice link above opens the source record; vendor registration or document fees may still apply.':'لم يوفّر المصدر مرفقاً عاماً مباشراً قابلاً للتنزيل. الرابط أعلاه يفتح الإعلان الفردي نفسه لدى الجهة، وقد يظل تنزيل وثائق العطاء مشروطاً بتسجيل المورد أو دفع الرسوم.')+'</p>')+
     '<p class="muted">'+(en?'MMC stores a public file only after a successful first download; it does not bypass vendor registration or document fees.':'يحفظ MMC الملف العام بعد نجاح أول تنزيل فقط، ولا يتجاوز تسجيل المورد أو رسوم الوثائق.')+'</p>'+
     (()=>{const candidate=op.sourceUrl||o.sourceUrl;let noticeUrl=null;try{const parsed=new URL(String(candidate||''));if(parsed.protocol==='https:'&&!(o.sourceKey==='joneps'&&parsed.hostname==='www.joneps.gov.jo'&&parsed.pathname==='/ep/invt/selectListTendInvitAL.do'))noticeUrl=parsed.href;}catch(_){}return noticeUrl?'':'<p class="muted">'+(en?'An individual official notice link is not available for this record.':'رابط الإعلان الفردي غير متاح لهذا السجل حالياً.')+'</p>';})();
+   panel.querySelectorAll('[data-official-source]').forEach(link=>link.addEventListener('click',async event=>{
+    event.preventDefault();
+    link.setAttribute('aria-busy','true');
+    try{
+     const response=await fetch(link.href,{credentials:'same-origin',cache:'no-store'});
+     const payload=await response.json().catch(()=>({}));
+     if(response.status===402){
+      const message=payload.error?.message||(en?'An active Tender Directory subscription is required.':'فتح الإعلان من المصدر الرسمي يتطلب اشتراكاً فعالاً في دليل العطاءات.');
+      const registrationUrl=payload.error?.registrationUrl||'/portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders';
+      const notice=document.createElement('div');notice.className='notice';notice.setAttribute('role','alert');
+      notice.textContent=message+' ';
+      const action=document.createElement('a');action.className='btn';action.href=registrationUrl;action.textContent=en?'Subscribe / activate':'الاشتراك / تفعيل الوصول';
+      notice.append(action);link.insertAdjacentElement('afterend',notice);return;
+     }
+     if(!response.ok||!payload.url)throw new Error(payload.error?.message||(en?'Official notice link is unavailable.':'رابط الإعلان الفردي غير متاح حالياً.'));
+     window.open(payload.url,'_blank','noopener');
+    }catch(error){alert(error.message||'تعذر فتح الإعلان الرسمي.');}
+    finally{link.removeAttribute('aria-busy');}
+   }));
    panel.querySelectorAll('[data-doc-download]').forEach(link=>link.addEventListener('click',async event=>{
     event.preventDefault();
     const status=document.getElementById(link.getAttribute('data-doc-status'));
