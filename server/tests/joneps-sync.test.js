@@ -99,3 +99,10 @@ test('JONEPS parser extracts the official de-invt detail link from the tender ro
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
 });
+
+test('JONEPS parser decodes HTML-escaped ampersands in official detail URLs', () => {
+  const detail = '/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002351&amp;tendSeq=00&amp;workType=&amp;tendMthodCd=EP0024';
+  const html = '<table><tr><td>2026002351-00</td><td><a href="' + detail + '">Tender title</a></td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, 'https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002351&tendSeq=00&workType=&tendMthodCd=EP0024');
+});
