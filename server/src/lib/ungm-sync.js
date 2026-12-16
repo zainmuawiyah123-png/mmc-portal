@@ -27,7 +27,7 @@ function normalizeUNGMNotice(row, now=Date.now()){
  const expired=isDeadlineExpired(deadline,now);
  const reference=clean(row.Reference,120);
  const description=clean(row.Description,2500);
- const noticeUrl='https://www.ungm.org/Public/Notice/'+encodeURIComponent(id);
+ const noticeUrl='https://www.ungm.org/Public/Notice/Index/'+encodeURIComponent(id);
  return {
   id,title,authority:'United Nations agency (UNGM)',country,sector:null,
   tenderNumber:reference||id,summary:description||'UNGM notice · '+clean(row.Type,100),
