@@ -72,7 +72,7 @@ function parseApcRows(html, today) {
       summary: ['سعر النسخة: ' + (copyPrice || '—'), 'كفالة دخول العطاء: ' + (bond || '—'), 'المؤهلات المطلوبة: ' + (quals || '—'),
         'تاريخ شراء الوثائق: ' + (purchase || '—')].join(' · '),
       publishedAt: purchase, closingAt: closing, sourceUrl: url, applicationUrl: null,
-      status: !closing ? 'unknown' : closing < todayISO ? 'closed' : 'open', language: intl ? 'en' : 'ar'
+      status: !closing ? 'open' : closing < todayISO ? 'closed' : 'open', language: intl ? 'en' : 'ar'
     });
   }
   return out;
