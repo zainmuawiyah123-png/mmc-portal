@@ -275,7 +275,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     if (!isAllowedPublicDocumentUrl(row.source_key,row.source_url)) return null;
     try {
       const parsed = new URL(String(row.source_url));
-      if (/\\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) return null;
+      if (/\\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname) || ((parsed.hostname==='ted.europa.eu'||parsed.hostname.endsWith('.ted.europa.eu')) && /\\/(?:pdf|pdfs)\\/?$/i.test(parsed.pathname))) return null;
       if (String(row.source_key).toLowerCase()==='joneps' &&
           parsed.hostname.toLowerCase()==='www.joneps.gov.jo' &&
           parsed.pathname==='/ep/invt/selectListTendInvitAL.do') return null;
