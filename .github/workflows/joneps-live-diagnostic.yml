@@ -10,53 +10,22 @@ permissions:
 jobs:
   inspect-public-source:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Fetch public JONEPS listing and report page structure
+      - name: Diagnose DNS, TCP, TLS and HTTP for JONEPS host variants
         shell: bash
         run: |
-          node --input-type=module <<'NODE'
-          const url = 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
-          try {
-            const response = await fetch(url, {
-              headers: {
-                accept: 'text/html',
-                'user-agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'
-              },
-              redirect: 'follow',
-              signal: AbortSignal.timeout(25000)
-            });
-            const html = await response.text();
-            const rows = [...html.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].map(x => x[0]);
-            const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
-              .slice(0, 20)
-              .map(x => ({ href: x[1].slice(0, 500), label: x[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) }));
-            const onclicks = [...html.matchAll(/<[^>]+onclick=["']([^"']+)["'][^>]*>/gi)]
-              .slice(0, 15).map(x => x[1].slice(0, 300));
-            console.log(JSON.stringify({
-              ok: response.ok,
-              status: response.status,
-              finalUrl: response.url,
-              contentType: response.headers.get('content-type'),
-              bytes: Buffer.byteLength(html),
-              title: (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, ' ').trim().slice(0, 200),
-              rowCount: rows.length,
-              firstRowSamples: rows.slice(0, 3).map(x => x.slice(0, 1800)),
-              anchors,
-              onclicks
-            }, null, 2));
-            if (!response.ok) process.exitCode = 1;
-          } catch (error) {
-            console.error(JSON.stringify({
-              ok: false,
-              name: error?.name,
-              message: error?.message,
-              cause: error?.cause?.message || String(error?.cause || '')
-            }, null, 2));
-            process.exitCode = 1;
-          }
-          NODE
+          set +e
+          for host in www.joneps.gov.jo joneps.gov.jo; do
+            echo "===== DNS: $host ====="
+            getent ahosts "$host" || true
+            echo "===== HTTPS IPv4: $host ====="
+            curl -4 -sS -o /dev/null -D - --connect-timeout 8 --max-time 15 "https://$host/ep/invt/selectListTendInvitAL.do" 2>&1 | tail -n 18
+            echo "===== HTTPS IPv6: $host ====="
+            curl -6 -sS -o /dev/null -D - --connect-timeout 8 --max-time 15 "https://$host/ep/invt/selectListTendInvitAL.do" 2>&1 | tail -n 12
+            echo "===== HTTP IPv4: $host ====="
+            curl -4 -sS -o /dev/null -D - --connect-timeout 8 --max-time 15 "http://$host/ep/invt/selectListTendInvitAL.do" 2>&1 | tail -n 18
+          done
+          echo "===== HTTPS TLS details (www) ====="
+          timeout 15 openssl s_client -connect www.joneps.gov.jo:443 -servername www.joneps.gov.jo -brief </dev/null 2>&1 | tail -n 20 || true
