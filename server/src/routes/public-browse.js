@@ -344,9 +344,15 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
     let hasIndividualNotice=false;
     try {
       const parsedCandidate=new URL(String(candidateUrl||''));
+      const individualNoticePaths=new Set([
+        '/ep/invt/GoodsDetails.do',
+        '/ep/invt/WorkDetails.do',
+        '/ep/invt/selectDetailTendInvitCommon.do',
+        '/ep/de-invt/selectDetailTendInvit.do'
+      ]);
       hasIndividualNotice=isAllowedPublicDocumentUrl(row.source_key,candidateUrl) &&
         parsedCandidate.hostname.toLowerCase()==='www.joneps.gov.jo' &&
-        parsedCandidate.pathname!=='/ep/invt/selectListTendInvitAL.do';
+        individualNoticePaths.has(parsedCandidate.pathname);
     } catch (_) {}
     if(!hasIndividualNotice) {
       return res.json({
