@@ -510,26 +510,13 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
  const cards=document.querySelectorAll('.authority-card[data-source-key]');
  cards.forEach(card=>card.addEventListener('click',event=>{
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-  // Direct official links must navigate; only internal cards filter MMC results.
-  if(card.target==='_blank' && /^https:\/\//i.test(card.href))return;
-  event.preventDefault();
-  const key=card.dataset.sourceKey;
-  const selector=document.getElementById('opp-source');
-  if(!selector||!key)return;
-  // Keep the visitor inside MMC on touch and desktop; never fall back to the
-  // authority's external URL when the results loader is not yet attached.
-  let option=Array.from(selector.options).find(item=>item.value===key);
-  if(!option){
-   option=document.createElement('option');option.value=key;
-   const title=card.querySelector('strong')?.textContent?.trim()||key;
-   option.textContent=title+' (0)';
-   selector.appendChild(option);
+  const officialUrl=card.dataset.sourceUrl;
+  if(/^https:\/\//i.test(String(officialUrl||''))){
+   // Authority cards are source-directory entries: open the official authority
+   // even when MMC currently has zero imported notices for that source.
+   event.preventDefault();
+   window.open(officialUrl,'_blank','noopener,noreferrer');
   }
-  selector.value=key;
-  const toolbar=document.querySelector('.directory-toolbar');
-  if(toolbar)toolbar.scrollIntoView({behavior:'smooth',block:'start'});
-  if(typeof window.reloadTenderList==='function')window.reloadTenderList();
-  else selector.dispatchEvent(new Event('change',{bubbles:true}));
  }));
 })();
 </script>
