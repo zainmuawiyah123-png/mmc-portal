@@ -7,13 +7,12 @@ const path = require('node:path');
 const pagePath = path.resolve(__dirname, '../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html');
 const html = fs.readFileSync(pagePath, 'utf8');
 
-test('JONEPS official website link is a standalone public link, not nested in the filter card anchor', () => {
-  const match = html.match(/<div class="authority-card" role="button" tabindex="0" data-source-key="joneps" data-source-url="https:\/\/www\.joneps\.gov\.jo\/ep\/invt\/selectListTendInvitAL\.do">([\s\S]*?)<\/div>/);
-  assert.ok(match, 'JONEPS card must be a non-anchor interactive container');
-  assert.match(match[1], /<small[^>]*>[\s\S]*?المصدر الرسمي/);
-  assert.doesNotMatch(match[1], /<a\b/, 'the original card must not contain nested anchor markup');
-  assert.match(html, /link\.href=destination;[\s\S]*?link\.target='_blank';[\s\S]*?link\.addEventListener\('click',event=>event\.stopPropagation\(\)\)/);
-  assert.match(html, /jonepsCard\.addEventListener\('keydown'/, 'keyboard activation remains available');
+test('JONEPS authority card opens the public official tender list directly', () => {
+  const match = html.match(/<a class="authority-card" href="https:\/\/www\.joneps\.gov\.jo\/ep\/invt\/selectListTendInvitAL\.do" target="_blank" rel="noopener noreferrer" data-source-key="joneps" data-source-url="https:\/\/www\.joneps\.gov\.jo\/ep\/invt\/selectListTendInvitAL\.do">([\s\S]*?)<\/a>/);
+  assert.ok(match, 'JONEPS card must be a direct public link to the official tender list');
+  assert.match(match[1], /المصدر الرسمي/);
+  assert.match(html, /if\(card\.matches\('a\[target="_blank"\]'\)\)return;/, 'direct official links must bypass MMC filter navigation');
+  assert.match(html, /if\(card\.matches\('a\[target="_blank"\]'\)\)\{card\.rel='noopener noreferrer';return;\}/, 'do not create a nested link inside JONEPS card');
 });
 
 test('Potash authority card markup and destination are not rewritten by the JONEPS-only fix', () => {
