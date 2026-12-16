@@ -106,6 +106,7 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(listOnly.data.opportunity.sourceUrl,null);
  const untrusted=await get('/api/public/contractor/opportunities/joneps-untrusted-link');
  assert.equal(untrusted.data.opportunity.sourceUrl,null);
+ db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link')").run();
 });
 
 test('public contractor market returns per-source status distribution for the full archive',async()=>{
