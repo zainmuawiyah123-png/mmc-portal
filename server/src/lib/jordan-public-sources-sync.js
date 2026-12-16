@@ -480,6 +480,12 @@ function extractNoticeDetails(html,source,item){
   extractionStatus:'public-page-extracted',documents:docs
  };
 }
+function normalizeOpportunityStatus(item,source,today=ammanToday()){
+ if(source&&source.archivedOnly)return 'closed';
+ if(item&&item.status==='cancelled')return 'cancelled';
+ if(!item||!item.closingAt)return 'undated';
+ return item.closingAt>=today?'open':'closed';
+}
 async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
  let html=await requestHtml(source.url);
@@ -508,11 +514,9 @@ async function syncOne(source,options={}){
  // A notice is not eligible for the live directory unless its closing date was explicitly parsed.
  // Keep dated historical records closed; never promote an undated notice to open.
  const undated=parsedItems.filter(item=>!item.closingAt&&item.status!=='cancelled').length;
- const items=source.archivedOnly
-  ? parsedItems.map(item=>({...item,status:'closed'}))
-  : parsedItems.map(item=>({...item,status:item.status==='cancelled'?'cancelled':(!item.closingAt?'closed':(item.closingAt>=today?'open':'closed'))}));
+ const items=parsedItems.map(item=>({...item,status:normalizeOpportunityStatus(item,source,today)}));
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
- if(!items.length)throw new Error('Official page loaded, but no notices with a verifiable closing date were found; no records imported. undated='+undated);
+ if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
  const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
  for(let i=0;i<detailItems.length;i+=4){
@@ -607,4 +611,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
