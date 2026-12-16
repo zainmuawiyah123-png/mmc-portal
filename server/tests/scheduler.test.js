@@ -31,7 +31,7 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes('let opportunityCycleRunning = false'));
   assert.ok(source.includes('const general = await runOpportunitySyncJob()'));
   assert.ok(source.includes('const uk = await runUKOpportunitySyncJob()'));
-  assert.ok(source.indexOf("runSource('modee'") < source.indexOf("runSource('gam'"));
+  assert.ok(source.indexOf("runSource('modee'") < source.indexOf("runSource('amman'"));
   assert.ok(source.indexOf('const general = await runOpportunitySyncJob()') < source.indexOf('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
