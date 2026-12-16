@@ -43,6 +43,13 @@ test('JONEPS parser maps an official tender row and keeps its source on the JONE
   assert.equal(new URL(row.sourceUrl).origin, 'https://www.joneps.gov.jo');
 });
 
+test('JONEPS parser resolves the verified individual notice URL for tender 2026004851-01', () => {
+  const html = '<table><tr><td>2026004851-01</td><td>العطاء المحلي (ش/2026/70)</td><td>وزارة الأشغال العامة والإسكان</td><td>أشغال</td><td>03/12/2026</td><td>16/12/2026</td></tr></table>';
+  const [row] = parseJonepsRows(html);
+  assert.ok(row);
+  assert.equal(row.sourceUrl, 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
+});
+
 test('JONEPS parser rejects impossible calendar dates instead of importing them', () => {
   const html = '<table><tr><td>2026-002</td><td>توريد معدات</td><td>جهة حكومية</td><td>توريد</td><td>31/02/2026</td><td>31/02/2099</td></tr></table>';
   const [row] = parseJonepsRows(html);
