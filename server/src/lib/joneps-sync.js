@@ -80,6 +80,27 @@ function extractPageUrls(html,maxPage=100){
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
+function decodeJonepsAttribute(value){
+ return String(value||'').replace(/&amp;/gi,'&').replace(/&#38;|&#x26;/gi,'&').replace(/&#x2f;/gi,'/').replace(/&#47;/g,'/').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/\\u0026/gi,'&').replace(/\\x26/gi,'&').replace(/\\\//g,'/');
+}
+function extractJonepsDetailUrl(markup,externalId){
+ const attributes=[...String(markup||'').matchAll(/\b(?:href|onclick|data-href|data-url|data-detail-url)\s*=\s*(["'])([\s\S]*?)\1/gi)].map(match=>decodeJonepsAttribute(match[2]));
+ const pathPattern=/(?:https?:\/\/(?:www\.)?joneps\.gov\.jo)?\/ep\/(?:supp|invt|de-invt)\/[A-Za-z0-9_.-]+\.do(?:\?[^"'\\s<>)]*)?/gi;
+ for(const attribute of attributes){
+  const candidates=[attribute,...[...attribute.matchAll(pathPattern)].map(match=>match[0])];
+  for(let candidate of candidates){
+   candidate=decodeJonepsAttribute(candidate).trim().replace(/[),;]+$/,'');
+   const match=candidate.match(pathPattern);
+   if(match)candidate=match[0];
+   if(!candidate.includes('/ep/'))continue;
+   try{
+    const url=new URL(candidate,LIST_URL);
+    if(isVerifiedJonepsNoticeUrl(externalId,url.toString()))return url.toString();
+   }catch(_){}
+  }
+ }
+ return null;
+}
 function parseJonepsRows(html){
  const out=[],trs=String(html||'').match(/<tr\b[\s\S]*?<\/tr>/gi)||[];
  for(let rowIndex=0;rowIndex<trs.length;rowIndex++){
@@ -89,20 +110,15 @@ function parseJonepsRows(html){
   const number=clean(cells[0]),title=clean(cells[1]),authority=clean(cells[2]),sector=clean(cells[3]);
   if(!/^\d{4,}(?:-\d+)+$/.test(number)||!title)continue;
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
-  // Official links can appear in different cells depending on JONEPS page layout.
-  // Inspect every anchor in this row and accept only a URL matching this exact tender.
-  const hrefMatches=[...tr.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)].map(match=>match[1]);
-  let sourceUrl=getVerifiedJonepsNoticeUrl(number);
-  for(const hrefMatch of hrefMatches){
-   if(!hrefMatch || hrefMatch.trim()==='#' || /^javascript:/i.test(hrefMatch.trim()))continue;
-   try{
-    const decodedHref=String(hrefMatch).replace(/&amp;/gi,'&').replace(/&#38;/gi,'&');
-    const candidate=new URL(decodedHref,LIST_URL).toString();
-    if(isVerifiedJonepsNoticeUrl(number,candidate)){sourceUrl=candidate;break;}
-   }catch(_){}
-  }
-  const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
-  const stateText=clean(tr)+(nextCells.length<6?clean(trs[rowIndex+1]||''):'');
+  // JONEPS places detail actions in different cells and, on some layouts,
+  // in a short continuation row. Inspect href, onclick and data-* URL attributes,
+  // but accept only a real official detail URL matching this exact tender/sequence.
+  const nextRow=trs[rowIndex+1]||'';
+  const nextCells=[...nextRow.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
+  const nextNumber=clean(nextCells[0]?.[1]||'');
+  const continuationRow=nextCells.length>0&&nextCells.length<6&&!/^\d{4,}(?:-\d+)+$/.test(nextNumber)?nextRow:'';
+  const sourceUrl=extractJonepsDetailUrl(tr+' '+continuationRow,number)||getVerifiedJonepsNoticeUrl(number);
+  const stateText=clean(tr)+(continuationRow?clean(continuationRow):'');
   const cancelled=/ملغي|ملغى|إلغاء|الغاء|cancelled|canceled/i.test(stateText);
   const expired=deadline&&deadline<new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
   out.push({id:number,title,authority:authority||'جهة حكومية أردنية',country:'JO',sector:sector||null,tenderNumber:number,summary:'إعلان عطاء منشور على نظام الشراء الإلكتروني الأردني JONEPS.',publishedAt:published,closingAt:deadline,sourceUrl,applicationUrl:null,status:cancelled?'cancelled':expired?'closed':'open',language:'ar'});
