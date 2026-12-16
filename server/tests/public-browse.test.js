@@ -98,6 +98,8 @@ test('public tender detail exposes only verified individual official notice URLs
   VALUES('joneps-list-only','joneps','2026-7778-01','JONEPS list only','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-untrusted-link','joneps','2026-7779-01','JONEPS untrusted','https://evil.example/notice/7779','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('joneps-mapped-notice','joneps','2026004851-01','JONEPS mapped notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2026-12-16')`).run();
  const individual=await get('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
  assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
@@ -106,7 +108,10 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(listOnly.data.opportunity.sourceUrl,null);
  const untrusted=await get('/api/public/contractor/opportunities/joneps-untrusted-link');
  assert.equal(untrusted.data.opportunity.sourceUrl,null);
- db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link')").run();
+ const mapped=await get('/api/public/contractor/opportunities/joneps-mapped-notice');
+ assert.equal(mapped.status,200);
+ assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
+ db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice')").run();
 });
 
 test('public contractor market returns per-source status distribution for the full archive',async()=>{
