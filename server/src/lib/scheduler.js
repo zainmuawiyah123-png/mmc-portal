@@ -111,7 +111,7 @@ async function runOpportunitySyncJob() {
   };
   // Run MoDEE first so its official documents are not held behind slower public feeds.
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
-  await runSource('gam',()=>require('./jordan-public-sources-sync').syncGAM());
+  await runSource('amman',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
