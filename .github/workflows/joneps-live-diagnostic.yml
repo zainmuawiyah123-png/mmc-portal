@@ -1,0 +1,31 @@
+name: JONEPS live source diagnostic
+on:
+  push:
+    branches:
+      - 'diagnose/**'
+    paths:
+      - '.github/workflows/joneps-live-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  inspect-public-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose DNS, TCP, TLS and HTTP for JONEPS host variants
+        shell: bash
+        run: |
+          set +e
+          for host in www.joneps.gov.jo joneps.gov.jo; do
+            echo "===== DNS: $host ====="
+            getent ahosts "$host" || true
+            echo "===== HTTPS IPv4: $host ====="
+            curl -4 -sS -o /dev/null -D - --connect-timeout 8 --max-time 15 "https://$host/ep/invt/selectListTendInvitAL.do" 2>&1 | tail -n 18
+            echo "===== HTTPS IPv6: $host ====="
+            curl -6 -sS -o /dev/null -D - --connect-timeout 8 --max-time 15 "https://$host/ep/invt/selectListTendInvitAL.do" 2>&1 | tail -n 12
+            echo "===== HTTP IPv4: $host ====="
+            curl -4 -sS -o /dev/null -D - --connect-timeout 8 --max-time 15 "http://$host/ep/invt/selectListTendInvitAL.do" 2>&1 | tail -n 18
+          done
+          echo "===== HTTPS TLS details (www) ====="
+          timeout 15 openssl s_client -connect www.joneps.gov.jo:443 -servername www.joneps.gov.jo -brief </dev/null 2>&1 | tail -n 20 || true

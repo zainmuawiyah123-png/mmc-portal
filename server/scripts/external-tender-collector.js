@@ -87,7 +87,23 @@ async function main() {
       ).slice(0,30)
     }));
 
-    if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');
+    if (records.length === 0) {
+      const sourceDiagnostics = Object.fromEntries(sourceKeys.map((key) => {
+        const sourceRows = rows.filter((row) => row.source_key === key);
+        return [key, {
+          rows: sourceRows.length,
+          verifiedLinks: sourceRows.filter((row) =>
+            key === 'joneps'
+              ? isVerifiedJonepsNoticeUrl(row.external_id, row.source_url)
+              : isAllowedPublicDocumentUrl(row.source_key, row.source_url)
+          ).length
+        }];
+      }));
+      console.error('[collector] empty-run diagnostics:', JSON.stringify({
+        cycle, localRows: rows.length, sourceDiagnostics
+      }));
+      throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');
+    }
     let added=0, updated=0, sent=0;
     for (let i=0;i<records.length;i+=10) {
       const response = await fetch(new URL('/api/ingest/tenders/batch',portalUrl),{

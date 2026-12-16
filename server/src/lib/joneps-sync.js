@@ -9,6 +9,7 @@ const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 // the source's own "open tender" link and confirming the exact tender/sequence.
 const VERIFIED_NOTICE_URLS={
  '2026004851-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType='
+ ,'2026005164-00':'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType='
 };
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
@@ -49,7 +50,7 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
   // JONEPS currently serves public individual invitation details through
   // selectDetailTendInvitCommon.do. Keep the older GoodsDetails route valid
   // for previously verified legacy records during migration.
-  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
+  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do','/ep/invt/WorkDetails.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
   return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
  }catch(_){return false;}
 }
@@ -78,6 +79,22 @@ function extractPageUrls(html,maxPage=100){
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
+function extractRowUrlCandidates(rowHtml){
+ const candidates=[];
+ const tags=String(rowHtml||'').match(/<[^>]+>/g)||[];
+ for(const tag of tags){
+  const attrs=[...tag.matchAll(/\b(href|data-href|data-url|onclick)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)];
+  for(const attr of attrs){
+   const value=String(attr[2]??attr[3]??'').replace(/&amp;/gi,'&').replace(/&#38;/gi,'&').replace(/\\\//g,'/');
+   if(/^(?:href|data-href|data-url)$/i.test(attr[1])&&!/^javascript:/i.test(value.trim()))candidates.push(value);
+   // Extract only explicit official endpoint URLs embedded in inline handlers.
+   // Never synthesize missing JONEPS query parameters.
+   const matches=value.match(/(?:https?:\/\/[^"'\s)]+)?\/ep\/(?:supp|invt|de-invt)\/[A-Za-z0-9_.-]+\.do\?[^"'\s)]+/gi)||[];
+   candidates.push(...matches);
+  }
+ }
+ return [...new Set(candidates)];
+}
 function parseJonepsRows(html){
  const out=[],trs=String(html||'').match(/<tr\b[\s\S]*?<\/tr>/gi)||[];
  for(let rowIndex=0;rowIndex<trs.length;rowIndex++){
@@ -89,13 +106,12 @@ function parseJonepsRows(html){
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
   // Official links can appear in different cells depending on JONEPS page layout.
   // Inspect every anchor in this row and accept only a URL matching this exact tender.
-  const hrefMatches=[...tr.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)].map(match=>match[1]);
+  const hrefMatches=extractRowUrlCandidates(tr);
   let sourceUrl=getVerifiedJonepsNoticeUrl(number);
   for(const hrefMatch of hrefMatches){
    if(!hrefMatch || hrefMatch.trim()==='#' || /^javascript:/i.test(hrefMatch.trim()))continue;
    try{
-    const decodedHref=String(hrefMatch).replace(/&amp;/gi,'&').replace(/&#38;/gi,'&');
-    const candidate=new URL(decodedHref,LIST_URL).toString();
+    const candidate=new URL(hrefMatch,LIST_URL).toString();
     if(isVerifiedJonepsNoticeUrl(number,candidate)){sourceUrl=candidate;break;}
    }catch(_){}
   }

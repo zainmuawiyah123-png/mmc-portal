@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
+const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, getVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
 
 test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
@@ -36,7 +36,7 @@ test('JONEPS does not retry permanent HTTP 403 responses', async () => {
 });
 
 test('JONEPS records without an individual detail URL do not fall back to the list page', () => {
-  const html = '<table><tr><td>2026005164-00</td><td><a href="#">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
+  const html = '<table><tr><td>2026005165-00</td><td><a href="#">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, null);
   assert.equal(LIST_URL, 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
@@ -59,7 +59,7 @@ test('JONEPS detail URLs must match the exact notice number and sequence', () =>
 });
 
 test('JONEPS parser rejects a detail link whose notice ID differs from its row', () => {
-  const html = '<table><tr><td>2026005164-00</td><td><a href="/ep/invt/viewTenderInvitation.do?noticeId=2026005164-01">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
+  const html = '<table><tr><td>2026005165-00</td><td><a href="/ep/invt/viewTenderInvitation.do?noticeId=2026005164-01">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, null);
 });
@@ -105,4 +105,48 @@ test('JONEPS parser decodes HTML-escaped ampersands in official detail URLs', ()
   const html = '<table><tr><td>2026002351-00</td><td><a href="' + detail + '">Tender title</a></td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, 'https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002351&tendSeq=00&workType=&tendMthodCd=EP0024');
+});
+
+
+test('JONEPS parser extracts an exact official detail URL embedded in onclick', () => {
+  const detail = '/ep/supp/selectDetailTendInvitCommon.do?tendNo=2026123401&tendSeq=02&tendCategCd=EP1311';
+  const html = '<table><tr><td>2026123401-02</td><td>Road works</td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td><td><button onclick="openTender(\'' + detail + '\')">Open</button></td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
+
+test('JONEPS parser accepts explicit data-href detail URLs but rejects mismatched IDs', () => {
+  const matching = '/ep/de-invt/selectDetailTendInvit.do?tendNo=2026123402&tendSeq=00&tendCategCd=EP1311';
+  const html = '<table><tr><td>2026123402-00</td><td>Bridge repairs</td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td><td><button data-href="' + matching + '">Open</button></td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(matching, LIST_URL).href);
+
+  const mismatched = matching.replace('2026123402','2026123403');
+  const badHtml = html.replace(matching,mismatched);
+  const [badNotice] = parseJonepsRows(badHtml);
+  assert.equal(badNotice.sourceUrl, null);
+});
+
+
+test('JONEPS validates the WorkDetails URL sample shape against the exact tender ID', () => {
+  const sample = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026000466&tendSeq=01';
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-01', sample), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-00', sample), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000465-01', sample), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026000466-01', sample.replace('www.joneps.gov.jo', 'evil.example')), false);
+});
+
+test('JONEPS parser extracts a WorkDetails URL sample from a matching row', () => {
+  const detail = '/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026000466&tendSeq=01';
+  const html = '<table><tr><td>2026000466-01</td><td><a href="' + detail + '">Tender title</a></td><td>Authority</td><td>Works</td><td>10/08/2026</td><td>31/08/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
+
+
+test('JONEPS verified map returns the exact source-linked WorkDetails URL for tender 2026005164-00', () => {
+  const expected = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType=';
+  assert.equal(getVerifiedJonepsNoticeUrl('2026005164-00'), expected);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', expected), true);
+  assert.equal(getVerifiedJonepsNoticeUrl('2026005164-01'), null);
 });
