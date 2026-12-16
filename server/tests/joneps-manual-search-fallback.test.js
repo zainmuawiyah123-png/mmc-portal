@@ -25,13 +25,15 @@ test('Every JONEPS tender opens the official search page and returns its publish
   assert.ok(!route.includes('searchTendNm'));
 });
 
-test('MMC presents the tender number with a copy button before opening JONEPS', () => {
-  assert.ok(cardHandler.includes("payload.tenderNumber||o.tenderNumber||o.externalId"));
-  assert.ok(cardHandler.includes("نسخ رقم العطاء"));
+test('MMC keeps the complete JONEPS tender card and adds an inline copy-number button', () => {
+  assert.ok(ui.includes("'<h3>'+esc(o.title)+'</h3>'"));
+  assert.ok(ui.includes("esc(o.authority||(en?'Unspecified authority':'الجهة غير محددة'))"));
+  assert.ok(ui.includes("esc(o.sector||(en?'General':'عام'))"));
+  assert.ok(ui.includes('data-copy-joneps-number'));
+  assert.ok(ui.includes("en?'Copy number':'نسخ الرقم'"));
   assert.ok(cardHandler.includes("navigator.clipboard.writeText(number)"));
-  assert.ok(cardHandler.includes("فتح البحث الرسمي في JONEPS"));
-  assert.ok(cardHandler.includes("open.addEventListener('click',()=>window.location.assign(payload.url))"));
-  assert.ok(cardHandler.includes('document.body.appendChild(overlay)'));
+  assert.ok(cardHandler.includes("window.location.assign(payload.url)"));
+  assert.ok(cardHandler.includes("event.stopPropagation()"));
 });
 
 test('Non-JONEPS sources are not changed by the JONEPS route', () => {
