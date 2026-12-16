@@ -19,7 +19,14 @@ const demoConfig=require('../src/config');
 const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
 let server,base;
 const originalFetch=global.fetch;
-async function get(url){const r=await fetch(base+url,{redirect:'manual'});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
+async function get(url,options={}){const r=await fetch(base+url,{redirect:'manual',...options});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
+function seedAdmin(){
+ const id='public-browse-regression-admin',email='public-browse-admin@example.test';
+ getDB().prepare(`INSERT OR IGNORE INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Test Admin','admin','JO','free','active')`).run(id,email);
+ return {Cookie:'tpkit_session='+signToken({id,email})};
+}
+async function getAsAdmin(url){return get(url,{headers:seedAdmin()});}
 test.before(async()=>{
  migrate(process.env.DB_PATH);
  const app=createApp();
@@ -41,7 +48,7 @@ test('public tender detail restores legacy public attachments for non-TED source
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,details_json)
   VALUES('legacy-apc-tender','apc','legacy-apc-1','Legacy APC tender','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31',?)`)
   .run(JSON.stringify({documents:[{label:'وثائق العطاء',url:'https://arabpotash.com/documents/legacy-tender.pdf'}]}));
- const detail=await get('/api/public/contractor/opportunities/legacy-apc-tender');
+ const detail=await getAsAdmin('/api/public/contractor/opportunities/legacy-apc-tender');
  assert.equal(detail.status,200);
  assert.equal(detail.data.documents.length,1);
  assert.equal(detail.data.documents[0].label,'وثائق العطاء');
@@ -56,7 +63,7 @@ test('legacy TED notice without saved link restores MMC PDF download and streams
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,tender_number,language,source_url,status,closing_at,details_json)
   VALUES('legacy-ted-no-links','ted','222222-2026','Legacy TED notice','Test authority','JO','222222-2026','en','https://ted.europa.eu/en/notice/222222-2026/detail','open','2099-12-31',?)`)
   .run(JSON.stringify({publicationNumber:'222222-2026',officialLanguage:'en'}));
- const detail=await get('/api/public/contractor/opportunities/legacy-ted-no-links');
+ const detail=await getAsAdmin('/api/public/contractor/opportunities/legacy-ted-no-links');
  assert.equal(detail.status,200);
  assert.equal(detail.data.documents.length,1);
  assert.match(detail.data.documents[0].downloadUrl,/\/api\/public\/contractor\/opportunities\/legacy-ted-no-links\/documents\/.+\/download$/);
@@ -101,6 +108,31 @@ test('anonymous users cannot retrieve individual official notice or buyer docume
  db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-gated-notice'").run();
 });
 
+test('directory detail is available to administrators and active Tender Directory subscribers only',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('subscription-entitled-notice','joneps','2026004851-01','Entitled JONEPS notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
+ const admin=await getAsAdmin('/api/public/contractor/opportunities/subscription-entitled-notice');
+ assert.equal(admin.status,200);
+ assert.match(admin.data.opportunity.sourceUrl,/GoodsDetails\.do/,'admin receives the verified individual notice, not a list URL');
+ const userId='active-tender-directory-user';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(userId,'active-tender-user@example.test');
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+  VALUES('active-tenders-subscription',?,'tenders_10','active','manual',?)`).run(userId,Math.floor(Date.now()/1000)+86400);
+ const subscriber=await get('/api/public/contractor/opportunities/subscription-entitled-notice',{
+  headers:{Cookie:'tpkit_session='+signToken({id:userId,email:'active-tender-user@example.test'})}
+ });
+ assert.equal(subscriber.status,200);
+ assert.match(subscriber.data.opportunity.sourceUrl,/GoodsDetails\.do/);
+ const anonymous=await get('/api/public/contractor/opportunities/subscription-entitled-notice');
+ assert.equal(anonymous.status,402);
+ assert.equal(anonymous.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ db.prepare("DELETE FROM subscriptions WHERE id='active-tenders-subscription'").run();
+ db.prepare("DELETE FROM users WHERE id=?").run(userId);
+ db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-entitled-notice'").run();
+});
+
 test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
@@ -111,15 +143,15 @@ test('public tender detail exposes only verified individual official notice URLs
   VALUES('joneps-untrusted-link','joneps','2026-7779-01','JONEPS untrusted','https://evil.example/notice/7779','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-mapped-notice','joneps','2026004851-01','JONEPS mapped notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2026-12-16')`).run();
- const individual=await get('/api/public/contractor/opportunities/joneps-detail-link');
+ const individual=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
  assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
  assert.equal(individual.data.opportunity.applicationUrl,null);
- const listOnly=await get('/api/public/contractor/opportunities/joneps-list-only');
+ const listOnly=await getAsAdmin('/api/public/contractor/opportunities/joneps-list-only');
  assert.equal(listOnly.data.opportunity.sourceUrl,null);
- const untrusted=await get('/api/public/contractor/opportunities/joneps-untrusted-link');
+ const untrusted=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link');
  assert.equal(untrusted.data.opportunity.sourceUrl,null);
- const mapped=await get('/api/public/contractor/opportunities/joneps-mapped-notice');
+ const mapped=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice');
  assert.equal(mapped.status,200);
  assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice')").run();
@@ -176,7 +208,7 @@ test('public contractor market supports open, closed, cancelled and undated arch
  assert.deepEqual(undated.data.opportunities.map(item=>item.id).sort(),['closed-no-deadline','open-no-deadline'].sort());
  assert.equal(all.data.facets.sources['test-source'],6,'source facets count the full archive');
  for(const id of ['active-future','closed-record','cancelled-record','open-no-deadline']){
-  const detail=await get('/api/public/contractor/opportunities/'+id);
+  const detail=await getAsAdmin('/api/public/contractor/opportunities/'+id);
   assert.equal(detail.status,200,'published archive detail remains available: '+id);
  }
 });
@@ -244,14 +276,16 @@ test('public tender attachments require paid subscription; admin and preview dem
  }
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
- // Public details must not leak the upstream TED PDF URL or direct-link metadata.
+ // Anonymous users cannot retrieve the individual detail payload or any upstream links.
  const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
- assert.equal(detail.status,200);
- assert.ok(Array.isArray(detail.data.documents));
- assert.equal(detail.data.opportunity.sourceUrl,null,'anonymous tender detail must not expose the official notice URL');
- assert.equal(detail.data.opportunity.applicationUrl,null,'anonymous tender detail must not expose the application URL');
- assert.ok(detail.data.documents.every(doc=>!Object.prototype.hasOwnProperty.call(doc,'officialUrl')));
- assert.ok(!JSON.stringify(detail.data.details).includes('officialLinks'));
+ assert.equal(detail.status,402);
+ assert.equal(detail.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ // Admin access retains the full detail payload for operational verification.
+ const adminDetail=await getAsAdmin('/api/public/contractor/opportunities/trial-tender-a');
+ assert.equal(adminDetail.status,200);
+ assert.ok(Array.isArray(adminDetail.data.documents));
+ assert.ok(adminDetail.data.documents.every(doc=>!Object.prototype.hasOwnProperty.call(doc,'officialUrl')));
+ assert.ok(!JSON.stringify(adminDetail.data.details).includes('officialLinks'));
  db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
   VALUES('doc-trial-tender-a-extra','trial-tender-a','Second attachment','https://ted.europa.eu/en/notice/111111-2026/annex-2.pdf','public-source-link')`).run();
  const first=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download');
