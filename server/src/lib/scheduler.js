@@ -130,8 +130,12 @@ async function runOpportunitySyncJob() {
   else { results['egypt-eoneps']={ok:false,skipped:true,error:'EGYPT_EONEPS_SYNC_ENABLED is not configured'}; persistOpportunitySync('egypt-eoneps',Date.now(),results['egypt-eoneps']); }
   await runSource('worldbank',()=>require('./opportunity-sync').syncWorldBank({rows:100,offset:0,pages:5}));
   await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
-  if(config.UNGM_ACCESS_TOKEN) await runSource('ungm',()=>require('./ungm-sync').syncUNGM({accessToken:config.UNGM_ACCESS_TOKEN,rows:100,pages:5}));
-  else { results.ungm={ok:false,skipped:true,error:'UNGM_ACCESS_TOKEN is not configured'}; persistOpportunitySync('ungm',Date.now(),results.ungm); }
+  if(config.UNGM_SYNC_ENABLED) await runSource('ungm',async()=>{
+    const oauth=require('./ungm-oauth');
+    const accessToken=await oauth.getValidAccessToken();
+    return require('./ungm-sync').syncUNGM({accessToken,rows:100,pages:5});
+  });
+  else { results.ungm={ok:false,skipped:true,error:'UNGM_SYNC_ENABLED is not enabled'}; persistOpportunitySync('ungm',Date.now(),results.ungm); }
   const ms=Date.now()-started;
   const failed=Object.entries(results).filter(([,v])=>!v.ok&&!v.skipped).map(([k])=>k);
   const describeFailure=(value)=>{
