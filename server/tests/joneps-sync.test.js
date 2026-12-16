@@ -36,7 +36,7 @@ test('JONEPS does not retry permanent HTTP 403 responses', async () => {
 });
 
 test('JONEPS records without an individual detail URL do not fall back to the list page', () => {
-  const html = '<table><tr><td>2026005164-00</td><td><a href="#">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
+  const html = '<table><tr><td>2026005165-00</td><td><a href="#">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, null);
   assert.equal(LIST_URL, 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
@@ -59,7 +59,7 @@ test('JONEPS detail URLs must match the exact notice number and sequence', () =>
 });
 
 test('JONEPS parser rejects a detail link whose notice ID differs from its row', () => {
-  const html = '<table><tr><td>2026005164-00</td><td><a href="/ep/invt/viewTenderInvitation.do?noticeId=2026005164-01">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
+  const html = '<table><tr><td>2026005165-00</td><td><a href="/ep/invt/viewTenderInvitation.do?noticeId=2026005164-01">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, null);
 });
