@@ -69,6 +69,20 @@ function extractPageUrls(html,maxPage=100){
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
+
+function isVerifiedJonepsNoticeUrl(externalId,rawUrl){
+ if(!rawUrl)return false;
+ const [expectedTenderNo,expectedTenderSeq]=String(externalId||'').split('-');
+ if(!expectedTenderNo||!expectedTenderSeq)return false;
+ try{
+  const u=new URL(String(rawUrl));
+  return u.protocol==='https:' && u.origin==='https://www.joneps.gov.jo' &&
+   u.pathname==='/ep/invt/GoodsDetails.do' &&
+   u.searchParams.get('tendNo')===expectedTenderNo &&
+   u.searchParams.get('tendSeq')===expectedTenderSeq;
+ }catch(_){return false;}
+}
+
 function parseJonepsRows(html){
  const out=[],trs=String(html||'').match(/<tr\b[\s\S]*?<\/tr>/gi)||[];
  for(let rowIndex=0;rowIndex<trs.length;rowIndex++){
@@ -128,4 +142,4 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  });
  return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isLegacyUnverifiedJonepsNoticeUrl,LIST_URL};
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isLegacyUnverifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};
