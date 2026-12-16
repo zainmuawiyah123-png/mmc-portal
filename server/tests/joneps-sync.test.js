@@ -59,3 +59,11 @@ test('JONEPS rejects same-domain notice URLs with mismatched tender number or se
     assert.equal(notice.sourceUrl, null);
   }
 });
+
+test('JONEPS stored notice URL must match exact external tender ID', () => {
+ const good='https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=00';
+ assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00',good),true);
+ assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'),false);
+ assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00','https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026009999&tendSeq=00'),false);
+ assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00','https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=01'),false);
+});
