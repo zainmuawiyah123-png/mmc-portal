@@ -294,11 +294,11 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
      '<div class="opp-top"><span class="tag">'+state+' · '+esc(countryLabel)+'</span><span class="opp-source">'+esc(sourceLabel)+'</span></div>',
      '<h3>'+esc(o.title)+'</h3>',
      '<p>'+esc(o.authority||(en?'Unspecified authority':'الجهة غير محددة'))+'</p>',
-     '<div class="opp-meta"><span>'+(en?'No. ':'رقم: ')+esc(o.tenderNumber||(en?'Not specified':'غير محدد'))+'</span>'+(o.sourceKey==='joneps'?'<button type="button" class="btn ghost" data-copy-joneps-number '+(!o.tenderNumber?'disabled':'')+'>'+(en?'Copy number':'نسخ الرقم')+'</button>':'')+'<span>'+(en?'Sector: ':'القطاع: ')+esc(o.sector||(en?'General':'عام'))+'</span></div>',
+     '<div class="opp-meta"><span>'+(en?'No. ':'رقم: ')+esc(o.tenderNumber||o.externalId||(en?'Not specified':'غير محدد'))+'</span>'+(o.sourceKey==='joneps'?'<button type="button" class="btn ghost" data-copy-joneps-number '+(!(o.tenderNumber||o.externalId)?'disabled':'')+'>'+(en?'Copy number':'نسخ الرقم')+'</button>':'')+'<span>'+(en?'Sector: ':'القطاع: ')+esc(o.sector||(en?'General':'عام'))+'</span></div>',
      '<p class="opp-deadline"><b>'+(en?'Closing: ':'الإغلاق: ')+'</b>'+esc(closingLabel(o.closingAt,o.country,en))+'</p>',
      (o.summary?'<p>'+esc(o.summary)+'</p>':''),
      (o.sourceKey==='joneps'
-       ? '<p class="muted">'+(en?'Select this notice to open its official JONEPS record.':'اضغط على العطاء لفتح إعلانه الرسمي على JONEPS.')+'</p>'
+       ? '<p class="muted">'+(en?'Select this notice to open the official JONEPS tender search page.':'اضغط على العطاء لفتح صفحة البحث الرسمية في JONEPS.')+'</p>'
        : '<button type="button" class="btn" data-opportunity-detail>'+ (en?'View details & public documents':'عرض التفاصيل والوثائق العامة')+'</button><div class="opportunity-detail" hidden></div>'),
      (o.sourceKey!=='joneps'&&o.applicationUrl?'<a href="'+esc(o.applicationUrl)+'" target="_blank" rel="noopener">'+(en?'Official submission ↗':'التقديم الرسمي ↗')+'</a>':'')
     ].join('');
