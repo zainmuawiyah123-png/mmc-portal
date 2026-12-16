@@ -10,20 +10,21 @@ permissions:
 jobs:
   inspect-public-source:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: Test independent public text fetch proxies
+      - name: Test alternate official-site proxy routes
         shell: bash
         run: |
           set +e
-          for URL in \
-            'https://r.jina.ai/https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do' \
-            'https://r.jina.ai/http://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do' \
-            'https://r.jina.ai/https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do'; do
-            echo "=== $URL ==="
-            curl -sS -L --connect-timeout 8 --max-time 25 -A 'Mozilla/5.0' -w '\nHTTP=%{http_code} BYTES=%{size_download} FINAL=%{url_effective}\n' "$URL" -o /tmp/joneps-proxy.txt
-            echo "EXIT=$?"
-            test -f /tmp/joneps-proxy.txt && head -c 2200 /tmp/joneps-proxy.txt
-            echo
-          done
+          URL='https://www-joneps-gov-jo.translate.goog/ep/invt/selectListTendInvitAL.do?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en'
+          echo '=== GOOGLE TRANSLATE PROXY ==='
+          curl -sS -L --connect-timeout 8 --max-time 25 -A 'Mozilla/5.0' -w '\nHTTP=%{http_code} BYTES=%{size_download} FINAL=%{url_effective}\n' "$URL" -o /tmp/translated.html
+          echo "EXIT=$?"
+          test -f /tmp/translated.html && head -c 2500 /tmp/translated.html
+          echo
+          echo '=== JINA WITH LONGER TIMEOUT ==='
+          curl -sS -L --connect-timeout 8 --max-time 35 -H 'X-Timeout: 30' -H 'X-Return-Format: html' -A 'Mozilla/5.0' -w '\nHTTP=%{http_code} BYTES=%{size_download}\n' 'https://r.jina.ai/https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do' -o /tmp/jina.html
+          echo "EXIT=$?"
+          test -f /tmp/jina.html && head -c 2500 /tmp/jina.html
+          echo
           exit 0
