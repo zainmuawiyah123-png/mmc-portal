@@ -108,12 +108,12 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,
  country=excluded.country,sector=excluded.sector,tender_number=excluded.tender_number,
  summary=excluded.summary,published_at=excluded.published_at,closing_at=excluded.closing_at,
- source_url=excluded.source_url,status=excluded.status,language=excluded.language,updated_at=unixepoch()`);
+ source_url=CASE WHEN excluded.source_url='' THEN tender_opportunities.source_url ELSE excluded.source_url END,status=excluded.status,language=excluded.language,updated_at=unixepoch()`);
  const tx=db.transaction(rows=>{
   let added=0,updated=0;
   for(const n of rows){
    const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('joneps',n.id);
-   upsert.run({rowId:old?old.id:uid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language});
+   upsert.run({rowId:old?old.id:uid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl||'',applicationUrl:n.applicationUrl,status:n.status,language:n.language});
    if(old)updated++;else added++;
   }
   return {added,updated};
