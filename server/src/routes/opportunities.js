@@ -284,7 +284,7 @@ router.get('/admin/ungm/oauth/callback', wrap(async(req,res)=>{
 
 // MMC administrators curate/import official notices. No public write access.
 router.use(A.requireAuth, A.requireRole('admin'));
-router.get('/admin/ungm/oauth/start', wrap(async(req,res)=>{
+router.post('/admin/ungm/oauth/start', wrap(async(req,res)=>{
  const url=require('../lib/ungm-oauth').beginAuthorization(req.user.id);
  res.setHeader('Cache-Control','no-store');
  res.json({ok:true,authorizationUrl:url});
