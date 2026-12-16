@@ -106,3 +106,23 @@ test('JONEPS parser decodes HTML-escaped ampersands in official detail URLs', ()
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, 'https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002351&tendSeq=00&workType=&tendMthodCd=EP0024');
 });
+
+
+test('JONEPS parser extracts an exact official detail URL embedded in onclick', () => {
+  const detail = '/ep/supp/selectDetailTendInvitCommon.do?tendNo=2026123401&tendSeq=02&tendCategCd=EP1311';
+  const html = '<table><tr><td>2026123401-02</td><td>Road works</td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td><td><button onclick="openTender(\'' + detail + '\')">Open</button></td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
+
+test('JONEPS parser accepts explicit data-href detail URLs but rejects mismatched IDs', () => {
+  const matching = '/ep/de-invt/selectDetailTendInvit.do?tendNo=2026123402&tendSeq=00&tendCategCd=EP1311';
+  const html = '<table><tr><td>2026123402-00</td><td>Bridge repairs</td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td><td><button data-href="' + matching + '">Open</button></td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(matching, LIST_URL).href);
+
+  const mismatched = matching.replace('2026123402','2026123403');
+  const badHtml = html.replace(matching,mismatched);
+  const [badNotice] = parseJonepsRows(badHtml);
+  assert.equal(badNotice.sourceUrl, null);
+});
