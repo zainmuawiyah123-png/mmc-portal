@@ -187,6 +187,8 @@ test('public tender detail exposes only verified individual official notice URLs
   VALUES('joneps-untrusted-link','joneps','2026-7779','JONEPS untrusted','https://evil.example/notice/7779','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-mapped-notice','joneps','2026004851-01','JONEPS mapped notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2026-12-16')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('joneps-de-invt-detail','joneps','2026002350-00','JONEPS de-invt individual notice','https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002350&tendSeq=00&workType=&tendMthodCd=EP0024','open','2099-12-31')`).run();
  const publicDetail=await get('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(publicDetail.status,200,'anonymous viewer can read the tender summary');
  assert.equal(publicDetail.data.opportunity.sourceUrl,null,'anonymous detail response must not reveal the official URL');
@@ -223,10 +225,18 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(untrusted.data.opportunity.sourceUrl,null);
  const untrustedOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link/official-source');
  assert.equal(untrustedOfficial.status,404);
+ const deInvtViewer=await get('/api/public/contractor/opportunities/joneps-de-invt-detail');
+ assert.equal(deInvtViewer.status,200);
+ assert.equal(deInvtViewer.data.opportunity.sourceUrl,null,'anonymous viewer must not receive the individual JONEPS URL');
+ const deInvtDenied=await get('/api/public/contractor/opportunities/joneps-de-invt-detail/official-source');
+ assert.equal(deInvtDenied.status,402,'the de-invt official notice remains subscription-gated');
+ const deInvtOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-de-invt-detail/official-source');
+ assert.equal(deInvtOfficial.status,200);
+ assert.equal(deInvtOfficial.data.url,'https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002350&tendSeq=00&workType=&tendMthodCd=EP0024');
  const mapped=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice');
  assert.equal(mapped.status,200);
  assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
- db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice')").run();
+ db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice','joneps-de-invt-detail')").run();
 });
 
 test('public contractor market returns per-source status distribution for the full archive',async()=>{
