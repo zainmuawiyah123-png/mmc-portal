@@ -151,7 +151,9 @@ test('OPP-08 — موصل UNGM يستخدم API الرسمي ويتطلب رمز
   assert.ok(connector.includes("'ungm'"));
   assert.ok(config.includes("UNGM_ACCESS_TOKEN: v('UNGM_ACCESS_TOKEN', '')"));
   assert.ok(route.includes("router.post('/admin/sync/ungm'"));
-  assert.ok(route.includes("UNGM_ACCESS_TOKEN"));
+  assert.ok(route.includes("require('../lib/ungm-oauth').getValidAccessToken()"));
+  assert.ok(route.includes("router.post('/admin/ungm/oauth/start'"));
+  assert.ok(route.includes("router.get('/admin/ungm/oauth/callback'"));
 });
 
 test('OPP-09 — واجهة المدير توفر زر مزامنة UNGM مع عدم كشف الرمز في الواجهة', () => {
