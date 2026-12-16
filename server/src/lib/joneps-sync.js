@@ -87,12 +87,15 @@ function parseJonepsRows(html){
   const number=clean(cells[0]),title=clean(cells[1]),authority=clean(cells[2]),sector=clean(cells[3]);
   if(!/^\d{4,}(?:-\d+)+$/.test(number)||!title)continue;
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
-  const hrefMatch=(cells[1].match(/<a\b[^>]*href=["']([^"']+)["']/i)||cells[0].match(/<a\b[^>]*href=["']([^"']+)["']/i)||[])[1];
+  // Official links can appear in different cells depending on JONEPS page layout.
+  // Inspect every anchor in this row and accept only a URL matching this exact tender.
+  const hrefMatches=[...tr.matchAll(/<a\\b[^>]*href=["']([^"']+)["']/gi)].map(match=>match[1]);
   let sourceUrl=getVerifiedJonepsNoticeUrl(number);
-  if(hrefMatch && hrefMatch.trim() && hrefMatch.trim()!=='#' && !/^javascript:/i.test(hrefMatch.trim())){
+  for(const hrefMatch of hrefMatches){
+   if(!hrefMatch || hrefMatch.trim()==='#' || /^javascript:/i.test(hrefMatch.trim()))continue;
    try{
     const candidate=new URL(hrefMatch,LIST_URL).toString();
-    if(isVerifiedJonepsNoticeUrl(number,candidate))sourceUrl=candidate;
+    if(isVerifiedJonepsNoticeUrl(number,candidate)){sourceUrl=candidate;break;}
    }catch(_){}
   }
   const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
