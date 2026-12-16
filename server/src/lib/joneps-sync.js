@@ -80,10 +80,18 @@ function parseJonepsRows(html){
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
   const hrefMatch=(cells[1].match(/<a\b[^>]*href=["']([^"']+)["']/i)||cells[0].match(/<a\b[^>]*href=["']([^"']+)["']/i)||[])[1];
   let sourceUrl=VERIFIED_NOTICE_URLS[number]||null;
+  // Accept only an individual GoodsDetails notice whose tender number and
+  // sequence exactly match the row ID (e.g. 2026005164-00).
   if(!sourceUrl && hrefMatch && hrefMatch.trim() && hrefMatch.trim()!=='#' && !/^javascript:/i.test(hrefMatch.trim())){
    try{
     const u=new URL(hrefMatch,LIST_URL);
-    if(u.protocol==='https:' && u.origin==='https://www.joneps.gov.jo' && u.pathname!='/ep/invt/selectListTendInvitAL.do')sourceUrl=u.toString();
+    const [expectedTenderNo,expectedTenderSeq]=number.split('-');
+    const matchesExactNotice=u.protocol==='https:' &&
+     u.origin==='https://www.joneps.gov.jo' &&
+     u.pathname==='/ep/invt/GoodsDetails.do' &&
+     u.searchParams.get('tendNo')===expectedTenderNo &&
+     u.searchParams.get('tendSeq')===expectedTenderSeq;
+    if(matchesExactNotice)sourceUrl=u.toString();
    }catch(_){}
   }
   const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
