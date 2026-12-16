@@ -525,9 +525,16 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
  // Static authority cards that point outside MMC must pass the same
  // server-side entitlement check before any external navigation.
  document.querySelectorAll('.authority-card[target="_blank"][href^="https://"]').forEach(card=>{
-  card.addEventListener('click',async event=>{
+  // Remove the raw URL from the anchor so context-menu, long-press and
+  // copy-link actions cannot bypass the subscription check.
+  card.dataset.officialUrl=card.href;
+  card.removeAttribute('href');
+  card.removeAttribute('target');
+  card.setAttribute('role','button');
+  card.setAttribute('tabindex','0');
+  const openOfficialSource=async event=>{
    event.preventDefault();
-   const destination=card.href;
+   const destination=card.dataset.officialUrl;
    try{
     const response=await fetch('/api/public/contractor/directory-access',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)});
     if(response.ok){window.location.assign(destination);return;}
@@ -542,6 +549,10 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    }catch(error){
     alert(error.message||'تعذر التحقق من الاشتراك. حاول مرة أخرى.');
    }
+  };
+  card.addEventListener('click',openOfficialSource);
+  card.addEventListener('keydown',event=>{
+   if(event.key==='Enter'||event.key===' '){event.preventDefault();openOfficialSource(event);}
   });
  });
 })();
