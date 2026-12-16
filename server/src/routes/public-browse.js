@@ -343,7 +343,7 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   return res.json({
     url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
     fallback:'joneps-manual-search',
-    tenderNumber:String(row.tender_number||row.external_id||'').trim()
+    tenderNumber:String(row.tender_number||'').trim()
   });
 });
 
