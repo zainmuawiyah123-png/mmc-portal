@@ -234,13 +234,13 @@ test('public tender detail exposes only verified individual official notice URLs
 
 test('authority source URLs are server-protected and absent from public directory HTML',async()=>{
  const page=fs.readFileSync(path.join(__dirname,'../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html'),'utf8');
- const cards=[...page.matchAll(/<a class="authority-card"([^>]*)>([\\s\\S]*?)<\\/a>/g)];
+ const cards=page.match(/<a class="authority-card"[^>]*>/g)||[];
  assert.ok(cards.length>0,'authority cards should remain visible');
- assert.ok(cards.every(([,attrs])=>!/(?:href|data-source-url|data-official-url)="https:\\/\\//i.test(attrs)),
+ assert.ok(cards.every(card=>!card.includes('https://')),
   'authority card attributes must not expose external URLs');
- assert.ok(cards.every(([,attrs])=>/data-source-key="[a-z0-9_-]+"/i.test(attrs)),
+ assert.ok(cards.every(card=>/data-source-key="[a-z0-9_-]+"/i.test(card)),
   'every authority card must resolve through a server-side source key');
- assert.ok(cards.some(([,attrs])=>/data-source-key="joneps"/i.test(attrs)));
+ assert.ok(cards.some(card=>/data-source-key="joneps"/i.test(card)));
  const guest=await get('/api/public/contractor/authority-sources/joneps');
  assert.equal(guest.status,402,'anonymous visitors cannot resolve official source URLs');
  const admin=await getAsAdmin('/api/public/contractor/authority-sources/joneps');
