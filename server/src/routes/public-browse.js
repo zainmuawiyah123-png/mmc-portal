@@ -192,6 +192,9 @@ router.get('/consulting/firm-tenders', (req,res) => {
 
 
 router.get('/contractor/opportunities/:id', (req,res) => {
+  // Require a Tender Directory entitlement before returning official notice,
+  // buyer-document, or submission URLs. This is enforced server-side.
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
