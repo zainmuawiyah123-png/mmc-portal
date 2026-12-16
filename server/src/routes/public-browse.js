@@ -191,7 +191,16 @@ router.get('/consulting/firm-tenders', (req,res) => {
 });
 
 
+router.get('/contractor/directory-access', (req,res) => {
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  res.setHeader('Cache-Control','no-store');
+  return res.status(204).end();
+});
+
 router.get('/contractor/opportunities/:id', (req,res) => {
+  // Public summaries remain readable. Official notice and document links
+  // are returned only to admins and active Tender Directory subscribers.
+  const directoryAccess = TrialAccess.hasDirectoryAccess(req);
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
@@ -271,7 +280,20 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // that endpoint retains the browser redirect fallback when TED blocks relay.
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
-  res.setHeader('Cache-Control','public, max-age=30');
+  const safePublicDetails = (value) => {
+    if (typeof value === 'string') {
+      if (/^https?:\/\//i.test(value.trim())) return null;
+      return value.replace(/https?:\/\/[^\s"'<>]+/gi, '[رابط محمي]');
+    }
+    if (Array.isArray(value)) return value.map(safePublicDetails).filter(item => item !== null);
+    if (!value || typeof value !== 'object') return value;
+    const protectedKeys = /^(?:url|uri|href|link|links|sourceUrl|applicationUrl|submissionUrl|officialNoticeUrl|officialLinks|documents|attachments|publicDocuments|procurementDocuments|downloadUrl)$/i;
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => !protectedKeys.test(key))
+      .map(([key,item]) => [key,safePublicDetails(item)])
+      .filter(([,item]) => item !== null));
+  };
+  res.setHeader('Cache-Control','no-store');
   const publicNoticeUrl = (() => {
     const sourceKey=String(row.source_key||'').toLowerCase();
     // Existing production rows may still store the generic JONEPS list URL
@@ -294,16 +316,36 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
-      closingAt:row.closing_at,sourceUrl:publicNoticeUrl,applicationUrl:null,
+      closingAt:row.closing_at,sourceUrl:directoryAccess?publicNoticeUrl:null,applicationUrl:null,
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
-    details,documents
+    details:directoryAccess?details:safePublicDetails(details),
+    documents
   });
 });
 
 
 // HEAD is a metadata-only preflight. Express otherwise falls back to the GET handler,
 // which would fetch the TED PDF once for HEAD and again for the actual download.
+router.get('/contractor/opportunities/:id/official-source', (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  const db=getDB();
+  const row=db.prepare("SELECT id,source_key,external_id,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
+  if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'الإعلان غير موجود.'}});
+  const sourceKey=String(row.source_key||'').toLowerCase();
+  const candidateUrl=sourceKey==='joneps'
+    ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
+    : row.source_url;
+  if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
+  try {
+    const parsed=new URL(String(candidateUrl));
+    if (/\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
+    if(sourceKey==='joneps' && parsed.hostname.toLowerCase()==='www.joneps.gov.jo' && parsed.pathname==='/ep/invt/selectListTendInvitAL.do') return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
+    return res.json({url:parsed.toString()});
+  } catch (_) { return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}}); }
+});
+
 router.head('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
   try {
     const db=getDB();
@@ -358,7 +400,7 @@ function downloadFailurePage(err, documentUrl, noticeUrl) {
     '<p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></body></html>';
 }
 
-// Public-source documents may be downloaded without an MMC account.
+// Public-source documents are downloadable only after Tender Directory entitlement.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
   let trialContext = null;
@@ -401,8 +443,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
-    // The free tender is consumed only after the PDF response finishes successfully.
-    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+    // A file is delivered only after the active subscription check above and
+    // successful source-byte validation; no first-tender free trial applies here.
     res.send(fetched.buffer);
   } catch(err) {
     // Downloads stay inside MMC. TED answers server-side fetches with an AWS WAF
