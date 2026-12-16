@@ -9,7 +9,8 @@ const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 // the source's own "open tender" link and confirming the exact tender/sequence.
 const VERIFIED_NOTICE_URLS={
  '2026004851-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=',
- '2026005164-00':'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType='
+ '2026005164-00':'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType=',
+ '2026004962-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004962&tendSeq=01&workType='
 };
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
