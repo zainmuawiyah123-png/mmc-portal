@@ -330,12 +330,11 @@ router.get('/contractor/opportunities/:id', (req,res) => {
 router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   res.setHeader('Cache-Control','no-store');
   const db=getDB();
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  const db=getDB();
   const row=db.prepare("SELECT id,source_key,external_id,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'الإعلان غير موجود.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  // JONEPS public notice navigation is free: only the selected individual notice opens.
-  // Keep the existing paid-directory gate for every other external source.
-  if (sourceKey!=='joneps' && !TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const candidateUrl=sourceKey==='joneps'
     ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
     : row.source_url;
