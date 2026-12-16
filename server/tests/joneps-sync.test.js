@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
+const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, getVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
 
 test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
@@ -141,4 +141,12 @@ test('JONEPS parser extracts a WorkDetails URL sample from a matching row', () =
   const html = '<table><tr><td>2026000466-01</td><td><a href="' + detail + '">Tender title</a></td><td>Authority</td><td>Works</td><td>10/08/2026</td><td>31/08/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
+
+
+test('JONEPS verified map returns the exact source-linked WorkDetails URL for tender 2026005164-00', () => {
+  const expected = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType=';
+  assert.equal(getVerifiedJonepsNoticeUrl('2026005164-00'), expected);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', expected), true);
+  assert.equal(getVerifiedJonepsNoticeUrl('2026005164-01'), null);
 });
