@@ -12,18 +12,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Compare JONEPS host and protocol routes
+      - name: Test independent public text fetch proxies
         shell: bash
         run: |
           set +e
-          for HOST in joneps.gov.jo www.joneps.gov.jo; do
-            echo "=== DNS $HOST ==="
-            getent ahosts "$HOST" | head -3
-            echo "=== HTTPS IPv4 $HOST ==="
-            curl -4 -sS -L --connect-timeout 6 --max-time 9 -A 'Mozilla/5.0' -w "HTTP=%{http_code} CONNECT=%{time_connect} TLS=%{time_appconnect} BYTES=%{size_download} FINAL=%{url_effective}\n" "https://$HOST/ep/invt/selectListTendInvitAL.do" -o /tmp/"$HOST".html
-            echo "HTTPS_EXIT=$?"
-            echo "=== HTTP IPv4 $HOST ==="
-            curl -4 -sS -L --connect-timeout 6 --max-time 9 -A 'Mozilla/5.0' -w "HTTP=%{http_code} CONNECT=%{time_connect} TLS=%{time_appconnect} BYTES=%{size_download} FINAL=%{url_effective}\n" "http://$HOST/ep/invt/selectListTendInvitAL.do" -o /dev/null
-            echo "HTTP_EXIT=$?"
+          for URL in \
+            'https://r.jina.ai/https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do' \
+            'https://r.jina.ai/http://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do' \
+            'https://r.jina.ai/https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do'; do
+            echo "=== $URL ==="
+            curl -sS -L --connect-timeout 8 --max-time 25 -A 'Mozilla/5.0' -w '\nHTTP=%{http_code} BYTES=%{size_download} FINAL=%{url_effective}\n' "$URL" -o /tmp/joneps-proxy.txt
+            echo "EXIT=$?"
+            test -f /tmp/joneps-proxy.txt && head -c 2200 /tmp/joneps-proxy.txt
+            echo
           done
           exit 0
