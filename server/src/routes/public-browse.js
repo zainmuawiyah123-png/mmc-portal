@@ -139,7 +139,7 @@ router.get('/contractor/opportunities', (req,res) => {
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
-    status:r.status==='cancelled'?'cancelled':(r.status==='closed'||(r.closing_at&&String(r.closing_at).slice(0,10)<today)?'closed':(!r.closing_at?'undated':r.status)),
+    status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
   })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
 });
