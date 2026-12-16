@@ -42,7 +42,7 @@ test('JONEPS records without an individual detail URL do not fall back to the li
   assert.equal(LIST_URL, 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
 });
 
-test('JONEPS accepts an individual GoodsDetails URL only when tender number and sequence match', () => {
+test('JONEPS accepts exact individual notice routes only when tender number and sequence match', () => {
   const detail = '/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&tendNo=2026005164&tendSeq=00&workType=';
   const html = '<table><tr><td>2026005164-00</td><td><a href="' + detail + '">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
@@ -60,7 +60,7 @@ test('JONEPS rejects same-domain notice URLs with mismatched tender number or se
   }
 });
 
-test('JONEPS stored notice URL must match exact external tender ID', () => {
+test('JONEPS stored notice URL must match exact external tender ID and supported detail route', () => {
  const good='https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=00';
  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00',good),true);
  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'),false);
