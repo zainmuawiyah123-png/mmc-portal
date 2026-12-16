@@ -109,6 +109,12 @@ async function runOpportunitySyncJob() {
   };
   // Run JONEPS first so slower unrelated public sources cannot delay the Jordan tender feed.
   await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
+  if (process.env.JONEPS_ONLY_SYNC === 'true') {
+    const ms=Date.now()-started;
+    const failed=results.joneps && !results.joneps.ok ? ['joneps'] : [];
+    record({at:new Date().toISOString(),job:'joneps-isolated-sync',ok:failed.length===0,ms,message:'joneps: '+(failed.length?'ERROR '+results.joneps.error:('+'+(results.joneps.added||0)+' / ~'+(results.joneps.updated||0)))});
+    return {ok:failed.length===0,partial:failed.length>0,failed,results,ms};
+  }
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('gam',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
@@ -167,6 +173,9 @@ async function runOpportunitySyncCycle() {
     // Run general/Jordan sources first; MoDEE is prioritized within that job.
     // Slow UK retries must not delay the Jordan ministry document feed.
     const general = await runOpportunitySyncJob();
+    if (process.env.JONEPS_ONLY_SYNC === 'true') {
+      return {ok:general.ok,partial:general.partial,failed:general.failed||[],general,uk:{skipped:true,reason:'JONEPS_ONLY_SYNC'}};
+    }
     const uk = await runUKOpportunitySyncJob();
     const failed = [...(general.failed || []), ...(uk.failed || []).map((x) => 'uk:' + x)];
     return { ok: failed.length === 0, partial: failed.length > 0, failed, general, uk };
