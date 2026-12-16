@@ -331,44 +331,20 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   res.setHeader('Cache-Control','no-store');
   if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const db=getDB();
-  const row=db.prepare("SELECT id,source_key,external_id,source_url,title,tender_number FROM tender_opportunities WHERE id=?").get(req.params.id);
-  if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'الإعلان غير موجود.'}});
+  const row=db.prepare("SELECT id,source_key,external_id,tender_number FROM tender_opportunities WHERE id=?").get(req.params.id);
+  if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  const candidateUrl=sourceKey==='joneps'
-    ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
-    : row.source_url;
-  // JONEPS may omit a stable individual notice URL. In that case,
-  // open its verified public tender-search screen and let the subscriber
-  // enter the published tender number manually. Do not guess query parameters.
-  if(sourceKey==='joneps') {
-    let hasIndividualNotice=false;
-    try {
-      const parsedCandidate=new URL(String(candidateUrl||''));
-      const individualNoticePaths=new Set([
-        '/ep/invt/GoodsDetails.do',
-        '/ep/invt/WorkDetails.do',
-        '/ep/invt/selectDetailTendInvitCommon.do',
-        '/ep/de-invt/selectDetailTendInvit.do'
-      ]);
-      hasIndividualNotice=isAllowedPublicDocumentUrl(row.source_key,candidateUrl) &&
-        parsedCandidate.hostname.toLowerCase()==='www.joneps.gov.jo' &&
-        individualNoticePaths.has(parsedCandidate.pathname);
-    } catch (_) {}
-    if(!hasIndividualNotice) {
-      return res.json({
-        url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
-        fallback:'joneps-manual-search',
-        tenderNumber:String(row.tender_number||row.external_id||'').trim()
-      });
-    }
+  if(sourceKey!=='joneps') {
+    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح.'}});
   }
-  if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
-  try {
-    const parsed=new URL(String(candidateUrl));
-    if (/\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
-    if(sourceKey==='joneps' && parsed.hostname.toLowerCase()==='www.joneps.gov.jo' && parsed.pathname==='/ep/invt/selectListTendInvitAL.do') return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
-    return res.json({url:parsed.toString()});
-  } catch (_) { return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}}); }
+  // JONEPS notices are intentionally opened through the official search list.
+  // The subscriber copies the published tender number in MMC and enters it
+  // manually on JONEPS; never redirect to a guessed or stale individual URL.
+  return res.json({
+    url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
+    fallback:'joneps-manual-search',
+    tenderNumber:String(row.tender_number||row.external_id||'').trim()
+  });
 });
 
 router.head('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
