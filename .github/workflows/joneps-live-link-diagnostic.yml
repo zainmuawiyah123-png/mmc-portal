@@ -1,0 +1,46 @@
+name: JONEPS live link diagnostic
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/joneps-live-link-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect-public-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect JONEPS public listing and detail route
+        shell: bash
+        run: |
+          node <<'NODE'
+          const listing = 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
+          const knownDetail = 'https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?frameworkAgreementSeq=&menuId=EP03000000&noneMn=Y&peTypeCd=UM0305&screenType=DETAIL_ALL_USERSS&subMenuId=EP03010100&tendCategCd=EP1313&tendNo=2025002999&tendSeq=01&tendTypeCd1=EP0011&upperMenuId=EP03010000';
+          const headers = { 'user-agent': 'Mozilla/5.0 (compatible; MMC-JONEPS-Diagnostic/1.0)', accept: 'text/html,application/xhtml+xml' };
+          async function get(url) {
+            const response = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(25000) });
+            const body = await response.text();
+            console.log(JSON.stringify({ requested:url, status:response.status, finalUrl:response.url, bytes:Buffer.byteLength(body), contentType:response.headers.get('content-type'), prefix:body.slice(0,350).replace(/\\s+/g,' ') }));
+            return body;
+          }
+          (async()=>{
+            const html = await get(listing);
+            const rows = html.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+            let shown = 0;
+            for (const row of rows) {
+              if (!/20\\d{8,}-\\d+/.test(row)) continue;
+              console.log('ROW_'+(++shown)+' '+row.slice(0,6500).replace(/\\s+/g,' '));
+              if (shown >= 4) break;
+            }
+            for (const term of ['selectDetailTendInvitCommon.do','tendNo','tendSeq','GoodsDetails.do','onclick','invtYn']) {
+              let from = 0, count = 0;
+              while ((from = html.toLowerCase().indexOf(term.toLowerCase(), from)) >= 0 && count < 5) {
+                console.log('MATCH_'+term+' '+html.slice(Math.max(0,from-700),Math.min(html.length,from+1100)).replace(/\\s+/g,' '));
+                from += term.length; count++;
+              }
+            }
+            await get(knownDetail);
+          })().catch(error=>{ console.error('DIAGNOSTIC_FAILED '+(error.stack||error)); process.exitCode=1; });
+          NODE
