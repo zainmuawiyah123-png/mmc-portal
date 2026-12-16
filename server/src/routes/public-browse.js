@@ -337,7 +337,9 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'الإعلان غير موجود.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
   const candidateUrl=sourceKey==='joneps'
-    ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
+    ? (isLegacyUnverifiedJonepsNoticeUrl(row.external_id,row.source_url)
+        ? null
+        : (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url))
     : row.source_url;
   if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
   try {
