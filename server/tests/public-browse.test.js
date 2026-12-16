@@ -180,7 +180,7 @@ test('public directory detail stays open while official notice links require ent
 test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
-  VALUES('joneps-detail-link','joneps','2026-7777-01','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01','open','2099-12-31')`).run();
+  VALUES('joneps-detail-link','joneps','2026-7777-01','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-list-only','joneps','2026-7778-01','JONEPS list only','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
