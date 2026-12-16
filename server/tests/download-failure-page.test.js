@@ -41,15 +41,16 @@ test('downloads never leave MMC for a blocked upstream source', () => {
   assert.ok(route.includes('isAllowedPublicDocumentUrl(doc.document_source_key||doc.source_key, doc.document_url) ? doc.document_url : null'));
 });
 
-test('a failed download never consumes the free trial or a paid allowance', () => {
-  // commitTrialOnResponse must only be reached on the successful streaming path,
-  // i.e. before res.send(fetched.buffer) and outside the GET route's catch block.
+test('contractor directory downloads never apply a free first-tender trial', () => {
   const getRouteAt = route.indexOf("router.get('/contractor/opportunities/:id/documents/:documentId/download'");
   const catchAt = route.indexOf('} catch(err) {', getRouteAt);
-  const commitAt = route.indexOf('TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id)');
-  assert.ok(catchAt > -1 && commitAt > -1 && commitAt < catchAt);
-  assert.ok(!route.slice(catchAt).includes('commitTrialOnResponse'));
-  assert.ok(!route.slice(catchAt).includes('reserveTrial'));
+  const accessAt = route.indexOf('TrialAccess.hasDocumentAccess(trialContext)', getRouteAt);
+  const fetchAt = route.indexOf('downloadPublicDocument(doc.document_source_key||doc.source_key, doc.document_url)', getRouteAt);
+  assert.ok(getRouteAt > -1 && catchAt > getRouteAt);
+  assert.ok(accessAt > getRouteAt && fetchAt > accessAt, 'subscription entitlement must be checked before fetching document bytes');
+  const contractorDownload = route.slice(getRouteAt, catchAt);
+  assert.ok(!contractorDownload.includes('reserveTrial'));
+  assert.ok(!contractorDownload.includes('commitTrialOnResponse'));
 });
 
 test('HEAD preflight on both download paths is metadata-only', () => {
