@@ -513,17 +513,10 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
  const results=document.getElementById('opp-results');
  cards.forEach(card=>card.addEventListener('click',event=>{
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-  const officialUrl=card.dataset.sourceUrl;
-  // The small footer is the separate official-source action. Clicking the
-  // authority card itself must stay inside MMC and filter imported notices.
-  if(event.target.closest('small')){
-   if(/^https:\/\//i.test(String(officialUrl||''))){
-    event.preventDefault();
-    event.stopPropagation();
-    window.open(officialUrl,'_blank','noopener,noreferrer');
-   }
-   return;
-  }
+  // Authority cards are MMC directory filters. Never navigate to the
+  // authority website from any part of the card, including injected status
+  // and sync-detail <small> elements. Official links live on tender records
+  // or in the explicit empty-state action after filtering.
   event.preventDefault();
   source.value=card.dataset.sourceKey||'';
   if(status)status.value='all';
