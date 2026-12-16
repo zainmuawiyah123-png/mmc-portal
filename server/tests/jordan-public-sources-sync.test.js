@@ -94,3 +94,19 @@ test('Government Tenders Department retains identified notices with an absent de
   assert.equal(rows[0].closingAt, null);
   assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-16'), 'closed');
 });
+
+
+test('FreeTender retains a valid Jordan notice when its feed omits closing_date', () => {
+  const source = { key: 'freetender_jo', authority: 'مصادر رسمية متعددة - الأردن', url: 'https://freetender.net/feed.json?country=JO', format: 'json' };
+  const payload = { items: [{
+    id: 'https://example.gov.jo/tender/2026/17',
+    title: 'توريد أجهزة مختبرية للجهات الحكومية',
+    date_published: '2026-12-10',
+    _tender: { country: 'JO', buyer: 'جهة حكومية', sector: 'Medical', closing_date: '' }
+  }] };
+  const rows = parseFreeTender(payload, source, '2026-12-16');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].closingAt, null);
+  assert.equal(rows[0].status, 'closed');
+  assert.match(rows[0].summary, /تاريخ الإغلاق غير منشور/);
+});
