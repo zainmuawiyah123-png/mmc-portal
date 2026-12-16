@@ -51,6 +51,8 @@ const AUTHORITY_SOURCE_URLS = Object.freeze({
   "jpmc": "https://www.jpmc.com.jo/ar/tender",
   "gtd_opening_results": "https://www.gtd.gov.jo/EN/modules/tendersopening",
   "gtd_preliminary_referrals": "https://www.gtd.gov.jo/AR/Modules/TendersReferrals",
+  "gtd_results": "https://www.gtd.gov.jo/EN/modules/tendersopening",
+  "gtd_referrals": "https://www.gtd.gov.jo/AR/Modules/TendersReferrals",
   "gpd": "https://www.gpd.gov.jo/Default/EN/",
   "mca_jordan": "https://www.mca-jordan.gov.jo/",
   "tender_jo": "https://www.tender.jo/default.aspx?country=jo&lang=ar",
