@@ -72,7 +72,13 @@ function resolveNoticeRefresh(existing,incoming,preserveMissingDeadline=true){
  const closingAt=incoming.closingAt||old.closing_at||null;
  if(old.status==='cancelled')return {status:'cancelled',closingAt,retireDocuments:!!incoming.closingAt};
  if(!incoming.closingAt){
-  if(preserveMissingDeadline)return {status:old.status,closingAt,retireDocuments:false};
+  if(preserveMissingDeadline){
+   // Existing records previously imported as "closed" only because their source
+   // omitted a deadline must become visible again when the official live list
+   // still publishes them. Keep verified deadlines and cancellations untouched.
+   if(!old.closing_at)return {status:incoming.status==='cancelled'?'cancelled':'open',closingAt:null,retireDocuments:false};
+   return {status:old.status,closingAt,retireDocuments:false};
+  }
   return {status:incoming.status,closingAt:null,retireDocuments:incoming.status!=='open'};
  }
  return {status:incoming.status,closingAt,retireDocuments:incoming.status!=='open'};
