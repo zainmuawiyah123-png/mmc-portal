@@ -1,4 +1,4 @@
-name: Server regression tests (OAuth assertion fix)
+name: Server regression tests (UNGM connect UI)
 
 on:
   push:
