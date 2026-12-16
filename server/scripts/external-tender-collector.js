@@ -52,7 +52,10 @@ async function main() {
     const generalKeys = sourceKeys.filter((key) => key !== 'joneps');
     const cycles = {};
     if (generalKeys.length) cycles.general = await syncJordanPublicSources({ includeKeys: generalKeys, fetchDetails: false });
-    if (sourceKeys.includes('joneps')) cycles.joneps = await syncJONEPS();
+    if (sourceKeys.includes('joneps')) {
+      try { cycles.joneps = await syncJONEPS(); }
+      catch (error) { cycles.joneps = { ok:false, error:(error.message||String(error)).slice(0,300) }; }
+    }
     cycle = { ok:Object.values(cycles).every((item) => item && item.ok !== false), failed:Object.entries(cycles).filter(([,item]) => item && item.ok === false).map(([key]) => key), cycles };
     const db = getDB();
     const rows = db.prepare(`SELECT * FROM tender_opportunities
