@@ -108,6 +108,14 @@ test('JONEPS parser decodes HTML-escaped ampersands in official detail URLs', ()
 });
 
 
+test('JONEPS verifies the exact 2026004962-01 GoodsDetails notice used in production', () => {
+  const url = getVerifiedJonepsNoticeUrl('2026004962-01');
+  assert.ok(url);
+  assert.equal(new URL(url).pathname, '/ep/invt/GoodsDetails.do');
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-01', url), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-00', url), false);
+});
+
 test('JONEPS verifies the exact 2026005164-00 WorkDetails notice used in production', () => {
   const url = getVerifiedJonepsNoticeUrl('2026005164-00');
   assert.ok(url);
