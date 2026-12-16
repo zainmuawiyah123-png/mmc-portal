@@ -7,7 +7,10 @@ const {getDB,uid}=require('../db');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 // Individually verified JONEPS notice links. Add entries only after following
 // the source's own "open tender" link and confirming the exact tender/sequence.
-const VERIFIED_NOTICE_URLS={
+// The former hard-coded GoodsDetails URL for 2026004851-01 was not
+// independently verified against JONEPS and is deliberately blocked.
+const VERIFIED_NOTICE_URLS={};
+const LEGACY_UNVERIFIED_NOTICE_URLS={
  '2026004851-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType='
 };
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
@@ -40,6 +43,11 @@ async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function getVerifiedJonepsNoticeUrl(externalId){
  return VERIFIED_NOTICE_URLS[String(externalId||'').trim()]||null;
+}
+function isLegacyUnverifiedJonepsNoticeUrl(externalId,rawUrl){
+ const id=String(externalId||'').trim();
+ return Boolean(LEGACY_UNVERIFIED_NOTICE_URLS[id] &&
+  String(rawUrl||'').trim()===LEGACY_UNVERIFIED_NOTICE_URLS[id]);
 }
 function dateISO(value){
  const m=String(value||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -100,16 +108,16 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,
  country=excluded.country,sector=excluded.sector,tender_number=excluded.tender_number,
  summary=excluded.summary,published_at=excluded.published_at,closing_at=excluded.closing_at,
- source_url=CASE WHEN excluded.source_url='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do' THEN tender_opportunities.source_url ELSE excluded.source_url END,status=excluded.status,language=excluded.language,updated_at=unixepoch()`);
+ source_url=excluded.source_url,status=excluded.status,language=excluded.language,updated_at=unixepoch()`);
  const tx=db.transaction(rows=>{
   let added=0,updated=0;
   for(const n of rows){
    const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('joneps',n.id);
-   upsert.run({rowId:old?old.id:uid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl||LIST_URL,applicationUrl:n.applicationUrl,status:n.status,language:n.language});
+   upsert.run({rowId:old?old.id:uid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl,applicationUrl:n.applicationUrl,status:n.status,language:n.language});
    if(old)updated++;else added++;
   }
   return {added,updated};
  });
  return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,LIST_URL};
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isLegacyUnverifiedJonepsNoticeUrl,LIST_URL};
