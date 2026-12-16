@@ -146,12 +146,15 @@ test('JONEPS sync deduplicates by source and tender ID while updating a closed t
   try {
     const first = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchPage });
     assert.deepEqual([first.added, first.updated, first.received], [1, 0, 1]);
+    const savedDetailUrl = 'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-991';
+    getDB().prepare("UPDATE tender_opportunities SET source_url=? WHERE source_key='joneps' AND external_id='2026-991'").run(savedDetailUrl);
     html = makePage('تأهيل طريق تجريبي — تحديث', '01/01/2020');
     const second = await require('../src/lib/joneps-sync').syncJONEPS({ maxPages: 1, fetchPage });
     assert.deepEqual([second.added, second.updated, second.received], [0, 1, 1]);
-    const rows = getDB().prepare("SELECT title,status FROM tender_opportunities WHERE source_key='joneps' AND external_id='2026-991'").all();
+    const rows = getDB().prepare("SELECT title,status,source_url FROM tender_opportunities WHERE source_key='joneps' AND external_id='2026-991'").all();
     assert.equal(rows.length, 1, 'the same external notice must not create a duplicate');
     assert.equal(rows[0].title, 'تأهيل طريق تجريبي — تحديث');
+    assert.equal(rows[0].source_url, savedDetailUrl, 'a later list-only response must not erase a previously verified individual notice URL');
     assert.equal(rows[0].status, 'closed', 'a passed closing date must update the existing status');
   } finally {
     // Injected fixture avoids depending on JONEPS network availability in CI.
