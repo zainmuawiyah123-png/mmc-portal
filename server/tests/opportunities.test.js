@@ -100,6 +100,8 @@ test('UNGM normalizer imports finalized notices and maps Jordan country codes', 
   });
   assert.equal(row.country, 'JO');
   assert.equal(row.tenderNumber, 'UNGM-REF-001');
+  assert.equal(row.sourceUrl, 'https://www.ungm.org/Public/Notice/UN-2026-001');
+  assert.equal(row.applicationUrl, row.sourceUrl);
   assert.equal(row.status, 'open');
   assert.equal(row.title, 'Supply and installation');
   assert.equal(normalizeUNGMNotice({ Id: 'UN-SA-1', Title: 'Saudi notice', Status: 'Finalized', CountryISO3Codes: ['SAU'], Deadline: '2099-12-31' }).country, 'SA');
