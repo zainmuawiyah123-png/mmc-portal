@@ -105,4 +105,34 @@ function createAuthorizationUrl(state) {
   url.searchParams.set('state', state);
   return url.toString();
 }
-module.exports = { configured, createAuthorizationUrl, exchangeAuthorizationCode, getValidAccessToken };
+function beginAuthorization(adminUserId) {
+  assertConfigured();
+  if (!adminUserId) throw new Error('An authenticated administrator is required.');
+  const state = crypto.randomBytes(32).toString('base64url');
+  const stateHash = crypto.createHash('sha256').update(state).digest('hex');
+  db().prepare('DELETE FROM ungm_oauth_states WHERE expires_at<=unixepoch()').run();
+  db().prepare('INSERT INTO ungm_oauth_states (state_hash,admin_user_id,expires_at) VALUES (?,?,?)')
+    .run(stateHash, adminUserId, Math.floor(Date.now()/1000)+600);
+  return createAuthorizationUrl(state);
+}
+async function completeAuthorization(state, code) {
+  assertConfigured();
+  if (typeof state !== 'string' || state.length < 32 || state.length > 256 || typeof code !== 'string' || !code || code.length > 2048) {
+    throw new Error('UNGM authorization callback is missing valid state or code.');
+  }
+  const stateHash = crypto.createHash('sha256').update(state).digest('hex');
+  const claim = db().transaction(() => {
+    const row = db().prepare('SELECT admin_user_id,expires_at FROM ungm_oauth_states WHERE state_hash=?').get(stateHash);
+    if (!row || Number(row.expires_at) <= Math.floor(Date.now()/1000)) {
+      db().prepare('DELETE FROM ungm_oauth_states WHERE state_hash=?').run(stateHash);
+      throw new Error('UNGM authorization state is invalid, expired, or already used.');
+    }
+    const admin = db().prepare("SELECT id FROM users WHERE id=? AND role='admin' AND account_status='active'").get(row.admin_user_id);
+    if (!admin) throw new Error('The administrator who initiated UNGM authorization is no longer active.');
+    db().prepare('DELETE FROM ungm_oauth_states WHERE state_hash=?').run(stateHash);
+    return row.admin_user_id;
+  });
+  await exchangeAuthorizationCode(code);
+  return claim;
+}
+module.exports = { configured, createAuthorizationUrl, beginAuthorization, completeAuthorization, exchangeAuthorizationCode, getValidAccessToken };
