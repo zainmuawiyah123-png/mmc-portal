@@ -350,7 +350,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    panel.innerHTML='<h4>'+esc(op.title||o.title)+'</h4>'+detailRows+
     (portalRows?'<h4>'+(en?'Tender documents at the contracting authority':'وثائق المناقصة لدى الجهة صاحبة العطاء')+'</h4><ul>'+portalRows+'</ul>':'')+submissionRow+
     '<h4>'+(en?'Official notice copies':'نسخ الإعلان الرسمية')+'</h4>'+
-    '<p><a class="btn" href="/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source" data-official-source>'+ (o.sourceKey==='joneps'?(en?'Open this individual JONEPS notice ↗':'فتح الإعلان الفردي المحدد على JONEPS ↗'):(en?'Open official individual notice ↗':'فتح الإعلان الفردي لدى المصدر الرسمي ↗'))+'</a></p>'+
+    '<p><a class="btn" href="/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source" data-official-source>'+ (o.sourceKey==='joneps'?(en?'Open this individual JONEPS notice ↗':'فتح الإعلان الفردي المحدد على JONEPS ↗'):(en?'Open official individual notice ↗':'فتح الإعلان الفردي لدى المصدر الرسمي ↗'))+'</a> <button class="btn" type="button" data-official-copy>'+ (en?'Copy official notice link':'نسخ رابط الإعلان الرسمي')+'</button><span class="muted" data-official-copy-status role="status" aria-live="polite"></span></p>'+
     (docRows?'<ul>'+docRows+'</ul>':'<p class="muted">'+(en?'No directly downloadable public attachment was supplied by the source. The individual official notice link above opens the source record; vendor registration or document fees may still apply.':'لم يوفّر المصدر مرفقاً عاماً مباشراً قابلاً للتنزيل. الرابط أعلاه يفتح الإعلان الفردي نفسه لدى الجهة، وقد يظل تنزيل وثائق العطاء مشروطاً بتسجيل المورد أو دفع الرسوم.')+'</p>')+
     '<p class="muted">'+(en?'MMC stores a public file only after an authorized download succeeds; it does not bypass vendor registration or document fees.':'يحفظ MMC نسخة الملف بعد نجاح تنزيل مصرح به، ولا يتجاوز تسجيل المورد أو رسوم الوثائق.')+'</p>'+
 
@@ -372,6 +372,29 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
      window.location.assign(payload.url);
     }catch(error){alert(error.message||'تعذر فتح الإعلان الرسمي.');}
     finally{link.removeAttribute('aria-busy');}
+   }));
+   panel.querySelectorAll('[data-official-copy]').forEach(button=>button.addEventListener('click',async()=>{
+    button.disabled=true;
+    const status=button.parentElement.querySelector('[data-official-copy-status]');
+    try{
+     const response=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{credentials:'same-origin',cache:'no-store'});
+     const payload=await response.json().catch(()=>({}));
+     if(response.status===402){
+      const message=payload.error?.message||(en?'An active Tender Directory subscription is required.':'نسخ رابط الإعلان الرسمي يتطلب اشتراكاً فعالاً في دليل العطاءات.');
+      if(status)status.textContent=message;
+      return;
+     }
+     if(!response.ok||!payload.url)throw new Error(payload.error?.message||(en?'Official notice link is unavailable.':'رابط الإعلان الرسمي غير متاح.'));
+     if(navigator.clipboard&&navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(payload.url);
+     }else{
+      const field=document.createElement('textarea');field.value=payload.url;field.setAttribute('readonly','');
+      field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();
+      const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error(en?'Clipboard access is unavailable.':'تعذر النسخ إلى الحافظة.');
+     }
+     if(status)status.textContent=en?'Official notice link copied.':'تم نسخ رابط الإعلان الرسمي.';
+    }catch(error){if(status)status.textContent=error.message||'تعذر نسخ الرابط.';}
+    finally{button.disabled=false;}
    }));
    panel.querySelectorAll('[data-doc-download]').forEach(link=>link.addEventListener('click',async event=>{
     event.preventDefault();
