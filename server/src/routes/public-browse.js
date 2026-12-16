@@ -367,7 +367,7 @@ function downloadFailurePage(err, documentUrl, noticeUrl) {
     '<p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></body></html>';
 }
 
-// Public-source documents may be downloaded without an MMC account.
+// Public-source documents are downloadable only after Tender Directory entitlement.
 // Only published notices and explicitly public, allow-listed source URLs are eligible.
 router.get('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
   let trialContext = null;
