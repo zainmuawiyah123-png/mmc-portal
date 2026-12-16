@@ -12,6 +12,7 @@ on:
     paths:
       - 'server/src/lib/joneps-sync.js'
       - 'server/tests/joneps-sync.test.js'
+      - 'server/tests/public-browse.test.js'
       - '.github/workflows/joneps-parser-regression.yml'
 permissions:
   contents: read
