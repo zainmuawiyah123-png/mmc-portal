@@ -7,16 +7,23 @@ const path = require('node:path');
 const pagePath = path.resolve(__dirname, '../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html');
 const html = fs.readFileSync(pagePath, 'utf8');
 
-test('JONEPS authority card opens the public official tender list directly', () => {
-  const match = html.match(/<a class="authority-card" href="https:\/\/www\.joneps\.gov\.jo\/ep\/invt\/selectListTendInvitAL\.do" target="_blank" rel="noopener noreferrer" data-source-key="joneps" data-source-url="https:\/\/www\.joneps\.gov\.jo\/ep\/invt\/selectListTendInvitAL\.do">([\s\S]*?)<\/a>/);
-  assert.ok(match, 'JONEPS card must be a direct public link to the official tender list');
-  assert.match(match[1], /المصدر الرسمي/);
-  assert.match(html, /if\(card\.matches\('a\[target="_blank"\]'\)\)return;/, 'direct official links must bypass MMC filter navigation');
-  assert.match(html, /if\(card\.matches\('a\[target="_blank"\]'\)\)\{card\.rel='noopener noreferrer';return;\}/, 'do not create a nested link inside JONEPS card');
+test('JONEPS authority card filters MMC results instead of opening the official site', () => {
+  const match = html.match(/<div class="authority-card"[^>]*data-source-key="joneps"[^>]*>([\\s\\S]*?)<\\/div>/);
+  assert.ok(match, 'JONEPS card must be an in-page MMC filter, not an external anchor');
+  assert.doesNotMatch(html, /<a class="authority-card"[^>]*data-source-key="joneps"/);
+  assert.match(html, /card\.dataset\.sourceKey==='joneps'\)\{label\.textContent='عرض عطاءات JONEPS داخل MMC';return;\}/);
+  assert.match(html, /openSourceResults\(card\)/);
+});
+
+test('Each JONEPS result opens its own official notice, never the public list page', () => {
+  assert.match(html, /o\.sourceKey==='joneps'[\\s\\S]*?openOfficialNotice/);
+  assert.match(html, /opportunities\/\x27\+encodeURIComponent\(o\.id\)\+\x27\/official-source/);
+  assert.match(html, /window\.location\.assign\(payload\.url\)/);
+  assert.doesNotMatch(html, /window\.location\.assign\(['"]https:\/\/www\.joneps\.gov\.jo\/ep\/invt\/selectListTendInvitAL\.do/);
 });
 
 test('Potash authority card markup and destination are not rewritten by the JONEPS-only fix', () => {
-  const potash = html.match(/<a class="authority-card"[^>]*data-source-key="(?:potash|jpmc)"[^>]*>[\s\S]*?<\/a>/i);
+  const potash = html.match(/<a class="authority-card"[^>]*data-source-key="(?:potash|jpmc)"[^>]*>[\\s\\S]*?<\\/a>/i);
   if (potash) assert.match(potash[0], /data-source-url=/);
   assert.doesNotMatch(html, /data-source-key="(?:potash|jpmc)"[^>]*role="button"/i);
 });
