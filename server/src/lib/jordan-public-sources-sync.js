@@ -483,7 +483,8 @@ function extractNoticeDetails(html,source,item){
 function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(source&&source.archivedOnly)return 'closed';
  if(item&&item.status==='cancelled')return 'cancelled';
- if(!item||!item.closingAt)return 'undated';
+ // SQLite stores only open/closed/cancelled/draft; the public API derives 'undated' from a missing closing_at.
+ if(!item||!item.closingAt)return 'closed';
  return item.closingAt>=today?'open':'closed';
 }
 async function syncOne(source,options={}){
