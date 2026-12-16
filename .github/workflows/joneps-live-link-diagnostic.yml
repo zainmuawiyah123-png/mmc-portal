@@ -1,7 +1,7 @@
 name: JONEPS live link diagnostic
 on:
   push:
-    branches: [main]
+    branches: [diagnose/joneps-live-row-link]
     paths:
       - '.github/workflows/joneps-live-link-diagnostic.yml'
   workflow_dispatch:
@@ -22,22 +22,22 @@ jobs:
           async function get(url) {
             const response = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(25000) });
             const body = await response.text();
-            console.log(JSON.stringify({ requested:url, status:response.status, finalUrl:response.url, bytes:Buffer.byteLength(body), contentType:response.headers.get('content-type'), prefix:body.slice(0,350).replace(/\\s+/g,' ') }));
+            console.log(JSON.stringify({ requested:url, status:response.status, finalUrl:response.url, bytes:Buffer.byteLength(body), contentType:response.headers.get('content-type'), prefix:body.slice(0,350).replace(/\s+/g,' ') }));
             return body;
           }
           (async()=>{
             const html = await get(listing);
-            const rows = html.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+            const rows = html.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
             let shown = 0;
             for (const row of rows) {
-              if (!/20\\d{8,}-\\d+/.test(row)) continue;
-              console.log('ROW_'+(++shown)+' '+row.slice(0,6500).replace(/\\s+/g,' '));
+              if (!/20\d{8,}-\d+/.test(row)) continue;
+              console.log('ROW_'+(++shown)+' '+row.slice(0,6500).replace(/\s+/g,' '));
               if (shown >= 4) break;
             }
             for (const term of ['selectDetailTendInvitCommon.do','tendNo','tendSeq','GoodsDetails.do','onclick','invtYn']) {
               let from = 0, count = 0;
               while ((from = html.toLowerCase().indexOf(term.toLowerCase(), from)) >= 0 && count < 5) {
-                console.log('MATCH_'+term+' '+html.slice(Math.max(0,from-700),Math.min(html.length,from+1100)).replace(/\\s+/g,' '));
+                console.log('MATCH_'+term+' '+html.slice(Math.max(0,from-700),Math.min(html.length,from+1100)).replace(/\s+/g,' '));
                 from += term.length; count++;
               }
             }
