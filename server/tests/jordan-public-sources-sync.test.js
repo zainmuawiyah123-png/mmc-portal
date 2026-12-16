@@ -41,6 +41,16 @@ test('a new undated notice stays visible but is not treated as deadline-confirme
   assert.deepEqual(result, { status: 'open', closingAt: null, retireDocuments: false });
 });
 
+test('a live source re-publishing an undated notice restores visibility without retiring documents', () => {
+  const result = resolveNoticeRefresh({ status: 'closed', closing_at: null }, { status: 'open', closingAt: null });
+  assert.deepEqual(result, { status: 'open', closingAt: null, retireDocuments: false });
+});
+
+test('an incomplete refresh does not erase a previously verified deadline', () => {
+  const result = resolveNoticeRefresh({ status: 'open', closing_at: '2026-12-30' }, { status: 'open', closingAt: null });
+  assert.deepEqual(result, { status: 'open', closingAt: '2026-12-30', retireDocuments: false });
+});
+
 test('Yarmouk imports official tender rows without a published closing date as undated', () => {
   const html = '<table><tr><th>رقم المناقصة</th><th>موضوع المناقصة</th><th>ثمن النسخة</th><th>آخر موعد للشراء</th><th>آخر موعد للتقديم</th><th>موعد الفتح</th></tr>' +
     '<tr><td>12/2026</td><td>توريد مواد مختبرية</td><td>25 دينار</td><td>10/12/2026</td><td></td><td>غير محدد</td></tr></table>';
