@@ -337,18 +337,24 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const candidateUrl=sourceKey==='joneps'
     ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
     : row.source_url;
-  // JONEPS sometimes omits a stable individual URL from the public listing.
-  // In that case, send the subscriber to the official tender search page with
-  // the exact notice number and title prefilled as search criteria.
-  if(sourceKey==='joneps' && !isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) {
-    const searchUrl=new URL('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
-    searchUrl.searchParams.set('menuId','EP03000000');
-    const tenderNo=String(row.tender_number||row.external_id||'').trim();
-    const tenderName=String(row.title||'').trim();
-    if(tenderNo) searchUrl.searchParams.set('searchTendNo',tenderNo);
-    if(tenderName) searchUrl.searchParams.set('searchTendNm',tenderName);
-    searchUrl.searchParams.set('currentPageNo','1');
-    return res.json({url:searchUrl.toString(),fallback:'joneps-search',prefilled:{tenderNumber:tenderNo,tenderName}});
+  // JONEPS may omit a stable individual notice URL. In that case,
+  // open its verified public tender-search screen and let the subscriber
+  // enter the published tender number manually. Do not guess query parameters.
+  if(sourceKey==='joneps') {
+    let hasIndividualNotice=false;
+    try {
+      const parsedCandidate=new URL(String(candidateUrl||''));
+      hasIndividualNotice=isAllowedPublicDocumentUrl(row.source_key,candidateUrl) &&
+        parsedCandidate.hostname.toLowerCase()==='www.joneps.gov.jo' &&
+        parsedCandidate.pathname!=='/ep/invt/selectListTendInvitAL.do';
+    } catch (_) {}
+    if(!hasIndividualNotice) {
+      return res.json({
+        url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
+        fallback:'joneps-manual-search',
+        tenderNumber:String(row.tender_number||row.external_id||'').trim()
+      });
+    }
   }
   if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
   try {
