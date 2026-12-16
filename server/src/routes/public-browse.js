@@ -191,6 +191,12 @@ router.get('/consulting/firm-tenders', (req,res) => {
 });
 
 
+router.get('/contractor/directory-access', (req,res) => {
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  res.setHeader('Cache-Control','no-store');
+  return res.status(204).end();
+});
+
 router.get('/contractor/opportunities/:id', (req,res) => {
   // Require a Tender Directory entitlement before returning official notice,
   // buyer-document, or submission URLs. This is enforced server-side.
