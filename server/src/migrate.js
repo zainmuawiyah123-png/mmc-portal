@@ -1521,7 +1521,8 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeTenderOpportunityDocuments(db);
   upgradePublicTenderDownloadTrials(db);
   upgradeMultiCountry(db);
-  upgradeOpportunitySyncRuns(db);\n  upgradeUNGMOAuth(db);
+  upgradeOpportunitySyncRuns(db);
+  upgradeUNGMOAuth(db);
   upgradeV5(db);
   upgradeBidSubmissionDocuments(db);
   upgradeCommitteeAndMail(db);
