@@ -141,7 +141,7 @@ test('external official-source navigation requires an active directory entitleme
  }
 });
 
-test('directory detail is available to administrators and active Tender Directory subscribers only',async()=>{
+test('public directory detail stays open while official notice links require entitlement',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('subscription-entitled-notice','joneps','2026004851-01','Entitled JONEPS notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
@@ -160,8 +160,11 @@ test('directory detail is available to administrators and active Tender Director
   assert.equal(subscriber.status,200);
   assert.match(subscriber.data.opportunity.sourceUrl,/GoodsDetails\.do/);
   const anonymous=await get('/api/public/contractor/opportunities/subscription-entitled-notice');
-  assert.equal(anonymous.status,402);
-  assert.equal(anonymous.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+  assert.equal(anonymous.status,200,'anonymous viewer can read the public tender details');
+  assert.equal(anonymous.data.opportunity.title,'Entitled JONEPS notice');
+  assert.equal(anonymous.data.opportunity.sourceUrl,null,'anonymous viewer must not receive the individual official notice URL');
+  assert.deepEqual(anonymous.data.documents,[]);
+  assert.match(anonymous.headers.get('cache-control')||'','no-store');
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id='active-tenders-subscription'").run();
   db.prepare("DELETE FROM users WHERE id=?").run(userId);
