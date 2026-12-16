@@ -327,6 +327,25 @@ router.get('/contractor/opportunities/:id', (req,res) => {
 
 // HEAD is a metadata-only preflight. Express otherwise falls back to the GET handler,
 // which would fetch the TED PDF once for HEAD and again for the actual download.
+router.get('/contractor/opportunities/:id/official-source', (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  const db=getDB();
+  const row=db.prepare("SELECT id,source_key,external_id,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
+  if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'الإعلان غير موجود.'}});
+  const sourceKey=String(row.source_key||'').toLowerCase();
+  const candidateUrl=sourceKey==='joneps'
+    ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
+    : row.source_url;
+  if(!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
+  try {
+    const parsed=new URL(String(candidateUrl));
+    if (/\\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
+    if(sourceKey==='joneps' && parsed.hostname.toLowerCase()==='www.joneps.gov.jo' && parsed.pathname==='/ep/invt/selectListTendInvitAL.do') return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}});
+    return res.redirect(302,parsed.toString());
+  } catch (_) { return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الفردي غير متاح.'}}); }
+});
+
 router.head('/contractor/opportunities/:id/documents/:documentId/download', async (req,res,next) => {
   try {
     const db=getDB();
