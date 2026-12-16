@@ -1,4 +1,4 @@
-name: Server regression tests (OAuth callback and regression assertions)
+name: Server regression tests (OAuth assertion fix)
 
 on:
   push:
