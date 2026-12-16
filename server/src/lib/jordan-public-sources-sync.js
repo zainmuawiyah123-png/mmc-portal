@@ -133,7 +133,7 @@ function parseGTD(html,source,today=ammanToday()){
   const title=cells[1].trim();
   const publishedAt=dateISO(cells[2]);
   const closingAt=dateISO(cells[3]);
-  if(!title||!number||!closingAt)continue;
+  if(!title||!number)continue;
   const id=source.key+':'+number.replace(/\s+/g,'');
   if(seen.has(id))continue;
   seen.add(id);
@@ -311,7 +311,7 @@ function parseJRMS(html,source,today=ammanToday()){
   const row=match[0],cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
   if(cells.length<3||/الرقم|رقم العطاء|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim(),closingAt=dateISO(cells[2]);
-  if(!number||!title||!closingAt||seen.has(number))continue;
+  if(!number||!title||seen.has(number))continue;
   const detail=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
    .find(a=>a.url&&/تفاصيل|details/i.test(a.label));
@@ -331,7 +331,7 @@ function parseBAU(html,source,today=ammanToday()){
    const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
    if(cells.length<6||/رقم العطاء|موضوعه|رقم\s*العطاء/i.test(cells[0]))continue;
    const number=cells[0].trim(),title=cells[1].trim(),closingAt=dateISO(cells[3]),openingAt=dateISO(cells[4]);
-   if(!number||!title||!closingAt)continue;
+   if(!number||!title)continue;
    const id=source.key+':'+number.replace(/\s+/g,'');
    if(seen.has(id))continue;seen.add(id);
    const documents=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
