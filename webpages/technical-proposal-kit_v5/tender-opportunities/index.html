@@ -18,8 +18,8 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
 /* JONEPS copy-number action: high-contrast orange button, readable on mobile. */
 .opportunity-card [data-copy-joneps-title]{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 14px;background:#f59e0b!important;border:2px solid #8a3f00!important;border-radius:9px;color:#241300!important;font-weight:900!important;font-size:14px!important;line-height:1.35;white-space:nowrap;text-shadow:none!important;box-shadow:0 1px 2px rgba(16,42,67,.12)}
 .opportunity-card [data-copy-joneps-title]:hover:not(:disabled){background:#ffbf47!important;border-color:#713400!important;color:#1b1000!important}
-.opportunity-card [data-copy-joneps-number]:focus-visible{outline:3px solid #075985!important;outline-offset:2px}
-.opportunity-card [data-copy-joneps-number]:disabled{background:#e5e7eb!important;border-color:#98a2b3!important;color:#475467!important;opacity:1;cursor:not-allowed}
+.opportunity-card [data-copy-joneps-title]:focus-visible{outline:3px solid #075985!important;outline-offset:2px}
+.opportunity-card [data-copy-joneps-title]:disabled{background:#e5e7eb!important;border-color:#98a2b3!important;color:#475467!important;opacity:1;cursor:not-allowed}
 /* Uniform Tender Directory toolbar buttons: every action uses the same orange surface and white readable text. */
 .p-top .btn{background:#c56612!important;border:1px solid #f4b66c!important;color:#fff!important;font-weight:900!important}
 .p-top .btn:hover{background:#a94f0c!important;border-color:#f4b66c!important;color:#fff!important}
@@ -299,7 +299,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
      '<div class="opp-top"><span class="tag">'+state+' · '+esc(countryLabel)+'</span><span class="opp-source">'+esc(sourceLabel)+'</span></div>',
      '<h3>'+esc(o.title)+'</h3>',
      '<p>'+esc(o.authority||(en?'Unspecified authority':'الجهة غير محددة'))+'</p>',
-     '<div class="opp-meta"><span>'+(en?'Tender number: ':'رقم العطاء: ')+esc(o.tenderNumber||(en?'Unavailable':'غير متوفر'))+'</span>'+(o.sourceKey==='joneps'?'<button type="button" class="btn" data-copy-joneps-number '+(!o.tenderNumber?'disabled':'')+'>'+(en?'Copy tender title':'نسخ اسم العطاء')+'</button>':'')+'<span>'+(en?'Sector: ':'القطاع: ')+esc(o.sector||(en?'General':'عام'))+'</span></div>',
+     '<div class="opp-meta"><span>'+(en?'Tender number: ':'رقم العطاء: ')+esc(o.tenderNumber||(en?'Unavailable':'غير متوفر'))+'</span>'+(o.sourceKey==='joneps'?'<button type="button" class="btn" data-copy-joneps-title '+(!o.tenderNumber?'disabled':'')+'>'+(en?'Copy tender title':'نسخ اسم العطاء')+'</button>':'')+'<span>'+(en?'Sector: ':'القطاع: ')+esc(o.sector||(en?'General':'عام'))+'</span></div>',
      '<p class="opp-deadline"><b>'+(en?'Closing: ':'الإغلاق: ')+'</b>'+esc(closingLabel(o.closingAt,o.country,en))+'</p>',
      (o.summary?'<p>'+esc(o.summary)+'</p>':''),
      (o.sourceKey==='joneps'
