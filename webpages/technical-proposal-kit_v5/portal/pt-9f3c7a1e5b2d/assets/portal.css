@@ -339,3 +339,58 @@ html[dir="ltr"] .tier .rib{transform:translateX(-50%)}
   a{color:var(--ink)!important; text-decoration:none}
   *{-webkit-print-color-adjust:exact!important; print-color-adjust:exact!important}
 }
+
+
+/* Targeted readability repair: dashboard title frame and logout control only. */
+.p-head{
+  background:linear-gradient(120deg,#102a43 0%,#164e72 68%,#0d6e78 120%);
+  color:#fff;
+  border:1px solid #2b5d78;
+  border-radius:16px;
+  padding:20px 22px;
+  box-shadow:0 10px 26px rgba(16,42,67,.16);
+}
+.p-head .eyebrow{color:#ffd39f}
+.p-head h1{color:#fff}
+.p-head p{color:#e1edf5}
+.p-top button[data-logout]{
+  background:#b45309!important;
+  border:1px solid #f3c68a!important;
+  color:#fff!important;
+  border-radius:9px;
+  font-weight:800;
+  box-shadow:0 3px 10px rgba(180,83,9,.22);
+}
+.p-top button[data-logout]:hover{
+  background:#92400e!important;
+  color:#fff!important;
+}
+.p-top button[data-logout] span{color:#fff!important}
+
+
+/* Keep account entry and navigation actions visible and readable on mobile. */
+.p-top a.login-entry{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  padding:7px 13px;
+  border:1px solid #f3c68a;
+  border-radius:9px;
+  background:#b45309;
+  color:#fff!important;
+  font-weight:800;
+  white-space:nowrap;
+}
+.p-top a.login-entry:hover{
+  background:#92400e;
+  color:#fff!important;
+  text-decoration:none;
+}
+.p-top a.login-entry span{color:#fff!important}
+@media (max-width:760px){
+  .p-top{align-items:center}
+  .p-top a.login-entry,.p-top button[data-logout],.p-top .switch{flex:0 0 auto}
+  .p-top .spacer{display:none}
+  .p-top a.login-entry,.p-top a.btn.ghost{min-height:36px;padding:6px 9px;font-size:12px}
+}
