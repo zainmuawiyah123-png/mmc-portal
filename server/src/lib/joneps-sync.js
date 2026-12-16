@@ -49,7 +49,7 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
   // JONEPS currently serves public individual invitation details through
   // selectDetailTendInvitCommon.do. Keep the older GoodsDetails route valid
   // for previously verified legacy records during migration.
-  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
+  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do','/ep/invt/WorkDetails.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
   return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
  }catch(_){return false;}
 }
