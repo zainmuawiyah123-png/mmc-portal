@@ -268,7 +268,7 @@ function parseYarmouk(html,source,today=ammanToday()){
   const cells=[...row[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
   if(cells.length<6||/رقم المناقصة|رقم العطاء|tender/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim(),closingAt=dateISO(cells[4]);
-  if(!title||!closingAt)continue;
+  if(!title)continue;
   const id=source.key+':'+(number||BufferlessHash(title));
   if(seen.has(id))continue;seen.add(id);
   const links=[...row[0].matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
@@ -278,8 +278,8 @@ function parseYarmouk(html,source,today=ammanToday()){
    .map(a=>({label:a.label||'وثيقة المناقصة',url:a.url,availability:'public-source-link'}));
   const publishedAt=dateISO(cells[3]);
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number||null,
-   summary:'ثمن النسخة: '+(cells[2]||'غير مذكور')+' | آخر موعد لشراء الوثائق: '+(cells[3]||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt+' | موعد فتح العروض: '+(cells[5]||'غير محدد'),
-   publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
+   summary:'ثمن النسخة: '+(cells[2]||'غير مذكور')+' | آخر موعد لشراء الوثائق: '+(cells[3]||'غير محدد')+' | آخر موعد لتقديم العروض: '+(closingAt||'غير منشور في الجدول')+' | موعد فتح العروض: '+(cells[5]||'غير محدد'),
+   publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:!closingAt?'undated':(closingAt<today?'closed':'open'),language:'ar'});
  }
  return items;
 }
