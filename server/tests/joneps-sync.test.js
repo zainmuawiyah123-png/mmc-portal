@@ -77,3 +77,10 @@ test('JONEPS parser preserves the current individual detail link from the tender
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
 });
+
+test('JONEPS parser finds the individual notice link outside the title cell', () => {
+  const detail = '/ep/supp/selectDetailTendInvitCommon.do?menuId=EP03000000&noneMn=Y&peTypeCd=UM0301&screenType=DETAIL_ALL_USERSS&tendCategCd=EP1311&tendNo=2026001861&tendSeq=01&tendTypeCd1=EP0011';
+  const html = '<table><tr><td>2026001861-01</td><td>Road works</td><td>Authority</td><td><a href="' + detail + '">تفاصيل</a></td><td>09/12/2026</td><td>30/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
+});
