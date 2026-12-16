@@ -36,7 +36,7 @@ body{background:#f6f8fb;color:var(--ink-2)}.wrap{max-width:1180px;margin:28px au
   <h3 id="mmc-synced-title" data-ar="القسم الأول: جهات لها موصل مزامنة عبر منصة MMC" data-en="Section 1: Authorities with MMC sync connectors">القسم الأول: جهات لها موصل مزامنة عبر منصة MMC</h3>
   <p class="authority-group-note" data-ar="اضغط لعرض السجلات المستوردة. حالة كل جهة وتاريخ آخر محاولة ونتيجتها تظهر على بطاقتها؛ المصادر المتوقفة أو التي لم تُشغّل لن تُعرض على أنها محدثة." data-en="Open imported records. Each card shows the latest attempt and result; disabled or never-run sources are not presented as current.">اضغط لعرض السجلات المستوردة. حالة كل جهة وتاريخ آخر محاولة ونتيجتها تظهر على بطاقتها؛ المصادر المتوقفة أو التي لم تُشغّل لن تُعرض على أنها محدثة.</p>
   <div class="authority-grid">
-<div class="authority-card" role="button" tabindex="0" data-source-key="joneps" data-source-url="https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do"><span class="authority-status" data-ar="موصل مزامنة مبرمج في MMC" data-en="MMC sync connector configured">موصل مزامنة مبرمج في MMC</span><strong>JONEPS — نظام الشراء الإلكتروني الأردني</strong><span data-ar="دعوات العطاءات الحكومية والجهات المشترية." data-en="Government tender invitations and purchasing entities.">دعوات العطاءات الحكومية والجهات المشترية.</span><small data-ar="المصدر الرسمي ↗" data-en="Official source ↗">المصدر الرسمي ↗</small></div>
+<a class="authority-card" href="https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do" target="_blank" rel="noopener noreferrer" data-source-key="joneps" data-source-url="https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do"><span class="authority-status" data-ar="موصل مزامنة مبرمج في MMC" data-en="MMC sync connector configured">موصل مزامنة مبرمج في MMC</span><strong>JONEPS — نظام الشراء الإلكتروني الأردني</strong><span data-ar="دعوات العطاءات الحكومية والجهات المشترية." data-en="Government tender invitations and purchasing entities.">دعوات العطاءات الحكومية والجهات المشترية.</span><small data-ar="المصدر الرسمي ↗" data-en="Official source ↗">المصدر الرسمي ↗</small></a>
 <a class="authority-card" href="#opp-results" data-source-key="ungm" data-source-url="https://www.ungm.org/Public/Notice"><span class="authority-status" data-ar="موصل مبرمج — يتطلب رمز وصول UNGM" data-en="Connector configured — requires UNGM access token">موصل مبرمج — يتطلب رمز وصول UNGM</span><strong>UNGM — عطاءات الأمم المتحدة في الأردن</strong><span data-ar="إعلانات أممية منشورة للأردن مع مواعيد إغلاق ووثائق وتعليمات الموردين عبر البوابة الرسمية." data-en="UN procurement notices for Jordan with deadlines, documents and supplier instructions on the official portal.">إعلانات أممية منشورة للأردن مع مواعيد إغلاق ووثائق وتعليمات الموردين عبر البوابة الرسمية.</span><small data-ar="فتح العطاءات النشطة ↗" data-en="Open active opportunities ↗">فتح العطاءات النشطة ↗</small></a>
 <a class="authority-card" href="#opp-results" data-source-key="aseza" data-source-url="https://www.aseza.jo/EN/Modules/Tenders"><span class="authority-status" data-ar="موصل مزامنة مبرمج في MMC" data-en="MMC sync connector configured">موصل مزامنة مبرمج في MMC</span><strong>سلطة منطقة العقبة الاقتصادية الخاصة (ASEZA)</strong><span data-ar="مديرية العطاءات واللوازم والعطاءات الهندسية." data-en="Tender and supplies directorate and engineering bids.">مديرية العطاءات واللوازم والعطاءات الهندسية.</span><small data-ar="المصدر الرسمي ↗" data-en="Official source ↗">المصدر الرسمي ↗</small></a>
 <a class="authority-card" href="#opp-results" data-source-key="modee" data-source-url="https://modee.gov.jo/AR/Modules/AdvancedTenders"><span class="authority-status" data-ar="موصل مزامنة مبرمج في MMC" data-en="MMC sync connector configured">موصل مزامنة مبرمج في MMC</span><strong>وزارة الاقتصاد الرقمي والريادة (MoDEE)</strong><span data-ar="العطاءات والإعلانات المنشورة على موقع الوزارة." data-en="Tenders and notices published by the ministry.">العطاءات والإعلانات المنشورة على موقع الوزارة.</span><small data-ar="المصدر الرسمي ↗" data-en="Official source ↗">المصدر الرسمي ↗</small></a>
@@ -573,6 +573,8 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   const destination=card.dataset.sourceUrl;
   const label=card.querySelector('small');
   if(!destination||!label)return;
+  // JONEPS is itself a direct public link; do not nest another anchor inside it.
+  if(card.matches('a[target="_blank"]')){card.rel='noopener noreferrer';return;}
   const link=document.createElement('a');
   link.href=destination;
   link.target='_blank';
@@ -587,9 +589,9 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   label.removeAttribute('data-en');
   label.replaceChildren(link);
  });
- const jonepsCard=document.querySelector('.authority-card[data-source-key="joneps"][role="button"]');
- if(jonepsCard)jonepsCard.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();jonepsCard.click();}});
+
  cards.forEach(card=>card.addEventListener('click',event=>{
+  if(card.matches('a[target="_blank"]'))return;
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   event.preventDefault();
   source.value=card.dataset.sourceKey||'';
