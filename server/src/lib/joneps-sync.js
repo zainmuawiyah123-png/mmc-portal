@@ -48,9 +48,6 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
   if(u.pathname==='/ep/invt/GoodsDetails.do'){
    return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
   }
-  if(u.pathname==='/ep/invt/viewTenderInvitation.do'){
-   return u.searchParams.get('noticeId')===id;
-  }
   return false;
  }catch(_){return false;}
 }
