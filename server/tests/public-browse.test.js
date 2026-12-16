@@ -220,7 +220,10 @@ test('public tender detail exposes only verified individual official notice URLs
  const listOnly=await getAsAdmin('/api/public/contractor/opportunities/joneps-list-only');
  assert.equal(listOnly.data.opportunity.sourceUrl,null);
  const listOnlyOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-list-only/official-source');
- assert.equal(listOnlyOfficial.status,404,'do not open a generic authority list as an individual tender');
+ assert.equal(listOnlyOfficial.status,200,'JONEPS list-only records should open the official manual-search screen');
+ assert.equal(listOnlyOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+ assert.equal(listOnlyOfficial.data.fallback,'joneps-manual-search');
+ assert.equal(listOnlyOfficial.data.tenderNumber,'2026-7778');
  const untrusted=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link');
  assert.equal(untrusted.data.opportunity.sourceUrl,null);
  const untrustedOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link/official-source');
