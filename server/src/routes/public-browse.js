@@ -331,7 +331,7 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   res.setHeader('Cache-Control','no-store');
   if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const db=getDB();
-  const row=db.prepare("SELECT id,source_key,external_id,tender_number FROM tender_opportunities WHERE id=?").get(req.params.id);
+  const row=db.prepare("SELECT id,source_key,external_id,tender_number,title FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
   if(sourceKey!=='joneps') {
@@ -343,7 +343,8 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   return res.json({
     url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
     fallback:'joneps-manual-search',
-    tenderNumber:String(row.tender_number||row.external_id||'').trim()
+    tenderNumber:String(row.tender_number||'').trim(),
+    tenderTitle:String(row.title||'').trim()
   });
 });
 
