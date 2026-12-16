@@ -33,6 +33,7 @@ async function main() {
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
   const { syncJordanPublicSources } = require('../src/lib/jordan-public-sources-sync');
+  const { syncJONEPS, isVerifiedJonepsNoticeUrl } = require('../src/lib/joneps-sync');
   const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
 
   fs.mkdirSync(path.dirname(config.DB_PATH), { recursive:true });
@@ -43,12 +44,19 @@ async function main() {
   try {
     const requestedKeys = String(process.env.COLLECTOR_SOURCE_KEYS || 'ideco,ssc,freetender_jo,modee')
       .split(',').map((key) => key.trim()).filter(Boolean);
-    const allowedKeys = new Set(['ideco','ssc','freetender_jo','modee']);
+    const allowedKeys = new Set(['ideco','ssc','freetender_jo','modee','joneps']);
     const sourceKeys = requestedKeys.filter((key) => allowedKeys.has(key));
     if (!sourceKeys.length || sourceKeys.length !== requestedKeys.length) {
-      throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo,modee.');
+      throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo,modee,joneps.');
     }
-    cycle = await syncJordanPublicSources({ includeKeys: sourceKeys, fetchDetails: false });
+    const generalKeys = sourceKeys.filter((key) => key !== 'joneps');
+    const cycles = {};
+    if (generalKeys.length) cycles.general = await syncJordanPublicSources({ includeKeys: generalKeys, fetchDetails: false });
+    if (sourceKeys.includes('joneps')) {
+      try { cycles.joneps = await syncJONEPS(); }
+      catch (error) { cycles.joneps = { ok:false, error:(error.message||String(error)).slice(0,300) }; }
+    }
+    cycle = { ok:Object.values(cycles).every((item) => item && item.ok !== false), failed:Object.entries(cycles).filter(([,item]) => item && item.ok === false).map(([key]) => key), cycles };
     const db = getDB();
     const rows = db.prepare(`SELECT * FROM tender_opportunities
       WHERE source_key IN (${sourceKeys.map(() => '?').join(',')})
@@ -63,7 +71,9 @@ async function main() {
       byOpportunity.set(doc.opportunity_id,list);
     }
     const records = rows.filter((row) =>
-      isAllowedPublicDocumentUrl(row.source_key,row.source_url)
+      row.source_key === 'joneps'
+        ? isVerifiedJonepsNoticeUrl(row.external_id,row.source_url)
+        : isAllowedPublicDocumentUrl(row.source_key,row.source_url)
     ).map((row) => ({
       sourceKey:row.source_key, externalId:row.external_id, title:row.title,
       authority:row.authority, country:row.country, sector:row.sector,

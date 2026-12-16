@@ -180,11 +180,11 @@ test('public directory detail stays open while official notice links require ent
 test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
-  VALUES('joneps-detail-link','joneps','2026-7777-01','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01','open','2099-12-31')`).run();
+  VALUES('joneps-detail-link','joneps','2026-7777','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
-  VALUES('joneps-list-only','joneps','2026-7778-01','JONEPS list only','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
+  VALUES('joneps-list-only','joneps','2026-7778','JONEPS list only','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
-  VALUES('joneps-untrusted-link','joneps','2026-7779-01','JONEPS untrusted','https://evil.example/notice/7779','open','2099-12-31')`).run();
+  VALUES('joneps-untrusted-link','joneps','2026-7779','JONEPS untrusted','https://evil.example/notice/7779','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-mapped-notice','joneps','2026004851-01','JONEPS mapped notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2026-12-16')`).run();
  const publicDetail=await get('/api/public/contractor/opportunities/joneps-detail-link');
@@ -195,10 +195,10 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(blockedSource.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
  const individual=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
- assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777');
  const official=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source');
  assert.equal(official.status,200);
- assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777');
  const subscriberId='joneps-official-source-subscriber';
  try {
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
@@ -209,7 +209,7 @@ test('public tender detail exposes only verified individual official notice URLs
    headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'joneps-official-subscriber@example.test'})}
   });
   assert.equal(subscriberOfficial.status,200);
-  assert.equal(subscriberOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+  assert.equal(subscriberOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777');
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id='joneps-official-active-sub'").run();
   db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
