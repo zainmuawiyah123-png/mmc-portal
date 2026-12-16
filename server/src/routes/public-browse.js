@@ -320,7 +320,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details:directoryAccess?details:safePublicDetails(details),
-    documents:directoryAccess?documents:[]
+    documents
   });
 });
 
@@ -443,8 +443,8 @@ router.get('/contractor/opportunities/:id/documents/:documentId/download', async
     res.setHeader('Content-Disposition',`attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
-    // The free tender is consumed only after the PDF response finishes successfully.
-    TrialAccess.commitTrialOnResponse(res, trialContext, req.params.id);
+    // A file is delivered only after the active subscription check above and
+    // successful source-byte validation; no first-tender free trial applies here.
     res.send(fetched.buffer);
   } catch(err) {
     // Downloads stay inside MMC. TED answers server-side fetches with an AWS WAF
