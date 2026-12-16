@@ -14,6 +14,9 @@ const ui = fs.readFileSync(uiPath, 'utf8');
 const cardHandlerStart = ui.indexOf("const openOfficialNotice=async()=>");
 const cardHandlerEnd = ui.indexOf("\n      };", cardHandlerStart);
 const cardHandler = ui.slice(cardHandlerStart, cardHandlerEnd + 9);
+const copyHandlerStart = ui.indexOf("const copyTitle=card.querySelector('[data-copy-joneps-title]');");
+const copyHandlerEnd = ui.indexOf("\n      });", copyHandlerStart);
+const copyHandler = ui.slice(copyHandlerStart, copyHandlerEnd + 9);
 
 test('Every JONEPS tender opens the official search page and returns its published title', () => {
   assert.ok(route.includes("if(sourceKey!=='joneps')"));
@@ -37,14 +40,14 @@ test('MMC keeps the complete JONEPS tender card and adds an inline copy-title bu
   assert.ok(ui.includes('background:#f59e0b!important;border:2px solid #8a3f00!important'));
   assert.ok(ui.includes('color:#241300!important'));
   assert.ok(ui.includes("en?'Copy tender title':'نسخ اسم العطاء'"));
-  assert.ok(ui.includes("navigator.clipboard.writeText(title)"));
+  assert.ok(copyHandler.includes("navigator.clipboard.writeText(title)"));
   assert.ok(cardHandler.includes("window.location.assign(payload.url)"));
   assert.ok(cardHandler.includes("event.stopPropagation()"));
-  assert.ok(ui.includes("data-copy-joneps-title"));
-  assert.ok(ui.includes("response.status===402"),'copy-title action must show the subscription prompt to viewers');
-  assert.ok(ui.includes("payload.tenderTitle"),'copy must use the server-provided complete tender title');
+  assert.ok(copyHandler.includes("data-copy-joneps-title"));
+  assert.ok(copyHandler.includes("response.status===402"),'copy-title action must show the subscription prompt to viewers');
+  assert.ok(copyHandler.includes("payload.tenderTitle"),'copy must use the server-provided complete tender title');
   assert.ok(cardHandler.includes("await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"),'copy must verify entitlement through the protected server endpoint');
-  assert.ok(ui.indexOf("response.status===402") < ui.indexOf("navigator.clipboard.writeText(title)"),'the subscription check must happen before copying');
+  assert.ok(copyHandler.indexOf("response.status===402") < copyHandler.indexOf("navigator.clipboard.writeText(title)"),'the subscription check must happen before copying');
 });
 
 test('Non-JONEPS sources are not changed by the JONEPS route', () => {
