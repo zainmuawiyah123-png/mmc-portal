@@ -108,6 +108,28 @@ test('anonymous users cannot retrieve individual official notice or buyer docume
  db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-gated-notice'").run();
 });
 
+test('external official-source navigation requires an active directory entitlement',async()=>{
+ const denied=await get('/api/public/contractor/directory-access');
+ assert.equal(denied.status,402);
+ assert.equal(denied.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ const admin=await getAsAdmin('/api/public/contractor/directory-access');
+ assert.equal(admin.status,204);
+ const userId='external-source-subscriber';
+ try {
+  getDB().prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+   VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(userId,'external-source-subscriber@example.test');
+  getDB().prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+   VALUES('external-source-active-sub',?,'tenders_10','active','manual',?)`).run(userId,Math.floor(Date.now()/1000)+86400);
+  const subscriber=await get('/api/public/contractor/directory-access',{
+   headers:{Cookie:'tpkit_session='+signToken({id:userId,email:'external-source-subscriber@example.test'})}
+  });
+  assert.equal(subscriber.status,204);
+ } finally {
+  getDB().prepare("DELETE FROM subscriptions WHERE id='external-source-active-sub'").run();
+  getDB().prepare("DELETE FROM users WHERE id=?").run(userId);
+ }
+});
+
 test('directory detail is available to administrators and active Tender Directory subscribers only',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
