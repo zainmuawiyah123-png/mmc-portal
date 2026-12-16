@@ -26,6 +26,32 @@ function extractPageUrls(html,maxPage=100){
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
 }
+function extractJonepsDetailCandidates(rowHtml){
+ const candidates=[];
+ const tags=String(rowHtml||'').match(/<[^>]+>/g)||[];
+ for(const tag of tags){
+  const attrs=[...tag.matchAll(/\b(href|data-href|data-url|onclick)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)];
+  for(const attr of attrs){
+   const value=String(attr[2]??attr[3]??'').replace(/&amp;/gi,'&').replace(/&#38;/gi,'&').replace(/\\\//g,'/');
+   if(/^(?:href|data-href|data-url)$/i.test(attr[1])&&!/^javascript:/i.test(value.trim()))candidates.push(value);
+   const embedded=value.match(/(?:https?:\/\/[^"'\s)]+)?\/ep\/(?:supp\/selectDetailTendInvitCommon|invt\/GoodsDetails|de-invt\/selectDetailTendInvit)\.do\?[^"'\s)]+/gi)||[];
+   candidates.push(...embedded);
+  }
+ }
+ return [...new Set(candidates)];
+}
+function verifiedDetailUrl(value,externalId){
+ try{
+  const url=new URL(value,LIST_URL);
+  if(url.origin!=='https://www.joneps.gov.jo')return null;
+  if(!/^\/ep\/(?:supp\/selectDetailTendInvitCommon|invt\/GoodsDetails|de-invt\/selectDetailTendInvit)\.do$/i.test(url.pathname))return null;
+  const parts=String(externalId).split('-');
+  const sequence=parts.pop();
+  const number=parts.join('-');
+  if(url.searchParams.get('tendNo')!==number||url.searchParams.get('tendSeq')!==sequence)return null;
+  return url.toString();
+ }catch(_){return null;}
+}
 function parseJonepsRows(html){
  const out=[],trs=String(html||'').match(/<tr\b[\s\S]*?<\/tr>/gi)||[];
  for(let rowIndex=0;rowIndex<trs.length;rowIndex++){
@@ -35,10 +61,10 @@ function parseJonepsRows(html){
   const number=clean(cells[0]),title=clean(cells[1]),authority=clean(cells[2]),sector=clean(cells[3]);
   if(!/^\d{4,}(?:-\d+)+$/.test(number)||!title)continue;
   const published=dateISO(clean(cells[4])),deadline=dateISO(clean(cells[5]));
-  const hrefMatch=(cells[1].match(/<a\b[^>]*href=["']([^"']+)["']/i)||cells[0].match(/<a\b[^>]*href=["']([^"']+)["']/i)||[])[1];
-  let sourceUrl=LIST_URL;
-  if(hrefMatch){
-   try{const u=new URL(hrefMatch,LIST_URL);if(u.origin==='https://www.joneps.gov.jo')sourceUrl=u.toString();}catch(_){}
+  let sourceUrl=null;
+  for(const candidate of extractJonepsDetailCandidates(tr)){
+   sourceUrl=verifiedDetailUrl(candidate,number);
+   if(sourceUrl)break;
   }
   const nextCells=[...(trs[rowIndex+1]||'').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
   const stateText=clean(tr)+(nextCells.length<6?clean(trs[rowIndex+1]||''):'');
