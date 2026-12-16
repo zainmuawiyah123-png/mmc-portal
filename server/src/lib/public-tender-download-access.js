@@ -129,6 +129,20 @@ function hasDocumentAccess(context) {
   return !!(context && context.bypass);
 }
 
+function directorySubscriptionRequiredResponse(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(402).json({
+    error: {
+      code: 'TENDER_SUBSCRIPTION_REQUIRED',
+      message: 'فتح الإعلان الفردي والمصدر الرسمي من داخل دليل العطاءات يتطلب اشتراكاً فعالاً بقيمة 10 USD شهرياً.',
+      plan: 'tenders_10',
+      price: 10,
+      currency: 'USD',
+      registrationUrl: REGISTRATION_URL
+    }
+  });
+}
+
 function subscriptionRequiredResponse(res, context) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(402).json({
@@ -196,6 +210,6 @@ function trialLimitResponse(res) {
 }
 
 module.exports = {
-  accessContext, hasDirectoryAccess, hasDocumentAccess, subscriptionRequiredResponse, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
+  accessContext, hasDirectoryAccess, hasDocumentAccess, directorySubscriptionRequiredResponse, subscriptionRequiredResponse, reserveTrial, commitTrialOnResponse, bindGuestTrialToUser,
   trialLimitResponse, REGISTRATION_URL, USED_TRIAL_COOKIE
 };
