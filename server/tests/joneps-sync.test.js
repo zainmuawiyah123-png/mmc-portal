@@ -127,7 +127,7 @@ test('JONEPS verifies the exact 2026005164-00 WorkDetails notice used in product
 
 test('JONEPS parser extracts detail URL embedded in onclick actions', () => {
   const detail = '/ep/supp/selectDetailTendInvitCommon.do?menuId=EP03000000&tendNo=2026999001&tendSeq=02&screenType=DETAIL_ALL_USERSS';
-  const html = '<table><tr><td>2026999001-02</td><td>Road works</td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td><td><a href="#" onclick="window.location.href=\\'' + detail + '\\'">تفاصيل</a></td></tr></table>';
+  const html = `<table><tr><td>2026999001-02</td><td>Road works</td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td><td><a href="#" onclick="window.location.href='${detail}'">تفاصيل</a></td></tr></table>`;
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
 });
