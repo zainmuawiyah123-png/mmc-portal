@@ -366,3 +366,31 @@ html[dir="ltr"] .tier .rib{transform:translateX(-50%)}
   color:#fff!important;
 }
 .p-top button[data-logout] span{color:#fff!important}
+
+
+/* Keep account entry and navigation actions visible and readable on mobile. */
+.p-top a.login-entry{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  padding:7px 13px;
+  border:1px solid #f3c68a;
+  border-radius:9px;
+  background:#b45309;
+  color:#fff!important;
+  font-weight:800;
+  white-space:nowrap;
+}
+.p-top a.login-entry:hover{
+  background:#92400e;
+  color:#fff!important;
+  text-decoration:none;
+}
+.p-top a.login-entry span{color:#fff!important}
+@media (max-width:760px){
+  .p-top{align-items:center}
+  .p-top a.login-entry,.p-top button[data-logout],.p-top .switch{flex:0 0 auto}
+  .p-top .spacer{display:none}
+  .p-top a.login-entry,.p-top a.btn.ghost{min-height:36px;padding:6px 9px;font-size:12px}
+}
