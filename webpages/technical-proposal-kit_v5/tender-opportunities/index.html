@@ -256,12 +256,13 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     const key=card.dataset.sourceKey, health=healthBySource.get(key);
     const status=health?.status||'unknown';
     const label=!health?(en?'No MMC sync record':'لا يوجد سجل مزامنة في MMC')
-      :status==='success'?(en?'Synced in last 24h':'تمت المزامنة خلال آخر 24 ساعة')
+      :status==='success'?(en?'Synced · records available':'تمت المزامنة · توجد سجلات')
+      :status==='empty'?(en?'Sync succeeded · no tenders':'نجحت المزامنة · لا توجد عطاءات')
       :status==='stale'?(en?'Last sync is older than 24h':'آخر مزامنة أقدم من 24 ساعة')
       :status==='failed'?(en?'Latest sync failed':'فشلت آخر مزامنة')
       :status==='skipped'?(en?'Sync skipped':'تم تخطي المزامنة')
       :(en?'Sync status unavailable':'حالة المزامنة غير متاحة');
-    const count=health?(' · '+(Number(health.received)||0)+' '+(en?'received':'مستلم')+' · '+(Number(health.added)||0)+' '+(en?'new':'جديد')):'';
+    const count=health?(' · '+(Number(health.received)||0)+' '+(en?'received':'مستلم')+' · '+(Number(health.storedCount)||0)+' '+(en?'stored':'محفوظ')+' · '+(Number(health.added)||0)+' '+(en?'new':'جديد')):'';
     const distribution=data.statusCountsBySource?.[key];
     const distributionLabel=distribution
       ? (en?' · total ':' · الإجمالي ')+Number(distribution.total||0)
