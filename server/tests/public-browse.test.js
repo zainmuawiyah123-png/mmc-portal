@@ -90,6 +90,17 @@ test('public browse feeds are readable without a session and return safe collect
  assert.match(c.headers.get('cache-control')||'',/no-store/);
  for(const r of [p,s,sf])assert.match(r.headers.get('cache-control')||'',/public/);
 });
+test('anonymous users cannot retrieve individual official notice or buyer document links',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('subscription-gated-notice','apc','apc-gated-1','Subscription gated notice','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31')`).run();
+ const response=await get('/api/public/contractor/opportunities/subscription-gated-notice');
+ assert.equal(response.status,402);
+ assert.equal(response.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ assert.match(response.data.error.registrationUrl,/purpose=tenders/);
+ db.prepare("DELETE FROM tender_opportunities WHERE id='subscription-gated-notice'").run();
+});
+
 test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
