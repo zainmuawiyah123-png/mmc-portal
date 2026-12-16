@@ -7,7 +7,7 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
-const { getVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
+const { getVerifiedJonepsNoticeUrl, isLegacyUnverifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
@@ -300,7 +300,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // because their original import predates the verified individual-link map.
     // Resolve the exact notice at read time without a production sync or DB write.
     const candidateUrl=sourceKey==='joneps'
-      ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
+      ? (isLegacyUnverifiedJonepsNoticeUrl(row.external_id,row.source_url)
+          ? null
+          : (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url))
       : row.source_url;
     if (!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return null;
     try {
