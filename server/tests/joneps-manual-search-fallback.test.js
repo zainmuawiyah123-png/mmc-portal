@@ -30,7 +30,8 @@ test('MMC presents the tender number with a copy button before opening JONEPS', 
   assert.ok(cardHandler.includes("نسخ رقم العطاء"));
   assert.ok(cardHandler.includes("navigator.clipboard.writeText(number)"));
   assert.ok(cardHandler.includes("فتح البحث الرسمي في JONEPS"));
-  assert.ok(cardHandler.indexOf("document.body.appendChild(overlay)") < cardHandler.indexOf("window.location.assign(payload.url)"));
+  assert.ok(cardHandler.includes("open.addEventListener('click',()=>window.location.assign(payload.url))"));
+  assert.ok(cardHandler.includes('document.body.appendChild(overlay)'));
 });
 
 test('Non-JONEPS sources are not changed by the JONEPS route', () => {
