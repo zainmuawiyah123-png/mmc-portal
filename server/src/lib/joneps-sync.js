@@ -78,8 +78,15 @@ async function syncJONEPS({maxPages=100}={}){
  const fetchPage=async url=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
   try{
-   const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
-   if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
+   let response;
+   try{
+    response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
+   }catch(error){
+    const cause=error&&error.cause||{};
+    const details=[error&&error.name,error&&error.message,cause.code,cause.syscall,cause.address,cause.port].filter(Boolean).join(' | ');
+    throw new Error('JONEPS request failed for '+new URL(url).hostname+': '+details);
+   }
+   if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status+' for '+new URL(url).hostname);
    return await response.text();
   }finally{clearTimeout(timer);}
  };
