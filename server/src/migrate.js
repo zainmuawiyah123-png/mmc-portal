@@ -599,6 +599,25 @@ function upgradeMultiCountry(db) {
   db.exec("CREATE INDEX IF NOT EXISTS idx_organizations_country ON organizations(country)");
 }
 
+function upgradeUNGMOAuth(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ungm_oauth_tokens (
+      id TEXT PRIMARY KEY,
+      access_token_enc TEXT NOT NULL,
+      refresh_token_enc TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE TABLE IF NOT EXISTS ungm_oauth_states (
+      state_hash TEXT PRIMARY KEY,
+      admin_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ungm_oauth_states_expiry ON ungm_oauth_states(expires_at);
+  `);
+}
+
 function upgradeOpportunitySyncRuns(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS opportunity_sync_runs (
@@ -1502,7 +1521,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeTenderOpportunityDocuments(db);
   upgradePublicTenderDownloadTrials(db);
   upgradeMultiCountry(db);
-  upgradeOpportunitySyncRuns(db);
+  upgradeOpportunitySyncRuns(db);\n  upgradeUNGMOAuth(db);
   upgradeV5(db);
   upgradeBidSubmissionDocuments(db);
   upgradeCommitteeAndMail(db);
