@@ -4,7 +4,31 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
+const {fetchHtmlIPv4}=require('./ipv4-fetch');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
+const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
+
+async function fetchJonepsPage(url,{fetchHtml=fetchHtmlIPv4,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+ const attempts=[4,null,4];
+ let lastError=null;
+ for(let index=0;index<attempts.length;index++){
+  try{
+   const response=await fetchHtml(url,{headers:JONEPS_HEADERS,timeoutMs:20000,family:attempts[index],traceLabel:'JONEPS'});
+   if(!response.ok){
+    const error=new Error('JONEPS returned HTTP '+response.status);
+    error.status=response.status;
+    if(response.status<500&&response.status!==429)throw Object.assign(error,{permanent:true});
+    throw error;
+   }
+   return await response.text();
+  }catch(error){
+   lastError=error;
+   if(error.permanent)break;
+   if(index<attempts.length-1)await sleep(700*(index+1));
+  }
+ }
+ throw new Error('JONEPS connection failed after IPv4/dual-stack retries: '+(lastError?.message||String(lastError)));
+}
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function dateISO(value){
  const m=String(value||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
@@ -48,15 +72,7 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100}={}){
- const fetchPage=async url=>{
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{
-   const response=await fetch(url,{headers:{Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal});
-   if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
-   return await response.text();
-  }finally{clearTimeout(timer);}
- };
+async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
  const htmlPages=[firstHtml];
@@ -82,4 +98,4 @@ async function syncJONEPS({maxPages=100}={}){
  });
  return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,LIST_URL};
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,LIST_URL};
