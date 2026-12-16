@@ -202,7 +202,7 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(official.status,200);
  assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
   assert.equal(official.data.fallback,'joneps-manual-search');
-  assert.equal(official.data.tenderNumber,'2026-7777');
+  assert.equal(official.data.tenderTitle,'JONEPS individual notice');
  const subscriberId='joneps-official-source-subscriber';
  try {
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
@@ -214,7 +214,7 @@ test('public tender detail exposes only verified individual official notice URLs
   });
   assert.equal(subscriberOfficial.status,200);
   assert.equal(subscriberOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
-   assert.equal(subscriberOfficial.data.tenderNumber,'2026-7777');
+   assert.equal(subscriberOfficial.data.tenderTitle,'JONEPS individual notice');
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id='joneps-official-active-sub'").run();
   db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
@@ -226,13 +226,13 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(listOnlyOfficial.status,200,'JONEPS list-only records should open the official manual-search screen');
  assert.equal(listOnlyOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
  assert.equal(listOnlyOfficial.data.fallback,'joneps-manual-search');
- assert.equal(listOnlyOfficial.data.tenderNumber,'2026-7778');
+ assert.equal(listOnlyOfficial.data.tenderTitle,'JONEPS list only');
  const untrusted=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link');
  assert.equal(untrusted.data.opportunity.sourceUrl,null);
  const untrustedOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link/official-source');
  assert.equal(untrustedOfficial.status,200);
   assert.equal(untrustedOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
-  assert.equal(untrustedOfficial.data.tenderNumber,'2026-7779');
+  assert.equal(untrustedOfficial.data.tenderTitle,'JONEPS untrusted');
  const deInvtViewer=await get('/api/public/contractor/opportunities/joneps-de-invt-detail');
  assert.equal(deInvtViewer.status,200);
  assert.equal(deInvtViewer.data.opportunity.sourceUrl,null,'anonymous viewer must not receive the individual JONEPS URL');
@@ -241,7 +241,7 @@ test('public tender detail exposes only verified individual official notice URLs
  const deInvtOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-de-invt-detail/official-source');
  assert.equal(deInvtOfficial.status,200);
  assert.equal(deInvtOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
-  assert.equal(deInvtOfficial.data.tenderNumber,'2026002350-00');
+  assert.equal(deInvtOfficial.data.tenderTitle,'JONEPS de-invt individual notice');
  const mapped=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice');
  assert.equal(mapped.status,200);
  assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
