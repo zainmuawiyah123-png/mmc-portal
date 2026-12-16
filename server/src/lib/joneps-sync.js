@@ -77,7 +77,7 @@ function isVerifiedJonepsNoticeUrl(externalId,rawUrl){
  try{
   const u=new URL(String(rawUrl));
   return u.protocol==='https:' && u.origin==='https://www.joneps.gov.jo' &&
-   (u.pathname==='/ep/invt/GoodsDetails.do' || u.pathname==='/ep/de-invt/selectDetailTendInvit.do') &&
+   u.pathname==='/ep/invt/GoodsDetails.do' &&
    u.searchParams.get('tendNo')===expectedTenderNo &&
    u.searchParams.get('tendSeq')===expectedTenderSeq;
  }catch(_){return false;}
@@ -102,7 +102,7 @@ function parseJonepsRows(html){
     const [expectedTenderNo,expectedTenderSeq]=number.split('-');
     const matchesExactNotice=u.protocol==='https:' &&
      u.origin==='https://www.joneps.gov.jo' &&
-     (u.pathname==='/ep/invt/GoodsDetails.do' || u.pathname==='/ep/de-invt/selectDetailTendInvit.do') &&
+     u.pathname==='/ep/invt/GoodsDetails.do' &&
      u.searchParams.get('tendNo')===expectedTenderNo &&
      u.searchParams.get('tendSeq')===expectedTenderSeq;
     if(matchesExactNotice)sourceUrl=u.toString();
