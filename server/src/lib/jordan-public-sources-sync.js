@@ -484,8 +484,11 @@ function extractNoticeDetails(html,source,item){
 function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(source&&source.archivedOnly)return 'closed';
  if(item&&item.status==='cancelled')return 'cancelled';
- // SQLite stores only open/closed/cancelled/draft; the public API derives 'undated' from a missing closing_at.
- if(!item||!item.closingAt)return 'closed';
+ // A missing deadline is not proof that a notice is closed. Keep explicitly listed
+ // notices available as "date not published" in the directory; the API must not
+ // count them as deadline-confirmed open opportunities.
+ if(!item)return 'closed';
+ if(!item.closingAt)return item.status==='cancelled'?'cancelled':'open';
  return item.closingAt>=today?'open':'closed';
 }
 async function syncOne(source,options={}){
