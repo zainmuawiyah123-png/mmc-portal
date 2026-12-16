@@ -195,6 +195,21 @@ test('public tender detail exposes only verified individual official notice URLs
  const official=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source');
  assert.equal(official.status,200);
  assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ const subscriberId='joneps-official-source-subscriber';
+ try {
+  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+   VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(subscriberId,'joneps-official-subscriber@example.test');
+  db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+   VALUES('joneps-official-active-sub',?,'tenders_10','active','manual',?)`).run(subscriberId,Math.floor(Date.now()/1000)+86400);
+  const subscriberOfficial=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source',{
+   headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'joneps-official-subscriber@example.test'})}
+  });
+  assert.equal(subscriberOfficial.status,200);
+  assert.equal(subscriberOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ } finally {
+  db.prepare("DELETE FROM subscriptions WHERE id='joneps-official-active-sub'").run();
+  db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
+ }
  assert.equal(individual.data.opportunity.applicationUrl,null);
  const listOnly=await getAsAdmin('/api/public/contractor/opportunities/joneps-list-only');
  assert.equal(listOnly.data.opportunity.sourceUrl,null);
@@ -370,11 +385,6 @@ test('public tender attachments require paid subscription; admin and preview dem
  db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
   VALUES('test-download-tenders-subscription',?,'tenders_10','active','manual',?)`).run(subscriberId,Math.floor(Date.now()/1000)+86400);
  try {
-  const subscriberOfficial=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source',{
-   headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'download-subscriber@example.test'})}
-  });
-  // The JONEPS fixture is created by a separate test and may have been cleaned already;
-  // entitlement is asserted on the active subscriber's document flow below.
   const subscriber=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
    headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'download-subscriber@example.test'})}
   });
