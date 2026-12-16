@@ -106,3 +106,12 @@ test('JONEPS parser decodes HTML-escaped ampersands in official detail URLs', ()
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, 'https://www.joneps.gov.jo/ep/de-invt/selectDetailTendInvit.do?tendNo=2026002351&tendSeq=00&workType=&tendMthodCd=EP0024');
 });
+
+
+test('JONEPS verifies the exact 2026005164-00 WorkDetails notice used in production', () => {
+  const url = getVerifiedJonepsNoticeUrl('2026005164-00');
+  assert.ok(url);
+  assert.equal(new URL(url).pathname, '/ep/invt/WorkDetails.do');
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', url), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-01', url), false);
+});
