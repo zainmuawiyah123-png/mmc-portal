@@ -22,8 +22,8 @@ const SOURCES=[
  {key:'just',name:'جامعة العلوم والتكنولوجيا الأردنية - العطاءات',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',country:'JO',authority:'جامعة العلوم والتكنولوجيا الأردنية'},
 
 
- {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://www.moh.gov.jo/en/modules/tenders',country:'JO',authority:'وزارة الصحة',allowEmpty:true},
- {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://www.mol.gov.jo/En/Modules/Tenders',country:'JO',authority:'وزارة العمل',allowEmpty:true},
+ {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://www.moh.gov.jo/en/modules/tenders',country:'JO',authority:'وزارة الصحة'},
+ {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://www.mol.gov.jo/En/Modules/Tenders',country:'JO',authority:'وزارة العمل'},
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'yu',name:'جامعة اليرموك - نظام المناقصات',url:'https://tendering.yu.edu.jo/tendering/',country:'JO',authority:'جامعة اليرموك'},
  {key:'hu',name:'الجامعة الهاشمية - إعلانات العطاءات',url:'https://hu.edu.jo/unitcenter/tender_anno.aspx?t=0',country:'JO',authority:'الجامعة الهاشمية'},
