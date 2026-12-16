@@ -474,6 +474,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
  q.addEventListener('keydown',e=>{if(e.key==='Enter')load()});
  fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(me=>{
   if(!me)return;
+  document.getElementById('tenderLogin').hidden=true;
   const user=me.user||me;
   document.getElementById('tenderAccountName').textContent=user.name||'';
   document.getElementById('tenderAccountEmail').textContent=user.email||'';
