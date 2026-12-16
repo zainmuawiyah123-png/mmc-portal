@@ -31,4 +31,6 @@ jobs:
         run: node --check src/lib/apc-sync.js && node --test tests/apc-sync.test.js
       - name: Test public and authenticated tender access
         run: node --test tests/public-browse.test.js tests/opportunities.test.js tests/download-head-preflight.test.js
+      - name: Test JONEPS official-site card interaction
+        run: node --test tests/joneps-authority-card.test.js
       - run: node --test tests/consulting.test.js
