@@ -85,7 +85,7 @@ function decodeJonepsAttribute(value){
 }
 function extractJonepsDetailUrl(markup,externalId){
  const attributes=[...String(markup||'').matchAll(/\b(?:href|onclick|data-href|data-url|data-detail-url)\s*=\s*(["'])([\s\S]*?)\1/gi)].map(match=>decodeJonepsAttribute(match[2]));
- const pathPattern=/(?:https?:\/\/(?:www\.)?joneps\.gov\.jo)?\/ep\/(?:supp|invt|de-invt)\/[A-Za-z0-9_.-]+\.do(?:\?[^"'\\s<>)]*)?/gi;
+ const pathPattern=/(?:https?:\/\/(?:www\.)?joneps\.gov\.jo)?\/ep\/(?:supp|invt|de-invt)\/[A-Za-z0-9_.-]+\.do(?:\?[^"'\s<>)]*)?/gi;
  for(const attribute of attributes){
   const candidates=[attribute,...[...attribute.matchAll(pathPattern)].map(match=>match[0])];
   for(let candidate of candidates){
