@@ -71,8 +71,10 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const within=[7,14,30].includes(Number(req.query.closing))?Number(req.query.closing):0;
  const limit=Math.min(Math.max(parseInt(req.query.limit,10)||24,1),60), offset=Math.max(parseInt(req.query.offset,10)||0,0);
  const today=ymd(0);
- // لا تظهر في السوق إلا الفرص التي حالتها مفتوحة ولها موعد إغلاق موثق لم ينتهِ.
- const OPEN="status='open' AND (closing_at IS NULL OR substr(closing_at,1,10)>=?)";
+ // The unified feed keeps its established deadline-confirmed rule. Undated
+ // published notices remain available in the dedicated directory endpoint above
+ // and are reported separately in undatedBySource.
+ const OPEN="status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
  const CONFIRMED_OPEN="status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
  const cl=['('+OPEN+')'], vals=[today];
  if(source){cl.push('source_key=?');vals.push(source);}
