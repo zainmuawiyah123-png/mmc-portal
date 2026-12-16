@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchJonepsPage } = require('../src/lib/joneps-sync');
+const { fetchJonepsPage, parseJonepsRows, LIST_URL } = require('../src/lib/joneps-sync');
 
 test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
@@ -33,4 +33,18 @@ test('JONEPS does not retry permanent HTTP 403 responses', async () => {
     /JONEPS returned HTTP 403/
   );
   assert.equal(calls, 1);
+});
+
+test('JONEPS records without an individual detail URL do not fall back to the list page', () => {
+  const html = '<table><tr><td>2026005164-00</td><td><a href="#">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, null);
+  assert.equal(LIST_URL, 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+});
+
+test('JONEPS records preserve a real external individual notice URL', () => {
+  const detail = '/ep/invt/viewTenderInvitation.do?noticeId=2026005164-00';
+  const html = '<table><tr><td>2026005164-00</td><td><a href="' + detail + '">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
 });
