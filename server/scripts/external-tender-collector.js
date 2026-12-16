@@ -33,7 +33,7 @@ async function main() {
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
   const { syncJordanPublicSources } = require('../src/lib/jordan-public-sources-sync');
-  const { syncJONEPS, getVerifiedJonepsNoticeUrl } = require('../src/lib/joneps-sync');
+  const { syncJONEPS, isVerifiedJonepsNoticeUrl } = require('../src/lib/joneps-sync');
   const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
 
   fs.mkdirSync(path.dirname(config.DB_PATH), { recursive:true });
@@ -69,14 +69,14 @@ async function main() {
     }
     const records = rows.filter((row) =>
       row.source_key === 'joneps'
-        ? Boolean(getVerifiedJonepsNoticeUrl(row.external_id))
+        ? isVerifiedJonepsNoticeUrl(row.external_id,row.source_url)
         : isAllowedPublicDocumentUrl(row.source_key,row.source_url)
     ).map((row) => ({
       sourceKey:row.source_key, externalId:row.external_id, title:row.title,
       authority:row.authority, country:row.country, sector:row.sector,
       tenderNumber:row.tender_number, summary:row.summary,
       publishedAt:row.published_at, closingAt:row.closing_at,
-      sourceUrl:row.source_key === 'joneps' ? getVerifiedJonepsNoticeUrl(row.external_id) : row.source_url, applicationUrl:row.application_url,
+      sourceUrl:row.source_url, applicationUrl:row.application_url,
       status:row.status, language:row.language,
       details:row.details_json ? JSON.parse(row.details_json) : null,
       documents:(byOpportunity.get(row.id)||[]).filter((doc) =>
