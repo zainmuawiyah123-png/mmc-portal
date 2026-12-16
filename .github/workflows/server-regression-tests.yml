@@ -1,4 +1,4 @@
-name: Server regression tests
+name: Server regression tests (isolated tender repairs)
 
 on:
   push:
