@@ -128,19 +128,17 @@ test('JONEPS parser accepts explicit data-href detail URLs but rejects mismatche
 });
 
 
-test('JONEPS accepts the WorkDetails endpoint only for the exact tender number and sequence', () => {
-  const matching = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&tendNo=2026005164&tendSeq=00';
-  const wrongSequence = matching.replace('tendSeq=00', 'tendSeq=01');
-  const wrongTender = matching.replace('2026005164', '2026005165');
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', matching), true);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', wrongSequence), false);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', wrongTender), false);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', matching.replace('www.joneps.gov.jo', 'evil.example')), false);
+test('JONEPS accepts the observed official WorkDetails URL only for its exact tender ID', () => {
+  const observed = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?intrlLocalTypeCd=EP0061&invtYn=Y&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004679&tendSeq=00';
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004679-00', observed), true);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004679-01', observed), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004678-00', observed), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004679-00', observed.replace('www.joneps.gov.jo', 'evil.example')), false);
 });
 
-test('JONEPS parser extracts WorkDetails from a row only when tender identity matches', () => {
-  const detail = '/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&tendNo=2026005164&tendSeq=00';
-  const html = '<table><tr><td>2026005164-00</td><td><a href="' + detail + '">Road works</a></td><td>Authority</td><td>Works</td><td>09/12/2026</td><td>30/12/2026</td></tr></table>';
+test('JONEPS parser extracts an observed WorkDetails URL from the matching tender row', () => {
+  const detail = '/ep/invt/WorkDetails.do?intrlLocalTypeCd=EP0061&invtYn=Y&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004679&tendSeq=00';
+  const html = '<table><tr><td>2026004679-00</td><td><a href="' + detail + '">Tender title</a></td><td>Authority</td><td>Works</td><td>10/11/2026</td><td>30/11/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
 });
