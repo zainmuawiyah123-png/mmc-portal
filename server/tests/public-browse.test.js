@@ -231,6 +231,37 @@ test('public tender detail exposes only verified individual official notice URLs
  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice')").run();
 });
 
+
+test('authority source URLs are server-protected and absent from public directory HTML',async()=>{
+ const page=fs.readFileSync(path.join(__dirname,'../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html'),'utf8');
+ const cards=page.split('<section class="authority-group"').slice(1,3).join('<section class="authority-group"');
+ assert.doesNotMatch(cards,/https:\/\//i,'authority card markup must not expose external URLs');
+ assert.doesNotMatch(cards,/data-source-url|data-official-url/i,'authority card markup must not carry hidden source URLs');
+ assert.match(cards,/data-source-key="joneps"/);
+ const guest=await get('/api/public/contractor/authority-sources/joneps');
+ assert.equal(guest.status,402,'anonymous visitors cannot resolve official source URLs');
+ const admin=await getAsAdmin('/api/public/contractor/authority-sources/joneps');
+ assert.equal(admin.status,200);
+ assert.equal(admin.data.url,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+ const unknown=await getAsAdmin('/api/public/contractor/authority-sources/not-registered');
+ assert.equal(unknown.status,404,'clients cannot submit arbitrary source URLs');
+ const subscriberId='authority-source-active-subscriber';
+ try{
+  getDB().prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+   VALUES(?,?,'x','Authority Subscriber','contractor','JO','free','active')`).run(subscriberId,'authority-source-subscriber@example.test');
+  getDB().prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+   VALUES('authority-source-active-sub',?,'tenders_10','active','manual',?)`).run(subscriberId,Math.floor(Date.now()/1000)+86400);
+  const subscriber=await get('/api/public/contractor/authority-sources/joneps',{
+   headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'authority-source-subscriber@example.test'})}
+  });
+  assert.equal(subscriber.status,200);
+  assert.equal(subscriber.data.url,admin.data.url);
+ }finally{
+  getDB().prepare("DELETE FROM subscriptions WHERE id='authority-source-active-sub'").run();
+  getDB().prepare("DELETE FROM users WHERE id=?").run(subscriberId);
+ }
+});
+
 test('public contractor market returns per-source status distribution for the full archive',async()=>{
  const db=getDB();
  const rows=[
