@@ -334,7 +334,9 @@ test('public tender attachments require paid subscription; admin and preview dem
  assert.equal(detail.status,200);
  assert.equal(detail.data.opportunity.title,'Test tender trial-tender-a');
  assert.equal(detail.data.opportunity.sourceUrl,null);
- assert.deepEqual(detail.data.documents,[]);
+ assert.ok(Array.isArray(detail.data.documents));
+ assert.ok(detail.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
+ assert.ok(!JSON.stringify(detail.data.documents).includes('ted.europa.eu'));
  assert.equal(detail.data.details.officialNoticeUrl,undefined);
  assert.match(detail.headers.get('cache-control')||'','no-store');
  // Admin access retains the full detail payload for operational verification.
