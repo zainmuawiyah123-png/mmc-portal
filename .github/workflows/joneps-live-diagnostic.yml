@@ -29,3 +29,5 @@ jobs:
           done
           echo "===== HTTPS TLS details (www) ====="
           timeout 15 openssl s_client -connect www.joneps.gov.jo:443 -servername www.joneps.gov.jo -brief </dev/null 2>&1 | tail -n 20 || true
+
+# Trigger a fresh read-only network diagnostic after the production URL fix.
