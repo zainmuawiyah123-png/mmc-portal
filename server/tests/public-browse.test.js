@@ -182,14 +182,27 @@ test('public tender detail exposes only verified individual official notice URLs
   VALUES('joneps-untrusted-link','joneps','2026-7779-01','JONEPS untrusted','https://evil.example/notice/7779','open','2099-12-31')`).run();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-mapped-notice','joneps','2026004851-01','JONEPS mapped notice','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2026-12-16')`).run();
+ const publicDetail=await get('/api/public/contractor/opportunities/joneps-detail-link');
+ assert.equal(publicDetail.status,200,'anonymous viewer can read the tender summary');
+ assert.equal(publicDetail.data.opportunity.sourceUrl,null,'anonymous detail response must not reveal the official URL');
+ const blockedSource=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source');
+ assert.equal(blockedSource.status,402,'opening the official notice requires an active subscription');
+ assert.equal(blockedSource.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
  const individual=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
  assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
+ const official=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source');
+ assert.equal(official.status,200);
+ assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/viewTender.do?id=2026-7777-01');
  assert.equal(individual.data.opportunity.applicationUrl,null);
  const listOnly=await getAsAdmin('/api/public/contractor/opportunities/joneps-list-only');
  assert.equal(listOnly.data.opportunity.sourceUrl,null);
+ const listOnlyOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-list-only/official-source');
+ assert.equal(listOnlyOfficial.status,404,'do not open a generic authority list as an individual tender');
  const untrusted=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link');
  assert.equal(untrusted.data.opportunity.sourceUrl,null);
+ const untrustedOfficial=await getAsAdmin('/api/public/contractor/opportunities/joneps-untrusted-link/official-source');
+ assert.equal(untrustedOfficial.status,404);
  const mapped=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice');
  assert.equal(mapped.status,200);
  assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
