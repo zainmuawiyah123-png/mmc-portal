@@ -89,7 +89,7 @@ function persistOpportunitySync(source, startedAt, result) {
       uid('sync_'), source, Math.floor(startedAt/1000), finishedAt,
       result.skipped?'skipped':result.ok?'success':'failed',
       Number(result.received)||0, Number(result.added)||0, Number(result.updated)||0,
-      Math.max(0,Date.now()-startedAt), result.error?String(result.error).slice(0,500):null
+      Math.max(0,Date.now()-startedAt), (result.error || (result.sources && Object.entries(result.sources).filter(([,v])=>!v.ok).map(([k,v])=>k+': '+(v.error||'failed')).join('; '))) ? String(result.error || Object.entries(result.sources).filter(([,v])=>!v.ok).map(([k,v])=>k+': '+(v.error||'failed')).join('; ')).slice(0,500) : null
     );
     db.prepare(`DELETE FROM opportunity_sync_runs WHERE source_key=? AND id NOT IN (SELECT id FROM opportunity_sync_runs WHERE source_key=? ORDER BY finished_at DESC LIMIT 1000)`).run(source,source);
   } catch(err) {
