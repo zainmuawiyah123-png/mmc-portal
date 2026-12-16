@@ -79,6 +79,9 @@ jobs:
       - name: Server regression suite
         working-directory: server
         run: npm test
+      - name: JONEPS and Jordan sync regression tests
+        working-directory: server
+        run: npm run test:jordan-sync
       - name: Jordan public document and refresh-safety regression tests
         working-directory: server
         run: node --test tests/jordan-public-sources-sync.test.js tests/jordan-public-documents.test.js tests/nepco-sync.test.js tests/jprc-sync.test.js tests/apc-sync.test.js tests/aspnet-pager.test.js tests/gam-live-sync.test.js
