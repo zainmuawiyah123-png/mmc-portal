@@ -8,7 +8,7 @@ const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 // Individually verified JONEPS notice links. Add entries only after following
 // the source's own "open tender" link and confirming the exact tender/sequence.
 const VERIFIED_NOTICE_URLS={
- '2026004851-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType='
+ '2026004851-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=',\n '2026005164-00':'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType='
 };
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
@@ -49,7 +49,7 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
   // JONEPS currently serves public individual invitation details through
   // selectDetailTendInvitCommon.do. Keep the older GoodsDetails route valid
   // for previously verified legacy records during migration.
-  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
+  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do','/ep/invt/WorkDetails.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
   return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
  }catch(_){return false;}
 }
