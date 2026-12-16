@@ -64,3 +64,33 @@ test('GAM is registered only through the dedicated live amman scheduler source',
   assert.equal(SOURCES.some(source => source.key === 'gam'), false);
   assert.equal(SOURCES.some(source => source.key === 'amman'), false);
 });
+
+
+const { parseJRMS, parseBAU, parseGTD } = require('../src/lib/jordan-public-sources-sync');
+
+test('Royal Medical Services retains a titled notice when the official row has no closing date', () => {
+  const source = { key: 'jrms', authority: 'الخدمات الطبية الملكية', url: 'https://jrms.jaf.mil.jo/Tendersar.aspx' };
+  const rows = parseJRMS('<table><tr><td>رقم العطاء</td><td>الموضوع</td><td>آخر موعد</td></tr><tr><td>JRMS/12/2026</td><td>توريد مستلزمات طبية</td><td>غير محدد</td></tr></table>', source, '2026-12-16');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tenderNumber, 'JRMS/12/2026');
+  assert.equal(rows[0].closingAt, null);
+  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-16'), 'closed');
+});
+
+test('Balqa Applied University retains a valid tender row without a parsed deadline', () => {
+  const source = { key: 'bau', authority: 'جامعة البلقاء التطبيقية', url: 'https://www.bau.edu.jo/bauar/Units/Tenders/Tender_Main.aspx' };
+  const rows = parseBAU('<table><tr><th>رقم</th><th>الموضوع</th><th>الثمن</th><th>الإغلاق</th><th>الفتح</th><th>الكفالة</th></tr><tr><td>BAU/8/2026</td><td>صيانة مباني الجامعة</td><td>20 دينار</td><td>غير محدد</td><td>غير محدد</td><td>500 دينار</td></tr></table>', source, '2026-12-16');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tenderNumber, 'BAU/8/2026');
+  assert.equal(rows[0].closingAt, null);
+  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-16'), 'closed');
+});
+
+test('Government Tenders Department retains identified notices with an absent deadline', () => {
+  const source = { key: 'gtd', authority: 'دائرة العطاءات الحكومية', url: 'https://gtd.gov.jo/AR/Modules/TendersUnderOffering' };
+  const rows = parseGTD('<table><tr><th>رقم</th><th>الموضوع</th><th>الطرح</th><th>الإغلاق</th></tr><tr><td>45/2026</td><td>إنشاء مبنى خدمات</td><td>10/12/2026</td><td>غير محدد</td></tr></table>', source, '2026-12-16');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tenderNumber, '45/2026');
+  assert.equal(rows[0].closingAt, null);
+  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-16'), 'closed');
+});
