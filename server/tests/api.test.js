@@ -1581,10 +1581,11 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
     .run('market-feed-'+uniq(), feedUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
-  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2'], 'يجب استبعاد العطاء المنتهي والعطاء الذي لا يملك موعد إغلاق موثقاً');
+  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'يجب استبعاد العطاء المنتهي مع إظهار الإعلان الذي لا يملك موعد إغلاق بوصفه غير مؤرخ');
+  assert.strictEqual(open.data.opportunities.find(o=>o.id==='mk_4').status,'undated');
   assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?status=closed&limit=60')).includes('mk_3'), false, 'طلب الحالة المغلقة لا يعيد عطاءات قديمة إلى السوق');
   assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?closing=7&limit=60')), ['mk_1']);
-  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_2', 'mk_1'], 'sort=new يرتب الفرص النشطة فقط');
+  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_4', 'mk_2', 'mk_1'], 'sort=new يعرض غير المؤرخ كمعلومة بعد الأحدث ضمن ترتيب المصدر');
   const p1 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=0'); const p2 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=1');
   assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 2 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
   assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 1 && open.data.stats.open >= 2);
