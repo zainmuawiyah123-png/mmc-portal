@@ -129,7 +129,7 @@ test('GAM is registered only through the dedicated live amman scheduler source',
 });
 
 
-const { parseJRMS, parseBAU, parseGTD, parseFreeTender } = require('../src/lib/jordan-public-sources-sync');
+const { parseBAU, parseGTD, parseFreeTender } = require('../src/lib/jordan-public-sources-sync');
 
 test('Royal Medical Services retains a titled notice when the official row has no closing date', () => {
   const source = { key: 'jrms', authority: 'الخدمات الطبية الملكية', url: 'https://jrms.jaf.mil.jo/Tendersar.aspx' };
