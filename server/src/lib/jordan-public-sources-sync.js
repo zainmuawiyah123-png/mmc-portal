@@ -39,7 +39,7 @@ const SOURCES=[
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
  {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
- {key:'ywc',name:'شركة مياه اليرموك - العطاءات المطروحة',url:'https://www.yw.com.jo/EN/Tenders.aspx',country:'JO',authority:'شركة مياه اليرموك',pagination:{discoverLinks:true,maxPages:30}},
+ {key:'ywc',name:'شركة مياه اليرموك - العطاءات المطروحة',url:'https://www.yw.com.jo/Tenders.aspx',country:'JO',authority:'شركة مياه اليرموك',pagination:{discoverLinks:true,maxPages:30}},
  {key:'ncc',name:'شركة إسمنت الشمالية - العطاءات',url:'https://www.njcco.net/tender',country:'JO',authority:'شركة إسمنت الشمالية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://jopetrol.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
@@ -407,19 +407,19 @@ function parseMPWH(html,source,today=ammanToday()){
 }
 function parseYWC(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
- for(const match of raw.matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+ for(const match of raw.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=match[0];
-  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(cell=>decode(cell[1]));
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(cell=>decode(cell[1]));
   if(cells.length<7)continue;
-  const number=(cells[0].match(/[A-Z0-9][A-Z0-9\\s–—-]{3,35}\\d[A-Z0-9\\s–—-]*/i)||[])[0]?.replace(/\\s+/g,' ').trim();
-  const title=(cells[1]||'').replace(/\\s+/g,' ').trim();
+  const number=(cells[0].match(/[A-Z0-9][A-Z0-9\s–—-]{3,35}\d[A-Z0-9\s–—-]*/i)||[])[0]?.replace(/\s+/g,' ').trim();
+  const title=(cells[1]||'').replace(/\s+/g,' ').trim();
   if(!number||title.length<8||/tender number|اسم العطاء|رقم العطاء/i.test(number+' '+title))continue;
   const id=source.key+':'+number.toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(seen.has(id))continue;
   const dates=cells.slice(2,8).map(dateISO).filter(Boolean);
   if(!dates.length)continue;
   const closingAt=dates[dates.length-1];
-  const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
   const docs=links.map((a,i)=>({label:a.label|| (i===0?'إعلان العطاء':'ملاحق العطاء'),url:a.url,availability:'public-source-link'}));
   const detail=links[0]?.url||source.url;
@@ -427,7 +427,7 @@ function parseYWC(html,source,today=ammanToday()){
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:'المياه والصرف الصحي',
    tenderNumber:number,summary:'تاريخ طرح العطاء: '+(dates[0]||'غير مذكور')+' | آخر موعد للإيداع: '+closingAt,
    publishedAt:dates[0]||null,closingAt,sourceUrl:detail,applicationUrl:detail,documents:docs,
-   status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+   status:closingAt<today?'closed':'open',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
