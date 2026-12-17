@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, parseJONEPS, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -72,4 +72,15 @@ test('EHS parses DD-MMM-YYYY dates and extracts official tender row', () => {
  const rows=parseEHS(html,source,'2026-12-17');
  assert.equal(rows.length,1); assert.equal(rows[0].tenderNumber,'RFP-EHS-PROC-17-2026');
  assert.equal(rows[0].closingAt,'2027-01-10'); assert.equal(rows[0].documents[0].url,'https://ehs.com.jo/sites/default/files/2026-12/rfp.pdf');
+});
+
+test('JONEPS parses public invitation table and keeps closing dates', () => {
+ const source=SOURCES.find(item=>item.key==='joneps'); assert.ok(source);
+ const html='<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>الجهة المشترية</th><th>نوع العطاء</th><th>تاريخ النشر</th><th>آخر موعد</th></tr>'+
+ '<tr><td>2026005156-00</td><td>تنفيذ قاعة متعددة الاغراض بلدة عين</td><td>بلدية رحاب الجديدة</td><td>أشغال</td><td>09/12/2026</td><td>30/12/2026</td></tr>'+
+ '<tr><td>2026004623-00</td><td>عطاء إنشاء وصيانة طرق</td><td>بلدية الحسينية</td><td>أشغال</td><td>09/12/2026</td><td>17/11/2026</td></tr></table>';
+ const rows=parseJONEPS(html,source,'2026-12-17');
+ assert.equal(rows.length,2); assert.equal(rows[0].tenderNumber,'2026005156-00');
+ assert.equal(rows[0].publishedAt,'2026-12-09'); assert.equal(rows[0].closingAt,'2026-12-30');
+ assert.equal(rows[0].status,'open'); assert.equal(rows[1].status,'closed');
 });
