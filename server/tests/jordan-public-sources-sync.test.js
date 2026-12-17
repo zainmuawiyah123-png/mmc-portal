@@ -222,3 +222,20 @@ test('JUST parser returns no records when current tender section is absent',()=>
  const source={key:'just',authority:'جامعة العلوم والتكنولوجيا الأردنية',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx'};
  assert.deepEqual(parseJUST('<h2>Awarding Tenders</h2><a href="/award">Awarded tender</a>',source),[]);
 });
+
+
+test('EHS official parser extracts dated tender fields and holds notice before its documented release date', () => {
+  const source = SOURCES.find(item => item.key === 'ehs');
+  assert.ok(source);
+  const html = '<table><tr><th>No</th><th>Title</th><th>Fee</th><th>Bond</th><th>Purchase deadline</th><th>Submission deadline</th><th>PDF</th></tr>' +
+    '<tr><td>RFP-EHS-PROC-17-2026</td><td>Dell EMC PowerScale Scale-Out NAS Solution Expansion for Hakeem MOH Main &amp; DR Datacenters</td><td>1,200</td><td>36,000</td><td>28-DEC-2026</td><td>10-JAN-2027</td><td><a href="/sites/default/files/2026-12/rfp.pdf">PDF</a></td></tr></table>';
+  const rows = parseEHS(html, source, '2026-12-17');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tenderNumber, 'RFP-EHS-PROC-17-2026');
+  assert.equal(rows[0].closingAt, '2027-01-10');
+  assert.equal(rows[0].status, 'closed');
+  assert.match(rows[0].summary, /2026-12-28/);
+  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-17'), 'closed');
+  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-21'), 'open');
+  assert.equal(rows[0].applicationUrl, 'https://ehs.com.jo/sites/default/files/2026-12/rfp.pdf');
+});
