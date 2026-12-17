@@ -136,7 +136,7 @@ test('DGMarket and JPMC run first as independent live Jordan sync sources',()=>{
  assert.ok(modee>jpmc,'priority Jordan feeds must run before unrelated sources');
  for(const key of ['dgmarket_sa','dgmarket_ae','dgmarket_kw','dgmarket_bh','dgmarket_qa','dgmarket_om']){
   const index=scheduler.indexOf("await runSource('"+key+"'");
-  assert.ok(index>jpmc&&index<modee,key+' must run after the Jordan priority pair and before unrelated sources');
+  assert.ok(index>jpmc&&index<modee,key+' must run after Jordan and before unrelated sources');
  }
  assert.match(scheduler,/includeKeys:\s*\[key\]/);
  assert.match(scheduler,/fetchDetails:\s*true/);
