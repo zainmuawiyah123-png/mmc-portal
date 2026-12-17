@@ -428,6 +428,12 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
           return;
         }
         if(!response.ok||!payload.url){
+          // Any non-entitlement verification failure must preserve the known
+          // public listing route for these two sources.
+          if(['joneps','mutah'].includes(sourceKey.toLowerCase())){
+            useFallback(payload.error||{});
+            return;
+          }
           if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'Could not verify the individual notice. Please retry.':'تعذر التحقق من الإعلان الفردي. يرجى إعادة المحاولة.');
           return;
         }
