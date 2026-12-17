@@ -22,9 +22,9 @@ const SOURCES=[
  {key:'just',name:'جامعة العلوم والتكنولوجيا الأردنية - العطاءات',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',country:'JO',authority:'جامعة العلوم والتكنولوجيا الأردنية',pagination:{discoverLinks:true,maxPages:30}},
 
 
- {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://www.moh.gov.jo/en/modules/tenders',country:'JO',authority:'وزارة الصحة',pagination:{discoverLinks:true,maxPages:30}},
+ {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://www.moh.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الصحة',pagination:{discoverLinks:true,maxPages:30}},
  {key:'moj',name:'وزارة العدل - دعوات المناقصات والعطاءات',url:'https://www.moj.gov.jo/AR/List/الاعلانات',country:'JO',authority:'وزارة العدل',pagination:{discoverLinks:true,maxPages:40}},
- {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://www.mol.gov.jo/En/Modules/Tenders',country:'JO',authority:'وزارة العمل',pagination:{discoverLinks:true,maxPages:30}},
+ {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://www.mol.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة العمل',pagination:{discoverLinks:true,maxPages:30}},
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية',pagination:{discoverLinks:true,maxPages:30}},
  {key:'yu',name:'جامعة اليرموك - نظام المناقصات',url:'https://tendering.yu.edu.jo/tendering/',country:'JO',authority:'جامعة اليرموك',pagination:{discoverLinks:true,maxPages:30}},
  {key:'hu',name:'الجامعة الهاشمية - إعلانات العطاءات',url:'https://hu.edu.jo/unitcenter/tender_anno.aspx?t=0',country:'JO',authority:'الجامعة الهاشمية',pagination:{discoverLinks:true,maxPages:30}},
