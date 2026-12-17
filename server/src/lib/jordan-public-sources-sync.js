@@ -364,7 +364,7 @@ function parseDGMarket(html,source,today=ammanToday()){
   const scoped=raw.slice(pos,Math.min(endPos,pos+5000));
   const context=decode(scoped).replace(/\s+/g,' ');
   const countryMatch=context.match(/countries?\s*[:：]?\s*\[?([^\]\n|]+)/i);
-  if(countryMatch&&!/\bJordan\b|\bJO\b/i.test(countryMatch[1]))continue;
+  // Do not infer Jordan from the source's country query: require explicit country metadata on each notice.\n  if(!countryMatch||!/\\bJordan\\b|\\bJO\\b/i.test(countryMatch[1]))continue;
   const deadline=context.match(/(?:deadline|closing\s*date|آخر\s*موعد(?:\s*للتقديم)?|تاريخ\s*الإغلاق)\s*[:：]?\s*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})/i);
   const closingAt=deadline?dateISO(deadline[1]):null;if(!closingAt)continue;
   const typeMatch=context.match(/(?:type|notice\s*type|نوع\s*الإعلان)\s*[:：]?\s*(.{2,100}?)(?=\s+(?:original\s*language|countries|deadline|buyer|create\/change\s*date|estimated\s*value)\s*[:：]?|$)/i);
