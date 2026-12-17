@@ -32,7 +32,7 @@ test('TED notice is normalized with official PDF and XML representations with a 
  assert.equal(item.documents[1].format,'xml');
  assert.equal(item.documents[1].url,'https://ted.europa.eu/de/notice/806685-2026/xml');
  assert.equal(item.documents[2].format,'html');
- assert.equal(item.documents[2].url,'https://ted.europa.eu/de/notice/806685-2026/html');
+ assert.equal(item.documents[2].url,'https://ted.europa.eu/en/notice/806685-2026/html');
 });
 
 
