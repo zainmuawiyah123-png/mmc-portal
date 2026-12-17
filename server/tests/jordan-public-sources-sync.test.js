@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMPWH, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, hasStructuredNoticeDetails, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, parseMPWH, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, hasStructuredNoticeDetails, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('detail extraction diagnostics distinguish structured content from an HTML page with no tender details', () => {
   assert.equal(hasStructuredNoticeDetails({ description: 'A long page body with navigation only.', documents: [] }), false);
