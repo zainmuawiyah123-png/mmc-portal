@@ -304,18 +304,30 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   res.setHeader('Cache-Control','no-store');
   if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const db=getDB();
-  const row=db.prepare("SELECT id,source_key,external_id,tender_number,title FROM tender_opportunities WHERE id=?").get(req.params.id);
+  const row=db.prepare("SELECT id,source_key,external_id,tender_number,title,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  if(sourceKey!=='joneps') {
-    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح.'}});
-  }
   // JONEPS notices are intentionally opened through the official search list.
   // The subscriber copies the published tender number in MMC and enters it
   // manually on JONEPS; never redirect to a guessed or stale individual URL.
+  if(sourceKey==='joneps') {
+    return res.json({
+      url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
+      fallback:'joneps-manual-search',
+      tenderNumber:String(row.tender_number||'').trim(),
+      tenderTitle:String(row.title||'').trim()
+    });
+  }
+  // Other official-source connectors store the notice URL on the imported row.
+  // Only hand off to the source-specific HTTPS allowlist; never accept a URL
+  // supplied by the browser or redirect to an unrelated host.
+  const officialUrl=String(row.source_url||'').trim();
+  if(!isAllowedPublicDocumentUrl(sourceKey,officialUrl)) {
+    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح أو لم يتم التحقق منه.'}});
+  }
   return res.json({
-    url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
-    fallback:'joneps-manual-search',
+    url:officialUrl,
+    fallback:'source-verified-notice',
     tenderNumber:String(row.tender_number||'').trim(),
     tenderTitle:String(row.title||'').trim()
   });
