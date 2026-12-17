@@ -434,6 +434,15 @@ router.post('/admin/sync/nepco', wrap(async(req,res)=>{
  audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'nepco',added:result.added,updated:result.updated,received:result.received}});
  res.json({ok:true,...result});
 }));
+
+router.post('/admin/sync/ehs', wrap(async(req,res)=>{
+ const jordanSources=require('../lib/jordan-public-sources-sync');
+ const source=jordanSources.SOURCES.find(item=>item.key==='ehs');
+ if(!source) throw E.notFound('موصل EHS غير مهيأ.');
+ const result=await runAndRecordSync('ehs',()=>jordanSources.syncOne(source));
+ audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'ehs',added:result.added,updated:result.updated,received:result.received}});
+ res.json({ok:true,...result});
+}));
 router.post('/admin/sync/iraq-itp', wrap(async(req,res)=>{
  const result=await runAndRecordSync('iraq-itp',()=>require('../lib/iraq-itp-sync').syncIraqITP({pages:req.body?.pages,limit:req.body?.limit}));
  audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'iraq-itp',added:result.added,updated:result.updated,received:result.received}});
