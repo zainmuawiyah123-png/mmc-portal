@@ -109,15 +109,22 @@ async function runOpportunitySyncJob() {
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
-  // Prioritize the two Jordan feeds requested by MMC. They must not wait behind
-  // slower unrelated sources during the first production cycle after deployment.
+  // Prioritize Jordan's verified DGMarket/JPMC feeds, then the six GCC DGMarket country feeds.
+  // These independent sources must not wait behind slower unrelated sources.
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:[key],fetchDetails:true,
     onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
   });
   await runSource('dgmarket_jo',()=>syncJordanSource('dgmarket_jo'));
   await runSource('jpmc',()=>syncJordanSource('jpmc'));
-  // Continue with the remaining Jordan and international feeds after the priority pair.
+  // DGMarket Gulf feeds are isolated by country key and each notice must carry matching country metadata.
+  await runSource('dgmarket_sa',()=>syncJordanSource('dgmarket_sa'));
+  await runSource('dgmarket_ae',()=>syncJordanSource('dgmarket_ae'));
+  await runSource('dgmarket_kw',()=>syncJordanSource('dgmarket_kw'));
+  await runSource('dgmarket_bh',()=>syncJordanSource('dgmarket_bh'));
+  await runSource('dgmarket_qa',()=>syncJordanSource('dgmarket_qa'));
+  await runSource('dgmarket_om',()=>syncJordanSource('dgmarket_om'));
+  // Continue with the remaining Jordan and international feeds after the DGMarket country feeds.
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('amman',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
