@@ -350,21 +350,21 @@ function parseBAU(html,source,today=ammanToday()){
 
 function parseEHS(html,source,today=ammanToday()){
  const items=[],seen=new Set();
- const ehsDate=value=>{const raw=String(value||'').trim();const m=raw.match(/^(\\d{1,2})[-\\s]+([A-Za-z]{3,})[-\\s,]+(20\\d{2})$/);return m?dateISO(m[1]+' '+m[2].slice(0,3)+' '+m[3]):dateISO(raw);};
- for(const match of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+ const ehsDate=value=>{const raw=String(value||'').trim();const m=raw.match(/^(\d{1,2})[-\s]+([A-Za-z]{3,})[-\s,]+(20\d{2})$/);return m?dateISO(m[1]+' '+m[2].slice(0,3)+' '+m[3]):dateISO(raw);};
+ for(const match of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=match[0];
-  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
-  if(cells.length<6||/Tender No\\.?|رقم العطاء/i.test(cells[0]))continue;
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<6||/Tender No\.?|رقم العطاء/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
   const copyPrice=cells[2].trim(),bond=cells[3].trim();
   const purchaseDate=ehsDate(cells[4]),closingAt=ehsDate(cells[5]);
   if(!number||!title||!closingAt||seen.has(number))continue;
-  const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
-  const pdf=links.find(a=>/\\.pdf(?:$|[?#])/i.test(a.url)||/download|تحميل/i.test(a.label));
+  const pdf=links.find(a=>/\.pdf(?:$|[?#])/i.test(a.url)||/download|تحميل/i.test(a.label));
   seen.add(number);
   items.push({
-   id:source.key+':'+number.replace(/\\s+/g,''),
+   id:source.key+':'+number.replace(/\s+/g,''),
    title:title.slice(0,300),authority:source.authority,country:'JO',sector:'الصحة وتقنية المعلومات',
    tenderNumber:number,summary:'ثمن نسخة العطاء: '+(copyPrice||'غير مذكور')+' | الكفالة: '+(bond||'غير مذكورة')+
     ' | آخر موعد لشراء الوثائق: '+(purchaseDate||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt+
