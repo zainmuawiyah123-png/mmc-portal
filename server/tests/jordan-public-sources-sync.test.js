@@ -224,7 +224,7 @@ test('JUST parser returns no records when current tender section is absent',()=>
 });
 
 
-test('EHS official parser extracts dated tender fields and holds notice before its documented release date', () => {
+test('EHS official parser keeps a notice open by its submission deadline, not the PDF transmittal date', () => {
   const source = SOURCES.find(item => item.key === 'ehs');
   assert.ok(source);
   const html = '<table><tr><th>No</th><th>Title</th><th>Fee</th><th>Bond</th><th>Purchase deadline</th><th>Submission deadline</th><th>PDF</th></tr>' +
@@ -233,9 +233,9 @@ test('EHS official parser extracts dated tender fields and holds notice before i
   assert.equal(rows.length, 1);
   assert.equal(rows[0].tenderNumber, 'RFP-EHS-PROC-17-2026');
   assert.equal(rows[0].closingAt, '2027-01-10');
-  assert.equal(rows[0].status, 'closed');
+  assert.equal(rows[0].status, 'open');
   assert.match(rows[0].summary, /2026-12-28/);
-  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-17'), 'closed');
+  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-17'), 'open');
   assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-21'), 'open');
   assert.equal(rows[0].applicationUrl, 'https://ehs.com.jo/sites/default/files/2026-12/rfp.pdf');
 });
