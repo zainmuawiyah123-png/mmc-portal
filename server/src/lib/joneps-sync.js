@@ -17,12 +17,17 @@ const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; 
 
 async function fetchJonepsPage(url,{fetchImpl=null,fetchIPv4=fetchHtmlIPv4,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
  let lastError=null;
- for(let index=0;index<3;index++){
+ // Keep injected fetches deterministic for tests. In production, try IPv4 first,
+ // then Node's normal DNS family selection; the old code retried IPv4 only.
+ const routes=fetchImpl?[null,null,null]:[4,null,4];
+ for(let index=0;index<routes.length;index++){
+  const family=routes[index];
+  const route=fetchImpl?'injected-fetch':family===4?'IPv4':'automatic-DNS';
   try{
    const options={method:'GET',headers:JONEPS_HEADERS,redirect:'follow',signal:AbortSignal.timeout(20000)};
    const response=fetchImpl
     ? await fetchImpl(url,options)
-    : await fetchIPv4(url,{headers:JONEPS_HEADERS,signal:options.signal,timeoutMs:20000,family:4,traceLabel:'joneps'});
+    : await fetchIPv4(url,{headers:JONEPS_HEADERS,signal:options.signal,timeoutMs:20000,family,traceLabel:'joneps-'+route});
    if(!response.ok){
     const error=new Error('JONEPS returned HTTP '+response.status);
     error.status=response.status;
@@ -33,10 +38,10 @@ async function fetchJonepsPage(url,{fetchImpl=null,fetchIPv4=fetchHtmlIPv4,sleep
   }catch(error){
    lastError=error;
    if(error.permanent)break;
-   if(index<2)await sleep(700*(index+1));
+   if(index+1<routes.length)await sleep(700*(index+1));
   }
  }
- throw new Error('JONEPS request failed after IPv4/native-fetch retries: '+(lastError?.message||String(lastError)));
+ throw new Error('JONEPS request failed after IPv4 and automatic-DNS fallback attempts: '+(lastError?.message||String(lastError)));
 }
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
