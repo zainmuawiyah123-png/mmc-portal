@@ -1624,6 +1624,30 @@ test('94 — دليل العطاءات يرشّح حسب المصدر مع بق�
   }
 });
 
+test('JONEPS notices are included in the matching Ministry of Health source filter without duplicating records', async () => {
+  const db=getDB(), token='joneps-moh-'+uniq(), admin='joneps-moh-admin';
+  await makeAdmin(admin);
+  const insert=db.prepare(`INSERT INTO tender_opportunities
+    (id,source_key,external_id,title,authority,country,sector,tender_number,summary,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  insert.run('joneps-moh-'+token,'joneps',token,'توريد مستلزمات طبية', 'وزارة الصحة','JO','توريدات',token,'إعلان من JONEPS', '2099-12-31','https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?tendNo=2026001860&tendSeq=02','open','ar');
+  insert.run('joneps-other-'+token,'joneps',token+'-other','إنشاء طريق','وزارة الأشغال العامة والإسكان','JO','أشغال',token+'-other','إعلان من JONEPS','2099-12-31','https://www.joneps.gov.jo/','open','ar');
+  try {
+    const filtered=await call(admin,'GET','/api/opportunities?source=moh&country=JO&q='+encodeURIComponent(token));
+    assert.equal(filtered.status,200,JSON.stringify(filtered.data));
+    assert.equal(filtered.data.count,1);
+    assert.equal(filtered.data.opportunities[0].sourceKey,'joneps');
+    assert.equal(filtered.data.opportunities[0].authority,'وزارة الصحة');
+    const feed=await call(admin,'GET','/api/opportunities/feed?source=moh&limit=20&q='+encodeURIComponent(token));
+    assert.equal(feed.status,200,JSON.stringify(feed.data));
+    assert.equal(feed.data.count,1);
+    assert.equal(feed.data.opportunities[0].sourceKey,'joneps');
+    assert.equal(feed.data.openBySource.moh,1);
+  } finally {
+    db.prepare('DELETE FROM tender_opportunities WHERE external_id IN (?,?)').run(token,token+'-other');
+  }
+});
+
 test('95 — استيراد عطاءات أمانة عمّان وFAO متاح للمسؤول ويحدّث السجلات دون تكرار', async () => {
   const db = getDB(), admin = 'curated-import-admin';
   const denied = await call('anon-curated-import', 'POST', '/api/opportunities/admin/import/amman-curated', { body: {} });
