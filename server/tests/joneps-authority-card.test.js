@@ -70,9 +70,8 @@ test('public listing fallbacks are handled by the server redirect endpoint', () 
 });
 
 
-test('JONEPS and Mutah retain the public listing fallback when individual notice verification fails', () => {
-  assert.ok(html.includes("if(['joneps','mutah'].includes(sourceKey.toLowerCase()))"));
-  assert.ok(html.includes('const initialUrl=sourceKey.toLowerCase()===\'joneps\''), 'JONEPS opens its official listing before awaiting the API');
-  assert.ok(html.includes('tab.location.replace(targetUrl)'), 'verification failures retain the official listing fallback');
-  assert.ok(html.includes('useFallback();'));
+test('JONEPS and Mutah retain public listing fallbacks through the server redirect route', () => {
+  assert.ok(html.includes("official-source?redirect=1"));
+  assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
+  assert.ok(html.includes("titleLink.target='_blank'"));
 });
