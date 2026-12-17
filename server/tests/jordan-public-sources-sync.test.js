@@ -60,6 +60,19 @@ test('public tender status preserves undated notices without marking them open',
   assert.equal(normalizeOpportunityStatus({ status: 'cancelled', closingAt: null }, { archivedOnly: false }, '2026-12-16'), 'cancelled');
 });
 
+
+test('multi-page Jordan authorities are configured to discover official numbered listing pages', () => {
+  const paged = new Set(['moj','moa','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau']);
+  for (const key of paged) {
+    const source = SOURCES.find(item => item.key === key);
+    assert.ok(source, 'missing source '+key);
+    assert.deepEqual(source.pagination, { discoverLinks: true, maxPages: key === 'moj' || key === 'moa' ? (key === 'moj' ? 40 : 20) : 30 });
+  }
+  const singlePage = SOURCES.find(item => item.key === 'jordan_bromine');
+  assert.ok(singlePage);
+  assert.equal(singlePage.pagination, undefined);
+});
+
 test('GAM is registered only through the dedicated live amman scheduler source', () => {
   assert.equal(SOURCES.some(source => source.key === 'gam'), false);
   assert.equal(SOURCES.some(source => source.key === 'amman'), false);
