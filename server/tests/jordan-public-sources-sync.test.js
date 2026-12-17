@@ -3,6 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMPWH, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
+test('detail extraction diagnostics distinguish structured content from an HTML page with no tender details', () => {
+  assert.equal(hasStructuredNoticeDetails({ description: 'A long page body with navigation only.', documents: [] }), false);
+  assert.equal(hasStructuredNoticeDetails({ description: 'Tender page', bondAmount: '5%', documents: [] }), true);
+  assert.equal(hasStructuredNoticeDetails({ documents: [{ label: 'Tender documents', url: 'https://example.gov.jo/tender.pdf' }] }), true);
+});
+
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
   assert.equal(dateISO('29/02/2025'), null);
