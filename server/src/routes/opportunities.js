@@ -31,7 +31,8 @@ const validUrl = (v) => {
 // expose verified buyer-authority matches through the corresponding authority cards.
 const JONEPS_AUTHORITY_ALIASES = {
   moh: ['وزارة الصحة'],
-  moj: ['وزارة العدل']
+  moj: ['وزارة العدل'],
+  mpwh: ['وزارة الأشغال العامة والاسكان','وزارة الأشغال العامة والاسكان/قسم لجنة الشراء الرئيسية']
 };
 function sourceClause(source, clauses, vals) {
   const authorities=JONEPS_AUTHORITY_ALIASES[source];
