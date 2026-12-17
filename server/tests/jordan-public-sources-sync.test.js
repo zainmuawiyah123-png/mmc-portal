@@ -74,7 +74,7 @@ test('DGMarket Jordan parser imports only dated Jordan bid notices with verified
  '<div><a href="https://www.dgmarket.in/Notice/119334104">Procurement plan for future works</a> Buyer : Buyer X Countries : [Jordan] Deadline : 2027-01-20 Type : Procurement Plan</div>'+
  '<div><a href="https://www.dgmarket.in/Notice/119334105">Awarded construction contract</a> Buyer : Buyer X Countries : [Jordan] Deadline : 2027-01-20 Type : Contract Award</div>'+
  '<div><a href="https://www.dgmarket.in/Notice/119334106">Foreign country tender</a> Buyer : Buyer Y Countries : [Saudi Arabia] Deadline : 2027-01-20 Type : Invitation for Bids</div>'+
- '<div><a href="https://www.dgmarket.in/Notice/119334107">Undated invitation to bid</a> Buyer : Buyer Z Countries : [Jordan] Type : Invitation for Bids</div>';
+ '<div><a href="https://www.dgmarket.in/Notice/119334107">Undated invitation to bid</a> Buyer : Buyer Z Countries : [Jordan] Type : Invitation for Bids</div>'+'\n '<div><a href="https://www.dgmarket.in/Notice/119334108">Request for proposals - design services</a> Buyer : Buyer A Countries : [Jordan] Deadline : 2027-01-20 Type : Request for Proposals</div>'+'\n '<div><a href="https://www.dgmarket.in/Notice/119334109">Request for quotations - supplies</a> Buyer : Buyer B Countries : [Jordan] Deadline : 2027-01-20 Type : Request for Quotations</div>'+'\n '<div><a href="https://www.dgmarket.in/Notice/119334110">Expression of interest - consultant</a> Buyer : Buyer C Countries : [Jordan] Deadline : 2027-01-20 Type : Expression of Interest</div>';
  const rows=parseDGMarket(html,source,'2026-12-17');
  assert.equal(rows.length,2);
  assert.equal(rows[0].id,'dgmarket_jo:119334089');
