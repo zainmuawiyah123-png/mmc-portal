@@ -1,0 +1,35 @@
+name: DGMarket Jordan isolated regression
+on:
+  push:
+    branches:
+      - feature/dgmarket-jordan-clean-v2
+    paths:
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/tests/jordan-public-sources-sync.test.js'
+      - '.github/workflows/dgmarket-jordan-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/tests/jordan-public-sources-sync.test.js'
+      - '.github/workflows/dgmarket-jordan-regression.yml'
+permissions:
+  contents: read
+jobs:
+  dgmarket-jordan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Syntax check
+        run: node --check src/lib/jordan-public-sources-sync.js
+      - name: DGMarket and Jordan source regression tests
+        run: node --test tests/jordan-public-sources-sync.test.js
