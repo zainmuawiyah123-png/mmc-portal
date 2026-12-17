@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, normalizeOpportunityStatus, discoverPaginationUrls, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMPWH, normalizeOpportunityStatus, discoverPaginationUrls, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -71,6 +71,24 @@ test('official pagination discovery follows only numeric links on the same listi
 });
 test('pagination discovery ignores links whose path differs even on the same host',()=>{
  assert.deepEqual(discoverPaginationUrls('<a href="/AR/ListDetails/notice/2">2</a>','https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA'),[]);
+});
+
+
+test('MPWH parser extracts current local tender number, title, deadline and official detail link',()=>{
+ const source={key:'mpwh',authority:'وزارة الأشغال العامة والإسكان',url:'https://mpwh.gov.jo/AR/Modules/Tenders'};
+ const html='<div class="tender-card"><h3>العطاء المحلي رقم (ش/2026/71) الخاص بصيانة جسر مدينة الملك عبد الله الثاني الصناعية / مدينة سحاب</h3><p>آخر موعد لتقديم العروض: 16/12/2026</p><a href="/AR/ListDetails/12345">اقرأ المزيد</a></div>';
+ const rows=parseMPWH(html,source,'2026-12-17');
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].tenderNumber,'ش/2026/71');
+ assert.match(rows[0].title,/صيانة جسر/);
+ assert.equal(rows[0].closingAt,'2026-12-16');
+ assert.equal(rows[0].sourceUrl,'https://mpwh.gov.jo/AR/ListDetails/12345');
+ assert.equal(normalizeOpportunityStatus(rows[0],source,'2026-12-17'),'closed');
+});
+test('MPWH parser rejects cards without a tender number and keeps links on official host only',()=>{
+ const source={key:'mpwh',authority:'وزارة الأشغال العامة والإسكان',url:'https://mpwh.gov.jo/AR/Modules/Tenders'};
+ const html='<div><h3>إعلان عام عن مشاريع الوزارة</h3><a href="https://example.org/fake">اقرأ المزيد</a></div>';
+ assert.deepEqual(parseMPWH(html,source,'2026-12-17'),[]);
 });
 
 test('multi-page Jordan authorities are configured to discover official numbered listing pages', () => {
