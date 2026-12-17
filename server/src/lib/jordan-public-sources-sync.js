@@ -400,10 +400,8 @@ function parseDGMarket(html,source,today=ammanToday()){
   const countryMatch=context.match(/countries?\s*[:：]?\s*\[?([^\]\n|]+)/i);
   // Require the exact configured country in each notice; the query parameter alone is not proof.
   const expectedCountry=String(source.countryName||'Jordan');
-  const escapedCountry=expectedCountry.replace(/[.*+?^${}()|[\]\\]/g,'\\  const countryMatch=context.match(/countries?\s*[:：]?\s*\[?([^\]\n|]+)/i);
-  // Require explicit Jordan metadata on each notice; the country query alone is not proof.
-  if(!countryMatch||!/\bJordan\b|\bJO\b/i.test(countryMatch[1]))continue;').replace(/\\s+/g,'\\s+');
-  if(!countryMatch||!new RegExp('^\\s*'+escapedCountry+'\\s*
+  const escapedCountry=expectedCountry.replace(/[.*+?^$()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+');
+  if(!countryMatch||!new RegExp('^\\s*'+escapedCountry+'\\s*$','i').test(countryMatch[1].trim()))continue;
   const deadline=context.match(/(?:deadline|closing\s*date|آخر\s*موعد(?:\s*للتقديم)?|تاريخ\s*الإغلاق)\s*[:：]?\s*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})/i);
   const closingAt=deadline?dateISO(deadline[1]):null;if(!closingAt)continue;
   const typeMatch=context.match(/(?:type|notice\s*type|نوع\s*الإعلان)\s*[:：]?\s*(.{2,100}?)(?=\s+(?:original\s*language|countries|deadline|buyer|create\/change\s*date|estimated\s*value)\s*[:：]?|$)/i);
