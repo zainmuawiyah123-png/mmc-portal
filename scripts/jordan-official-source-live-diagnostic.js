@@ -30,11 +30,30 @@ function inspectUnparsedPage(html, baseUrl) {
   return { title, bodyText: body.slice(0, 7000), links, scripts, htmlLength: raw.length };
 }
 async function getHtml(url) {
-  // Match the production connector's IPv4 transport; Node fetch may prefer IPv6
-  // and report connect timeouts that do not reproduce the live collector path.
-  const response = await fetchHtmlIPv4(url, { headers, timeoutMs: 25000 });
-  if (!response.ok) throw new Error('HTTP ' + response.status);
-  return { html: await response.text(), status: response.status, finalUrl: url };
+  // Match the production connector: IPv4 first, then automatic DNS-family fallback.
+  // A diagnostic that tests IPv4 only can falsely report a source as unreachable.
+  const failures = [];
+  for (const family of [4, null]) {
+    try {
+      const response = await fetchHtmlIPv4(url, { headers, timeoutMs: 30000, family });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return { html: await response.text(), status: response.status, finalUrl: url };
+    } catch (error) {
+      failures.push((family === null ? 'automatic-DNS' : 'IPv4') + ': ' + String(error.message || error).slice(0, 220));
+    }
+  }
+  throw new Error('All production-equivalent network routes failed: ' + failures.join(' | '));
+}
+function inspectTenderRows(html, baseUrl) {
+  return [...String(html || '').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)].slice(0, 16).map(match => {
+    const row = match[0];
+    const cells = [...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)]
+      .map(cell => cell[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\s+/g, ' ').trim().slice(0, 220));
+    const links = [...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+      .map(link => ({ label: link[2].replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 100), href: (() => { try { return new URL(link[1], baseUrl).href; } catch { return null; } })() }))
+      .filter(link => link.href).slice(0, 8);
+    return { cells, links };
+  }).filter(row => row.cells.length >= 3).slice(0, 10);
 }
 (async () => {
   let failed = false;
@@ -103,6 +122,7 @@ async function getHtml(url) {
         listingState: parsedById.size > 0 ? 'notices_parsed' :
           /لا يوجد عطاءات حاليا|لا توجد عطاءات حالياً|لا يوجد عطاءات حالياً/i.test(first.html) ? 'official_page_says_no_current_tenders' : 'zero_parsed_unknown',
         unparsedPageSample: parsedById.size === 0 && ['just','yu'].includes(key) ? inspectUnparsedPage(first.html, source.url) : undefined,
+        rowLinkSamples: ['hu','bau'].includes(key) ? inspectTenderRows(first.html, source.url) : undefined,
         detailUrlsChecked: detailChecks.length, detailChecks,
         paginationIncomplete, pendingPages: queue.length
       }));
