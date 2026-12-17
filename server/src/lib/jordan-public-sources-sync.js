@@ -356,11 +356,12 @@ function parseDGMarket(html,source,today=ammanToday()){
   const idMatch=detail.pathname.match(/\/Notice\/(\d+)/i);if(!idMatch)continue;
   const noticeId=idMatch[1],title=decode(a[2]).replace(/\s+/g,' ').trim();
   if(seen.has(noticeId)||title.length<8||/^(?:view details|details|read more)$/i.test(title))continue;
-  const pos=a.index||0,before=raw.slice(0,pos),after=raw.slice(pos);
-  const containerStart=Math.max(before.lastIndexOf('<div'),before.lastIndexOf('<tr'),before.lastIndexOf('<li'),before.lastIndexOf('<article'));
-  const containerEndCandidates=['</div>','</tr>','</li>','</article>'].map(tag=>after.indexOf(tag)).filter(n=>n>=0);
-  const containerEnd=containerEndCandidates.length?Math.min(...containerEndCandidates):Math.min(after.length,2200);
-  const scoped=containerStart>=0?raw.slice(containerStart,pos+containerEnd):raw.slice(pos,Math.min(raw.length,pos+2200));
+  const pos=a.index||0;
+  // DGMarket places notice metadata after the title link. Nested layout divs may
+  // close before that metadata, so use the region up to the next notice title.
+  const nextNotice=matches.find(candidate=>(candidate.index||0)>pos);
+  const endPos=nextNotice?(nextNotice.index||0):Math.min(raw.length,pos+5000);
+  const scoped=raw.slice(pos,Math.min(endPos,pos+5000));
   const context=decode(scoped).replace(/\s+/g,' ');
   const countryMatch=context.match(/countries?\s*[:：]?\s*\[?([^\]\n|]+)/i);
   if(countryMatch&&!/\bJordan\b|\bJO\b/i.test(countryMatch[1]))continue;
