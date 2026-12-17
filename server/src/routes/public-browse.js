@@ -94,41 +94,55 @@ router.get('/contractor/opportunities', (req,res) => {
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';values.push(like,like,like,like);}
   const where=clauses.join(' AND ');
   const rows=db.prepare(`
-    SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
-           source_url,application_url,status,language,source_key,imported_at
+    SELECT id,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
+           source_url,application_url,details_json,status,language,source_key,imported_at
     FROM tender_opportunities WHERE ${where}
     ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
     LIMIT 2000
   `).all(...values);
-  const facetRows=(column)=>db.prepare(`
-    SELECT ${column} AS key, COUNT(*) AS count
-    FROM tender_opportunities
-    WHERE ${column} IS NOT NULL AND ${column} != ''
-    GROUP BY ${column}
-    ORDER BY ${column}
-  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
+  // Public cards require a tender identity and an individual HTTPS notice/document URL
+  // on the source's approved host. Generic listing pages remain sync-only, not cards.
+  const individualNoticeUrl=(row)=>{
+    if(!String(row.title||'').trim()||!String(row.tender_number||row.external_id||'').trim())return null;
+    let details={};try{details=row.details_json?JSON.parse(row.details_json):{};}catch(_){}
+    const candidates=[
+      details.officialNoticeUrl,
+      ...(Array.isArray(details.officialLinks)?details.officialLinks.map(x=>typeof x==='string'?x:x?.url||x?.href):[]),
+      row.source_url,
+      row.application_url
+    ].filter(Boolean);
+    for(const candidate of candidates){
+      if(!isAllowedPublicDocumentUrl(row.source_key,candidate))continue;
+      try{
+        const parsed=new URL(String(candidate));
+        const path=parsed.pathname.toLowerCase().split('/').filter(Boolean).pop()||'';
+        const generic=['tender','tenders','tendering','announcement','announcements','tenders-announcements','advancedtenders','tenders.aspx','tender.aspx','selectlisttendinvital.do'].includes(path);
+        if(generic)continue;
+        return parsed.toString();
+      }catch(_){}
+    }
+    return null;
+  };
+  const visibleRows=rows.map(row=>({...row,verifiedNoticeUrl:individualNoticeUrl(row)})).filter(row=>row.verifiedNoticeUrl);
+  const facetRows=(column)=>visibleRows.reduce((out,row)=>{
+    const key=row[column];if(key!=null&&String(key)!=='')out[key]=(out[key]||0)+1;return out;
+  },{});
   const statusCountsBySource={};
-  for(const row of db.prepare(`
-    SELECT source_key AS key, COUNT(*) AS total,
-      SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
-      SUM(CASE WHEN closing_at IS NULL OR closing_at='' THEN 1 ELSE 0 END) AS undated,
-      SUM(CASE WHEN closing_at IS NOT NULL AND closing_at!='' AND substr(closing_at,1,10)>=? AND status!='cancelled' THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN closing_at IS NOT NULL AND closing_at!='' AND (status='closed' OR (status='open' AND substr(closing_at,1,10)<?)) THEN 1 ELSE 0 END) AS closed
-    FROM tender_opportunities
-    WHERE source_key IS NOT NULL AND source_key!=''
-    GROUP BY source_key
-  `).all(today,today)){
-    statusCountsBySource[row.key]={total:Number(row.total)||0,open:Number(row.open)||0,closed:Number(row.closed)||0,cancelled:Number(row.cancelled)||0,undated:Number(row.undated)||0};
+  for(const row of visibleRows){
+    const key=row.source_key;if(!key)continue;
+    const status=row.status==='cancelled'?'cancelled':(!row.closing_at?'undated':(row.status==='closed'||String(row.closing_at).slice(0,10)<today?'closed':'open'));
+    const counts=statusCountsBySource[key]||(statusCountsBySource[key]={total:0,open:0,closed:0,cancelled:0,undated:0});
+    counts.total++;counts[status]=(counts[status]||0)+1;
   }
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
-  res.json({opportunities:rows.map(r=>({
+  res.json({opportunities:visibleRows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
-    tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
+    tenderNumber:r.tender_number||r.external_id,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,statusFilter,statusCountsBySource,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
+  })),count:visibleRows.length,statusFilter,statusCountsBySource,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
 });
 
 router.get('/consulting/requests', (req,res) => {
