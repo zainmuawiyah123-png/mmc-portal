@@ -385,7 +385,19 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     });
     card.setAttribute('role','link');card.tabIndex=0;card.style.cursor='pointer';
     const openNotice=()=>{
-      // Open the known public listing synchronously from the user's click.
+      // JONEPS and Mutah are public listing destinations. Navigate the current
+      // tab immediately from the click, matching the original working behavior.
+      // Do not open a popup or wait for the official-notice API for these lists.
+      const publicSourceKey=sourceKey.toLowerCase();
+      if(publicSourceKey==='joneps'||publicSourceKey==='mutah'){
+        const publicListingUrl=publicSourceKey==='joneps'
+          ?'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
+          :'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx';
+        window.location.assign(publicListingUrl);
+        return;
+      }
+      // Open other sources synchronously in a tab while their individual
+      // notice URL is checked by the entitlement endpoint.
       // This preserves the original mobile/iOS navigation gesture and avoids
       // waiting for an async API request before opening an external page.
       const initialUrl=sourceKey.toLowerCase()==='joneps'
