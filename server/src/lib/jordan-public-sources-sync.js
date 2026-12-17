@@ -28,7 +28,7 @@ const SOURCES=[
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية',pagination:{discoverLinks:true,maxPages:30}},
  {key:'yu',name:'جامعة اليرموك - نظام المناقصات',url:'https://tendering.yu.edu.jo/tendering/',country:'JO',authority:'جامعة اليرموك',pagination:{discoverLinks:true,maxPages:30}},
  {key:'hu',name:'الجامعة الهاشمية - إعلانات العطاءات',url:'https://hu.edu.jo/unitcenter/tender_anno.aspx?t=0',country:'JO',authority:'الجامعة الهاشمية',pagination:{discoverLinks:true,maxPages:30}},
- {key:'bau',name:'جامعة البلقاء التطبيقية - العطاءات المطروحة حالياً',url:'https://www.bau.edu.jo/bauar/Units/Tenders/Tender_Main.aspx',country:'JO',authority:'جامعة البلقاء التطبيقية',pagination:{discoverLinks:true,maxPages:30}},
+ {key:'bau',name:'جامعة البلقاء التطبيقية - إعلانات العطاءات',url:'https://www.bau.edu.jo/bauar/Units/Tenders/Home.aspx',country:'JO',authority:'جامعة البلقاء التطبيقية',fetchDetailsForUndated:true},
  {key:'mola',name:'وزارة الإدارة المحلية - العطاءات المطروحة',url:'https://mola.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الإدارة المحلية'},
  {key:'modee',name:'وزارة الاقتصاد الرقمي والريادة - العطاءات المتقدمة',url:'https://modee.gov.jo/AR/Modules/AdvancedTenders',country:'JO',authority:'وزارة الاقتصاد الرقمي والريادة'},
  {key:'ideco',name:'شركة كهرباء محافظة إربد - العطاءات المتاحة',url:'https://www.ideco.com.jo/ideconewsite/Tenders/',country:'JO',authority:'شركة كهرباء محافظة إربد'},
@@ -344,6 +344,33 @@ function parseBAU(html,source,today=ammanToday()){
     publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
   }
  }
+
+ // BAU's live procurement page also publishes tender notices as news cards,
+ // not only as the legacy six-column tender table handled above.
+ if(!items.length){
+  const raw=String(html||'');
+  for(const match of raw.matchAll(/<a\b[^>]*href=["']([^"']*NewsDetail\.aspx\?[^"']*news_id=\d+[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+   let detailUrl;try{detailUrl=new URL(match[1],source.url);}catch(_){continue;}
+   if(detailUrl.protocol!=='https:'||detailUrl.hostname!=='www.bau.edu.jo'||!/^\/News\/NewsDetail\.aspx$/i.test(detailUrl.pathname))continue;
+   const newsId=new URLSearchParams(detailUrl.search).get('news_id');
+   if(!newsId||seen.has(newsId))continue;
+   const at=match.index||0,context=raw.slice(Math.max(0,at-1800),Math.min(raw.length,at+match[0].length+500));
+   const plain=decode(context),label=decode(match[2]);
+   if(!/(?:عطاء|مناقصة|tender|procurement)/i.test(plain))continue;
+   let title=label;
+   if(!title||/^(?:عرض المزيد|المزيد|اقرأ المزيد|التفاصيل)$/i.test(title)){
+    const heading=[...context.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)].pop();
+    title=heading?decode(heading[1]):(plain.match(/(?:إعلان|اعلان)[^|]{0,180}(?:عطاءات?|مناقصات?)/i)||[])[0]||'إعلان عطاءات صادر عن جامعة البلقاء التطبيقية';
+   }
+   const publishedMatch=plain.match(/(\d{1,2}[-/]\d{1,2}[-/]20\d{2})/),publishedAt=publishedMatch?dateISO(publishedMatch[1]):null;
+   const number=(title.match(/(?:رقم\s*)[()\s]*([\w/-]+\d[\w/-]*)/i)||[])[1]||null;
+   seen.add(newsId);
+   items.push({id:source.key+':news-'+newsId,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
+    summary:'إعلان عطاء منشور ضمن إعلانات دائرة المشتريات بجامعة البلقاء التطبيقية. راجع الإعلان الرسمي ومرفقاته لمعرفة رقم العطاء والمواعيد والشروط.',
+    publishedAt,closingAt:null,sourceUrl:detailUrl.toString(),applicationUrl:null,status:'closed',language:'ar'});
+  }
+ }
+
  return items;
 }
 
@@ -588,7 +615,7 @@ async function syncOne(source,options={}){
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
- const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
+ const detailItems=options.fetchDetails===false?[]:items.filter(item=>(item.status==='open'||(source.fetchDetailsForUndated&&!item.closingAt))&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
