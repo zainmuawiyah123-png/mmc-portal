@@ -1,7 +1,30 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, getVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
+const { fetchJonepsPage, fetchJonepsPageWithHostFallback, parseJonepsRows, isVerifiedJonepsNoticeUrl, getVerifiedJonepsNoticeUrl, extractPageUrls, LIST_URL } = require('../src/lib/joneps-sync');
+
+test('JONEPS retries the official apex hostname when the www hostname times out', async () => {
+  const attempted = [];
+  const html = '<html><body>official JONEPS list</body></html>';
+  const result = await fetchJonepsPageWithHostFallback(LIST_URL, {
+    fetchPage: async url => {
+      attempted.push(url);
+      if (attempted.length === 1) throw Object.assign(new Error('connect timeout'), { code: 'UND_ERR_CONNECT_TIMEOUT' });
+      assert.equal(url, 'https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+      return html;
+    }
+  });
+  assert.equal(result, html);
+  assert.equal(attempted.length, 2);
+});
+
+test('JONEPS pagination accepts official apex-host page links', () => {
+  const html = '<a href="https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do?page=2">2</a>';
+  assert.deepEqual(extractPageUrls(html, 10), [
+    LIST_URL,
+    'https://joneps.gov.jo/ep/invt/selectListTendInvitAL.do?page=2'
+  ]);
+});
 
 test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
