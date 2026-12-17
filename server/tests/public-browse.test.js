@@ -354,6 +354,7 @@ test('public contractor market supports open, closed, cancelled and undated arch
   const detail=await getAsAdmin('/api/public/contractor/opportunities/'+id);
   assert.equal(detail.status,200,'published archive detail remains available: '+id);
  }
+ db.prepare("DELETE FROM tender_opportunities WHERE id IN ('active-future','open-no-deadline','closed-no-deadline','expired-but-stale-open','closed-record','cancelled-record','unverified-listing')").run();
 });
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
  for(const url of ['/api/public/procurement/tenders','/api/public/contractor/opportunities','/api/public/consulting/requests','/api/public/consulting/firm-tenders']){
