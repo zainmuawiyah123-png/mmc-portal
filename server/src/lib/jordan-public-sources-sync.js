@@ -356,15 +356,18 @@ function parseMPWH(html,source,today=ammanToday()){
   const link=allowedUrl(a[1],source.url);if(!link)continue;
   const at=a.index||0,context=raw.slice(Math.max(0,at-2200),Math.min(raw.length,at+a[0].length+300));
   const plain=decode(context).replace(/\s+/g,' ').trim();
-  const numberMatch=plain.match(/(?:العطاء\s*(?:المحلي\s*)?رقم|رقم\s*العطاء)\s*[:：]?\s*[([]\s*([^)）\]]{3,45})[)\]）]/i);
+  const numberMatches=[...plain.matchAll(/(?:العطاء\s*(?:المحلي\s*)?رقم|رقم\s*العطاء)\s*[:：]?\s*[([]\s*([^)）\]]{3,45})[)\]）]/gi)];
+  const numberMatch=numberMatches[numberMatches.length-1];
   if(!numberMatch||!/(?:عطاء|مناقصة|tender)/i.test(plain))continue;
   const number=numberMatch[1].trim();
   const id=source.key+':'+number.replace(/\s+/g,'');
   if(seen.has(id))continue;
   const dates=[...plain.matchAll(/(\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/g)].map(m=>dateISO(m[1])).filter(Boolean);
   const closingAt=dates.length?dates[dates.length-1]:null;
-  const detailTitle=plain.match(/العطاء\s*(?:المحلي\s*)?رقم\s*[:：]?\s*[([]\s*[^)）\]]+[)\]）]\s*(?:الخاص\s*)?([\s\S]{8,360}?)(?:اقرأ\s*المزيد|التفاصيل|read\s*more)/i);
-  const cardTitle=plain.match(/(العطاء\s*(?:المحلي\s*)?الخاص\s*[\s\S]{8,260}?)(?:\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/i);
+  const detailTitles=[...plain.matchAll(/العطاء\s*(?:المحلي\s*)?رقم\s*[:：]?\s*[([]\s*[^)）\]]+[)\]）]\s*(?:الخاص\s*)?([\s\S]{8,360}?)(?:اقرأ\s*المزيد|التفاصيل|read\s*more)/gi)];
+  const detailTitle=detailTitles[detailTitles.length-1];
+  const cardTitles=[...plain.matchAll(/(العطاء\s*(?:المحلي\s*)?الخاص\s*[\s\S]{8,260}?)(?:\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/gi)];
+  const cardTitle=cardTitles[cardTitles.length-1];
   const title=(detailTitle?('العطاء المحلي رقم ('+number+') '+detailTitle[1]):cardTitle?cardTitle[1]:'العطاء المحلي رقم ('+number+')').replace(/\s+/g,' ').trim();
   seen.add(id);
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
