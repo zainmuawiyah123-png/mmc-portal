@@ -53,6 +53,7 @@ jobs:
           NODE
 
       - name: Live Mutah and JPMC Jordan source diagnostics
+        continue-on-error: true
         working-directory: server
         run: |
           node <<'NODE'
