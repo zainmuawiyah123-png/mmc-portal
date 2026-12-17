@@ -396,6 +396,30 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
       titleLink.rel='noopener noreferrer';
       titleLink.textContent=String(o.title||'');
       titleLink.setAttribute('aria-label',(en?'Open official tender notice: ':'فتح الإعلان الرسمي: ')+String(o.title||''));
+      titleLink.addEventListener('click',()=>{
+        const title=String(o.title||'').trim();
+        if(!title)return;
+        // Copy synchronously from the user's click while the native link keeps
+        // its normal browser navigation. The copy is a convenience, never an
+        // authorization bypass.
+        if(navigator.clipboard&&window.isSecureContext){
+          navigator.clipboard.writeText(title).then(()=>{
+            if(copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
+          }).catch(()=>{
+            try{
+              const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
+              document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
+              if(copyStatus)copyStatus.textContent=copied?(en?'Tender title copied.':'تم نسخ اسم العطاء.'):(en?'Copy the title manually if needed.':'يمكنك نسخ اسم العطاء يدوياً عند الحاجة.');
+            }catch(_){}
+          });
+        }else{
+          try{
+            const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
+            document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
+            if(copyStatus)copyStatus.textContent=copied?(en?'Tender title copied.':'تم نسخ اسم العطاء.'):(en?'Copy the title manually if needed.':'يمكنك نسخ اسم العطاء يدوياً عند الحاجة.');
+          }catch(_){}
+        }
+      });
       titleHeading.replaceChildren(titleLink);
     }
     const detailButton=card.querySelector('[data-opportunity-detail]');
