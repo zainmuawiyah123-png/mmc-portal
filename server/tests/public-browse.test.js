@@ -82,6 +82,31 @@ test('legacy TED notice without saved link restores MMC PDF download and streams
  assert.equal(saved.document_url,'https://ted.europa.eu/en/notice/222222-2026/pdf');
 });
 
+
+test('paid tender feed shows undated notices as informational and excludes expired dated notices',async()=>{
+ const db=getDB(),now=Math.floor(Date.now()/1000);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-undated-notice','test-source','undated-1','Undated notice','Test authority','JO','https://example.gov.jo/tenders','closed',null);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-open-notice','test-source','open-1','Open notice','Test authority','JO','https://example.gov.jo/open','open','2099-12-31');
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-expired-notice','test-source','expired-1','Expired notice','Test authority','JO','https://example.gov.jo/expired','closed','2020-01-01');
+ try{
+  const feed=await getAsAdmin('/api/opportunities/feed?source=test-source&limit=20');
+  assert.equal(feed.status,200);
+  const byId=Object.fromEntries(feed.data.opportunities.map(x=>[x.id,x]));
+  assert.equal(byId['feed-undated-notice']?.status,'undated','undated record should be visible but not marked open');
+  assert.equal(byId['feed-open-notice']?.status,'open');
+  assert.equal(byId['feed-expired-notice'],undefined,'expired dated notices must remain hidden');
+  const detail=await getAsAdmin('/api/opportunities/feed-undated-notice');
+  assert.equal(detail.status,200);
+  assert.equal(detail.data.opportunity.status,'closed');
+  assert.deepEqual(detail.data.documents,[],'undated notices must not expose downloadable attachments');
+ } finally {
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('feed-undated-notice','feed-open-notice','feed-expired-notice')").run();
+ }
+});
+
 test.after(async()=>{global.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');
