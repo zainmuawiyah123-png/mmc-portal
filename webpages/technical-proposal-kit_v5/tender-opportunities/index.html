@@ -392,7 +392,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     if(titleHeading){
       const titleLink=document.createElement('a');
       titleLink.href=officialSourceHref;
-      titleLink.target='_blank';
+      titleLink.target='_self';
       titleLink.rel='noopener noreferrer';
       titleLink.textContent=String(o.title||'');
       titleLink.setAttribute('aria-label',(en?'Open official tender notice: ':'فتح الإعلان الرسمي: ')+String(o.title||''));
