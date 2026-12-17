@@ -93,7 +93,10 @@ function markUsedTrialCookie(res, opportunityId) {
 }
 
 function activeTenderSubscription(user, now) {
-  if (!user || user.role !== 'contractor') return false;
+  // Tender Directory is a separate paid audience. Billing permits non-buyer
+  // accounts (including consultant-office members) to purchase it, so access
+  // must follow the active tenders subscription rather than contractor role.
+  if (!user) return false;
   return !!getDB().prepare(`
     SELECT 1
     FROM subscriptions s
