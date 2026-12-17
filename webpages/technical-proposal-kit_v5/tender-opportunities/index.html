@@ -537,10 +537,14 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    const data=await res.json();if(!res.ok)throw new Error(data.error?.message||'فشلت العملية');
    const metrics=[label+': '+data.added+' جديد، '+data.updated+' محدّث، '+data.received+' سجل مستلم.'];
    if(Number.isFinite(Number(data.pagesFetched)))metrics.push('صفحات مقروءة: '+data.pagesFetched);
-   if(Number.isFinite(Number(data.detailsReceived)))metrics.push('تفاصيل مستخرجة: '+data.detailsReceived);
-   if(Number.isFinite(Number(data.documentsAdded)))metrics.push('وثائق عامة مسجلة: '+data.documentsAdded);
-   if(Number.isFinite(Number(data.detailFailures))&&data.detailFailures>0)metrics.push('فشل قراءة صفحات التفاصيل: '+data.detailFailures);
-   if(Number.isFinite(Number(data.detailParseFailures))&&data.detailParseFailures>0)metrics.push('تفاصيل لم تُحلل: '+data.detailParseFailures);
+   if(Number.isFinite(Number(data.detailAttempts)))metrics.push('محاولات قراءة التفاصيل: '+data.detailAttempts);
+   if(Number.isFinite(Number(data.detailSuccesses)))metrics.push('صفحات تفاصيل ناجحة: '+data.detailSuccesses);
+   if(Number.isFinite(Number(data.detailsReceived)))metrics.push('تفاصيل محفوظة: '+data.detailsReceived);
+   if(Number.isFinite(Number(data.documentsAdded)))metrics.push('روابط وثائق عامة مسجلة: '+data.documentsAdded);
+   if(Number.isFinite(Number(data.detailFailures))&&data.detailFailures>0)metrics.push('فشل اتصال التفاصيل: '+data.detailFailures);
+   if(Number.isFinite(Number(data.detailParseFailures))&&data.detailParseFailures>0)metrics.push('فشل تحليل التفاصيل: '+data.detailParseFailures);
+   if(data.confirmedEmpty)metrics.push('المصدر أكد عدم وجود إعلانات حالية');
+   else if(data.empty)metrics.push('لم تُستخرج إعلانات؛ يلزم فحص المصدر');
    msg.textContent=metrics.join(' | ')+(data.snapshotOnly?' (لقطة موثقة '+data.verifiedAt+')':'');
    load();loadSyncHistory();
   }catch(e){msg.textContent=e.message;}
