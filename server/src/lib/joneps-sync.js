@@ -72,6 +72,17 @@ function dateISO(value){
  if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return null;
  return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
 }
+async function fetchJonepsPageWithHostFallback(url,{fetchPage=fetchJonepsPage}={}){
+ try{return await fetchPage(url);}catch(firstError){
+  if(firstError?.permanent)throw firstError;
+  const alternate=new URL(url);
+  if(alternate.hostname==='www.joneps.gov.jo')alternate.hostname='joneps.gov.jo';
+  else if(alternate.hostname==='joneps.gov.jo')alternate.hostname='www.joneps.gov.jo';
+  else throw firstError;
+  try{return await fetchPage(alternate.toString());}
+  catch(secondError){throw new Error('JONEPS failed on both official hostnames (www and apex): '+(secondError?.message||String(secondError))+'; first host error: '+(firstError?.message||String(firstError)));}
+ }
+}
 function extractPageUrls(html,maxPage=100){
  const found=new Map([[LIST_URL,1]]);
  for(const match of String(html||'').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
@@ -79,7 +90,7 @@ function extractPageUrls(html,maxPage=100){
   if(!/^\d+$/.test(label)||number<2||number>Math.min(500,Math.max(2,Number(maxPage)||100)))continue;
   try{
    const url=new URL(match[1],LIST_URL);
-   if(url.origin==='https://www.joneps.gov.jo'&&url.pathname==='/ep/invt/selectListTendInvitAL.do')found.set(url.toString(),number);
+   if(['https://www.joneps.gov.jo','https://joneps.gov.jo'].includes(url.origin)&&url.pathname==='/ep/invt/selectListTendInvitAL.do')found.set(url.toString(),number);
   }catch(_){}
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
@@ -129,11 +140,12 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
- const firstHtml=await fetchPage(LIST_URL);
+async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPageWithHostFallback}={}){
+ const fetchListPage=url=>fetchPage===fetchJonepsPageWithHostFallback?fetchPage(url):fetchJonepsPageWithHostFallback(url,{fetchPage});
+ const firstHtml=await fetchListPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
  const htmlPages=[firstHtml];
- for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
+ for(const url of pageUrls.slice(1))htmlPages.push(await fetchListPage(url));
  const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
  if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
  const db=getDB();
@@ -158,4 +170,4 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  });
  return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,fetchJonepsPageWithHostFallback,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};
