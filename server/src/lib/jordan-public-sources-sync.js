@@ -349,34 +349,34 @@ function parseBAU(html,source,today=ammanToday()){
 }
 function parseDGMarket(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
- const matches=[...raw.matchAll(/<a\\b[^>]*href=["']([^"']*\\/Notice\\/\\d+[^"']*)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+ const matches=[...raw.matchAll(/<a\b[^>]*href=["']([^"']*\/Notice\/\d+[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)];
  for(const a of matches){
   let detail;try{detail=new URL(a[1],source.url);}catch(_){continue;}
-  if(detail.protocol!=='https:'||!/(?:^|\\.)dgmarket\\.(?:com|in)$/i.test(detail.hostname))continue;
-  const idMatch=detail.pathname.match(/\\/Notice\\/(\\d+)/i);if(!idMatch)continue;
-  const noticeId=idMatch[1],title=decode(a[2]).replace(/\\s+/g,' ').trim();
+  if(detail.protocol!=='https:'||!/(?:^|\.)dgmarket\.(?:com|in)$/i.test(detail.hostname))continue;
+  const idMatch=detail.pathname.match(/\/Notice\/(\d+)/i);if(!idMatch)continue;
+  const noticeId=idMatch[1],title=decode(a[2]).replace(/\s+/g,' ').trim();
   if(seen.has(noticeId)||title.length<8||/^(?:view details|details|read more)$/i.test(title))continue;
   const pos=a.index||0,before=raw.slice(0,pos),after=raw.slice(pos);
   const containerStart=Math.max(before.lastIndexOf('<div'),before.lastIndexOf('<tr'),before.lastIndexOf('<li'),before.lastIndexOf('<article'));
   const containerEndCandidates=['</div>','</tr>','</li>','</article>'].map(tag=>after.indexOf(tag)).filter(n=>n>=0);
   const containerEnd=containerEndCandidates.length?Math.min(...containerEndCandidates):Math.min(after.length,2200);
   const scoped=containerStart>=0?raw.slice(containerStart,pos+containerEnd):raw.slice(pos,Math.min(raw.length,pos+2200));
-  const context=decode(scoped).replace(/\\s+/g,' ');
-  const countryMatch=context.match(/countries?\\s*[:：]?\\s*\\[?([^\\]\\n|]+)/i);
-  if(countryMatch&&!/\\bJordan\\b|\\bJO\\b/i.test(countryMatch[1]))continue;
-  const deadline=context.match(/(?:deadline|closing\\s*date|آخر\\s*موعد(?:\\s*للتقديم)?|تاريخ\\s*الإغلاق)\\s*[:：]?\\s*(20\\d{2}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/]\\d{4}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\\s+20\\d{2})/i);
+  const context=decode(scoped).replace(/\s+/g,' ');
+  const countryMatch=context.match(/countries?\s*[:：]?\s*\[?([^\]\n|]+)/i);
+  if(countryMatch&&!/\bJordan\b|\bJO\b/i.test(countryMatch[1]))continue;
+  const deadline=context.match(/(?:deadline|closing\s*date|آخر\s*موعد(?:\s*للتقديم)?|تاريخ\s*الإغلاق)\s*[:：]?\s*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})/i);
   const closingAt=deadline?dateISO(deadline[1]):null;if(!closingAt)continue;
-  const typeMatch=context.match(/(?:type|notice\\s*type|نوع\\s*الإعلان)\\s*[:：]?\\s*(.{2,100}?)(?=\\s+(?:original\\s*language|countries|deadline|buyer|create\\/change\\s*date|estimated\\s*value)\\s*[:：]?|$)/i);
+  const typeMatch=context.match(/(?:type|notice\s*type|نوع\s*الإعلان)\s*[:：]?\s*(.{2,100}?)(?=\s+(?:original\s*language|countries|deadline|buyer|create\/change\s*date|estimated\s*value)\s*[:：]?|$)/i);
   const noticeType=typeMatch?typeMatch[1].trim():'';
-  if(!noticeType||!/^(?:invitation\\s+for\\s+bids?|request\\s+for\\s+proposals?|request\\s+for\\s+quotations?|request\\s+for\\s+expressions\\s+of\\s+interest|expression\\s+of\\s+interest|IFB|RFP|RFQ|طلب\\s+تقديم\\s+عروض|دعوة\\s+لتقديم\\s+العطاءات|دعوة\\s+مناقصة)$/i.test(noticeType))continue;
-  const buyerMatch=context.match(/buyer\\s*[:：]?\\s*(.{2,180}?)(?=\\s+(?:create\\/change\\s*date|countries|deadline|type|original\\s*language|estimated\\s*value)\\s*[:：]?|$)/i);
-  const buyer=buyerMatch?buyerMatch[1].trim().replace(/\\s+/g,' ').slice(0,180):'جهة الشراء غير محددة — يلزم التحقق';
-  const numberMatch=context.match(/(?:notice\\/contract\\s*number|tender\\s*(?:no\\.?|number)|رقم\\s*العطاء)\\s*[:：]?\\s*([A-Z0-9][A-Z0-9\\/-]{2,})/i);
+  if(!noticeType||!/^(?:invitation\s+for\s+bids?|request\s+for\s+proposals?|request\s+for\s+quotations?|request\s+for\s+expressions\s+of\s+interest|expression\s+of\s+interest|IFB|RFP|RFQ|طلب\s+تقديم\s+عروض|دعوة\s+لتقديم\s+العطاءات|دعوة\s+مناقصة)$/i.test(noticeType))continue;
+  const buyerMatch=context.match(/buyer\s*[:：]?\s*(.{2,180}?)(?=\s+(?:create\/change\s*date|countries|deadline|type|original\s*language|estimated\s*value)\s*[:：]?|$)/i);
+  const buyer=buyerMatch?buyerMatch[1].trim().replace(/\s+/g,' ').slice(0,180):'جهة الشراء غير محددة — يلزم التحقق';
+  const numberMatch=context.match(/(?:notice\/contract\s*number|tender\s*(?:no\.?|number)|رقم\s*العطاء)\s*[:：]?\s*([A-Z0-9][A-Z0-9\/-]{2,})/i);
   seen.add(noticeId);
   items.push({id:source.key+':'+noticeId,title:title.slice(0,300),authority:buyer,country:source.country||'JO',sector:null,
    tenderNumber:numberMatch?numberMatch[1]:null,
    summary:'إعلان مناقصة في '+(source.country||'JO')+' كما نشره DGMarket. الجهة المشترية: '+buyer+' | النوع: '+noticeType+' | آخر موعد المنشور: '+closingAt+' | مصدر تجميعي؛ يلزم مراجعة الجهة الأصلية ووثائقها قبل التقديم.',
-   publishedAt:null,closingAt,sourceUrl:detail.toString(),applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+   publishedAt:null,closingAt,sourceUrl:detail.toString(),applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
