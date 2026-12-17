@@ -10,6 +10,15 @@ const { AppError } = require('../lib/errors');
 const { getVerifiedJonepsNoticeUrl, isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
+const normalizePublicOpportunityUrl = (sourceKey, rawUrl) => {
+  const value=String(rawUrl||'').trim();
+  if(String(sourceKey||'').toLowerCase()!=='mutah'||!value)return value;
+  try {
+    const parsed=new URL(value);
+    if(parsed.protocol==='https:'&&parsed.hostname.toLowerCase()==='mutah.edu.jo')parsed.hostname='www.mutah.edu.jo';
+    return parsed.toString();
+  } catch (_) { return value; }
+};
 
 router.get('/procurement/tenders', (req,res) => {
   const db=getDB();
@@ -301,7 +310,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // Resolve the exact notice at read time without a production sync or DB write.
     const candidateUrl=sourceKey==='joneps'
       ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
-      : row.source_url;
+      : normalizePublicOpportunityUrl(sourceKey,row.source_url);
     if (!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return null;
     try {
       const parsed = new URL(String(candidateUrl));
@@ -361,8 +370,14 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // A DGMarket URL is an individual notice on an aggregator, not the
   // contracting authority's own website. Return its explicit type so the UI
   // never labels it as an official authority notice.
-  const candidateUrl=String(row.source_url||'').trim();
+  const candidateUrl=normalizePublicOpportunityUrl(sourceKey,row.source_url);
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
+    if(sourceKey==='mutah') return res.status(404).json({error:{
+      code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
+      message:'تعذر الوصول إلى رابط العطاء الفردي؛ افتح قائمة العطاءات الرسمية في جامعة مؤتة وابحث باسم العطاء.',
+      fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
+      tenderTitle:String(row.title||'').trim()
+    }});
     return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
   }
   try {

@@ -477,6 +477,22 @@ test('public tender attachments require paid subscription; admin and preview dem
 });
 
 
+test('Mutah official-source links are canonicalized to the live www tender listing host',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('mutah-www-canonical','mutah','mutah-www-canonical','Mutah test tender','https://mutah.edu.jo/Lists/Tenders/Tenders.aspx','open','2099-12-31')`).run();
+ try{
+  const official=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical/official-source');
+  assert.equal(official.status,200);
+  assert.equal(official.data.url,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  const detail=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical');
+  assert.equal(detail.status,200);
+  assert.equal(detail.data.opportunity.sourceUrl,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+ }finally{
+  db.prepare("DELETE FROM tender_opportunities WHERE id='mutah-www-canonical'").run();
+ }
+});
+
 test('DGMarket Jordan official notice route opens the exact verified individual page for an entitled subscriber',async()=>{
  const db=getDB();
  const officialUrl='https://www.dgmarket.in/Notice/119334089';

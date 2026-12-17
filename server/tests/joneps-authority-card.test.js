@@ -21,7 +21,9 @@ test('all tender cards try the individual official notice and fall back to their
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
   assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
   assert.ok(html.includes('const useFallback=async()=>'));
-  assert.ok(html.includes('tab.location.replace(fallbackUrl)'));
+  assert.ok(html.includes('window.location.assign(fallbackUrl)'), 'fallback must navigate the current tab rather than rely on a delayed popup');
+  assert.ok(html.includes('window.location.assign(target.href)'), 'verified individual notices must navigate the current tab');
+  assert.ok(!html.includes("window.open('about:blank'"), 'do not create an empty popup before the async entitlement check');
   assert.ok(html.includes('card.addEventListener(\'click\',event=>'));
   assert.ok(html.includes("if(event.key==='Enter'||event.key===' ')"));
   assert.ok(!html.includes('openDgMarketNotice'), 'DGMarket must use the shared navigation path');
@@ -33,7 +35,7 @@ test('JONEPS and Jordan authority cards expose their official source fallback de
     ['joneps','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'],
     ['modee','https://modee.gov.jo/AR/Modules/AdvancedTenders'],
     ['ssc','https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/'],
-    ['mutah','https://mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
+    ['mutah','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
     ['yu','https://tendering.yu.edu.jo/tendering/'],
     ['moa','https://www.moa.gov.jo/ar/modules/tenders'],
     ['dgmarket_jo','https://www.dgmarket.in/NoticeList?country=jo']
@@ -59,7 +61,7 @@ test('subscription and authentication denials never fall through to public-sourc
   assert.ok(html.includes('if(response.status===402||response.status===401||response.status===403)'));
   assert.ok(html.includes('Do not use the public-source fallback to bypass the server\'s access policy.'));
   assert.ok(html.includes("['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(payload.error?.code)"), 'both explicit unavailable-notice codes must use the configured source fallback');
-  assert.ok(html.includes('Copy only after the official-source endpoint confirms entitlement.'));
+  assert.ok(html.includes('The official-source endpoint is the entitlement gate. Never expose'));
   assert.ok(html.includes('const copyTitleForFallback=async()=>'));
   assert.ok(html.includes('const copied=await copyTitleForFallback();'));
   assert.ok(!html.includes('titleCopyPromise'), 'title must not be copied before entitlement is checked');
