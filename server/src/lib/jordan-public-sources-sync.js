@@ -461,26 +461,28 @@ function parseNCC(html,source,today=ammanToday()){
 
 function parseEHS(html,source,today=ammanToday()){
  const items=[],seen=new Set();
- for(const rowMatch of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+ for(const rowMatch of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=rowMatch[0];
-  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(cell=>decode(cell[1]));
-  if(cells.length<6||/tender\\s*no\\.|رقم العطاء/i.test(cells[0]))continue;
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(cell=>decode(cell[1]));
+  if(cells.length<6||/tender\s*no\.|رقم العطاء/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
   const closingAt=dateISO(cells[5]);
-  if(!/^(?:RFP|RFQ|IFB)[A-Z0-9\\/-]*$/i.test(number)||title.length<8||!closingAt||seen.has(number))continue;
-  const documents=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+  if(!/^(?:RFP|RFQ|IFB)[A-Z0-9\/-]*$/i.test(number)||title.length<8||!closingAt||seen.has(number))continue;
+  const documents=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
-   .filter(a=>a.url&&(/\\.pdf(?:$|[?#])/i.test(a.url)||/download|تنزيل|تحميل/i.test(a.label)))
+   .filter(a=>a.url&&(/\.pdf(?:$|[?#])/i.test(a.url)||/download|تنزيل|تحميل/i.test(a.label)))
    .map(a=>({label:a.label||'وثيقة العطاء',url:a.url,availability:'public-source-link'}));
   seen.add(number);
   items.push({id:source.key+':'+number,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
    summary:'ثمن وثائق العطاء: '+(cells[2]||'غير مذكور')+' | كفالة دخول العطاء: '+(cells[3]||'غير مذكورة')+' | آخر موعد لشراء الوثائق: '+(cells[4]||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt,
-   publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+   publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
-\nfunction parseSource(html,source,today=ammanToday()){
- if(source.key==='ehs')return parseEHS(html,source,today);\n if(source.key==='ncc')return parseNCC(html,source,today);
+
+function parseSource(html,source,today=ammanToday()){
+ if(source.key==='ehs')return parseEHS(html,source,today);
+ if(source.key==='ncc')return parseNCC(html,source,today);
  if(source.key==='mpwh')return parseMPWH(html,source,today);
  if(source.key==='moj')return parseMOJ(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
