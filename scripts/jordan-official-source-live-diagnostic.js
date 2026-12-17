@@ -10,21 +10,21 @@ const headers = {
 };
 function inspectUnparsedPage(html, baseUrl) {
   const raw = String(html || '');
-  const title = (raw.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 240);
-  const body = (raw.match(/<body\\b[^>]*>([\\s\\S]*?)<\\/body>/i)?.[1] || raw)
-    .replace(/<(script|style|noscript|svg)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
-    .replace(/<(?:br|\\/p|\\/div|\\/li|\\/tr|\\/h[1-6])\\b[^>]*>/gi, '\\n')
+  const title = (raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
+  const body = (raw.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] || raw)
+    .replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/h[1-6])\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-    .replace(/[\\t ]+/g, ' ').replace(/\\n\\s*/g, '\\n').trim();
-  const links = [...raw.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+    .replace(/[\t ]+/g, ' ').replace(/\n\s*/g, '\n').trim();
+  const links = [...raw.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
     .slice(0, 80).map(m => ({
-      text: m[2].replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 140),
+      text: m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140),
       href: (() => { try { return new URL(m[1], baseUrl).href; } catch { return null; } })()
     })).filter(x => x.href);
-  const scripts = [...raw.matchAll(/<script\\b[^>]*src=["']([^"']+)["']/gi)]
+  const scripts = [...raw.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)]
     .slice(0, 20).map(m => { try { return new URL(m[1], baseUrl).href; } catch { return m[1]; } });
   return { title, bodyText: body.slice(0, 7000), links, scripts, htmlLength: raw.length };
 }
