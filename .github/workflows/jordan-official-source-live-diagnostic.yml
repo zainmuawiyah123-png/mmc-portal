@@ -1,0 +1,24 @@
+name: Jordan official source live read-only diagnostic
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/jordan-official-source-live-diagnostic.yml'
+      - 'scripts/jordan-official-source-live-diagnostic.js'
+      - 'server/src/lib/jordan-public-sources-sync.js'
+permissions:
+  contents: read
+jobs:
+  inspect-official-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+      - name: Fetch official listings and sample detail pages without writing data
+        run: node scripts/jordan-official-source-live-diagnostic.js
