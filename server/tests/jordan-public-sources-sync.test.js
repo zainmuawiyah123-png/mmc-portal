@@ -86,6 +86,34 @@ test('DGMarket Jordan parser imports only dated Jordan bid notices with verified
 });
 
 
+
+test('DGMarket parser is country-configurable and rejects cross-country notices for all GCC feeds',()=>{
+ const countries=[
+  ['dgmarket_sa','SA','Saudi Arabia','sa'],
+  ['dgmarket_ae','AE','United Arab Emirates','ae'],
+  ['dgmarket_kw','KW','Kuwait','kw'],
+  ['dgmarket_bh','BH','Bahrain','bh'],
+  ['dgmarket_qa','QA','Qatar','qa'],
+  ['dgmarket_om','OM','Oman','om']
+ ];
+ for(const [key,country,countryName,code] of countries){
+  const source=SOURCES.find(item=>item.key===key);
+  assert.ok(source,'missing source '+key);
+  assert.equal(source.country,country);
+  assert.equal(source.countryName,countryName);
+  assert.match(source.url,new RegExp('country='+code));
+  const html='<div><a href="https://www.dgmarket.in/Notice/119900001">Construction of public infrastructure package</a> Buyer : Public Works Authority Countries : ['+countryName+'] Deadline : 2027-02-15 00:00:00 Type : Invitation for Bids</div>'+
+   '<div><a href="https://www.dgmarket.in/Notice/119900002">Foreign country construction tender</a> Buyer : Buyer X Countries : [Jordan] Deadline : 2027-02-15 00:00:00 Type : Invitation for Bids</div>';
+  const rows=parseDGMarket(html,source,'2026-12-17');
+  assert.equal(rows.length,1,key+' must import only its own country');
+  assert.equal(rows[0].country,country);
+  assert.equal(rows[0].authority,'Public Works Authority');
+  assert.equal(rows[0].closingAt,'2027-02-15');
+  assert.equal(rows[0].status,'open');
+  assert.equal(rows[0].id,key+':119900001');
+ }
+});
+
 test('DGMarket notice details extraction retains the public detail text and deadline',()=>{
  const source=SOURCES.find(item=>item.key==='dgmarket_jo');
  const item={title:'Purchase of electrical systems',sourceUrl:'https://www.dgmarket.in/Notice/119334106',closingAt:'2026-12-31',tenderNumber:null,publishedAt:null};
@@ -106,6 +134,10 @@ test('DGMarket and JPMC run first as independent live Jordan sync sources',()=>{
  assert.ok(dg>=0,'DGMarket must be explicitly scheduled');
  assert.ok(jpmc>dg,'JPMC must run immediately after DGMarket');
  assert.ok(modee>jpmc,'priority Jordan feeds must run before unrelated sources');
+ for(const key of ['dgmarket_sa','dgmarket_ae','dgmarket_kw','dgmarket_bh','dgmarket_qa','dgmarket_om']){
+  const index=scheduler.indexOf("await runSource('"+key+"'");
+  assert.ok(index>jpmc&&index<modee,key+' must run after Jordan and before unrelated sources');
+ }
  assert.match(scheduler,/includeKeys:\s*\[key\]/);
  assert.match(scheduler,/fetchDetails:\s*true/);
 });

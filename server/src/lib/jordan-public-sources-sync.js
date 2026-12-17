@@ -38,6 +38,12 @@ const SOURCES=[
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
  {key:'dgmarket_jo',name:'DGMarket - مناقصات الأردن (مصدر تجميعي)',url:'https://www.dgmarket.in/NoticeList?country=jo',country:'JO',authority:'جهات الشراء الأردنية — عبر DGMarket'},
+ {key:'dgmarket_sa',name:'DGMarket - مناقصات المملكة العربية السعودية',url:'https://www.dgmarket.in/NoticeList?country=sa',country:'SA',countryName:'Saudi Arabia',authority:'جهات الشراء السعودية — عبر DGMarket'},
+ {key:'dgmarket_ae',name:'DGMarket - مناقصات الإمارات العربية المتحدة',url:'https://www.dgmarket.in/NoticeList?country=ae',country:'AE',countryName:'United Arab Emirates',authority:'جهات الشراء الإماراتية — عبر DGMarket'},
+ {key:'dgmarket_kw',name:'DGMarket - مناقصات الكويت',url:'https://www.dgmarket.in/NoticeList?country=kw',country:'KW',countryName:'Kuwait',authority:'جهات الشراء الكويتية — عبر DGMarket'},
+ {key:'dgmarket_bh',name:'DGMarket - مناقصات البحرين',url:'https://www.dgmarket.in/NoticeList?country=bh',country:'BH',countryName:'Bahrain',authority:'جهات الشراء البحرينية — عبر DGMarket'},
+ {key:'dgmarket_qa',name:'DGMarket - مناقصات قطر',url:'https://www.dgmarket.in/NoticeList?country=qa',country:'QA',countryName:'Qatar',authority:'جهات الشراء القطرية — عبر DGMarket'},
+ {key:'dgmarket_om',name:'DGMarket - مناقصات سلطنة عُمان',url:'https://www.dgmarket.in/NoticeList?country=om',country:'OM',countryName:'Oman',authority:'جهات الشراء العُمانية — عبر DGMarket'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
@@ -392,8 +398,9 @@ function parseDGMarket(html,source,today=ammanToday()){
   const scoped=raw.slice(pos,Math.min(endPos,pos+5000));
   const context=decode(scoped).replace(/\s+/g,' ');
   const countryMatch=context.match(/countries?\s*[:：]?\s*\[?([^\]\n|]+)/i);
-  // Require explicit Jordan metadata on each notice; the country query alone is not proof.
-  if(!countryMatch||!/\bJordan\b|\bJO\b/i.test(countryMatch[1]))continue;
+  // Require the exact configured country in each notice; the query parameter alone is not proof.
+  const expectedCountry=String(source.countryName||'Jordan');
+  if(!countryMatch||countryMatch[1].trim().toLowerCase()!==expectedCountry.toLowerCase())continue;
   const deadline=context.match(/(?:deadline|closing\s*date|آخر\s*موعد(?:\s*للتقديم)?|تاريخ\s*الإغلاق)\s*[:：]?\s*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})/i);
   const closingAt=deadline?dateISO(deadline[1]):null;if(!closingAt)continue;
   const typeMatch=context.match(/(?:type|notice\s*type|نوع\s*الإعلان)\s*[:：]?\s*(.{2,100}?)(?=\s+(?:original\s*language|countries|deadline|buyer|create\/change\s*date|estimated\s*value)\s*[:：]?|$)/i);
@@ -439,7 +446,7 @@ function parseJPMC(html,source,today=ammanToday()){
 function parseSource(html,source,today=ammanToday()){
  if(source.key==='mutah')return parseMutah(html,source,today);
  if(source.key==='jpmc')return parseJPMC(html,source,today);
- if(source.key==='dgmarket_jo')return parseDGMarket(html,source,today);
+ if(String(source.key||'').startsWith('dgmarket_'))return parseDGMarket(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
  if(source.key==='yu')return parseYarmouk(html,source,today);

@@ -117,7 +117,14 @@ async function runOpportunitySyncJob() {
   });
   await runSource('dgmarket_jo',()=>syncJordanSource('dgmarket_jo'));
   await runSource('jpmc',()=>syncJordanSource('jpmc'));
-  // Continue with the remaining Jordan and international feeds after the priority pair.
+  // DGMarket Gulf feeds are isolated by country key and require matching notice metadata.
+  await runSource('dgmarket_sa',()=>syncJordanSource('dgmarket_sa'));
+  await runSource('dgmarket_ae',()=>syncJordanSource('dgmarket_ae'));
+  await runSource('dgmarket_kw',()=>syncJordanSource('dgmarket_kw'));
+  await runSource('dgmarket_bh',()=>syncJordanSource('dgmarket_bh'));
+  await runSource('dgmarket_qa',()=>syncJordanSource('dgmarket_qa'));
+  await runSource('dgmarket_om',()=>syncJordanSource('dgmarket_om'));
+  // Continue with the remaining Jordan and international feeds after the DGMarket country feeds.
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('amman',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
