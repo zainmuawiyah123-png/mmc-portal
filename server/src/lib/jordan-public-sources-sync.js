@@ -117,7 +117,7 @@ function parseMutah(html,source,today=ammanToday()){
   const documents=links.filter(a=>/[.]pdf(?:$|[?#])/i.test(a.url)).map(a=>({label:a.label||'وثيقة العطاء',url:a.url,availability:'public-source-link'}));
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
    summary:'تاريخ الطرح: '+(publishedAt||'غير مذكور')+' | آخر موعد: '+closingAt+' | ثمن النسخة: '+(cells[5]||'غير مذكور'),
-   publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
+   publishedAt,closingAt,sourceUrl:detail?.url||null,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
  }
  return items;
 }
@@ -315,7 +315,7 @@ function parseYarmouk(html,source,today=ammanToday()){
   const publishedAt=dateISO(cells[3]);
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number||null,
    summary:'ثمن النسخة: '+(cells[2]||'غير مذكور')+' | آخر موعد لشراء الوثائق: '+(cells[3]||'غير محدد')+' | آخر موعد لتقديم العروض: '+(closingAt||'غير منشور في الجدول')+' | موعد فتح العروض: '+(cells[5]||'غير محدد'),
-   publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:!closingAt?'undated':(closingAt<today?'closed':'open'),language:'ar'});
+   publishedAt,closingAt,sourceUrl:detail?.url||null,applicationUrl:null,documents,status:!closingAt?'undated':(closingAt<today?'closed':'open'),language:'ar'});
  }
  return items;
 }
