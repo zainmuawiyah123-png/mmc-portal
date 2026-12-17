@@ -110,8 +110,8 @@ test('anonymous viewers can read tender details but cannot access official sourc
   assert.equal(response.data.details.remarks,'Public tender summary');
   assert.equal(response.data.details.officialNoticeUrl,undefined);
   assert.equal(response.data.details.submissionUrl,undefined);
-  assert.ok(Array.isArray(response.data.documents));
-  assert.ok(response.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
+  assert.equal(response.data.requiresSubscription,true,'public viewers must receive an explicit subscription state');
+  assert.deepEqual(response.data.documents,[],'public viewers must not receive protected document download links');
   assert.ok((response.headers.get('cache-control')||'').includes('no-store'));
   const serialized=JSON.stringify(response.data);
   assert.ok(!serialized.includes('https://arabpotash.com/notice/123'));
@@ -201,8 +201,8 @@ test('public directory detail stays open while official notice links require ent
   assert.equal(anonymous.status,200,'anonymous viewer can read the public tender details');
   assert.equal(anonymous.data.opportunity.title,'Entitled JONEPS notice');
   assert.equal(anonymous.data.opportunity.sourceUrl,null,'anonymous viewer must not receive the individual official notice URL');
-  assert.ok(Array.isArray(anonymous.data.documents));
-  assert.ok(anonymous.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
+  assert.equal(anonymous.data.requiresSubscription,true,'anonymous viewers must be told that full details require subscription');
+  assert.deepEqual(anonymous.data.documents,[],'anonymous viewers must not receive protected document download links');
   assert.ok(!JSON.stringify(anonymous.data.documents).includes('joneps.gov.jo'));
   assert.ok((anonymous.headers.get('cache-control')||'').includes('no-store'));
  } finally {
@@ -529,4 +529,32 @@ test('DGMarket Jordan official notice route opens the exact verified individual 
  assert.equal(untrusted.status,404,'untrusted hosts must remain blocked');
  assert.equal(untrusted.data.error.code,'OFFICIAL_NOTICE_UNAVAILABLE');
  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('dgmarket-jo-official-route','dgmarket-jo-untrusted-route')").run();
+});
+
+
+test('native official-source redirects preserve public listings and block paid individual notices',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('redirect-joneps-list','joneps','redirect-joneps-list','Redirect JONEPS listing','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('redirect-mutah-list','mutah','redirect-mutah-list','Redirect Mutah listing','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('redirect-dgmarket-notice','dgmarket_jo','119334089','Redirect DGMarket notice','https://www.dgmarket.in/Notice/119334089','open','2099-12-31')`).run();
+ try{
+  const joneps=await fetch(base+'/api/public/contractor/opportunities/redirect-joneps-list/official-source?redirect=1',{redirect:'manual'});
+  assert.equal(joneps.status,302);
+  assert.equal(joneps.headers.get('location'),'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+  const mutah=await fetch(base+'/api/public/contractor/opportunities/redirect-mutah-list/official-source?redirect=1',{redirect:'manual'});
+  assert.equal(mutah.status,302);
+  assert.equal(mutah.headers.get('location'),'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  const protectedNotice=await fetch(base+'/api/public/contractor/opportunities/redirect-dgmarket-notice/official-source?redirect=1',{redirect:'manual'});
+  assert.equal(protectedNotice.status,402,'public viewers must not be redirected to a paid individual notice');
+  assert.match(protectedNotice.headers.get('content-type')||'',/text\/html/);
+  const html=await protectedNotice.text();
+  assert.match(html,/يتطلب فتح الإعلان اشتراك دليل العطاءات/);
+  assert.match(html,/register\.html\?purpose=tenders/);
+  assert.doesNotMatch(html,/dgmarket\.in\/Notice/);
+ }finally{
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('redirect-joneps-list','redirect-mutah-list','redirect-dgmarket-notice')").run();
+ }
 });
