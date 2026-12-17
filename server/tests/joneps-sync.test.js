@@ -20,6 +20,22 @@ test('JONEPS retries the native fetch transport after a transient network failur
   assert.equal(calls, 2);
 });
 
+
+test('JONEPS production transport falls back from IPv4 to automatic DNS', async () => {
+  const calls = [];
+  const html = '<html><body>official JONEPS list</body></html>';
+  const result = await fetchJonepsPage(LIST_URL, {
+    sleep: async () => {},
+    fetchIPv4: async (_url, options) => {
+      calls.push(options.family);
+      if (calls.length === 1) throw Object.assign(new Error('IPv4 connect timeout'), { code: 'ETIMEDOUT' });
+      return { ok: true, status: 200, text: async () => html };
+    }
+  });
+  assert.equal(result, html);
+  assert.deepEqual(calls, [4, null]);
+});
+
 test('JONEPS does not retry permanent HTTP 403 responses', async () => {
   let calls = 0;
   await assert.rejects(
