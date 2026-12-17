@@ -148,14 +148,17 @@ jobs:
           (async () => {
             const browser = await chromium.launch({ headless: true });
             const desktop = await browser.newPage({ viewport: { width: 1440, height: 1200 }, deviceScaleFactor: 1 });
-            await desktop.goto('http://127.0.0.1:4173/public-browse/contractor.html', { waitUntil: 'networkidle' });
-            await desktop.waitForFunction(() => document.querySelector('#external article.panel'));
-            const labels = await desktop.locator('#external').innerText();
-            if (!labels.includes('دي جي ماركت')) throw new Error('DGMarket Jordan label not rendered in contractor page');
+            const feed = require('/tmp/mmc-dgmarket-feed.json');
+            const expectedTitle = (feed.opportunities || []).find(x => x.sourceKey === 'dgmarket_jo')?.title;
+            if (!expectedTitle) throw new Error('No DGMarket Jordan title available for Tender Directory visual proof');
+            await desktop.goto('http://127.0.0.1:4173/tender-opportunities/index.html', { waitUntil: 'networkidle' });
+            await desktop.waitForFunction(() => document.querySelector('#opp-results .opportunity-card'));
+            const labels = await desktop.locator('#opp-results').innerText();
+            if (!labels.includes(expectedTitle)) throw new Error('DGMarket notice title not rendered in Tender Directory page');
             await desktop.screenshot({ path: '../artifacts/dgmarket-jordan-desktop.png', fullPage: true });
             const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-            await mobile.goto('http://127.0.0.1:4173/public-browse/contractor.html', { waitUntil: 'networkidle' });
-            await mobile.waitForFunction(() => document.querySelector('#external article.panel'));
+            await mobile.goto('http://127.0.0.1:4173/tender-opportunities/index.html', { waitUntil: 'networkidle' });
+            await mobile.waitForFunction(() => document.querySelector('#opp-results .opportunity-card'));
             await mobile.screenshot({ path: '../artifacts/dgmarket-jordan-mobile.png', fullPage: true });
             console.log('Rendered desktop and mobile screenshots from the isolated SQLite database.');
             await browser.close();
