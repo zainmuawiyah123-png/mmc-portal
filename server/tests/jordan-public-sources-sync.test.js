@@ -205,3 +205,20 @@ test('FreeTender retains a valid Jordan notice when its feed omits closing_date'
   assert.equal(rows[0].status, 'closed');
   assert.match(rows[0].summary, /تاريخ الإغلاق غير منشور/);
 });
+
+
+const { parseJUST } = require('../src/lib/jordan-public-sources-sync');
+test('JUST parser reads only New Tenders links and excludes Awarding Tenders',()=>{
+ const source={key:'just',authority:'جامعة العلوم والتكنولوجيا الأردنية',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx'};
+ const html='<h2>New Tenders</h2><ul><li><a href="/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/TenderDetails.aspx?id=101">Supply of laboratory equipment for engineering labs</a></li><li><a href="https://evil.example/fake">Fake tender</a></li></ul><h2>Awarding Tenders</h2><a href="/award?id=99">Awarded construction contract</a>';
+ const rows=parseJUST(html,source,'2026-12-17');
+ assert.equal(rows.length,1);
+ assert.match(rows[0].title,/laboratory equipment/);
+ assert.equal(rows[0].sourceUrl,'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/TenderDetails.aspx?id=101');
+ assert.equal(rows[0].closingAt,null);
+ assert.equal(rows[0].status,'undated');
+});
+test('JUST parser returns no records when current tender section is absent',()=>{
+ const source={key:'just',authority:'جامعة العلوم والتكنولوجيا الأردنية',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx'};
+ assert.deepEqual(parseJUST('<h2>Awarding Tenders</h2><a href="/award">Awarded tender</a>',source),[]);
+});
