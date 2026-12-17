@@ -2,7 +2,7 @@
 // Read-only probe of DGMarket's alternate public notice-list endpoint.
 // No database connection and no tender writes.
 const { fetchHtmlIPv4 } = require('../server/src/lib/ipv4-fetch');
-const url = 'https://www2.dgmarket.com/NoticeList?country=jo';
+const url = 'https://www.dgmarket.in/NoticeList?country=jo';
 const headers = {
   Accept: 'text/html,application/xhtml+xml',
   'User-Agent': 'MMC-DGMarket-readonly-diagnostic/1.0 (+https://mmc-portal-1.onrender.com)'
