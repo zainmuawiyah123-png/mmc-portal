@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMPWH, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, discoverPaginationUrls, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMPWH, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -109,6 +109,15 @@ test('Royal Medical Services parser retains notices with an absent closing date 
  assert.equal(rows[0].status,'undated');
  assert.equal(normalizeOpportunityStatus(rows[0],source,'2026-12-17'),'closed');
  assert.equal(rows[0].sourceUrl,'https://jrms.jaf.mil.jo/TenderDetails.aspx?id=17');
+});
+
+test('Jordan source refuses partial import when pagination exceeds the configured page limit', async () => {
+  const source = { key: 'test-paged', authority: 'جهة اختبار', url: 'https://example.gov.jo/tenders', pagination: { discoverLinks: true, maxPages: 1 } };
+  const html = '<html><body><a href="?page=2">2</a><table><tr><td>رقم</td><td>عنوان عطاء</td></tr><tr><td>1</td><td>عطاء تجريبي</td></tr></table></body></html>';
+  await assert.rejects(
+    () => syncOne(source, { fetchHtml: async () => html }),
+    /pagination incomplete: reached maxPages=1/
+  );
 });
 
 test('multi-page Jordan authorities are configured to discover official numbered listing pages', () => {
