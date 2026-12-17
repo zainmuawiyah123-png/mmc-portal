@@ -65,6 +65,21 @@ jobs:
                 const source = SOURCES.find((item) => item.key === key);
                 const response = await fetchHtmlIPv4(source.url, { timeoutMs: 25000, headers: { 'user-agent': 'Mozilla/5.0 MMC-Tender-Directory/1.0', accept: 'text/html,application/xhtml+xml' }, traceLabel: key });
                 const html = await response.text();
+                if (key === 'mutah' && response.ok) {
+                  const links = [...html.matchAll(/<a\\b[^>]*class=["'][^"']*gdlr-core-course-item-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+                    .map((m) => ({ url: new URL(m[1], source.url).href, label: m[2].replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim() }))
+                    .filter((item) => /75\\s*\\/\\s*ت\\s*\\/\\s*2026|80\\s*\\/\\s*ل\\s*ف\\s*\\/\\s*2026/.test(item.label));
+                  for (const item of links) {
+                    try {
+                      const detailResponse = await fetchHtmlIPv4(item.url, { timeoutMs: 25000, headers: { 'user-agent': 'Mozilla/5.0 MMC-Tender-Directory/1.0', accept: 'text/html,application/xhtml+xml' }, traceLabel: 'mutah-detail' });
+                      const detailHtml = await detailResponse.text();
+                      const plain = detailHtml.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\s+/g, ' ').trim();
+                      const dateMatches = [...plain.matchAll(/\\b\\d{1,2}\\/\\d{1,2}\\/20\\d{2}\\b/g)].map((m) => m[0]);
+                      console.log(JSON.stringify({source:'mutah-detail',label:item.label,url:item.url,status:detailResponse.status,bytes:Buffer.byteLength(detailHtml),dates:dateMatches.slice(0,20),text:plain.slice(0,6500)}));
+                    } catch (error) { console.log(JSON.stringify({source:'mutah-detail',label:item.label,url:item.url,error:error.message})); }
+                  }
+                  if (!links.length) console.log(JSON.stringify({source:'mutah-detail',warning:'Target official detail links not found in list markup'}));
+                }
                 const rows = parseSource(html, source, '2026-12-17');
                 const datedOpen = rows.filter((row) => row.status === 'open' && row.closingAt && row.closingAt >= '2026-12-17' && row.sourceUrl && row.sourceUrl !== source.url);
                 const titleProbe = key === 'mutah' ? /75\s*\/\s*ت\s*\/\s*2026|عربات الغولف/i : /T2026\/55\s*SH/i;
