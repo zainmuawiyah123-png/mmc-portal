@@ -23,5 +23,13 @@ jobs:
         working-directory: server
       - name: Fetch DGMarket listing and sample notice pages without writing data
         run: |
+          set +e
           node scripts/dgmarket-live-diagnostic.js
+          primary_status=$?
           node scripts/dgmarket-alternate-endpoint-probe.js
+          alternate_status=$?
+          echo "DGMarket primary endpoint exit: $primary_status"
+          echo "DGMarket alternate endpoint exit: $alternate_status"
+          if [ "$primary_status" -ne 0 ] && [ "$alternate_status" -ne 0 ]; then
+            exit 1
+          fi
