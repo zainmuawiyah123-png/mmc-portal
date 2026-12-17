@@ -348,6 +348,31 @@ function parseBAU(html,source,today=ammanToday()){
  return items;
 }
 
+function parseMPWH(html,source,today=ammanToday()){
+ const raw=String(html||''),items=[],seen=new Set();
+ for(const a of raw.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  const label=decode(a[2]);
+  if(!/(?:اقرأ\s*المزيد|التفاصيل|details|read\s*more)/i.test(label))continue;
+  const link=allowedUrl(a[1],source.url);if(!link)continue;
+  const at=a.index||0,context=raw.slice(Math.max(0,at-2200),Math.min(raw.length,at+a[0].length+300));
+  const plain=decode(context).replace(/\s+/g,' ').trim();
+  const numberMatch=plain.match(/(?:العطاء\s*(?:المحلي\s*)?رقم|رقم\s*العطاء)\s*[:：]?\s*[([]\s*([^)）\]]{3,45})[)\]）]/i);
+  if(!numberMatch||!/(?:عطاء|مناقصة|tender)/i.test(plain))continue;
+  const number=numberMatch[1].trim();
+  const id=source.key+':'+number.replace(/\s+/g,'');
+  if(seen.has(id))continue;
+  const dates=[...plain.matchAll(/(\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/g)].map(m=>dateISO(m[1])).filter(Boolean);
+  const closingAt=dates.length?dates[dates.length-1]:null;
+  const detailTitle=plain.match(/العطاء\s*(?:المحلي\s*)?رقم\s*[:：]?\s*[([]\s*[^)）\]]+[)\]）]\s*(?:الخاص\s*)?([\s\S]{8,360}?)(?:اقرأ\s*المزيد|التفاصيل|read\s*more)/i);
+  const cardTitle=plain.match(/(العطاء\s*(?:المحلي\s*)?الخاص\s*[\s\S]{8,260}?)(?:\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})/i);
+  const title=(detailTitle?('العطاء المحلي رقم ('+number+') '+detailTitle[1]):cardTitle?cardTitle[1]:'العطاء المحلي رقم ('+number+')').replace(/\s+/g,' ').trim();
+  seen.add(id);
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
+   summary:plain.slice(0,1800),publishedAt:dates.length>1?dates[0]:null,closingAt,
+   sourceUrl:link,applicationUrl:null,status:closingAt&&closingAt<today?'closed':'open',language:'ar'});
+ }
+ return items;
+}
 function parseMOJ(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
  const tenderTitle=/(?:دعوة\s*(?:مناقصة|عطاء)|مناقصة\s*(?:رقم|محلية)?|عطاء\s*(?:رقم|توريد|تركيب|صيانة|شراء|تقديم)?|طلب\s*(?:عروض|شراء)|استدراج\s*عروض)/i;
@@ -378,6 +403,7 @@ function parseMOJ(html,source,today=ammanToday()){
 }
 
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='mpwh')return parseMPWH(html,source,today);
  if(source.key==='moj')return parseMOJ(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
@@ -682,4 +708,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,discoverPaginationUrls,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,discoverPaginationUrls,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
