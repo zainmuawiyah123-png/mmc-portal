@@ -354,14 +354,17 @@ function parseMOJ(html,source,today=ammanToday()){
  for(const match of raw.matchAll(/<a\b[^>]*href=["']([^"']*\/AR\/ListDetails\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   let detailUrl;try{detailUrl=new URL(match[1],source.url);}catch(_){continue;}
   if(detailUrl.protocol!=='https:'||detailUrl.hostname!=='www.moj.gov.jo'||!/^\/AR\/ListDetails\//i.test(detailUrl.pathname))continue;
-  const anchorAt=match.index||0,context=raw.slice(Math.max(0,anchorAt-1800),Math.min(raw.length,anchorAt+500));
-  const before=raw.slice(Math.max(0,anchorAt-1200),anchorAt);
+  const anchorAt=match.index||0;
+  const before=raw.slice(Math.max(0,anchorAt-2400),anchorAt);
   const headings=[...before.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)];
-  const title=headings.length?decode(headings[headings.length-1][1]):decode(match[2]);
+  const heading=headings[headings.length-1];
+  const title=heading?decode(heading[1]):decode(match[2]);
   if(!title||!tenderTitle.test(title)||excluded.test(title))continue;
-  const plain=decode(context);
-  const dateMatches=[...plain.matchAll(/(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2})/g)].map(m=>dateISO(m[1])).filter(Boolean);
-  const publishedAt=dateMatches[0]||null;
+  // Read only this notice card's text after its heading to avoid borrowing
+  // the publication date from the preceding announcement.
+  const cardText=heading?decode(before.slice(heading.index+heading[0].length)):decode(before.slice(-700)+' '+match[2]);
+  const dateMatch=cardText.match(/(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2})/);
+  const publishedAt=dateMatch?dateISO(dateMatch[1]):null;
   const idMatch=detailUrl.pathname.match(/\/(\d+)\/?$/);
   const externalId=idMatch?idMatch[1]:detailUrl.pathname;
   if(seen.has(externalId))continue;seen.add(externalId);
