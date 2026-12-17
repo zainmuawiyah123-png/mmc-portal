@@ -21,12 +21,24 @@ const headers = {
           label: m[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim().slice(0, 180),
           href: (() => { try { return new URL(m[1], url).href; } catch { return null; } })()
         })).filter(x => x.href).slice(0, 50);
-      const text = html.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+      const clean = value => value.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+        .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
+        .replace(/&#39;|&#x27;/gi, "'").replace(/&quot;/gi, '"').replace(/\\s+/g, ' ').trim();
+      const noticeRows = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+        .map(m => {
+          const start = Math.max(0, m.index - 900);
+          const end = Math.min(html.length, m.index + m[0].length + 900);
+          const href = (() => { try { return new URL(m[1], url).href; } catch { return null; } })();
+          return { label: clean(m[2]).slice(0, 180), href, context: clean(html.slice(start, end)).slice(0, 650) };
+        })
+        .filter(x => x.href && x.label && !/updateSearch|advanced-search|login|subscribe|signup/i.test(x.href))
+        .filter(x => /Notice|Tender|Bid|Procurement|Invitation|Expression/i.test(x.label + ' ' + x.href))
+        .slice(0, 40);
+      const text = clean(html);
       console.log('DGMARKET_ALTERNATE_ENDPOINT ' + JSON.stringify({
         endpoint: url, status: response.status, title, htmlLength: html.length,
-        noticeLikeLinks: links.filter(x => /notice|detail|view|tender/i.test(x.href + ' ' + x.label)).slice(0, 25),
-        sampleText: text.slice(0, 5000)
+        noticeRows, sampleText: text.slice(0, 2200)
       }));
       return;
     } catch (error) {
