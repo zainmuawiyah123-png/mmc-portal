@@ -163,7 +163,7 @@ function parseFreeTender(raw,source,today=ammanToday()){
   const buyer=decode(tender.buyer||'مصدر الجهة غير محدد');
   const sector=decode(tender.sector||'');
   const summary='بيانات مجمعة من FreeTender؛ الجهة: '+buyer+(sector?' | القطاع: '+sector:'')+(closingAt?' | آخر موعد: '+(closingAt||'غير منشور في المصدر'):' | تاريخ الإغلاق غير منشور في التغذية')+' | يجب مراجعة الإعلان الأصلي قبل التقديم.';
-  items.push({id:'freetender_jo:'+id,title:title.slice(0,300),authority:buyer,country:'JO',sector:sector||null,tenderNumber:null,summary:summary.slice(0,2500),publishedAt,closingAt,sourceUrl:'https://freetender.net/',applicationUrl:link,status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+  items.push({id:'freetender_jo:'+id,title:title.slice(0,300),authority:buyer,country:'JO',sector:sector||null,tenderNumber:null,summary:summary.slice(0,2500),publishedAt,closingAt,sourceUrl:'https://freetender.net/',applicationUrl:link,status:!closingAt||closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
