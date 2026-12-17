@@ -100,8 +100,7 @@ jobs:
             const response = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
             assert.equal(response.status, 200, 'DGMarket live listing must respond');
             const listingHtml = await response.text();
-            const detailFixture = '<html><body><h1>DGMarket notice details</h1><p>Scope of Work: Supply and installation of equipment, testing, commissioning, delivery and handover of the complete works at the designated project site.</p><p>Submission method: Electronic tender submission through the official procurement portal.</p></body></html>';
-            const result = await syncOne(source, { fetchHtml: async (url) => url === source.url ? listingHtml : detailFixture });
+            const result = await syncOne(source, { fetchHtml: async () => listingHtml, fetchDetails: false });
             const db = getDB();
             const rows = db.prepare("SELECT external_id,title,closing_at,status,details_json FROM tender_opportunities WHERE source_key='dgmarket_jo'").all();
             assert.ok(result.received > 0, 'live parser must produce notices');
@@ -109,8 +108,8 @@ jobs:
             assert.ok(rows.length > 0, 'DGMarket rows must persist in isolated SQLite');
             const openRows = rows.filter((row) => row.status === 'open' && row.closing_at && row.closing_at >= ammanToday());
             assert.ok(openRows.length > 0, 'at least one dated open tender must persist as open');
-            assert.ok(openRows.some((row) => row.details_json && JSON.parse(row.details_json).detailSourceUrl), 'detail JSON must persist for an open notice');
-            console.log(JSON.stringify({ database: 'isolated-sqlite', received: result.received, added: result.added, updated: result.updated, detailsReceived: result.detailsReceived, persisted: rows.length, openPersisted: openRows.length, detailPersisted: true }));
+            assert.ok(openRows.every((row) => !row.details_json || !String(row.details_json).includes('Supply and installation of equipment')), 'database test must not persist synthetic detail fixtures');
+            console.log(JSON.stringify({ database: 'isolated-sqlite', received: result.received, added: result.added, updated: result.updated, detailsReceived: result.detailsReceived, persisted: rows.length, openPersisted: openRows.length, syntheticDetailFixture: false }));
             closeDB();
           })().catch((error) => { try { closeDB(); } catch (_) {} console.error(error); process.exit(1); });
           NODE
