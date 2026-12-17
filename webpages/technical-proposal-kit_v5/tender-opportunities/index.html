@@ -394,15 +394,21 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
       titleLink.addEventListener('click',()=>{
         const title=String(o.title||'').trim();
         if(!title)return;
-        if(navigator.clipboard&&window.isSecureContext){
+        // Copy synchronously inside the trusted click before same-tab navigation.
+        // This avoids losing an asynchronous clipboard promise during page unload.
+        let copied=false;
+        try{
+          const temp=document.createElement('textarea');temp.value=title;temp.setAttribute('readonly','');
+          temp.style.position='fixed';temp.style.top='0';temp.style.left='-9999px';
+          document.body.appendChild(temp);temp.focus();temp.select();temp.setSelectionRange(0,temp.value.length);
+          copied=document.execCommand('copy');temp.remove();
+        }catch(_){}
+        if(copied&&copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
+        // Use the modern API as a secondary attempt where supported.
+        if(!copied&&navigator.clipboard&&window.isSecureContext){
           navigator.clipboard.writeText(title).then(()=>{
             if(copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
           }).catch(()=>{});
-        }else{
-          try{
-            const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
-            document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();
-          }catch(_){}
         }
       });
       titleHeading.textContent='';
