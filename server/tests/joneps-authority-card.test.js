@@ -11,17 +11,17 @@ test('every synchronized tender card uses the shared title-copy control', () => 
   assert.ok(html.includes('data-copy-tender-title'));
   assert.ok(html.includes('data-copy-tender-status'));
   assert.ok(html.includes('navigator.clipboard.writeText(title)'));
-  assert.ok(html.includes('تم نسخ اسم العطاء. الصقه في بحث موقع الجهة.'));
+  assert.ok(html.includes("en?'Tender title copied.':'تم نسخ اسم العطاء.'"));
   assert.ok(!html.includes('data-copy-joneps-title'), 'copy action must not be JONEPS-only');
 });
 
 test('tender titles use a native server-validated official-source link', () => {
-  assert.ok(html.includes("const sourceKey=String(o.sourceKey||'')"));
+  assert.ok(html.includes("const sourceKey=String(o.sourceKey||'').toLowerCase()"));
   assert.ok(html.includes("const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))"));
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
-  assert.ok(html.includes("official-source?redirect=1"), 'title links use the server redirect endpoint');
-  assert.ok(html.includes("titleLink.target='_blank'"), 'open in a browser-managed tab');
-  assert.ok(html.includes("titleHeading.replaceChildren(titleLink)"), 'the tender title itself is clickable');
+  assert.ok(html.includes("official-source?redirect=1&listing=1"), 'title links open the official listing through the server redirect endpoint');
+  assert.ok(html.includes("titleLink.target='_self'"), 'open in a browser-managed tab');
+  assert.ok(html.includes('titleHeading.appendChild(titleLink)'), 'the tender title itself is clickable');
   assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'do not rely on a delayed about:blank popup');
   assert.ok(!html.includes('const openNotice='), 'remove the legacy competing card navigation handler');
   assert.ok(html.includes("detailButton.addEventListener('click'"), 'the details action remains separate from official navigation');
@@ -64,7 +64,7 @@ test('tender title click copies the title without bypassing the server entitleme
 });
 
 test('public listing fallbacks are handled by the server redirect endpoint', () => {
-  assert.ok(html.includes("official-source?redirect=1"));
+  assert.ok(html.includes("official-source?redirect=1&listing=1"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
 });
@@ -73,5 +73,5 @@ test('public listing fallbacks are handled by the server redirect endpoint', () 
 test('JONEPS and Mutah retain public listing fallbacks through the server redirect route', () => {
   assert.ok(html.includes("official-source?redirect=1"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
-  assert.ok(html.includes("titleLink.target='_blank'"));
+  assert.ok(html.includes("titleLink.target='_self'"));
 });

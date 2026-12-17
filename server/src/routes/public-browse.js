@@ -333,8 +333,8 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details:directoryAccess?details:safePublicDetails(details),
-    // Do not even advertise protected document endpoints to public viewers.
-    // The download route remains independently entitlement-checked as defense in depth.
+    // Do not expose document metadata or download endpoints to public viewers.
+    // The download route independently checks paid Tender Directory entitlement.
     documents:directoryAccess?documents:[]
   });
 });
@@ -363,6 +363,22 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
     }
     return res.status(402).type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الاشتراك مطلوب</title><main style="max-width:680px;margin:12vh auto;padding:28px;font-family:Arial,sans-serif;line-height:1.8"><h1>يتطلب فتح الإعلان اشتراك دليل العطاءات</h1><p>يمكنك مشاهدة ملخص العطاء، لكن فتح الإعلان الفردي من خلال MMC يتطلب اشتراكاً فعالاً بقيمة 10 دولارات شهرياً.</p><a href="/portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders" style="display:inline-block;padding:10px 18px;background:#c56612;color:white;border-radius:8px;text-decoration:none">الاشتراك وتفعيل الوصول</a><p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></html>');
   };
+  // Gate every official-source navigation path, including public listing fallbacks.
+  // Public summaries remain readable, but opening any source page requires directory access.
+  if(requireDirectoryAccess()) return;
+  // The tender-title click intentionally opens the source's listing page (not
+  // an individual notice) so the copied title can be pasted into its search.
+  // Keep the destination server-validated and behind the same subscription gate.
+  if(redirectMode && String(req.query.listing||'')==='1') {
+    const defaultListing=sourceKey==='joneps'
+      ? 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
+      : sourceKey==='mutah'
+        ? 'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'
+        : '';
+    const listingUrl=fallbackFromClient||defaultListing;
+    if(listingUrl && isAllowedPublicDocumentUrl(sourceKey,listingUrl)) return res.redirect(302,listingUrl);
+    return res.status(404).type('text').send('Official tender listing is unavailable.');
+  }
   const respondWithNotice=(payload)=>{
     if(redirectMode) return res.redirect(302,payload.url);
     return res.json(payload);
@@ -381,7 +397,6 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
         tenderTitle:String(row.title||'').trim()
       });
     }
-    if(requireDirectoryAccess()) return;
     return respondWithNotice({
       url:new URL(candidateUrl).toString(),
       noticeType:'authority',
@@ -403,7 +418,6 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   }
   // Other sources require directory entitlement before either an individual
   // notice or the source-list fallback is opened.
-  if(requireDirectoryAccess()) return;
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
     return redirectFallback(fallbackFromClient,{
       code:'OFFICIAL_NOTICE_UNAVAILABLE',

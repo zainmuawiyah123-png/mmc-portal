@@ -111,7 +111,11 @@ test('anonymous viewers can read tender details but cannot access official sourc
   assert.equal(response.data.details.officialNoticeUrl,undefined);
   assert.equal(response.data.details.submissionUrl,undefined);
   assert.equal(response.data.requiresSubscription,true,'public viewers must receive an explicit subscription state');
-  assert.deepEqual(response.data.documents,[],'public viewers must not receive protected document download links');
+  assert.deepEqual(response.data.documents,[],'public viewers must not receive document metadata or download links');
+  const entitled=await getAsAdmin('/api/public/contractor/opportunities/subscription-gated-notice');
+  assert.equal(entitled.status,200);
+  assert.equal(entitled.data.documents.length,1,'entitled administrators retain document metadata for authorized review');
+  assert.match(entitled.data.documents[0].downloadUrl,/^\/api\/public\/contractor\/opportunities\/subscription-gated-notice\/documents\/.+\/download$/);
   assert.ok((response.headers.get('cache-control')||'').includes('no-store'));
   const serialized=JSON.stringify(response.data);
   assert.ok(!serialized.includes('https://arabpotash.com/notice/123'));
@@ -167,10 +171,8 @@ test('authenticated contractors without a current Tender Directory subscription 
    assert.equal(access.status,402,user.id+' must not receive directory entitlement');
    assert.equal(access.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
    const official=await get('/api/public/contractor/opportunities/'+noticeId+'/official-source',{headers});
-   assert.equal(official.status,404,user.id+' may open only the public JONEPS listing fallback');
-   assert.equal(official.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
-   assert.equal(official.data.url,undefined,'fallback response must not expose an individual notice URL');
-   assert.equal(official.data.error.fallbackUrl,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+   assert.equal(official.status,402,user.id+' must be blocked before any JONEPS fallback redirect');
+   assert.equal(official.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
   }
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id IN ('expired-tenders-regression','inactive-tenders-regression')").run();
@@ -228,9 +230,17 @@ test('public tender detail exposes only current verified JONEPS notice URLs and 
  assert.equal(publicDetail.status,200,'anonymous viewer can read the tender summary');
  assert.equal(publicDetail.data.opportunity.sourceUrl,null,'anonymous detail response must not reveal the official URL');
  const blockedSource=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source');
- assert.equal(blockedSource.status,404,'anonymous users may open the public JONEPS listing when no individual notice is verified');
- assert.equal(blockedSource.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
- assert.equal(blockedSource.data.error.fallbackUrl,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+ assert.equal(blockedSource.status,402,'anonymous viewers cannot open the JONEPS listing from a tender title');
+ assert.equal(blockedSource.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ const blockedListingRedirect=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source?redirect=1&listing=1&fallbackUrl='+encodeURIComponent('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'));
+ assert.equal(blockedListingRedirect.status,402,'anonymous viewers cannot open the official listing');
+ const titleClickRedirect=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source?redirect=1&listing=1&fallbackUrl='+encodeURIComponent('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'));
+ assert.equal(titleClickRedirect.status,302,'title click opens the official listing in the current tab');
+ assert.equal(titleClickRedirect.headers.get('location'),'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+ const publicListing=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source');
+ assert.equal(publicListing.status,404,'entitled users retain the public JONEPS listing fallback');
+ assert.equal(publicListing.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
+ assert.equal(publicListing.data.error.fallbackUrl,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
  const individual=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
  assert.equal(individual.data.opportunity.sourceUrl,null,'legacy GoodsDetails URLs must not be exposed as working individual notices');
@@ -405,14 +415,13 @@ test('public tender attachments require paid subscription; admin and preview dem
  }
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
- // Anonymous viewers can read the tender summary, but not official links or attachments.
+ // Anonymous viewers can read the tender summary, but receive no document metadata or links.
  const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
  assert.equal(detail.status,200);
  assert.equal(detail.data.opportunity.title,'Test tender trial-tender-a');
  assert.equal(detail.data.opportunity.sourceUrl,null);
- assert.ok(Array.isArray(detail.data.documents));
- assert.ok(detail.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
- assert.ok(!JSON.stringify(detail.data.documents).includes('ted.europa.eu'));
+ assert.deepEqual(detail.data.documents,[]);
+ assert.equal(detail.data.requiresSubscription,true);
  assert.equal(detail.data.details.officialNoticeUrl,undefined);
  assert.ok((detail.headers.get('cache-control')||'').includes('no-store'));
  // Admin access retains the full detail payload for operational verification.
@@ -482,8 +491,11 @@ test('Mutah official-source endpoint returns the official listing fallback, whil
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('mutah-www-canonical','mutah','mutah-www-canonical','Mutah test tender','https://mutah.edu.jo/Lists/Tenders/Tenders.aspx','open','2099-12-31')`).run();
  try{
-  const official=await get('/api/public/contractor/opportunities/mutah-www-canonical/official-source');
-  assert.equal(official.status,404,'public Mutah listing fallback does not require directory entitlement');
+  const denied=await get('/api/public/contractor/opportunities/mutah-www-canonical/official-source');
+  assert.equal(denied.status,402,'anonymous viewers cannot open the Mutah listing from a tender title');
+  assert.equal(denied.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+  const official=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical/official-source');
+  assert.equal(official.status,404,'entitled users retain the Mutah public listing fallback');
   assert.equal(official.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
   assert.equal(official.data.error.fallbackUrl,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
   const detail=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical');
@@ -542,11 +554,11 @@ test('native official-source redirects preserve public listings and block paid i
   VALUES('redirect-dgmarket-notice','dgmarket_jo','119334089','Redirect DGMarket notice','https://www.dgmarket.in/Notice/119334089','open','2099-12-31')`).run();
  try{
   const joneps=await fetch(base+'/api/public/contractor/opportunities/redirect-joneps-list/official-source?redirect=1',{redirect:'manual'});
-  assert.equal(joneps.status,302);
-  assert.equal(joneps.headers.get('location'),'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+  assert.equal(joneps.status,402,'anonymous viewers must not reach the JONEPS listing through a tender title');
+  assert.match(joneps.headers.get('content-type')||'',/text\/html/);
   const mutah=await fetch(base+'/api/public/contractor/opportunities/redirect-mutah-list/official-source?redirect=1',{redirect:'manual'});
-  assert.equal(mutah.status,302);
-  assert.equal(mutah.headers.get('location'),'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  assert.equal(mutah.status,402,'anonymous viewers must not reach the Mutah listing through a tender title');
+  assert.match(mutah.headers.get('content-type')||'',/text\/html/);
   const protectedNotice=await fetch(base+'/api/public/contractor/opportunities/redirect-dgmarket-notice/official-source?redirect=1',{redirect:'manual'});
   assert.equal(protectedNotice.status,402,'public viewers must not be redirected to a paid individual notice');
   assert.match(protectedNotice.headers.get('content-type')||'',/text\/html/);
@@ -554,6 +566,17 @@ test('native official-source redirects preserve public listings and block paid i
   assert.match(html,/يتطلب فتح الإعلان اشتراك دليل العطاءات/);
   assert.match(html,/register\.html\?purpose=tenders/);
   assert.doesNotMatch(html,/dgmarket\.in\/Notice/);
+
+  const adminHeaders=seedAdmin();
+  const entitledJoneps=await fetch(base+'/api/public/contractor/opportunities/redirect-joneps-list/official-source?redirect=1',{headers:adminHeaders,redirect:'manual'});
+  assert.equal(entitledJoneps.status,302,'entitled users must be redirected to the JONEPS fallback');
+  assert.equal(entitledJoneps.headers.get('location'),'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+  const entitledMutah=await fetch(base+'/api/public/contractor/opportunities/redirect-mutah-list/official-source?redirect=1',{headers:adminHeaders,redirect:'manual'});
+  assert.equal(entitledMutah.status,302,'entitled users must be redirected to the Mutah fallback');
+  assert.equal(entitledMutah.headers.get('location'),'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  const entitledNotice=await fetch(base+'/api/public/contractor/opportunities/redirect-dgmarket-notice/official-source?redirect=1',{headers:adminHeaders,redirect:'manual'});
+  assert.equal(entitledNotice.status,302,'entitled users must be redirected to the verified individual notice');
+  assert.equal(entitledNotice.headers.get('location'),'https://www.dgmarket.in/Notice/119334089');
  }finally{
   db.prepare("DELETE FROM tender_opportunities WHERE id IN ('redirect-joneps-list','redirect-mutah-list','redirect-dgmarket-notice')").run();
  }
