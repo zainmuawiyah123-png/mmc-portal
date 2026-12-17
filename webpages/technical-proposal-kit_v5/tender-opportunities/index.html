@@ -106,7 +106,7 @@ body{background:#f59e0b!important}
  const countryNames={GR:['اليونان','Greece'],NL:['هولندا','Netherlands'],SE:['السويد','Sweden'],DE:['ألمانيا','Germany'],FR:['فرنسا','France'],IT:['إيطاليا','Italy'],ES:['إسبانيا','Spain'],PL:['بولندا','Poland'],BE:['بلجيكا','Belgium'],AT:['النمسا','Austria'],PT:['البرتغال','Portugal'],IE:['أيرلندا','Ireland'],DK:['الدنمارك','Denmark'],FI:['فنلندا','Finland'],RO:['رومانيا','Romania'],BG:['بلغاريا','Bulgaria'],HR:['كرواتيا','Croatia'],CY:['قبرص','Cyprus'],CZ:['التشيك','Czechia'],SK:['سلوفاكيا','Slovakia'],SI:['سلوفينيا','Slovenia'],HU:['المجر','Hungary'],LU:['لوكسمبورغ','Luxembourg'],EE:['إستونيا','Estonia'],LV:['لاتفيا','Latvia'],LT:['ليتوانيا','Lithuania'],MT:['مالطا','Malta'],JO:['الأردن','Jordan'],IQ:['العراق','Iraq'],SA:['السعودية','Saudi Arabia'],AE:['الإمارات','UAE'],QA:['قطر','Qatar'],OM:['عُمان','Oman'],BH:['البحرين','Bahrain'],KW:['الكويت','Kuwait'],EG:['مصر','Egypt'],AU:['أستراليا','Australia'],GB:['المملكة المتحدة (بريطانيا)','United Kingdom (UK)'],INT:['دولي','International']};
  const sourceNames={
 mohe:['وزارة التعليم العالي والبحث العلمي','Ministry of Higher Education'],aabu:['جامعة آل البيت','Al al-Bayt University'],ahu:['جامعة الحسين بن طلال','Al-Hussein bin Talal University'],carc:['هيئة تنظيم الطيران المدني','Civil Aviation Regulatory Commission'],
-  apc:['شركة البوتاس','Arab Potash'],gtd:['دائرة العطاءات الحكومية','Government Tenders Department'],
+  apc:['شركة البوتاس','Arab Potash'],ywc:['شركة مياه اليرموك','Yarmouk Water Company'],gtd:['دائرة العطاءات الحكومية','Government Tenders Department'],
   gtd_results:['نتائج فتح العطاءات','Tender opening results'],gtd_referrals:['الإحالات المبدئية','Preliminary referrals'],freetender_jo:['FreeTender — تجميع الأردن','FreeTender — Jordan aggregator'],gpd:['دائرة المشتريات الحكومية','Government Procurement Department'],
   aseza:['سلطة العقبة الاقتصادية','Aqaba Special Economic Zone Authority'],adc:['شركة تطوير العقبة','Aqaba Development Corporation'],
   mpwh:['وزارة الأشغال العامة والإسكان','Ministry of Public Works and Housing'],
@@ -505,59 +505,5 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
 (function(){var en=false,b=document.getElementById('lang');b.onclick=function(){en=!en;document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';document.querySelectorAll('[data-ar][data-en]').forEach(function(x){x.textContent=en?x.getAttribute('data-en'):x.getAttribute('data-ar')});b.textContent=en?'عربي':'EN';if(window.reloadTenderList)window.reloadTenderList()}})();
 </script>
 
-<script>
-(function(){
- const cards=document.querySelectorAll('.authority-card[data-source-key]');
- const source=document.getElementById('opp-source');
- const status=document.getElementById('opp-status');
- const results=document.getElementById('opp-results');
- // Add a real, public official-site link to each source card. Keep the card's
- // normal click behavior (filtering the MMC feed) separate from this link.
- cards.forEach(card=>{
-  const destination=card.dataset.sourceUrl;
-  const label=card.querySelector('small');
-  if(!destination||!label)return;
-  // JONEPS card only filters into MMC results; each tender row opens its own official record.
-  if(card.dataset.sourceKey==='joneps'){label.textContent='عرض عطاءات JONEPS داخل MMC';return;}
-  if(card.matches('a[target="_blank"]')){card.rel='noopener noreferrer';return;}
-  const link=document.createElement('a');
-  link.href=destination;
-  link.target='_blank';
-  link.rel='noopener noreferrer';
-  link.textContent=label.textContent.trim();
-  link.setAttribute('aria-label',link.textContent+' — '+(card.querySelector('strong')?.textContent||''));
-  link.addEventListener('click',event=>event.stopPropagation());
-  const ar=label.getAttribute('data-ar'),en=label.getAttribute('data-en');
-  if(ar)link.setAttribute('data-ar',ar);
-  if(en)link.setAttribute('data-en',en);
-  label.removeAttribute('data-ar');
-  label.removeAttribute('data-en');
-  label.replaceChildren(link);
- });
 
- const openSourceResults=card=>{
-  source.value=card.dataset.sourceKey||'';
-  // Keep the live directory restricted to open, deadline-verified notices.
-  if(window.reloadTenderList)window.reloadTenderList();
-  if(results)results.scrollIntoView({behavior:'smooth',block:'start'});
- };
- cards.forEach(card=>{
-  card.addEventListener('click',event=>{
-   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-   if(event.target.closest('small a'))return;
-   event.preventDefault();
-   openSourceResults(card);
-  });
-  if(card.getAttribute('role')==='button')card.addEventListener('keydown',event=>{
-   if(event.key==='Enter'||event.key===' '){event.preventDefault();openSourceResults(card);}
-  });
- });
- // Official source websites are public and must open for every visitor.
- // Only the individual notice endpoint below the opportunity detail panel
- // applies the Tender Directory entitlement check.
- document.querySelectorAll('.authority-card[target="_blank"][href^="https://"]').forEach(card=>{
-  card.setAttribute('rel','noopener noreferrer');
- });
-})();
-</script>
 </body></html>
