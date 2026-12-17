@@ -7,7 +7,7 @@ const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
-const { getVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
+const { getVerifiedJonepsNoticeUrl, isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const TrialAccess = require('../lib/public-tender-download-access');
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 
@@ -334,13 +334,27 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const row=db.prepare("SELECT id,source_key,external_id,tender_number,title,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  // JONEPS has no stable public individual notice route for every imported
-  // legacy record. Keep its verified manual-search fallback unchanged.
+  // Prefer an exact, verified JONEPS individual notice URL. Use the mapped
+  // URL for known legacy records, otherwise validate the saved importer URL.
+  // Manual search is returned as a last-resort fallback only when neither exists.
   if(sourceKey==='joneps') {
+    const mappedUrl=getVerifiedJonepsNoticeUrl(row.external_id);
+    const candidateUrl=mappedUrl||String(row.source_url||'').trim();
+    if(!isVerifiedJonepsNoticeUrl(row.external_id,candidateUrl)) {
+      return res.status(404).json({error:{
+        code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
+        message:'لم نعثر على رابط الإعلان الفردي المطابق في JONEPS. البحث اليدوي حل أخير.',
+        fallbackUrl:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
+        tenderNumber:String(row.tender_number||row.external_id||'').trim(),
+        tenderTitle:String(row.title||'').trim()
+      }});
+    }
     return res.json({
-      url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
-      fallback:'joneps-manual-search',
-      tenderNumber:String(row.tender_number||'').trim(),
+      url:new URL(candidateUrl).toString(),
+      noticeType:'authority',
+      sourceName:'JONEPS',
+      fallback:'verified-individual-notice',
+      tenderNumber:String(row.tender_number||row.external_id||'').trim(),
       tenderTitle:String(row.title||'').trim()
     });
   }
