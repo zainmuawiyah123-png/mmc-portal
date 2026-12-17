@@ -232,6 +232,11 @@ test('public tender detail exposes only current verified JONEPS notice URLs and 
  const blockedSource=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source');
  assert.equal(blockedSource.status,402,'anonymous viewers cannot open the JONEPS listing from a tender title');
  assert.equal(blockedSource.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ const blockedListingRedirect=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source?redirect=1&listing=1&fallbackUrl='+encodeURIComponent('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'));
+ assert.equal(blockedListingRedirect.status,402,'anonymous viewers cannot open the official listing');
+ const titleClickRedirect=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source?redirect=1&listing=1&fallbackUrl='+encodeURIComponent('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'));
+ assert.equal(titleClickRedirect.status,302,'title click opens the official listing in the current tab');
+ assert.equal(titleClickRedirect.headers.get('location'),'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
  const publicListing=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source');
  assert.equal(publicListing.status,404,'entitled users retain the public JONEPS listing fallback');
  assert.equal(publicListing.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
