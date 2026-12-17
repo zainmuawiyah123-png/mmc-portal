@@ -33,3 +33,19 @@ jobs:
         run: node --check src/lib/jordan-public-sources-sync.js
       - name: DGMarket and Jordan source regression tests
         run: node --test tests/jordan-public-sources-sync.test.js
+      - name: Live DGMarket Jordan parser smoke test
+        run: |
+          node <<'NODE'
+          const { SOURCES, parseDGMarket } = require('./src/lib/jordan-public-sources-sync');
+          (async () => {
+            const source = SOURCES.find((item) => item.key === 'dgmarket_jo');
+            if (!source) throw new Error('dgmarket_jo source is not registered');
+            const response = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
+            if (!response.ok) throw new Error('DGMarket listing HTTP ' + response.status);
+            const html = await response.text();
+            const rows = parseDGMarket(html, source, new Date().toISOString().slice(0, 10));
+            console.log(JSON.stringify({ endpoint: source.url, httpStatus: response.status, htmlBytes: Buffer.byteLength(html), parsedRows: rows.length, samples: rows.slice(0, 5).map(({ id, title, closingAt, sourceUrl }) => ({ id, title, closingAt, sourceUrl })) }, null, 2));
+            if (html.length < 1000) throw new Error('DGMarket listing response is unexpectedly small');
+            if (rows.length === 0) throw new Error('Live DGMarket page loaded but parser extracted zero eligible notices');
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
