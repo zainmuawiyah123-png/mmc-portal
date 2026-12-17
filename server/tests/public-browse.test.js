@@ -187,7 +187,7 @@ test('public directory detail stays open while official notice links require ent
  try {
   const admin=await getAsAdmin('/api/public/contractor/opportunities/subscription-entitled-notice');
   assert.equal(admin.status,200);
-  assert.match(admin.data.opportunity.sourceUrl,/GoodsDetails\.do/,'admin receives the verified individual notice, not a list URL');
+  assert.equal(admin.data.opportunity.sourceUrl,null,'legacy GoodsDetails route is not a verified current notice');
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
    VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(userId,'active-tender-user@example.test');
   db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
@@ -196,7 +196,7 @@ test('public directory detail stays open while official notice links require ent
    headers:{Cookie:'tpkit_session='+signToken({id:userId,email:'active-tender-user@example.test'})}
   });
   assert.equal(subscriber.status,200);
-  assert.match(subscriber.data.opportunity.sourceUrl,/GoodsDetails\.do/);
+  assert.equal(subscriber.data.opportunity.sourceUrl,null,'subscriber detail follows the same strict verification rule');
   const anonymous=await get('/api/public/contractor/opportunities/subscription-entitled-notice');
   assert.equal(anonymous.status,200,'anonymous viewer can read the public tender details');
   assert.equal(anonymous.data.opportunity.title,'Entitled JONEPS notice');
