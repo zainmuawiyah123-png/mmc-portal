@@ -6,6 +6,7 @@ on:
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/tests/jordan-public-sources-sync.test.js'
       - 'server/src/lib/scheduler.js'
+      - 'server/src/routes/public-browse.js'
       - '.github/workflows/dgmarket-gcc-regression.yml'
 permissions:
   contents: read
