@@ -234,6 +234,7 @@ test('EHS parser imports only numbered tender rows with real submission dates an
  assert.equal(rows[0].tenderNumber,'RFP-EHS-PROC-14-2026');
  assert.equal(rows[0].closingAt,'2026-04-28');
  assert.equal(rows[0].status,'closed');
+ assert.equal(rows[0].status,'closed');
  assert.equal(rows[0].documents[0].url,'https://ehs.com.jo/sites/default/files/2026-01/rfp-cleaning.pdf');
  assert.equal(rows[1].closingAt,'2026-05-10');
  assert.equal(rows[1].documents.length,1);
