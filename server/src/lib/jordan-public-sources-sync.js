@@ -23,6 +23,7 @@ const SOURCES=[
 
 
  {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://www.moh.gov.jo/en/modules/tenders',country:'JO',authority:'وزارة الصحة'},
+ {key:'moj',name:'وزارة العدل - دعوات المناقصات والعطاءات',url:'https://www.moj.gov.jo/AR/List/الاعلانات',country:'JO',authority:'وزارة العدل'},
  {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://www.mol.gov.jo/En/Modules/Tenders',country:'JO',authority:'وزارة العمل'},
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'yu',name:'جامعة اليرموك - نظام المناقصات',url:'https://tendering.yu.edu.jo/tendering/',country:'JO',authority:'جامعة اليرموك'},
@@ -345,7 +346,35 @@ function parseBAU(html,source,today=ammanToday()){
  }
  return items;
 }
+
+function parseMOJ(html,source,today=ammanToday()){
+ const raw=String(html||''),items=[],seen=new Set();
+ const tenderTitle=/(?:دعوة\s*(?:مناقصة|عطاء)|مناقصة\s*(?:رقم|محلية)?|عطاء\s*(?:رقم|توريد|تركيب|صيانة|شراء|تقديم)?|طلب\s*(?:عروض|شراء)|استدراج\s*عروض)/i;
+ const excluded=/(?:مزاد|بيع\s+لوازم|وظائف|تعيين|مقابلات|اختبار|كفايات|نتائج|تهنئة)/i;
+ for(const match of raw.matchAll(/<a\b[^>]*href=["']([^"']*\/AR\/ListDetails\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  let detailUrl;try{detailUrl=new URL(match[1],source.url);}catch(_){continue;}
+  if(detailUrl.protocol!=='https:'||detailUrl.hostname!=='www.moj.gov.jo'||!/^\/AR\/ListDetails\//i.test(detailUrl.pathname))continue;
+  const anchorAt=match.index||0,context=raw.slice(Math.max(0,anchorAt-1800),Math.min(raw.length,anchorAt+500));
+  const before=raw.slice(Math.max(0,anchorAt-1200),anchorAt);
+  const headings=[...before.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)];
+  const title=headings.length?decode(headings[headings.length-1][1]):decode(match[2]);
+  if(!title||!tenderTitle.test(title)||excluded.test(title))continue;
+  const plain=decode(context);
+  const dateMatches=[...plain.matchAll(/(20\d{2}[\/-]\d{1,2}[\/-]\d{1,2})/g)].map(m=>dateISO(m[1])).filter(Boolean);
+  const publishedAt=dateMatches[0]||null;
+  const idMatch=detailUrl.pathname.match(/\/(\d+)\/?$/);
+  const externalId=idMatch?idMatch[1]:detailUrl.pathname;
+  if(seen.has(externalId))continue;seen.add(externalId);
+  const number=(title.match(/(?:رقم\s*)[()\s]*([\w\-/]+\d[\w\-/]*)/i)||[])[1]||null;
+  items.push({id:source.key+':'+externalId,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
+   summary:'إعلان شراء منشور على موقع وزارة العدل الرسمي. يرجى فتح الإعلان الأصلي للتحقق من موعد الإغلاق والوثائق وشروط المشاركة.',
+   publishedAt,closingAt:null,sourceUrl:detailUrl.toString(),applicationUrl:null,status:'closed',language:'ar'});
+ }
+ return items;
+}
+
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='moj')return parseMOJ(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
  if(source.key==='yu')return parseYarmouk(html,source,today);
@@ -612,4 +641,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
