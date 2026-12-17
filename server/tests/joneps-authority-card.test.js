@@ -7,22 +7,43 @@ const path = require('node:path');
 const pagePath = path.resolve(__dirname, '../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html');
 const html = fs.readFileSync(pagePath, 'utf8');
 
-test('JONEPS authority card filters MMC results instead of opening the official site', () => {
-  assert.ok(html.includes('<div class="authority-card" role="button" tabindex="0" aria-label="عرض عطاءات JONEPS داخل MMC" data-source-key="joneps"'));
-  assert.ok(!html.includes('<a class="authority-card" href="https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do"'));
-  assert.ok(html.includes("if(card.dataset.sourceKey==='joneps'){label.textContent='عرض عطاءات JONEPS داخل MMC';return;}"));
-  assert.ok(html.includes('openSourceResults(card)'));
+test('every synchronized tender card uses the shared title-copy control', () => {
+  assert.ok(html.includes('data-copy-tender-title'));
+  assert.ok(html.includes('data-copy-tender-status'));
+  assert.ok(html.includes('navigator.clipboard.writeText(title)'));
+  assert.ok(html.includes('تم نسخ اسم العطاء. الصقه في بحث موقع الجهة.'));
+  assert.ok(!html.includes('data-copy-joneps-title'), 'copy action must not be JONEPS-only');
 });
 
-test('Each JONEPS result opens its individual official notice endpoint, not the public list', () => {
-  assert.ok(html.includes("if(o.sourceKey==='joneps')"));
+test('all tender cards try the individual official notice and fall back to their configured source page', () => {
+  assert.ok(html.includes("const sourceKey=String(o.sourceKey||'')"));
+  assert.ok(html.includes("const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))"));
+  assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
   assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
-  assert.ok(html.includes('window.location.assign(payload.url)'));
-  assert.ok(!html.includes("window.location.assign('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do"));
+  assert.ok(html.includes('const useFallback=()=>'));
+  assert.ok(html.includes('tab.location.replace(fallbackUrl)'));
+  assert.ok(html.includes('card.addEventListener(\'click\',event=>'));
+  assert.ok(html.includes("if(event.key==='Enter'||event.key===' ')"));
+  assert.ok(!html.includes('openDgMarketNotice'), 'DGMarket must use the shared navigation path');
+  assert.ok(!html.includes("if(o.sourceKey==='joneps')"), 'JONEPS must not have a separate click workflow');
 });
 
-test('Potash authority card markup and destination are not rewritten by the JONEPS-only fix', () => {
-  const potash = html.match(/<a class="authority-card"[^>]*data-source-key="(?:potash|jpmc)"[^>]*>[\s\S]*?<\/a>/i);
-  if (potash) assert.match(potash[0], /data-source-url=/);
-  assert.doesNotMatch(html, /data-source-key="(?:potash|jpmc)"[^>]*role="button"/i);
+test('JONEPS and Jordan authority cards expose their official source fallback destinations', () => {
+  for (const [key, url] of [
+    ['joneps','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'],
+    ['modee','https://modee.gov.jo/AR/Modules/AdvancedTenders'],
+    ['ssc','https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/'],
+    ['mutah','https://mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
+    ['yu','https://tendering.yu.edu.jo/tendering/'],
+    ['moa','https://www.moa.gov.jo/ar/modules/tenders'],
+    ['dgmarket_jo','https://www.dgmarket.in/NoticeList?country=jo']
+  ]) {
+    assert.ok(html.includes('data-source-key="'+key+'"'), 'missing source card: '+key);
+    assert.ok(html.includes('data-source-url="'+url+'"'), 'missing fallback URL for '+key);
+  }
+});
+
+test('DGMarket fallback is explicitly described as an aggregator, not the contracting authority', () => {
+  assert.ok(html.includes('const isAggregator=sourceKey.startsWith(\'dgmarket_\')'));
+  assert.ok(html.includes('منصة تجميع وليست الجهة صاحبة العطاء'));
 });
