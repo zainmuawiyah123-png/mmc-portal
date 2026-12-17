@@ -539,8 +539,13 @@ function extractNoticeDetails(html,source,item){
   bondAmount:bond,bondType:bond?(/bank|بنك|مصرف/i.test(bond)?'كفالة بنكية':null):null,
   documentFee:fee,eligibility:qualification,scope,submissionMethod:method,
   description:plain,fullText:plain,detailSourceUrl:item.sourceUrl,
-  extractionStatus:'public-page-extracted',documents:docs
+  extractionStatus:hasStructuredNoticeDetails({bondAmount:bond,documentFee:fee,eligibility:qualification,scope,submissionMethod:method,documents:docs})?'public-page-extracted':'page-loaded-no-structured-details',documents:docs
  };
+}
+function hasStructuredNoticeDetails(details){
+ if(!details)return false;
+ return !!(details.bondAmount||details.documentFee||details.eligibility||details.scope||details.submissionMethod||
+  (Array.isArray(details.documents)&&details.documents.length>0));
 }
 function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(source&&source.archivedOnly)return 'closed';
@@ -625,13 +630,16 @@ async function syncOne(source,options={}){
  if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
  const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
- let detailFailures=0;
+ let detailFailures=0,detailParseFailures=0,detailSuccesses=0;
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
    try{
     const detailHtml=await requestHtml(item.sourceUrl);
-    return {id:item.id,details:extractNoticeDetails(detailHtml,source,item)};
+    const details=extractNoticeDetails(detailHtml,source,item);
+    if(hasStructuredNoticeDetails(details))detailSuccesses++;
+    else detailParseFailures++;
+    return {id:item.id,details};
    }catch(error){
    let host='unknown';
    try{host=new URL(item.sourceUrl).hostname;}catch(_){}
@@ -680,7 +688,7 @@ async function syncOne(source,options={}){
   }
   return {added,updated,detailsReceived,documentsAdded};
  });
- return {...tx(items),received:items.length,normalized:items.length,pagesFetched,detailAttempts:detailItems.length,detailFailures,source:source.key,sourceUrl:source.url};
+ return {...tx(items),received:items.length,normalized:items.length,pagesFetched,detailAttempts:detailItems.length,detailSuccesses,detailFailures,detailParseFailures,source:source.key,sourceUrl:source.url};
 }
 async function syncGAM(){
  // GAM needs the official ASP.NET detail postback to expose closing dates and documents,
@@ -719,4 +727,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
