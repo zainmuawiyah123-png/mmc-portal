@@ -32,7 +32,8 @@ const validUrl = (v) => {
 const JONEPS_AUTHORITY_ALIASES = {
   moh: ['وزارة الصحة'],
   moj: ['وزارة العدل'],
-  mpwh: ['وزارة الأشغال العامة والاسكان','وزارة الأشغال العامة والاسكان/قسم لجنة الشراء الرئيسية']
+  mpwh: ['وزارة الأشغال العامة والاسكان','وزارة الأشغال العامة والاسكان/قسم لجنة الشراء الرئيسية'],
+  jrms: ['مديرية الخدمات الطبية الملكية','الخدمات الطبية الملكية(المقر الرئيسي)']
 };
 function sourceClause(source, clauses, vals) {
   const authorities=JONEPS_AUTHORITY_ALIASES[source];
