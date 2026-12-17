@@ -725,55 +725,49 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
  const source=document.getElementById('opp-source');
  const status=document.getElementById('opp-status');
  const results=document.getElementById('opp-results');
- // Add a real, public official-site link to each source card. Keep the card's
- // normal click behavior (filtering the MMC feed) separate from this link.
+ // Separate synchronized MMC cards from official-site directory cards.
+ // Synced cards always filter MMC results; official-directory cards open the source.
+ const isSyncCard=card=>{
+  const groupId=card.closest('.authority-group')?.getAttribute('aria-labelledby');
+  return groupId==='mmc-synced-title'||groupId==='international-sync-title';
+ };
  cards.forEach(card=>{
   const destination=card.dataset.sourceUrl;
   const label=card.querySelector('small');
-  if(!destination||!label)return;
-  // JONEPS card only filters into MMC results; each tender row opens its own official record.
-  if(card.dataset.sourceKey==='joneps'){label.textContent='عرض عطاءات JONEPS داخل MMC';return;}
-  if(card.matches('a[target="_blank"]')){card.rel='noopener noreferrer';return;}
-  const link=document.createElement('a');
-  link.href=destination;
-  link.target='_blank';
-  link.rel='noopener noreferrer';
-  link.textContent=label.textContent.trim();
-  link.setAttribute('aria-label',link.textContent+' — '+(card.querySelector('strong')?.textContent||''));
-  link.addEventListener('click',event=>event.stopPropagation());
-  const ar=label.getAttribute('data-ar'),en=label.getAttribute('data-en');
-  if(ar)link.setAttribute('data-ar',ar);
-  if(en)link.setAttribute('data-en',en);
-  label.removeAttribute('data-ar');
-  label.removeAttribute('data-en');
-  label.replaceChildren(link);
+  const groupId=card.closest('.authority-group')?.getAttribute('aria-labelledby');
+  const isOfficialDirectory=groupId==='official-sources-title'||groupId==='international-official-title';
+  if(isOfficialDirectory&&destination&&card instanceof HTMLAnchorElement){
+   card.href=destination;
+   card.target='_blank';
+   card.rel='noopener noreferrer';
+   return;
+  }
+  if(!isSyncCard(card)||!label)return;
+  if(card.dataset.sourceKey==='joneps'){
+   label.textContent='عرض عطاءات JONEPS داخل MMC';
+   label.setAttribute('data-ar','عرض عطاءات JONEPS داخل MMC');
+   label.setAttribute('data-en','View JONEPS tenders in MMC');
+  }
  });
 
  const openSourceResults=card=>{
+  if(!source)return;
   source.value=card.dataset.sourceKey||'';
   if(status)status.value='all';
   if(window.reloadTenderList)window.reloadTenderList();
   if(results)results.scrollIntoView({behavior:'smooth',block:'start'});
  };
  cards.forEach(card=>{
-   // Source cards with a configured destination open that source when the
-   // card body is clicked. The nested small link remains independently usable.
-   // This restores direct access for JONEPS, DGMarket, universities and
-   // ministry/company portals instead of silently filtering MMC results.
-   if(card.matches('a[target="_blank"]'))return;
-   const destination=card.dataset.sourceUrl;
-   if(!destination)return;
-   card.addEventListener('click',event=>{
-    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    if(event.target.closest('small a'))return;
-    event.preventDefault();
-    window.open(destination,'_blank','noopener,noreferrer');
-   });
-   card.addEventListener('keydown',event=>{
-    if(event.target.closest('small a'))return;
-    if(event.key==='Enter'||event.key===' '){event.preventDefault();window.open(destination,'_blank','noopener,noreferrer');}
-   });
+  if(!isSyncCard(card))return;
+  card.addEventListener('click',event=>{
+   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();
+   openSourceResults(card);
   });
+  if(card.getAttribute('role')==='button')card.addEventListener('keydown',event=>{
+   if(event.key==='Enter'||event.key===' '){event.preventDefault();openSourceResults(card);}
+  });
+ });
  // Official source websites are public and must open for every visitor.
  // Only the individual notice endpoint below the opportunity detail panel
  // applies the Tender Directory entitlement check.

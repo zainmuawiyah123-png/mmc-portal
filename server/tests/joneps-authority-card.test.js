@@ -43,11 +43,17 @@ test('JONEPS and Jordan authority cards expose their official source fallback de
   }
 });
 
-test('DGMarket fallback is explicitly described as an aggregator, not the contracting authority', () => {
-  assert.ok(html.includes('const isAggregator=sourceKey.startsWith(\'dgmarket_\')'));
-  assert.ok(html.includes('منصة تجميع وليست الجهة صاحبة العطاء'));
+test('source-card navigation is separated by directory section', () => {
+  assert.ok(html.includes("groupId==='mmc-synced-title'||groupId==='international-sync-title'"));
+  assert.ok(html.includes("groupId==='official-sources-title'||groupId==='international-official-title'"));
+  assert.ok(html.includes('if(!isSyncCard(card))return;'));
+  assert.ok(html.includes('card.href=destination;'));
+  assert.ok(html.includes("card.target='_blank';"));
+  assert.ok(!html.includes("if(event.target.closest('small a'))return;"),
+    'synced card body and labels must both filter MMC results');
+  assert.ok(html.includes("label.setAttribute('data-en','View JONEPS tenders in MMC')"));
+  assert.ok(html.includes("if(!source)return;"));
 });
-
 test('subscription and authentication denials never fall through to public-source navigation', () => {
   assert.ok(html.includes('if(access.status===402||access.status===401||access.status===403)'));
   assert.ok(html.includes('if(response.status===402||response.status===401||response.status===403)'));
