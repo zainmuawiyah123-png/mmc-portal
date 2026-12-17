@@ -111,8 +111,7 @@ test('anonymous viewers can read tender details but cannot access official sourc
   assert.equal(response.data.details.officialNoticeUrl,undefined);
   assert.equal(response.data.details.submissionUrl,undefined);
   assert.equal(response.data.requiresSubscription,true,'public viewers must receive an explicit subscription state');
-  assert.ok(Array.isArray(response.data.documents));
-  assert.ok(response.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
+  assert.deepEqual(response.data.documents,[],'public viewers must not receive protected document download links');
   assert.ok((response.headers.get('cache-control')||'').includes('no-store'));
   const serialized=JSON.stringify(response.data);
   assert.ok(!serialized.includes('https://arabpotash.com/notice/123'));
@@ -203,8 +202,7 @@ test('public directory detail stays open while official notice links require ent
   assert.equal(anonymous.data.opportunity.title,'Entitled JONEPS notice');
   assert.equal(anonymous.data.opportunity.sourceUrl,null,'anonymous viewer must not receive the individual official notice URL');
   assert.equal(anonymous.data.requiresSubscription,true,'anonymous viewers must be told that full details require subscription');
-  assert.ok(Array.isArray(anonymous.data.documents));
-  assert.ok(anonymous.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
+  assert.deepEqual(anonymous.data.documents,[],'anonymous viewers must not receive protected document download links');
   assert.ok(!JSON.stringify(anonymous.data.documents).includes('joneps.gov.jo'));
   assert.ok((anonymous.headers.get('cache-control')||'').includes('no-store'));
  } finally {
