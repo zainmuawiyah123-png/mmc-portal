@@ -528,9 +528,9 @@ async function syncOne(source,options={}){
   const base=new URL(source.url),maxPages=Math.max(1,Number(source.pagination.maxPages)||40);
   const queue=[],visited=new Set([base.toString()]);
   const discover=pageHtml=>{
-   for(const match of String(pageHtml||'').matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)){
+   for(const match of String(pageHtml||'').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
     const label=decode(match[2]);
-    if(!/^\\d+$/.test(label)&&!/^(?:التالي|السابق|\\u2039|\\u203a|next|previous|last|first|\\.\\.\\.)$/i.test(label))continue;
+    if(!/^\d+$/.test(label)&&!/^(?:التالي|السابق|\u2039|\u203a|next|previous|last|first|\.\.\.)$/i.test(label))continue;
     let candidate;try{candidate=new URL(match[1],base);}catch(_){continue;}
     if(candidate.protocol!=='https:'||candidate.hostname!==base.hostname||candidate.pathname!==base.pathname)continue;
     candidate.hash='';
@@ -546,7 +546,7 @@ async function syncOne(source,options={}){
    visited.add(nextUrl);
    const pageHtml=await requestHtml(nextUrl);
    if(!pageHtml||pageHtml.length<200)throw new Error('MOJ pagination returned an empty or invalid page: '+nextUrl);
-   html+='\\n'+pageHtml;
+   html+='\n'+pageHtml;
    fetchedPages++;
    discover(pageHtml);
   }
@@ -560,7 +560,7 @@ async function syncOne(source,options={}){
    const pageHtml=await requestHtml(next.toString());
    const pageItems=parseSource(pageHtml,source);
    if(!pageItems.length)break;
-   html+='\\n'+pageHtml;
+   html+='\n'+pageHtml;
   }
  }
  if(source.discoverTenderAdLinks){
