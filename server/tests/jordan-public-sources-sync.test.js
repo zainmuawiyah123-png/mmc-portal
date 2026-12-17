@@ -102,6 +102,22 @@ test('Royal Medical Services retains a titled notice when the official row has n
   assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-16'), 'closed');
 });
 
+
+test('Balqa official six-column tender table extracts real notice fields and deadlines', () => {
+  const source = { key: 'bau', authority: 'جامعة البلقاء التطبيقية', url: 'https://www.bau.edu.jo/bauar/Units/Tenders/Tender_Main.aspx' };
+  const html = '<table><tr><th>رقم العطاء</th><th>موضوعه</th><th>ثمن النسخة</th><th>اخر موعد</th><th>تاريخ الفتح</th><th>الكفالة</th><th>المواصفات</th></tr>' +
+    '<tr><td>61-2026</td><td>توريد وتركيب وتشغيل وصيانة أجهزة ومعدات ذكية للتدريب العملي</td><td>75 ديناراً</td><td>30-08-2026</td><td>31-08-2026</td><td>3 %</td><td></td></tr>' +
+    '<tr><td>62-2026</td><td>توريد وتركيب وتشغيل وصيانة معدات وتجهيزات الحاضنة الرقمية</td><td>50 ديناراً</td><td>30-08-2026</td><td>31-08-2026</td><td>3 %</td><td></td></tr></table>';
+  const rows = parseBAU(html, source, '2026-12-17');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].tenderNumber, '61-2026');
+  assert.equal(rows[0].closingAt, '2026-08-30');
+  assert.match(rows[0].summary, /75 ديناراً/);
+  assert.match(rows[0].summary, /3 %/);
+  assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-17'), 'closed');
+  assert.equal(rows[1].tenderNumber, '62-2026');
+});
+
 test('Balqa Applied University retains a valid tender row without a parsed deadline', () => {
   const source = { key: 'bau', authority: 'جامعة البلقاء التطبيقية', url: 'https://www.bau.edu.jo/bauar/Units/Tenders/Tender_Main.aspx' };
   const rows = parseBAU('<table><tr><th>رقم العطاء</th><th>موضوعه</th><th>الثمن</th><th>الإغلاق</th><th>الفتح</th><th>الكفالة</th></tr><tr><td>BAU/8/2026</td><td>صيانة مباني الجامعة</td><td>20 دينار</td><td>غير محدد</td><td>غير محدد</td><td>500 دينار</td></tr></table>', source, '2026-12-16');
