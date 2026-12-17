@@ -369,7 +369,7 @@ function parseDGMarket(html,source,today=ammanToday()){
   const closingAt=deadline?dateISO(deadline[1]):null;if(!closingAt)continue;
   const typeMatch=context.match(/(?:type|notice\s*type|نوع\s*الإعلان)\s*[:：]?\s*(.{2,100}?)(?=\s+(?:original\s*language|countries|deadline|buyer|create\/change\s*date|estimated\s*value)\s*[:：]?|$)/i);
   const noticeType=typeMatch?typeMatch[1].trim():'';
-  if(!noticeType||!/^(?:invitation\s+for\s+bids?|request\s+for\s+proposals?|request\s+for\s+quotations?|request\s+for\s+expressions\s+of\s+interest|expression\s+of\s+interest|IFB|RFP|RFQ|طلب\s+تقديم\s+عروض|دعوة\s+لتقديم\s+العطاءات|دعوة\s+مناقصة)$/i.test(noticeType))continue;
+  if(!noticeType||!/^(?:invitation\s+for\s+bids?|IFB|دعوة\s+لتقديم\s+العطاءات|دعوة\s+مناقصة)$/i.test(noticeType))continue;
   const buyerMatch=context.match(/buyer\s*[:：]?\s*(.{2,180}?)(?=\s+(?:create\/change\s*date|countries|deadline|type|original\s*language|estimated\s*value)\s*[:：]?|$)/i);
   const buyer=buyerMatch?buyerMatch[1].trim().replace(/\s+/g,' ').slice(0,180):'جهة الشراء غير محددة — يلزم التحقق';
   const numberMatch=context.match(/(?:notice\/contract\s*number|tender\s*(?:no\.?|number)|رقم\s*العطاء)\s*[:：]?\s*([A-Z0-9][A-Z0-9\/-]{2,})/i);
