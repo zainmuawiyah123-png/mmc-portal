@@ -344,24 +344,28 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
       tenderTitle:String(row.title||'').trim()
     });
   }
-  // Other connectors must open the exact individual URL saved by the importer.
-  // Never synthesize a URL from an ID or trust a host supplied by the browser.
+  // A DGMarket URL is an individual notice on an aggregator, not the
+  // contracting authority's own website. Return its explicit type so the UI
+  // never labels it as an official authority notice.
   const candidateUrl=String(row.source_url||'').trim();
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
-    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح.'}});
+    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
   }
   try {
     const parsed=new URL(candidateUrl);
     if(/\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) {
-      return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح.'}});
+      return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
     }
+    const isDgMarket=sourceKey.startsWith('dgmarket_');
     return res.json({
       url:parsed.toString(),
-      fallback:'verified-individual-notice',
+      noticeType:isDgMarket?'aggregator':'authority',
+      sourceName:isDgMarket?'DGMarket':'official-authority',
+      fallback:isDgMarket?'verified-aggregator-notice':'verified-individual-notice',
       tenderTitle:String(row.title||'').trim()
     });
   } catch (_) {
-    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح.'}});
+    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
   }
 });
 
