@@ -37,6 +37,7 @@ const SOURCE_HOSTS = Object.freeze({
   amman: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
   ehs: ['ehs.com.jo','www.ehs.com.jo'],
+  ncc: ['njcco.net','www.njcco.net'],
   jpmc: ['jpmc.com.jo'],
   nepco: ['nepco.com.jo'],
   jepco: ['jepco.com.jo'],
