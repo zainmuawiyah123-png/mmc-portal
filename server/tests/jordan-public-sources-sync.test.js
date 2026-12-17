@@ -238,4 +238,11 @@ test('EHS official parser keeps a notice open by its submission deadline, not th
   assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-17'), 'open');
   assert.equal(normalizeOpportunityStatus(rows[0], source, '2026-12-21'), 'open');
   assert.equal(rows[0].applicationUrl, 'https://ehs.com.jo/sites/default/files/2026-12/rfp.pdf');
+  assert.deepEqual(rows[0].documents, [{
+    label: 'PDF',
+    url: 'https://ehs.com.jo/sites/default/files/2026-12/rfp.pdf',
+    availability: 'public-source-link'
+  }]);
+  const withoutPdf = html.replace('<a href="/sites/default/files/2026-12/rfp.pdf">PDF</a>', 'No file published');
+  assert.deepEqual(parseEHS(withoutPdf, source, '2026-12-17'), []);
 });
