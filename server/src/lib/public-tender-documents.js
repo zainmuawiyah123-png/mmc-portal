@@ -37,7 +37,6 @@ const SOURCE_HOSTS = Object.freeze({
   freetender_jo: ['freetender.net','www.freetender.net'],
   dgmarket_jo: ['dgmarket.com','www.dgmarket.com','ar.dgmarket.com','www2.dgmarket.com','dgmarket.in','www.dgmarket.in'],
   dgmarket_sa: ['dgmarket.com','www.dgmarket.com','ar.dgmarket.com','www2.dgmarket.com','dgmarket.in','www.dgmarket.in'],
-  dgmarket_ae: ['dgmarket.com','www.dgmarket.com','ar.dgmarket.com','www2.dgmarket.com','dgmarket.in','www.dgmarket.in'],
   dgmarket_qa: ['dgmarket.com','www.dgmarket.com','ar.dgmarket.com','www2.dgmarket.com','dgmarket.in','www.dgmarket.in'],
   dgmarket_kw: ['dgmarket.com','www.dgmarket.com','ar.dgmarket.com','www2.dgmarket.com','dgmarket.in','www.dgmarket.in'],
   dgmarket_om: ['dgmarket.com','www.dgmarket.com','ar.dgmarket.com','www2.dgmarket.com','dgmarket.in','www.dgmarket.in'],

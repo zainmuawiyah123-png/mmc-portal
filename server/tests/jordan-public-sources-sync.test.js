@@ -299,7 +299,7 @@ test('DGMarket parser uses the configured Gulf country rather than hardcoding Jo
  assert.match(rows[0].summary,/QA/);
 });
 test('DGMarket source registry includes all GCC country codes as separate sources',()=>{
- for(const key of ['dgmarket_jo','dgmarket_sa','dgmarket_ae','dgmarket_qa','dgmarket_kw','dgmarket_om','dgmarket_bh']){
+ for(const key of ['dgmarket_jo','dgmarket_sa','dgmarket_qa','dgmarket_kw','dgmarket_om','dgmarket_bh']){
   assert.ok(SOURCES.some(source=>source.key===key),key+' source missing');
  }
 });
