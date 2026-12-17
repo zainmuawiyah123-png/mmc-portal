@@ -325,6 +325,7 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     } catch (_) { return null; }
   })();
   res.json({
+    requiresSubscription:!directoryAccess,
     opportunity:{
       id:row.id,title:row.title,authority:row.authority,country:row.country,sector:row.sector,
       tenderNumber:row.tender_number,summary:row.summary,publishedAt:row.published_at,
@@ -332,7 +333,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details:directoryAccess?details:safePublicDetails(details),
-    documents
+    // Do not expose document metadata or download endpoints to public viewers.
+    // The download route independently checks paid Tender Directory entitlement.
+    documents:directoryAccess?documents:[]
   });
 });
 
@@ -341,30 +344,60 @@ router.get('/contractor/opportunities/:id', (req,res) => {
 // which would fetch the TED PDF once for HEAD and again for the actual download.
 router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   res.setHeader('Cache-Control','no-store');
+  const redirectMode=String(req.query.redirect||'')==='1';
   const db=getDB();
   const row=db.prepare("SELECT id,source_key,external_id,tender_number,title,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  // Public source search pages are not paid MMC content. If an individual
-  // notice cannot be verified, allow search on the official listing without
-  // granting access to MMC details or downloadable documents.
-  // Prefer an exact, verified JONEPS individual notice URL. Use the mapped
-  // URL for known legacy records, otherwise validate the saved importer URL.
-  // Manual search is returned as a last-resort fallback only when neither exists.
+  const fallbackFromClient=String(req.query.fallbackUrl||'').trim();
+  const redirectFallback=(fallbackUrl,error)=>{
+    const candidate=String(fallbackUrl||fallbackFromClient||'').trim();
+    if(redirectMode && candidate && isAllowedPublicDocumentUrl(sourceKey,candidate)) return res.redirect(302,candidate);
+    return res.status(404).json({error});
+  };
+  const requireDirectoryAccess=()=>{
+    if(TrialAccess.hasDirectoryAccess(req)) return false;
+    if(!redirectMode) {
+      TrialAccess.directorySubscriptionRequiredResponse(res);
+      return true;
+    }
+    return res.status(402).type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الاشتراك مطلوب</title><main style="max-width:680px;margin:12vh auto;padding:28px;font-family:Arial,sans-serif;line-height:1.8"><h1>يتطلب فتح الإعلان اشتراك دليل العطاءات</h1><p>يمكنك مشاهدة ملخص العطاء، لكن فتح الإعلان الفردي من خلال MMC يتطلب اشتراكاً فعالاً بقيمة 10 دولارات شهرياً.</p><a href="/portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders" style="display:inline-block;padding:10px 18px;background:#c56612;color:white;border-radius:8px;text-decoration:none">الاشتراك وتفعيل الوصول</a><p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></html>');
+  };
+  // Gate every official-source navigation path, including public listing fallbacks.
+  // Public summaries remain readable, but opening any source page requires directory access.
+  if(requireDirectoryAccess()) return;
+  // The tender-title click intentionally opens the source's listing page (not
+  // an individual notice) so the copied title can be pasted into its search.
+  // Keep the destination server-validated and behind the same subscription gate.
+  if(redirectMode && String(req.query.listing||'')==='1') {
+    const defaultListing=sourceKey==='joneps'
+      ? 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
+      : sourceKey==='mutah'
+        ? 'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'
+        : '';
+    const listingUrl=fallbackFromClient||defaultListing;
+    if(listingUrl && isAllowedPublicDocumentUrl(sourceKey,listingUrl)) return res.redirect(302,listingUrl);
+    return res.status(404).type('text').send('Official tender listing is unavailable.');
+  }
+  const respondWithNotice=(payload)=>{
+    if(redirectMode) return res.redirect(302,payload.url);
+    return res.json(payload);
+  };
+  // Public listing pages remain available when no verified individual notice
+  // exists. This preserves JONEPS/Mutah search while never exposing MMC files.
   if(sourceKey==='joneps') {
     const mappedUrl=getVerifiedJonepsNoticeUrl(row.external_id);
     const candidateUrl=mappedUrl||String(row.source_url||'').trim();
     if(!isVerifiedJonepsNoticeUrl(row.external_id,candidateUrl)) {
-      return res.status(404).json({error:{
+      return redirectFallback('https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',{
         code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
         message:'لم نعثر على رابط الإعلان الفردي المطابق في JONEPS. افتح صفحة البحث الرسمية وابحث باسم العطاء.',
         fallbackUrl:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
         tenderNumber:String(row.tender_number||row.external_id||'').trim(),
         tenderTitle:String(row.title||'').trim()
-      }});
+      });
     }
-    if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
-    return res.json({
+    return respondWithNotice({
       url:new URL(candidateUrl).toString(),
       noticeType:'authority',
       sourceName:'JONEPS',
@@ -373,32 +406,34 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
       tenderTitle:String(row.title||'').trim()
     });
   }
-  // A DGMarket URL is an individual notice on an aggregator, not the
-  // contracting authority's own website. Return its explicit type so the UI
-  // never labels it as an official authority notice.
+  // DGMarket is an aggregator, not the contracting authority.
   const candidateUrl=normalizePublicOpportunityUrl(sourceKey,row.source_url);
-  // Mutah records currently do not have a proven, stable individual-notice
-  // route. Always direct users to the university's central tender listing
-  // rather than treating any university URL (including stale list/detail URLs)
-  // as a verified individual notice.
-  if(sourceKey==='mutah') return res.status(404).json({error:{
-    code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
-    message:'افتح قائمة العطاءات الرسمية في جامعة مؤتة وابحث باسم العطاء.',
-    fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
-    tenderTitle:String(row.title||'').trim()
-  }});
-  // Other sources expose individual notice URLs only to entitled subscribers.
-  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  if(sourceKey==='mutah') {
+    return redirectFallback('https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',{
+      code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
+      message:'افتح قائمة العطاءات الرسمية في جامعة مؤتة وابحث باسم العطاء.',
+      fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
+      tenderTitle:String(row.title||'').trim()
+    });
+  }
+  // Other sources require directory entitlement before either an individual
+  // notice or the source-list fallback is opened.
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
-    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
+    return redirectFallback(fallbackFromClient,{
+      code:'OFFICIAL_NOTICE_UNAVAILABLE',
+      message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'
+    });
   }
   try {
     const parsed=new URL(candidateUrl);
     if(/\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) {
-      return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
+      return redirectFallback(fallbackFromClient,{
+        code:'OFFICIAL_NOTICE_UNAVAILABLE',
+        message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'
+      });
     }
     const isDgMarket=sourceKey.startsWith('dgmarket_');
-    return res.json({
+    return respondWithNotice({
       url:parsed.toString(),
       noticeType:isDgMarket?'aggregator':'authority',
       sourceName:isDgMarket?'DGMarket':'official-authority',
@@ -406,7 +441,10 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
       tenderTitle:String(row.title||'').trim()
     });
   } catch (_) {
-    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
+    return redirectFallback(fallbackFromClient,{
+      code:'OFFICIAL_NOTICE_UNAVAILABLE',
+      message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'
+    });
   }
 });
 
