@@ -756,24 +756,18 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   if(results)results.scrollIntoView({behavior:'smooth',block:'start'});
  };
  cards.forEach(card=>{
-   // Source cards with a configured destination open that source when the
-   // card body is clicked. The nested small link remains independently usable.
-   // This restores direct access for JONEPS, DGMarket, universities and
-   // ministry/company portals instead of silently filtering MMC results.
-   if(card.matches('a[target="_blank"]'))return;
-   const destination=card.dataset.sourceUrl;
-   if(!destination)return;
-   card.addEventListener('click',event=>{
-    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    if(event.target.closest('small a'))return;
-    event.preventDefault();
-    window.open(destination,'_blank','noopener,noreferrer');
-   });
-   card.addEventListener('keydown',event=>{
-    if(event.target.closest('small a'))return;
-    if(event.key==='Enter'||event.key===' '){event.preventDefault();window.open(destination,'_blank','noopener,noreferrer');}
-   });
+  // The authority card itself filters synchronized opportunities inside MMC.
+  // Only the explicit nested "official source" link opens the external website.
+  card.addEventListener('click',event=>{
+   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   if(event.target.closest('small a'))return;
+   event.preventDefault();
+   openSourceResults(card);
   });
+  if(card.getAttribute('role')==='button')card.addEventListener('keydown',event=>{
+   if(event.key==='Enter'||event.key===' '){event.preventDefault();openSourceResults(card);}
+  });
+ });
  // Official source websites are public and must open for every visitor.
  // Only the individual notice endpoint below the opportunity detail panel
  // applies the Tender Directory entitlement check.
