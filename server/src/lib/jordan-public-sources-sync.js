@@ -321,7 +321,7 @@ function parseJRMS(html,source,today=ammanToday()){
    .find(a=>a.url&&/تفاصيل|details/i.test(a.label));
   seen.add(number);
   items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
-   summary:'آخر موعد للإغلاق حسب صفحة الخدمات الطبية الملكية: '+closingAt,publishedAt:null,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
+   summary:'آخر موعد للإغلاق حسب صفحة الخدمات الطبية الملكية: '+closingAt,publishedAt:null,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,status:/ملغي|ملغاة|cancelled|canceled/i.test(row)?'closed':(closingAt<today?'closed':'open'),language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
