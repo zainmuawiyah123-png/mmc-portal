@@ -392,29 +392,27 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
         return;
       }
       tab.opener=null;
-      // Start copying while the click still carries browser user activation.
-      // This preserves the historical JONEPS workflow: click the tender,
-      // open its source, and have the title ready to paste into source search.
-      const title=String(o.title||'').trim();
-      let titleCopyPromise=Promise.resolve(false);
-      try{
-        if(title&&navigator.clipboard&&window.isSecureContext){
-          titleCopyPromise=navigator.clipboard.writeText(title).then(()=>true,()=>false);
-        }else if(title){
+      // Copy only after the official-source endpoint confirms entitlement.
+      // This keeps the legacy click-to-copy convenience without bypassing
+      // the Tender Directory subscription gate.
+      const copyTitleForFallback=async()=>{
+        const title=String(o.title||'').trim();
+        if(!title)return false;
+        try{
+          if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(title);return true;}
           const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
           document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
-          titleCopyPromise=Promise.resolve(Boolean(copied));
-        }
-      }catch(_){titleCopyPromise=Promise.resolve(false);}
-      const useFallback=()=>{
+          return Boolean(copied);
+        }catch(_){return false;}
+      };
+      const useFallback=async()=>{
         if(fallbackUrl){
           tab.location.replace(fallbackUrl);
+          const copied=await copyTitleForFallback();
           const isAggregator=sourceKey.startsWith('dgmarket_');
-          Promise.resolve(titleCopyPromise).then(copied=>{
-            if(copyStatus)copyStatus.textContent=isAggregator
-              ?(en?'Opened the DGMarket listing (aggregator, not the contracting authority). '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'فُتحت قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'))
-              :(en?'Opened the authority search page. '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'فُتحت صفحة الجهة الرسمية. '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'));
-          });
+          if(copyStatus)copyStatus.textContent=isAggregator
+            ?(en?'Opened the DGMarket listing (aggregator, not the contracting authority). '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'فُتحت قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'))
+            :(en?'Opened the authority search page. '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'فُتحت صفحة الجهة الرسمية. '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'));
         }else{
           tab.close();
           if(copyStatus)copyStatus.textContent=en?'The source page is not configured; use Copy tender title to search the authority website.':'صفحة المصدر غير مهيأة؛ استخدم زر نسخ اسم العطاء للبحث في موقع الجهة.';
