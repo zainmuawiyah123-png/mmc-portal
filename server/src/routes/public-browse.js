@@ -366,6 +366,19 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // Gate every official-source navigation path, including public listing fallbacks.
   // Public summaries remain readable, but opening any source page requires directory access.
   if(requireDirectoryAccess()) return;
+  // The tender-title click intentionally opens the source's listing page (not
+  // an individual notice) so the copied title can be pasted into its search.
+  // Keep the destination server-validated and behind the same subscription gate.
+  if(redirectMode && String(req.query.listing||'')==='1') {
+    const defaultListing=sourceKey==='joneps'
+      ? 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
+      : sourceKey==='mutah'
+        ? 'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'
+        : '';
+    const listingUrl=fallbackFromClient||defaultListing;
+    if(listingUrl && isAllowedPublicDocumentUrl(sourceKey,listingUrl)) return res.redirect(302,listingUrl);
+    return res.status(404).type('text').send('Official tender listing is unavailable.');
+  }
   const respondWithNotice=(payload)=>{
     if(redirectMode) return res.redirect(302,payload.url);
     return res.json(payload);
