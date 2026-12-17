@@ -460,11 +460,9 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     return;
    }
    if(!res.ok)throw new Error(data.error?.message||(en?'Could not load details':'تعذر تحميل التفاصيل'));
-   if(data.requiresSubscription){
-    const message=en?'An active Tender Directory subscription is required to open the full notice and documents.':'يتطلب فتح تفاصيل الإعلان والوثائق اشتراكاً فعالاً في دليل العطاءات بقيمة 10 دولارات شهرياً.';
-    panel.innerHTML='<div role="note" style="padding:12px;border:1px solid #f0b36b;border-radius:9px;background:#fff7e8"><b>'+esc(message)+'</b><p><a class="btn" href="'+esc('../portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders')+'">'+(en?'Subscribe / activate access':'الاشتراك وتفعيل الوصول')+'</a></p></div>';
-    return;
-   }
+   const subscriptionNotice=data.requiresSubscription
+    ?'<div role="note" style="padding:12px;margin-bottom:12px;border:1px solid #f0b36b;border-radius:9px;background:#fff7e8"><b>'+esc(en?'An active Tender Directory subscription is required to open the official notice.':'فتح الإعلان الرسمي يتطلب اشتراكاً فعالاً في دليل العطاءات بقيمة 10 دولارات شهرياً.')+'</b><p>'+esc(en?'The first tender document download remains available under the one-tender free trial, subject to its existing limit.':'يبقى تنزيل وثيقة عطاء واحد متاحاً ضمن التجربة المجانية ووفق حدّها المعمول به.')+' <a class="btn" href="'+esc('../portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders')+'">'+(en?'Subscribe / activate access':'الاشتراك / تفعيل الوصول')+'</a></p></div>'
+    :'';
    const d=data.details||{},op=data.opportunity||o;
    const fields=[
     [en?'Authority':'الجهة',op.authority||o.authority],
@@ -486,7 +484,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    const portalLinks=Array.isArray(d.procurementDocuments)?d.procurementDocuments:[];
    const portalRows=portalLinks.map(item=>'<li style="margin:.5rem 0"><a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title|| (en?'Buyer procurement documents':'وثائق المناقصة لدى الجهة'))+' ↗</a> <span class="muted">'+(item.access==='restricted'?(en?'Registration or buyer access may be required':'قد يتطلب التسجيل أو صلاحية من الجهة'):(en?'Official buyer document portal':'بوابة الوثائق الرسمية للجهة'))+'</span></li>').join('');
    const submissionRow=d.submissionUrl?'<p><a href="'+esc(d.submissionUrl)+'" target="_blank" rel="noopener noreferrer">'+(en?'Official submission portal ↗':'بوابة التقديم الرسمية ↗')+'</a></p>':'';
-   panel.innerHTML='<h4>'+esc(op.title||o.title)+'</h4>'+detailRows+
+   panel.innerHTML=subscriptionNotice+'<h4>'+esc(op.title||o.title)+'</h4>'+detailRows+
     (portalRows?'<h4>'+(en?'Tender documents at the contracting authority':'وثائق المناقصة لدى الجهة صاحبة العطاء')+'</h4><ul>'+portalRows+'</ul>':'')+submissionRow+
     '<h4>'+(en?'Notice source':'مصدر الإعلان')+'</h4>'+
     '<p><a class="btn" href="/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source" data-official-source>'+ (o.sourceKey==='joneps'?(en?'Open individual JONEPS notice ↗':'فتح إعلان JONEPS الفردي ↗'):(String(o.sourceKey||'').startsWith('dgmarket_')?(en?'Open DGMarket notice ↗':'فتح إعلان DGMarket ↗'):(en?'Open verified authority notice ↗':'فتح إعلان الجهة الموثق ↗')))+'</a> <button class="btn" type="button" data-official-copy>'+ (en?'Copy notice link':'نسخ رابط الإعلان')+'</button><span class="muted" data-official-copy-status role="status" aria-live="polite"></span></p>'+
