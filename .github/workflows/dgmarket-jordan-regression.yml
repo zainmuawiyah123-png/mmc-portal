@@ -123,6 +123,52 @@ jobs:
           })().catch((error) => { try { closeDB(); } catch (_) {} console.error(error); process.exit(1); });
           NODE
 
+      - name: Capture real DGMarket cards in desktop and mobile browsers
+        working-directory: server
+        env:
+          DB_PATH: ${{ runner.temp }}/dgmarket-jordan-isolated.db
+          NODE_ENV: test
+          JWT_SECRET: dgmarket-visual-test-secret
+          DEMO_MODE: 'true'
+          PORT: '4173'
+        run: |
+          set -euo pipefail
+          mkdir -p ../artifacts
+          node -e "require('./src/migrate').migrate(); require('./src/index').createApp().listen(4173, '127.0.0.1')" > /tmp/mmc-visual-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/api/public/contractor/opportunities?country=JO > /tmp/mmc-dgmarket-feed.json
+          node -e "const d=require('/tmp/mmc-dgmarket-feed.json'); const rows=d.opportunities||[]; if(!rows.some(x=>x.sourceKey==='dgmarket_jo')) throw new Error('No DGMarket Jordan cards in the live API response'); console.log('Visual capture feed:', rows.length, 'cards; DGMarket Jordan:', rows.filter(x=>x.sourceKey==='dgmarket_jo').length)"
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const desktop = await browser.newPage({ viewport: { width: 1440, height: 1200 }, deviceScaleFactor: 1 });
+            await desktop.goto('http://127.0.0.1:4173/public-browse/contractor.html', { waitUntil: 'networkidle' });
+            await desktop.waitForFunction(() => document.querySelector('#external article.panel'));
+            const labels = await desktop.locator('#external').innerText();
+            if (!labels.includes('دي جي ماركت')) throw new Error('DGMarket Jordan label not rendered in contractor page');
+            await desktop.screenshot({ path: '../artifacts/dgmarket-jordan-desktop.png', fullPage: true });
+            const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+            await mobile.goto('http://127.0.0.1:4173/public-browse/contractor.html', { waitUntil: 'networkidle' });
+            await mobile.waitForFunction(() => document.querySelector('#external article.panel'));
+            await mobile.screenshot({ path: '../artifacts/dgmarket-jordan-mobile.png', fullPage: true });
+            console.log('Rendered desktop and mobile screenshots from the isolated SQLite database.');
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+      - name: Upload DGMarket visual proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: dgmarket-jordan-visual-proof
+          path: artifacts/dgmarket-jordan-*.png
+          if-no-files-found: error
+          retention-days: 7
+
       - name: DGMarket records appear in the public browse API
         working-directory: server
         env:
