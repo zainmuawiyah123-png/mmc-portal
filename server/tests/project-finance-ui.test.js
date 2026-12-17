@@ -55,22 +55,20 @@ const contractorPortal = fs.readFileSync(path.join(__dirname, '../../webpages/te
 const contractorMarket = fs.readFileSync(path.join(__dirname, '../../webpages/technical-proposal-kit_v5/bid/market.html'), 'utf8');
 const procurementPortal = fs.readFileSync(path.join(__dirname, '../../webpages/technical-proposal-kit_v5/procurement/index.html'), 'utf8');
 
-test('MMCUI-01 — دليل الجهات يعرض مصادر الأردن والدولية كبطاقات تفتح نتائج MMC داخلياً', () => {
-  for (const token of ['JONEPS', 'Government Tenders Department', 'UNGM', 'World Bank', 'TED', 'Etimad', 'Tender.jo']) {
-    assert.ok(tenderDirectory.includes(token), 'مصدر مفقود من الدليل: ' + token);
+test('MMCUI-01 — دليل العطاءات لا ينشئ بطاقات ثابتة للمصادر ويعرض النتائج المستوردة فقط', () => {
+  for (const token of ['JONEPS', 'Government Tenders Department', 'UNGM', 'World Bank', 'TED', 'Etimad']) {
+    assert.ok(tenderDirectory.includes(token), 'مرجع مصدر مفقود: ' + token);
   }
-  const cards = [...tenderDirectory.matchAll(/class="authority-card"[^>]*data-source-key=/g)];
-  assert.ok(cards.length >= 20, 'يجب عرض الجهات المتصلة كبطاقات موحدة');
-  assert.ok(tenderDirectory.includes('data-source-key="amman"'), 'بطاقة أمانة عمّان مفقودة');
-  assert.ok(tenderDirectory.includes('data-source-key="apc"'), 'بطاقة البوتاس مفقودة');
+  assert.equal([...tenderDirectory.matchAll(/class="authority-card"/g)].length, 0, 'لا يجوز عرض بطاقات جهات ثابتة');
+  assert.equal([...tenderDirectory.matchAll(/data-source-key="/g)].length, 0, 'لا يجوز تثبيت مفاتيح مصادر كبطاقات');
+  assert.ok(tenderDirectory.includes('const allOpportunities=Array.isArray(data.opportunities)?data.opportunities:[]'));
+  assert.ok(tenderDirectory.includes('rebuildFacetSelect(source,facets.sources'));
 });
-
 test('MMCUI-02 — روابط المصادر الخارجية تفتح بأمان وتوضح حدود التسجيل والوثائق', () => {
   assert.match(tenderDirectory, /target="_blank" rel="noopener"/);
-  assert.match(tenderDirectory, /لا يتجاوز MMC تسجيل المورد أو شراء الوثائق/);
-  assert.match(tenderDirectory, /does not bypass vendor registration or document purchases/);
+  assert.match(tenderDirectory, /ولا يتجاوز تسجيل المورد أو رسوم الوثائق/);
+  assert.match(tenderDirectory, /does not bypass vendor registration or document fees/);
 });
-
 test('MMCUI-03 — دليل العطاءات العامة يبقى في بوابة المقاول وتُزال بطاقات السوق والدولي من لوحة المقاول', () => {
   assert.ok(contractorPortal.includes('href="../tender-opportunities/index.html"'), 'دليل العطاءات العام يجب أن يبقى متاحاً للمقاول');
   assert.ok(!contractorPortal.includes('href="market.html"'), 'يجب إزالة رابط سوق العطاءات من قائمة المقاول');
@@ -91,14 +89,14 @@ test('OPP-01 — دليل العطاءات مربوط بواجهة API عامة 
   assert.ok(tenderDirectory.includes("opp-results"));
 });
 
-test('OPP-02 — إدخال الإعلانات متاح للمسؤول فقط ومن خلال واجهة موثقة', () => {
+test('OPP-02 — الإدخال اليدوي معطّل وتبقى إدارة المزامنة للمسؤول فقط', () => {
   assert.ok(tenderDirectory.includes("fetch('/api/auth/me'"));
   assert.ok(tenderDirectory.includes("me.user?.role==='admin'"));
-  assert.ok(tenderDirectory.includes("fetch('/api/opportunities/admin'"));
+  assert.ok(tenderDirectory.includes('الإدخال اليدوي معطّل'));
+  assert.ok(!tenderDirectory.includes("fetch('/api/opportunities/admin'"), 'لا يجب إبقاء واجهة إدخال يدوي');
   assert.ok(tenderDirectory.includes('externalId'));
   assert.ok(tenderDirectory.includes('sourceUrl'));
 });
-
 test('OPP-03 — قاعدة البيانات تدعم معرف المصدر الفريد وروابط التقديم وحالات الإعلان', () => {
   const migration = fs.readFileSync(path.join(__dirname, '../src/migrate.js'), 'utf8');
   for (const token of ['tender_opportunities','source_key','external_id','application_url','closing_at','UNIQUE(source_key, external_id)']) {
@@ -226,13 +224,14 @@ test('OPP-18 — تعطل مصدر عطاءات لا يمنع تشغيل بقي�
 });
 
 
-test('OPP-19 — دليل المصادر الأردنية يعرض الجهات ذات الموصلات الحالية ولا يعرض مصدر المياه المتوقف', () => {
-  for (const key of ['mpwh', 'gtd', 'amman', 'moh', 'mol', 'jrms', 'mutah', 'yu', 'just', 'hu', 'bau']) {
-    assert.ok(tenderDirectory.includes('data-source-key="'+key+'"'), 'بطاقة المصدر مفقودة: '+key);
+test('OPP-19 — المجدول يشمل المصادر الأردنية المتصلة ولا يعلن مصدراً متوقفاً', () => {
+  const scheduler = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
+  for (const key of ['mpwh', 'gtd', 'moh', 'mol', 'jrms', 'mutah', 'yu', 'just', 'hu', 'bau', 'ehs', 'ywc']) {
+    assert.ok(scheduler.includes("'"+key+"'"), 'مصدر غير مهيأ للمزامنة: '+key);
   }
-  assert.ok(!tenderDirectory.includes('data-source-key="mwi"'), 'يجب إخفاء مصدر المياه المتوقف');
+  assert.ok(scheduler.includes("runSource('amman'"), 'موصل أمانة عمّان غير مجدول');
+  assert.ok(!scheduler.includes("'mwi'"), 'يجب عدم تشغيل مصدر المياه القديم المتوقف');
 });
-
 test('OPP-20 — لا يظهر زر مزامنة لدائرة العطاءات الحكومية دون موصل API فعال', () => {
   const route = fs.readFileSync(path.join(__dirname, '../src/routes/opportunities.js'), 'utf8');
   assert.doesNotMatch(tenderDirectory, /id="oa-sync-gtd"/);
@@ -374,16 +373,13 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(migration.includes('details_json'));
 });
 
-test('MMCUI-04 — كل بطاقات الجهات لها فلاتر مصدر فعلية ولا تبقى مفاتيح قديمة', () => {
+test('MMCUI-04 — فلاتر المصادر تُبنى من نتائج العطاءات الفعلية ولا تتضمن بطاقات ثابتة', () => {
   const selectStart = tenderDirectory.indexOf('<select id="opp-source"');
   const selectEnd = tenderDirectory.indexOf('</select>', selectStart);
-  const selectMatch = selectStart >= 0 && selectEnd >= 0 ? [tenderDirectory.slice(selectStart, selectEnd + '</select>'.length)] : null;
-  assert.ok(selectMatch, 'قائمة المصادر غير موجودة');
-  const options = new Set([...selectMatch[0].matchAll(/<option value="([^"]+)"/g)].map(match => match[1]));
-  const cardKeys = [...tenderDirectory.matchAll(/data-source-key="([^"]+)"/g)].map(match => match[1]);
-  for (const key of new Set(cardKeys)) assert.ok(options.has(key), 'مصدر البطاقة غير موجود في القائمة: ' + key);
-  assert.ok(options.has('amman'), 'يجب استخدام مفتاح أمانة عمّان المحفوظ في سجلات العطاءات');
-  assert.ok(!options.has('gam'), 'يجب عدم استخدام مفتاح gam كفلتر للسجلات المحفوظة باسم amman');
-  assert.ok(tenderDirectory.includes('configuredSourceKeys.forEach(key=>keys.add(key))'), 'يجب إبقاء كل المصادر حتى عند عدم وجود عطاءات');
-  assert.ok(tenderDirectory.includes('const count=Object.prototype.hasOwnProperty.call(counts||{},key)?counts[key]:0'), 'المصادر بلا نتائج يجب أن تظهر بعدّاد صفر');
+  assert.ok(selectStart >= 0 && selectEnd > selectStart, 'قائمة المصادر غير موجودة');
+  const selectHtml = tenderDirectory.slice(selectStart, selectEnd + '</select>'.length);
+  const options = [...selectHtml.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(options, [''], 'يجب أن تبدأ قائمة المصادر فارغة عدا خيار الكل');
+  assert.equal([...tenderDirectory.matchAll(/data-source-key="/g)].length, 0, 'لا يجوز وجود بطاقات مصدر ثابتة');
+  assert.ok(tenderDirectory.includes('rebuildFacetSelect(source,facets.sources'), 'يجب بناء الفلتر من المصادر التي لديها عطاءات مسجلة');
 });
