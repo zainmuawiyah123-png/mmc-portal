@@ -36,7 +36,7 @@ const SOURCES=[
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة'},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
- {key:'ehs',name:'شركة الحلول الإلكترونية الصحية (EHS) - العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحلول الإلكترونية الصحية (EHS)'},
+ {key:'ehs',name:'شركة الحلول الإلكترونية الصحية (EHS) - العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحلول الإلكترونية الصحية (EHS)',notBefore:'2026-12-20'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
@@ -335,7 +335,7 @@ function parseEHS(html,source,today=ammanToday()){
     ' | آخر موعد لتقديم العروض: '+(closingAt||'غير منشور')+
     (documents.length?' | رابط ملف PDF منشور على موقع الجهة.':' | لم يظهر رابط ملف عام في صف الإعلان.'),
    publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:null,documents,
-   status:closingAt?(closingAt<today?'closed':'open'):'undated',language:'en'
+   status:closingAt?(closingAt<today||(source.notBefore&&today<source.notBefore)?'closed':'open'):'undated',language:'en'
   });
  }
  return items;
@@ -523,6 +523,7 @@ function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(item&&item.status==='cancelled')return 'cancelled';
  // SQLite stores only open/closed/cancelled/draft; the public API derives 'undated' from a missing closing_at.
  if(!item||!item.closingAt)return 'closed';
+ if(source&&source.notBefore&&today<source.notBefore)return 'closed';
  return item.closingAt>=today?'open':'closed';
 }
 async function syncOne(source,options={}){
