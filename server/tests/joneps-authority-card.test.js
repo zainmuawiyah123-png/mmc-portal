@@ -55,12 +55,12 @@ test('source-card navigation is separated by directory section', () => {
   assert.ok(html.includes("label.setAttribute('data-en','View JONEPS tenders in MMC')"));
   assert.ok(html.includes("if(!source)return;"));
 });
-test('copy-title action reports subscription denials and never bypasses entitlement', () => {
-  assert.ok(html.includes('if(access.status===402||access.status===401||access.status===403)'));
-  assert.ok(html.includes('accessPayload.error?.message'));
-  assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
-  assert.ok(html.includes("['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(accessPayload.error?.code)"));
-  assert.ok(html.includes('navigator.clipboard.writeText(title)'));
+test('tender title click copies the title without bypassing the server entitlement check', () => {
+  assert.ok(html.includes("titleLink.addEventListener('click'"), 'copy is bound to the title click');
+  assert.ok(html.includes('navigator.clipboard.writeText(title)'), 'the title is copied when supported');
+  assert.ok(html.includes("official-source?redirect=1"), 'the destination always passes through the server entitlement endpoint');
+  assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
+  assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'no delayed popup can bypass server validation');
 });
 
 test('public listing fallbacks are handled by the server redirect endpoint', () => {
