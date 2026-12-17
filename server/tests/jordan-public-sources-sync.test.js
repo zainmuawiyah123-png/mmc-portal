@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMPWH, normalizeOpportunityStatus, discoverPaginationUrls, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMPWH, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, discoverPaginationUrls, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -89,6 +89,26 @@ test('MPWH parser rejects cards without a tender number and keeps links on offic
  const source={key:'mpwh',authority:'وزارة الأشغال العامة والإسكان',url:'https://mpwh.gov.jo/AR/Modules/Tenders'};
  const html='<div><h3>إعلان عام عن مشاريع الوزارة</h3><a href="https://example.org/fake">اقرأ المزيد</a></div>';
  assert.deepEqual(parseMPWH(html,source,'2026-12-17'),[]);
+});
+
+
+test('verified empty tender notice is distinguished from a failed or unrecognized page',()=>{
+ assert.equal(hasExplicitNoCurrentTenders('<div>لا يوجد عطاءات مطروحة حالياً</div>'),true);
+ assert.equal(hasExplicitNoCurrentTenders('<div>There are no current tenders</div>'),true);
+ assert.equal(hasExplicitNoCurrentTenders('<div>حدث خطأ أثناء تحميل البيانات</div>'),false);
+ assert.equal(hasExplicitNoCurrentTenders('<div>العطاء رقم 12/2026</div>'),false);
+});
+test('Royal Medical Services parser retains notices with an absent closing date as undated',()=>{
+ const source={key:'jrms',authority:'الخدمات الطبية الملكية',url:'https://jrms.jaf.mil.jo/Tendersar.aspx'};
+ const html='<table><tr><th>رقم العطاء</th><th>موضوع العطاء</th><th>آخر موعد</th></tr>'+
+  '<tr><td>JRMS-2026-17</td><td>توريد مستلزمات طبية للمستشفيات</td><td></td><td><a href="/TenderDetails.aspx?id=17">تفاصيل</a></td></tr></table>';
+ const rows=parseJRMS(html,source,'2026-12-17');
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].tenderNumber,'JRMS-2026-17');
+ assert.equal(rows[0].closingAt,null);
+ assert.equal(rows[0].status,'undated');
+ assert.equal(normalizeOpportunityStatus(rows[0],source,'2026-12-17'),'closed');
+ assert.equal(rows[0].sourceUrl,'https://jrms.jaf.mil.jo/TenderDetails.aspx?id=17');
 });
 
 test('multi-page Jordan authorities are configured to discover official numbered listing pages', () => {
