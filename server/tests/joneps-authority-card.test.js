@@ -21,11 +21,11 @@ test('all tender cards try the individual official notice and fall back to their
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
   assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
   assert.ok(html.includes('const useFallback=async(payloadError={})=>'));
-  assert.ok(html.includes("window.location.assign(publicListingUrl)"), 'JONEPS and Mutah must navigate the current tab immediately');
+  assert.ok(html.includes("official-source?redirect=1"), 'tender title must use a native same-origin redirect link');
   assert.ok(html.includes("const publicSourceKey=sourceKey.toLowerCase()"));
-  assert.ok(html.includes("const tab=window.open(initialUrl||'about:blank','_blank')"), 'other sources retain their existing checked navigation flow');
-  assert.ok(html.includes('tab.location.replace(targetUrl)'), 'fallback must navigate the already-open tab');
-  assert.ok(html.includes('tab.location.replace(target.href)'), 'verified individual notices must navigate the already-open tab');
+  assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'tender navigation must not depend on an about:blank popup');
+  assert.ok(html.includes("titleLink.target='_blank'"), 'the title anchor opens the server-validated destination in a browser-managed tab');
+  assert.ok(html.includes("titleHeading.replaceChildren(titleLink)"), 'the tender title itself is the official-source link');
   assert.ok(html.includes("const initialUrl=sourceKey.toLowerCase()==='joneps'"), 'JONEPS must open its official listing immediately');
   assert.ok(html.includes('card.addEventListener(\'click\',event=>'));
   assert.ok(html.includes("if(event.key==='Enter'||event.key===' ')"));
