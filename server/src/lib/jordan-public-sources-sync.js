@@ -509,7 +509,7 @@ function parseEHS(html,source,today=ammanToday()){
   const status=closingAt<today?'closed':'open';
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:'تقنية المعلومات والاتصالات',
    tenderNumber:number,summary:'ثمن نسخة العطاء: '+(cells[2]||'غير مذكور')+' JOD | كفالة الدخول: '+(cells[3]||'غير مذكورة')+' JOD | آخر موعد لشراء الوثائق: '+purchaseAt+' | آخر موعد لتقديم العروض: '+closingAt,
-   publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:pdf.url,
+   publishedAt:null,closingAt,sourceUrl:pdf.url,applicationUrl:pdf.url,
    documents:[{label:pdf.label||('ملف العطاء '+number),url:pdf.url,availability:'public-source-link'}],status,language:'en'});
  }
  return items;
