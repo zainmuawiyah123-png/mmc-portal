@@ -79,7 +79,7 @@ router.get('/contractor/opportunities', (req,res) => {
   const source=clean(req.query.source,80), sector=clean(req.query.sector,80);
   const today=ammanToday();
   const requestedStatus=clean(req.query.status,20).toLowerCase();
-  const statusFilter=['open','closed','cancelled','undated'].includes(requestedStatus)?requestedStatus:'all';
+  const statusFilter=['open','closed','cancelled','undated','all'].includes(requestedStatus)?requestedStatus:'open';
   // The directory is an archive as well as a live market. Never infer that an
   // undated record is open; classify it separately so it remains discoverable.
   const clauses=['1=1'];
