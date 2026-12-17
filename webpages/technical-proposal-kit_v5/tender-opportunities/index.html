@@ -368,7 +368,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
           if(copyStatus)copyStatus.textContent=accessPayload.error?.message||(en?'Sign in and activate Tender Directory access to copy this title.':'سجّل الدخول وفعّل اشتراك دليل العطاءات لنسخ اسم العطاء.');
           return;
         }
-        if(!(access.ok||(access.status===404&&accessPayload.error?.code==='INDIVIDUAL_NOTICE_UNAVAILABLE'))){
+        if(!(access.ok||(access.status===404&&['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(accessPayload.error?.code)))){
           throw new Error(accessPayload.error?.message||(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.'));
         }
         const title=String(accessPayload.error?.tenderTitle||o.title||'').trim();
@@ -415,7 +415,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
           if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'Sign in and activate Tender Directory access to open this notice.':'سجّل الدخول وفعّل اشتراك دليل العطاءات لفتح الإعلان.');
           return;
         }
-        if(response.status===404&&payload.error?.code==='INDIVIDUAL_NOTICE_UNAVAILABLE'){
+        if(response.status===404&&['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(payload.error?.code)){
           useFallback();
           return;
         }
