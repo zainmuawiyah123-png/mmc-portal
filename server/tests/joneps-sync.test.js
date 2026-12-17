@@ -43,7 +43,7 @@ test('JONEPS records without an individual detail URL do not fall back to the li
 });
 
 test('JONEPS records preserve a real external individual notice URL', () => {
-  const detail = '/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026999998&tendSeq=00&workType=';
+  const detail = '/ep/supp/selectDetailTendInvitCommon.do?menuId=EP03000000&noneMn=Y&peTypeCd=UM0301&screenType=DETAIL_ALL_USERSS&tendCategCd=EP1311&tendNo=2026999998&tendSeq=00&tendTypeCd1=EP0011';
   const html = '<table><tr><td>2026999998-00</td><td><a href="' + detail + '">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
@@ -51,11 +51,11 @@ test('JONEPS records preserve a real external individual notice URL', () => {
 
 
 test('JONEPS detail URLs must match the exact notice number and sequence', () => {
-  const matching = 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=00';
-  const mismatched = 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=01';
+  const matching = 'https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?tendNo=2026005164&tendSeq=00';
+  const mismatched = 'https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?tendNo=2026005164&tendSeq=01';
   assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', matching), true);
   assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', mismatched), false);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', 'https://evil.example/ep/invt/GoodsDetails.do?tendNo=2026005164&tendSeq=00'), false);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', 'https://evil.example/ep/supp/selectDetailTendInvitCommon.do?tendNo=2026005164&tendSeq=00'), false);
 });
 
 test('JONEPS parser rejects a detail link whose notice ID differs from its row', () => {
@@ -108,20 +108,16 @@ test('JONEPS parser decodes HTML-escaped ampersands in official detail URLs', ()
 });
 
 
-test('JONEPS verifies the exact 2026004962-01 GoodsDetails notice used in production', () => {
-  const url = getVerifiedJonepsNoticeUrl('2026004962-01');
-  assert.ok(url);
-  assert.equal(new URL(url).pathname, '/ep/invt/GoodsDetails.do');
-  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-01', url), true);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-00', url), false);
+test('JONEPS rejects stale legacy GoodsDetails links and falls back to the official search page', () => {
+  const url = 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026004962&tendSeq=01';
+  assert.equal(getVerifiedJonepsNoticeUrl('2026004962-01'), null);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-01', url), false);
 });
 
-test('JONEPS verifies the exact 2026005164-00 WorkDetails notice used in production', () => {
-  const url = getVerifiedJonepsNoticeUrl('2026005164-00');
-  assert.ok(url);
-  assert.equal(new URL(url).pathname, '/ep/invt/WorkDetails.do');
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', url), true);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-01', url), false);
+test('JONEPS rejects stale legacy WorkDetails links and falls back to the official search page', () => {
+  const url = 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?tendNo=2026005164&tendSeq=00';
+  assert.equal(getVerifiedJonepsNoticeUrl('2026005164-00'), null);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', url), false);
 });
 
 
