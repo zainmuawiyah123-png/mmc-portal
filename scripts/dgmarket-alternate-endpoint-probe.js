@@ -21,11 +21,11 @@ const headers = {
           label: m[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim().slice(0, 180),
           href: (() => { try { return new URL(m[1], url).href; } catch { return null; } })()
         })).filter(x => x.href).slice(0, 50);
-      const clean = value => value.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
-        .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+      const clean = value => value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
         .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
-        .replace(/&#39;|&#x27;/gi, "'").replace(/&quot;/gi, '"').replace(/\\s+/g, ' ').trim();
-      const noticeRows = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+        .replace(/&#39;|&#x27;/gi, "'").replace(/&quot;/gi, '"').replace(/\s+/g, ' ').trim();
+      const noticeRows = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
         .map(m => {
           const start = Math.max(0, m.index - 900);
           const end = Math.min(html.length, m.index + m[0].length + 900);
