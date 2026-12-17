@@ -114,13 +114,13 @@ test('DGMarket rejects notices with missing or non-Jordan country metadata',()=>
 
 
 test('Mutah parser reads month/day/year dates and official detail links',()=>{
- const source=SOURCES.find(item=>item.key==='mutah');assert.ok(source);
+ const source=SOURCES.find(item=>item.key==='mutah');assert.ok(source);assert.equal(source.disabled,true,'Mutah is deferred and must not run in the active source sync');
  const html='<table><tr><th>TenderNo</th><th>Type</th><th>OpenDate</th><th>CloseDate</th><th>TenderName</th><th>Price</th></tr><tr><td>75/ت/2026</td><td>Public</td><td>12/1/2026</td><td>12/30/2026</td><td>تشغيل عربات الغولف</td><td>25 JD</td><td><a href="Disp_Form.aspx?ID=750">تفاصيل</a></td></tr><tr><td>74/ت/2026</td><td>Public</td><td>11/1/2026</td><td>11/30/2026</td><td>توريد مواد</td><td>20 JD</td></tr></table>';
  const rows=parseMutah(html,source,'2026-12-17');assert.equal(rows.length,2);assert.equal(rows[0].closingAt,'2026-12-30');assert.equal(rows[0].status,'open');assert.match(rows[0].sourceUrl,/Disp_Form\.aspx\?ID=750/);assert.equal(rows[1].status,'closed');
 });
 
 test('JPMC parser extracts only individually linked tender cards with verified closing dates',()=>{
- const source=SOURCES.find(item=>item.key==='jpmc');assert.ok(source);
+ const source=SOURCES.find(item=>item.key==='jpmc');assert.ok(source);assert.equal(source.disabled,undefined,'Jordan Phosphate must remain an active source');
  const html='<div class="ads-card"><div class="ads-card-content"><h3>اعلان طرح العطاء رقم (T2026/55 SH) OPEN-PIT MINING WORKS</h3><a href="/ar/tender/tender-announcement-no-t202655-sh">اقرأ المزيد</a></div><span>تاريخ بدء العطاء: 13-12-2026</span><span>تاريخ انتهاء العطاء: 31-01-2027</span></div></div>'+'<div class="ads-card"><div class="ads-card-content"><h3>اعلان تمديد العطاء رقم (T2026/51 SH)</h3><a href="/ar/tender/extension-tender-51">اقرأ المزيد</a></div><span>تاريخ بدء العطاء: 13-12-2026</span><span>تاريخ انتهاء العطاء: 28-12-2026</span></div></div>'+'<div class="ads-card"><div class="ads-card-content"><h3>عطاء منتهي رقم (T2026/50 SH)</h3><a href="/ar/tender/old">اقرأ المزيد</a></div><span>تاريخ انتهاء العطاء: 10-12-2026</span></div></div>';
  const rows=parseSource(html,source,'2026-12-17');assert.equal(rows.length,3);assert.equal(rows[0].tenderNumber,'T2026/55 SH');assert.equal(rows[0].closingAt,'2027-01-31');assert.equal(rows[0].status,'open');assert.equal(rows[1].closingAt,'2026-12-28');assert.equal(rows[2].status,'closed');assert.match(rows[0].sourceUrl,/tender-announcement-no-t202655-sh/);
 });
