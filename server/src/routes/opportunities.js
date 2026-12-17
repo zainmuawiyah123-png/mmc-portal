@@ -47,7 +47,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), source=clean(req.query.source,80);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
-  const clauses=["((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status='closed' AND closing_at IS NULL))"], vals=[today];
+  const clauses=["((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))"], vals=[today];
   if(country){clauses.push('country=?');vals.push(country);}
   if(sector){clauses.push('sector=?');vals.push(sector);}
   if(source){clauses.push('source_key=?');vals.push(source);}
@@ -74,7 +74,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  // لا تظهر في السوق إلا الفرص التي حالتها مفتوحة ولها موعد إغلاق موثق لم ينتهِ.
  const OPEN="status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
  // Undated notices are visible as informational records, never as open opportunities.
- const VISIBLE="((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status='closed' AND closing_at IS NULL))";
+ const VISIBLE="((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))";
  const cl=['('+VISIBLE+')'], vals=[today];
  if(source){cl.push('source_key=?');vals.push(source);}
  if(country){cl.push('country=?');vals.push(country);}
@@ -104,7 +104,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const lastSyncBySource=Object.fromEntries(sourceHealth.filter(r=>r.status==='success'||r.status==='stale').map(r=>[r.sourceKey,r.lastAttemptAt]));
  res.setHeader('Cache-Control','private, max-age=20');
  res.json({
-  opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):(r.status==='closed'?'undated':r.status),saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
+  opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):(['open','closed'].includes(r.status)?'undated':r.status),saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
   openBySource:group('source_key'), openByCountry:group('country'),
@@ -115,7 +115,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
 router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
- const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND ((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status='closed' AND closing_at IS NULL))").get(req.params.id, ymd(0));
+ const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND ((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))").get(req.params.id, ymd(0));
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
@@ -144,7 +144,7 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
    })) : [];
  res.setHeader('Cache-Control','private, max-age=30');
  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
- res.json({opportunity:shape(row,includeSourceLinks),details,documents});
+ res.json({opportunity:{...shape(row,includeSourceLinks),status:!row.closing_at&&['open','closed'].includes(row.status)?'undated':row.status},details,documents});
 }));
 
 // HEAD is a metadata/entitlement preflight only (same shape as PR #215, so the
