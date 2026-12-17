@@ -352,7 +352,7 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   }
   try {
     const parsed=new URL(candidateUrl);
-    if(/\\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) {
+    if(/\.(?:pdf|docx?|xlsx?|pptx?|zip|dwg|dxf)$/i.test(parsed.pathname)) {
       return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح.'}});
     }
     return res.json({
