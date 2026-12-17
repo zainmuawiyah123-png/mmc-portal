@@ -88,7 +88,8 @@ async function getHtml(url) {
       if (paginationIncomplete || pages.length === 0) failed = true;
       console.log(key + '_DIAGNOSTIC ' + JSON.stringify({
         source: source.name, listingUrl: source.url, pagesFetched: pages.length,
-        pageStats, uniqueParsedNotices: parsedById.size,\n        unparsedPageSample: parsedById.size === 0 && ['just','yu'].includes(key) ? inspectUnparsedPage(first.html, source.url) : undefined,
+        pageStats, uniqueParsedNotices: parsedById.size,
+        unparsedPageSample: parsedById.size === 0 && ['just','yu'].includes(key) ? inspectUnparsedPage(first.html, source.url) : undefined,
         detailUrlsChecked: detailChecks.length, detailChecks,
         paginationIncomplete, pendingPages: queue.length
       }));
