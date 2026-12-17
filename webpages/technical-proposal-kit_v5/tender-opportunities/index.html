@@ -371,16 +371,30 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     if(copyTitle)copyTitle.addEventListener('click',async event=>{
       event.preventDefault();event.stopPropagation();copyTitle.disabled=true;
       try{
-        const access=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?listing=1',{
-          credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)
+        // Verify entitlement without following a redirect to JONEPS.
+        // A fetch that follows the listing redirect becomes cross-origin and
+        // is blocked by browser CORS before the title can be copied.
+        const access=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{
+          credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000),redirect:'manual'
         });
+        let accessPayload={};
+        try{accessPayload=await access.json();}catch(_){}
         if(access.status===402||access.status===401||access.status===403){
-          const payload=await access.json().catch(()=>({}));
-          if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'An active paid Tender Directory subscription is required.':'نسخ اسم العطاء وفتح الموقع الرسمي يتطلب اشتراكاً مدفوعاً وفعالاً.');
+          if(copyStatus)copyStatus.textContent=accessPayload.error?.message||(en?'An active paid Tender Directory subscription is required.':'نسخ اسم العطاء يتطلب اشتراك دليل العطاءات فعالاً.');
           return;
         }
-        if(!access.ok)throw new Error(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.');
-        await copyTenderTitle();
+        if(!(access.ok||(access.status===404&&['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(accessPayload.error?.code)))){
+          throw new Error(accessPayload.error?.message||(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.'));
+        }
+        const title=String(accessPayload.error?.tenderTitle||o.title||'').trim();
+        if(!title)throw new Error(en?'The tender title is unavailable.':'اسم العطاء غير متاح.');
+        if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(title);
+        else{
+          const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
+          document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
+          if(!copied)throw new Error('copy-failed');
+        }
+        if(copyStatus)copyStatus.textContent=en?'Tender title copied. Paste it into the source website search.':'تم نسخ اسم العطاء. الصقه في بحث موقع الجهة.';
       }catch(error){if(copyStatus)copyStatus.textContent=error.message||(en?'Could not copy the tender title.':'تعذر نسخ اسم العطاء.');}
       finally{copyTitle.disabled=false;}
     });
