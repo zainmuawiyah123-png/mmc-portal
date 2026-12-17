@@ -398,16 +398,20 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
           return Boolean(copied);
         }catch(_){return false;}
       };
-      const useFallback=async()=>{
-        if(fallbackUrl){
-          const copied=await copyTitleForFallback();
+      const useFallback=async(payloadError={})=>{
+        const targetUrl=String(payloadError.fallbackUrl||fallbackUrl||'').trim();
+        if(targetUrl){
+          // Start clipboard write without awaiting it: a slow/rejected clipboard
+          // promise must never block navigation to the official source listing.
+          copyTitleForFallback();
           const isAggregator=sourceKey.startsWith('dgmarket_');
           if(copyStatus)copyStatus.textContent=isAggregator
-            ?(en?'Opening the DGMarket listing (aggregator, not the contracting authority). '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'جارٍ فتح قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'))
-            :(en?'Opening the authority search page. '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'جارٍ فتح صفحة الجهة الرسمية. '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'));
-          window.location.assign(fallbackUrl);
+            ?(en?'Opening the DGMarket listing (aggregator, not the contracting authority). Paste the tender title into search.':'جارٍ فتح قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). الصق اسم العطاء في البحث.')
+            :(en?'Opening the official authority tender list. Paste the tender title into search.':'جارٍ فتح قائمة العطاءات الرسمية. الصق اسم العطاء في البحث.');
+          window.location.assign(targetUrl);
         }else if(copyStatus){
-          copyStatus.textContent=en?'The source page is not configured; use Copy tender title to search the authority website.':'صفحة المصدر غير مهيأة؛ استخدم زر نسخ اسم العطاء للبحث في موقع الجهة.';
+          copyTitleForFallback();
+          copyStatus.textContent=en?'The official source page is not configured.':'صفحة المصدر الرسمية غير مهيأة.';
         }
       };
       fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{
@@ -420,7 +424,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
           return;
         }
         if(response.status===404&&['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(payload.error?.code)){
-          await useFallback();
+          await useFallback(payload.error||{});
           return;
         }
         if(!response.ok||!payload.url){

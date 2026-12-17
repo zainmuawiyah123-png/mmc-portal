@@ -308,8 +308,11 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // Existing production rows may still store the generic JONEPS list URL
     // because their original import predates the verified individual-link map.
     // Resolve the exact notice at read time without a production sync or DB write.
+    // Never fall back to a stored legacy JONEPS URL here. The same strict
+    // verification rule must govern both detail metadata and official-source
+    // navigation; otherwise stale GoodsDetails/WorkDetails links leak through.
     const candidateUrl=sourceKey==='joneps'
-      ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
+      ? getVerifiedJonepsNoticeUrl(row.external_id)
       : normalizePublicOpportunityUrl(sourceKey,row.source_url);
     if (!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return null;
     try {
@@ -371,13 +374,17 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // contracting authority's own website. Return its explicit type so the UI
   // never labels it as an official authority notice.
   const candidateUrl=normalizePublicOpportunityUrl(sourceKey,row.source_url);
+  // Mutah records currently do not have a proven, stable individual-notice
+  // route. Always direct users to the university's central tender listing
+  // rather than treating any university URL (including stale list/detail URLs)
+  // as a verified individual notice.
+  if(sourceKey==='mutah') return res.status(404).json({error:{
+    code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
+    message:'افتح قائمة العطاءات الرسمية في جامعة مؤتة وابحث باسم العطاء.',
+    fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
+    tenderTitle:String(row.title||'').trim()
+  }});
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
-    if(sourceKey==='mutah') return res.status(404).json({error:{
-      code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
-      message:'تعذر الوصول إلى رابط العطاء الفردي؛ افتح قائمة العطاءات الرسمية في جامعة مؤتة وابحث باسم العطاء.',
-      fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
-      tenderTitle:String(row.title||'').trim()
-    }});
     return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
   }
   try {

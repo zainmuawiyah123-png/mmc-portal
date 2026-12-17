@@ -8,11 +8,10 @@ const {fetchHtmlIPv4}=require('./ipv4-fetch');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 // Individually verified JONEPS notice links. Add entries only after following
 // the source's own "open tender" link and confirming the exact tender/sequence.
-const VERIFIED_NOTICE_URLS={
- '2026004851-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=',
- '2026005164-00':'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026005164&tendSeq=00&workType=',
- '2026004962-01':'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004962&tendSeq=01&workType='
-};
+// Legacy GoodsDetails.do / WorkDetails.do records are intentionally not
+// advertised as working individual notices. They remain in the source data,
+// but the UI must use the official JONEPS search fallback for these routes.
+const VERIFIED_NOTICE_URLS=Object.freeze({});
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
 async function fetchJonepsPage(url,{fetchImpl=null,fetchIpv4=fetchHtmlIPv4,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
@@ -53,10 +52,10 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
   const u=new URL(String(rawUrl));
   const host=u.hostname.toLowerCase();
   if(u.protocol!=='https:'||!['joneps.gov.jo','www.joneps.gov.jo'].includes(host)||u.username||u.password||(u.port&&u.port!=='443'))return false;
-  // JONEPS currently serves public individual invitation details through
-  // selectDetailTendInvitCommon.do. Keep the older GoodsDetails route valid
-  // for previously verified legacy records during migration.
-  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/invt/GoodsDetails.do','/ep/invt/WorkDetails.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
+  // Only current individual-detail endpoints are eligible for direct
+  // navigation. Legacy GoodsDetails/WorkDetails routes have repeatedly failed
+  // in real browser use, so those records must use the official list fallback.
+  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
   return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
  }catch(_){return false;}
 }

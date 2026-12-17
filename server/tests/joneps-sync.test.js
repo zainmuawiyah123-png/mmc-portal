@@ -108,20 +108,16 @@ test('JONEPS parser decodes HTML-escaped ampersands in official detail URLs', ()
 });
 
 
-test('JONEPS accepts exact allowlisted legacy GoodsDetails notices and rejects mismatched tender numbers', () => {
+test('JONEPS rejects legacy GoodsDetails links and requires official search fallback', () => {
   const url = getVerifiedJonepsNoticeUrl('2026004962-01');
-  assert.ok(url);
-  assert.equal(new URL(url).pathname, '/ep/invt/GoodsDetails.do');
-  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-01', url), true);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-00', url), false);
+  assert.equal(url, null);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026004962-01', 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026004962&tendSeq=01'), false);
 });
 
-test('JONEPS accepts exact allowlisted legacy WorkDetails notices and rejects mismatched sequences', () => {
+test('JONEPS rejects legacy WorkDetails links and requires official search fallback', () => {
   const url = getVerifiedJonepsNoticeUrl('2026005164-00');
-  assert.ok(url);
-  assert.equal(new URL(url).pathname, '/ep/invt/WorkDetails.do');
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', url), true);
-  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-01', url), false);
+  assert.equal(url, null);
+  assert.equal(isVerifiedJonepsNoticeUrl('2026005164-00', 'https://www.joneps.gov.jo/ep/invt/WorkDetails.do?tendNo=2026005164&tendSeq=00'), false);
 });
 
 

@@ -29,7 +29,7 @@ test('Jordan source registry excludes endpoints that repeatedly failed and retai
   }
 });
 
-test('JONEPS parser maps an official tender row and keeps its source on the JONEPS domain', () => {
+test('JONEPS parser does not promote legacy GoodsDetails links to working individual notices', () => {
   const html = '<table><tr><td>2026-001</td><td><a href="/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=001">أعمال طرق</a></td><td>وزارة الأشغال</td><td>أشغال</td><td>01/11/2026</td><td>31/12/2099</td></tr></table>';
   const [row] = parseJonepsRows(html);
   assert.ok(row);
@@ -40,14 +40,14 @@ test('JONEPS parser maps an official tender row and keeps its source on the JONE
   assert.equal(row.publishedAt, '2026-11-01');
   assert.equal(row.closingAt, '2099-12-31');
   assert.equal(row.status, 'open');
-  assert.equal(new URL(row.sourceUrl).origin, 'https://www.joneps.gov.jo');
+  assert.equal(row.sourceUrl, null, 'legacy GoodsDetails links are withheld until a current individual route is verified');
 });
 
-test('JONEPS parser resolves the verified individual notice URL for tender 2026004851-01', () => {
+test('JONEPS parser withholds the known broken legacy individual notice URL for tender 2026004851-01', () => {
   const html = '<table><tr><td>2026004851-01</td><td>العطاء المحلي (ش/2026/70)</td><td>وزارة الأشغال العامة والإسكان</td><td>أشغال</td><td>03/12/2026</td><td>16/12/2026</td></tr></table>';
   const [row] = parseJonepsRows(html);
   assert.ok(row);
-  assert.equal(row.sourceUrl, 'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
+  assert.equal(row.sourceUrl, null, 'the legacy GoodsDetails route is not returned as a verified notice');
 });
 
 test('JONEPS parser rejects impossible calendar dates instead of importing them', () => {

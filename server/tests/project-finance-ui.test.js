@@ -171,7 +171,7 @@ test('OPP-10 — مستورد JONEPS يقرأ صفوف دعوات العطاءا
   assert.equal(rows[0].authority, 'وزارة النقل');
   assert.equal(rows[0].publishedAt, '2026-11-02');
   assert.equal(rows[0].closingAt, '2026-11-15');
-  assert.match(rows[0].sourceUrl, /^https:\/\/www\.joneps\.gov\.jo\//);
+  assert.equal(rows[0].sourceUrl, null, 'legacy individual URL is withheld; card uses the official list fallback');
 });
 
 test('OPP-11 — زر JONEPS لا يتيح الاستيراد إلا من واجهة المدير', () => {
@@ -258,7 +258,7 @@ test('OPP-22 — JONEPS marks cancelled tenders separately from expired tenders'
   const rows = parseJonepsRows(html);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].status, 'cancelled');
-  assert.equal(rows[0].sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=1234');
+  assert.equal(rows[0].sourceUrl,null,'cancelled tenders also withhold legacy individual URLs');
 });
 
 

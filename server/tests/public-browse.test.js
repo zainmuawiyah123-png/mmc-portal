@@ -187,7 +187,7 @@ test('public directory detail stays open while official notice links require ent
  try {
   const admin=await getAsAdmin('/api/public/contractor/opportunities/subscription-entitled-notice');
   assert.equal(admin.status,200);
-  assert.match(admin.data.opportunity.sourceUrl,/GoodsDetails\.do/,'admin receives the verified individual notice, not a list URL');
+  assert.equal(admin.data.opportunity.sourceUrl,null,'legacy GoodsDetails route is not a verified current notice');
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
    VALUES(?,?,'x','Tender Subscriber','contractor','JO','free','active')`).run(userId,'active-tender-user@example.test');
   db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
@@ -196,7 +196,7 @@ test('public directory detail stays open while official notice links require ent
    headers:{Cookie:'tpkit_session='+signToken({id:userId,email:'active-tender-user@example.test'})}
   });
   assert.equal(subscriber.status,200);
-  assert.match(subscriber.data.opportunity.sourceUrl,/GoodsDetails\.do/);
+  assert.equal(subscriber.data.opportunity.sourceUrl,null,'subscriber detail follows the same strict verification rule');
   const anonymous=await get('/api/public/contractor/opportunities/subscription-entitled-notice');
   assert.equal(anonymous.status,200,'anonymous viewer can read the public tender details');
   assert.equal(anonymous.data.opportunity.title,'Entitled JONEPS notice');
@@ -212,7 +212,7 @@ test('public directory detail stays open while official notice links require ent
  }
 });
 
-test('public tender detail exposes only verified individual official notice URLs, never list or document URLs',async()=>{
+test('public tender detail exposes only current verified JONEPS notice URLs and falls back for legacy routes',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('joneps-detail-link','joneps','2026-7777','JONEPS individual notice','https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777','open','2099-12-31')`).run();
@@ -232,13 +232,12 @@ test('public tender detail exposes only verified individual official notice URLs
  assert.equal(blockedSource.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
  const individual=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
- assert.equal(individual.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777');
+ assert.equal(individual.data.opportunity.sourceUrl,null,'legacy GoodsDetails URLs must not be exposed as working individual notices');
  const official=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link/official-source');
- assert.equal(official.status,200);
- assert.equal(official.data.url,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777');
-  assert.equal(official.data.fallback,'verified-individual-notice');
-  assert.equal(official.data.noticeType,'authority');
-  assert.equal(official.data.tenderTitle,'JONEPS individual notice');
+ assert.equal(official.status,404);
+ assert.equal(official.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
+ assert.equal(official.data.error.fallbackUrl,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+ assert.equal(official.data.error.tenderTitle,'JONEPS individual notice');
  const subscriberId='joneps-official-source-subscriber';
  try {
   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
@@ -248,9 +247,9 @@ test('public tender detail exposes only verified individual official notice URLs
   const subscriberOfficial=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source',{
    headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'joneps-official-subscriber@example.test'})}
   });
-  assert.equal(subscriberOfficial.status,200);
-  assert.equal(subscriberOfficial.data.url,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=7777');
-   assert.equal(subscriberOfficial.data.tenderTitle,'JONEPS individual notice');
+  assert.equal(subscriberOfficial.status,404);
+  assert.equal(subscriberOfficial.data.error.fallbackUrl,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+  assert.equal(subscriberOfficial.data.error.tenderTitle,'JONEPS individual notice');
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id='joneps-official-active-sub'").run();
   db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
@@ -280,7 +279,7 @@ test('public tender detail exposes only verified individual official notice URLs
   assert.equal(deInvtOfficial.data.fallback,'verified-individual-notice');
  const mapped=await getAsAdmin('/api/public/contractor/opportunities/joneps-mapped-notice');
  assert.equal(mapped.status,200);
- assert.equal(mapped.data.opportunity.sourceUrl,'https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?frameworkAgreementSeq=&intrlLocalTypeCd=EP0061&invtYn=Y&searchConditions=undefined&tendCategCd=EP1312&tendMthodCd=EP0021&tendNo=2026004851&tendSeq=01&workType=');
+ assert.equal(mapped.data.opportunity.sourceUrl,null,'legacy mapped GoodsDetails links must not be exposed');
  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice','joneps-de-invt-detail')").run();
 });
 
@@ -477,14 +476,15 @@ test('public tender attachments require paid subscription; admin and preview dem
 });
 
 
-test('Mutah official-source links are canonicalized to the live www tender listing host',async()=>{
+test('Mutah official-source endpoint returns the official listing fallback, while detail metadata is canonicalized',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('mutah-www-canonical','mutah','mutah-www-canonical','Mutah test tender','https://mutah.edu.jo/Lists/Tenders/Tenders.aspx','open','2099-12-31')`).run();
  try{
   const official=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical/official-source');
-  assert.equal(official.status,200);
-  assert.equal(official.data.url,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  assert.equal(official.status,404);
+  assert.equal(official.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
+  assert.equal(official.data.error.fallbackUrl,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
   const detail=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical');
   assert.equal(detail.status,200);
   assert.equal(detail.data.opportunity.sourceUrl,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
