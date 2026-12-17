@@ -4,7 +4,7 @@
 const { SOURCES, discoverPaginationUrls, parseSource } = require('../server/src/lib/jordan-public-sources-sync');
 const { fetchHtmlIPv4 } = require('../server/src/lib/ipv4-fetch');
 
-const TARGET_KEYS = ['mpwh','mutah','just','moh','moj','mol','jrms','yu','hu','bau','ncc'];
+const TARGET_KEYS = ['apc','jpmc','jprc','mpwh','mutah','just','moh','moj','mol','jrms','yu','hu','bau','ncc'];
 const headers = {
   Accept: 'text/html,application/xhtml+xml',
   'User-Agent': 'MMC-public-tender-readonly-diagnostic/1.0 (+https://mmc-portal-1.onrender.com)'
