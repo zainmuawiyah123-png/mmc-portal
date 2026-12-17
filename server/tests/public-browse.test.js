@@ -144,6 +144,41 @@ test('external official-source navigation requires an active directory entitleme
  }
 });
 
+test('authenticated contractors without a current Tender Directory subscription cannot open official sources',async()=>{
+ const db=getDB();
+ const noticeId='contractor-entitlement-regression-notice';
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES(?,'joneps','2026-ENTITLEMENT-1','Entitlement regression notice','https://www.joneps.gov.jo/ep/invt/GoodsDetails.do?tendNo=2026&tendSeq=1','open','2099-12-31')`).run(noticeId);
+ const users=[
+  {id:'contractor-no-sub-regression',email:'contractor-no-sub-regression@example.test',subscription:null},
+  {id:'contractor-expired-sub-regression',email:'contractor-expired-sub-regression@example.test',subscription:{id:'expired-tenders-regression',plan:'tenders_10',status:'active',endsAt:Math.floor(Date.now()/1000)-60}},
+  {id:'contractor-inactive-sub-regression',email:'contractor-inactive-sub-regression@example.test',subscription:{id:'inactive-tenders-regression',plan:'tenders_10',status:'cancelled',endsAt:Math.floor(Date.now()/1000)+86400}}
+ ];
+ try {
+  for(const user of users){
+   db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+    VALUES(?,?,'x','Regression Contractor','contractor','JO','free','active')`).run(user.id,user.email);
+   if(user.subscription){
+    db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+     VALUES(?,?,?,?,'manual',?)`).run(user.subscription.id,user.id,user.subscription.plan,user.subscription.status,user.subscription.endsAt);
+   }
+   const headers={Cookie:'tpkit_session='+signToken({id:user.id,email:user.email})};
+   const access=await get('/api/public/contractor/directory-access',{headers});
+   assert.equal(access.status,402,user.id+' must not receive directory entitlement');
+   assert.equal(access.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+   const official=await get('/api/public/contractor/opportunities/'+noticeId+'/official-source',{headers});
+   assert.equal(official.status,402,user.id+' must not receive an official notice URL');
+   assert.equal(official.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+   assert.equal(official.data.url,undefined,'denied response must not expose a source URL');
+   assert.equal(official.data.fallbackUrl,undefined,'denied response must not expose a fallback URL');
+  }
+ } finally {
+  db.prepare("DELETE FROM subscriptions WHERE id IN ('expired-tenders-regression','inactive-tenders-regression')").run();
+  for(const user of users)db.prepare('DELETE FROM users WHERE id=?').run(user.id);
+  db.prepare('DELETE FROM tender_opportunities WHERE id=?').run(noticeId);
+ }
+});
+
 test('public directory detail stays open while official notice links require entitlement',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
