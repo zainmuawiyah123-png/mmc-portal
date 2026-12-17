@@ -6,7 +6,7 @@ const config = require('../config');
 const { SOURCE_HOSTS, isAllowedPublicDocumentUrl } = require('../lib/public-tender-documents');
 
 const router = express.Router();
-const SOURCES = new Set(['ideco', 'ssc', 'freetender_jo', 'modee', 'joneps']);
+const SOURCES = new Set(['ideco', 'ssc', 'freetender_jo', 'modee', 'joneps', 'ehs', 'ncc', 'ywc']);
 const { isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 function safeEqual(a, b) {

@@ -7,11 +7,11 @@ const path = require('node:path');
 const pagePath = path.resolve(__dirname, '../../webpages/technical-proposal-kit_v5/tender-opportunities/index.html');
 const html = fs.readFileSync(pagePath, 'utf8');
 
-test('JONEPS authority card filters MMC results instead of opening the official site', () => {
-  assert.ok(html.includes('<div class="authority-card" role="button" tabindex="0" aria-label="عرض عطاءات JONEPS داخل MMC" data-source-key="joneps"'));
-  assert.ok(!html.includes('<a class="authority-card" href="https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do"'));
-  assert.ok(html.includes("if(card.dataset.sourceKey==='joneps'){label.textContent='عرض عطاءات JONEPS داخل MMC';return;}"));
-  assert.ok(html.includes('openSourceResults(card)'));
+test('Tender Directory has no fixed authority cards; source filter is populated from verified tender records', () => {
+  assert.ok(html.includes('<select id="opp-source"'));
+  assert.ok(html.includes('rebuildFacetSelect(source,facets.sources'));
+  assert.ok(!html.includes('class="authority-card" data-source-key='));
+  assert.ok(!html.includes("const cards=document.querySelectorAll('.authority-card[data-source-key]')"));
 });
 
 test('Each JONEPS result opens its individual official notice endpoint, not the public list', () => {

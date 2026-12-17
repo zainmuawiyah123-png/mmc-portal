@@ -79,7 +79,7 @@ router.get('/contractor/opportunities', (req,res) => {
   const source=clean(req.query.source,80), sector=clean(req.query.sector,80);
   const today=ammanToday();
   const requestedStatus=clean(req.query.status,20).toLowerCase();
-  const statusFilter=['open','closed','cancelled','undated'].includes(requestedStatus)?requestedStatus:'all';
+  const statusFilter=['open','closed','cancelled','undated','all'].includes(requestedStatus)?requestedStatus:'open';
   // The directory is an archive as well as a live market. Never infer that an
   // undated record is open; classify it separately so it remains discoverable.
   const clauses=['1=1'];
@@ -94,55 +94,55 @@ router.get('/contractor/opportunities', (req,res) => {
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';values.push(like,like,like,like);}
   const where=clauses.join(' AND ');
   const rows=db.prepare(`
-    SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
-           source_url,application_url,status,language,source_key,imported_at
+    SELECT id,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
+           source_url,application_url,details_json,status,language,source_key,imported_at
     FROM tender_opportunities WHERE ${where}
     ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
     LIMIT 2000
   `).all(...values);
-  const facetRows=(column)=>db.prepare(`
-    SELECT ${column} AS key, COUNT(*) AS count
-    FROM tender_opportunities
-    WHERE ${column} IS NOT NULL AND ${column} != ''
-    GROUP BY ${column}
-    ORDER BY ${column}
-  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
+  // Public cards require a tender identity and an individual HTTPS notice/document URL
+  // on the source's approved host. Generic listing pages remain sync-only, not cards.
+  const individualNoticeUrl=(row)=>{
+    if(!String(row.title||'').trim()||!String(row.tender_number||row.external_id||'').trim())return null;
+    let details={};try{details=row.details_json?JSON.parse(row.details_json):{};}catch(_){}
+    const candidates=[
+      details.officialNoticeUrl,
+      ...(Array.isArray(details.officialLinks)?details.officialLinks.map(x=>typeof x==='string'?x:x?.url||x?.href):[]),
+      row.source_url,
+      row.application_url
+    ].filter(Boolean);
+    for(const candidate of candidates){
+      if(!isAllowedPublicDocumentUrl(row.source_key,candidate))continue;
+      try{
+        const parsed=new URL(String(candidate));
+        const path=parsed.pathname.toLowerCase().split('/').filter(Boolean).pop()||'';
+        const generic=['tender','tenders','tendering','announcement','announcements','tenders-announcements','advancedtenders','tenders.aspx','tender.aspx','selectlisttendinvital.do'].includes(path);
+        if(generic)continue;
+        return parsed.toString();
+      }catch(_){}
+    }
+    return null;
+  };
+  const visibleRows=rows.map(row=>({...row,verifiedNoticeUrl:individualNoticeUrl(row)})).filter(row=>row.verifiedNoticeUrl);
+  const facetRows=(column)=>visibleRows.reduce((out,row)=>{
+    const key=row[column];if(key!=null&&String(key)!=='')out[key]=(out[key]||0)+1;return out;
+  },{});
+  const statusCountsBySource={};
+  for(const row of visibleRows){
+    const key=row.source_key;if(!key)continue;
+    const status=row.status==='cancelled'?'cancelled':(!row.closing_at?'undated':(row.status==='closed'||String(row.closing_at).slice(0,10)<today?'closed':'open'));
+    const counts=statusCountsBySource[key]||(statusCountsBySource[key]={total:0,open:0,closed:0,cancelled:0,undated:0});
+    counts.total++;counts[status]=(counts[status]||0)+1;
+  }
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
   res.setHeader('Pragma','no-cache');
-  const latestRuns=db.prepare(`SELECT source_key,started_at,finished_at,status,received,added,updated,error
-    FROM (SELECT source_key,started_at,finished_at,status,received,added,updated,error,
-      ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY started_at DESC,finished_at DESC) AS rn
-      FROM opportunity_sync_runs)
-    WHERE rn=1 ORDER BY source_key`).all();
-  const sourceHealth=latestRuns.map(r=>({
-    sourceKey:r.source_key,
-    status:r.status==='success'?(Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400?'success':'stale'):r.status,
-    lastAttemptAt:r.started_at?new Date(r.started_at*1000).toISOString():null,
-    finishedAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
-    received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0,
-    error:r.error?String(r.error).slice(0,240):null
-  }));
-  const statusCountsBySource=Object.fromEntries(db.prepare(`
-    SELECT source_key,
-      COUNT(*) AS total,
-      SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN (status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
-      SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
-      SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' THEN 1 ELSE 0 END) AS undated
-    FROM tender_opportunities
-    WHERE source_key IS NOT NULL AND source_key!=''
-    GROUP BY source_key
-  `).all(today,today).map(row=>[row.source_key,{
-    total:Number(row.total)||0,open:Number(row.open)||0,closed:Number(row.closed)||0,
-    cancelled:Number(row.cancelled)||0,undated:Number(row.undated)||0
-  }]));
-  res.json({opportunities:rows.map(r=>({
+  res.json({opportunities:visibleRows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
-    tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
+    tenderNumber:r.tender_number||r.external_id,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
+  })),count:visibleRows.length,statusFilter,statusCountsBySource,facets:{countries:facetRows('country'),sources:facetRows('source_key')}});
 });
 
 router.get('/consulting/requests', (req,res) => {
@@ -331,18 +331,30 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   res.setHeader('Cache-Control','no-store');
   if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const db=getDB();
-  const row=db.prepare("SELECT id,source_key,external_id,tender_number,title FROM tender_opportunities WHERE id=?").get(req.params.id);
+  const row=db.prepare("SELECT id,source_key,external_id,tender_number,title,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  if(sourceKey!=='joneps') {
-    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح.'}});
-  }
   // JONEPS notices are intentionally opened through the official search list.
   // The subscriber copies the published tender number in MMC and enters it
   // manually on JONEPS; never redirect to a guessed or stale individual URL.
+  if(sourceKey==='joneps') {
+    return res.json({
+      url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
+      fallback:'joneps-manual-search',
+      tenderNumber:String(row.tender_number||'').trim(),
+      tenderTitle:String(row.title||'').trim()
+    });
+  }
+  // Other official-source connectors store the notice URL on the imported row.
+  // Only hand off to the source-specific HTTPS allowlist; never accept a URL
+  // supplied by the browser or redirect to an unrelated host.
+  const officialUrl=String(row.source_url||'').trim();
+  if(!isAllowedPublicDocumentUrl(sourceKey,officialUrl)) {
+    return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'رابط الإعلان الرسمي غير متاح أو لم يتم التحقق منه.'}});
+  }
   return res.json({
-    url:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
-    fallback:'joneps-manual-search',
+    url:officialUrl,
+    fallback:'source-verified-notice',
     tenderNumber:String(row.tender_number||'').trim(),
     tenderTitle:String(row.title||'').trim()
   });

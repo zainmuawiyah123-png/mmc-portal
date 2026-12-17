@@ -82,6 +82,38 @@ test('legacy TED notice without saved link restores MMC PDF download and streams
  assert.equal(saved.document_url,'https://ted.europa.eu/en/notice/222222-2026/pdf');
 });
 
+
+test('paid tender feed shows undated notices as informational and excludes expired dated notices',async()=>{
+ const db=getDB(),now=Math.floor(Date.now()/1000);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-undated-notice','test-source','undated-1','Undated notice','Test authority','JO','https://example.gov.jo/tenders','open',null);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-undated-legacy','test-source','undated-legacy','Legacy undated notice','Test authority','JO','https://example.gov.jo/legacy','closed',null);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-open-notice','test-source','open-1','Open notice','Test authority','JO','https://example.gov.jo/open','open','2099-12-31');
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-expired-notice','test-source','expired-1','Expired notice','Test authority','JO','https://example.gov.jo/expired','closed','2020-01-01');
+ try{
+  const feed=await getAsAdmin('/api/opportunities/feed?source=test-source&limit=20');
+  assert.equal(feed.status,200);
+  const byId=Object.fromEntries(feed.data.opportunities.map(x=>[x.id,x]));
+  assert.equal(byId['feed-undated-notice']?.status,'undated','undated record should be visible but not marked open');
+  assert.equal(byId['feed-undated-legacy']?.status,'undated','legacy undated records with stored closed status should remain visible');
+  assert.equal(byId['feed-open-notice']?.status,'open');
+  assert.equal(byId['feed-expired-notice'],undefined,'expired dated notices must remain hidden');
+  const detail=await getAsAdmin('/api/opportunities/feed-undated-notice');
+  const legacyDetail=await getAsAdmin('/api/opportunities/feed-undated-legacy');
+  assert.equal(legacyDetail.status,200);
+  assert.equal(legacyDetail.data.opportunity.status,'undated');
+  assert.deepEqual(legacyDetail.data.documents,[]);
+  assert.equal(detail.status,200);
+  assert.equal(detail.data.opportunity.status,'undated');
+  assert.deepEqual(detail.data.documents,[],'undated notices must not expose downloadable attachments');
+ } finally {
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('feed-undated-notice','feed-undated-legacy','feed-open-notice','feed-expired-notice')").run();
+ }
+});
+
 test.after(async()=>{global.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');
@@ -141,6 +173,25 @@ test('external official-source navigation requires an active directory entitleme
  } finally {
   getDB().prepare("DELETE FROM subscriptions WHERE id='external-source-active-sub'").run();
   getDB().prepare("DELETE FROM users WHERE id=?").run(userId);
+ }
+});
+
+test('official-source navigation opens verified Mutah notices and rejects untrusted hosts',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,tender_number,source_url,status,closing_at)
+  VALUES('mutah-official-notice','mutah','mutah-2026-01','Mutah official tender','75/ت/2026','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('mutah-untrusted-notice','mutah','mutah-2026-02','Untrusted Mutah link','https://attacker.example/notice','open','2099-12-31')`).run();
+ try {
+  const valid=await getAsAdmin('/api/public/contractor/opportunities/mutah-official-notice/official-source');
+  assert.equal(valid.status,200);
+  assert.equal(valid.data.url,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  assert.equal(valid.data.fallback,'source-verified-notice');
+  const invalid=await getAsAdmin('/api/public/contractor/opportunities/mutah-untrusted-notice/official-source');
+  assert.equal(invalid.status,404);
+  assert.equal(invalid.data.error.code,'OFFICIAL_NOTICE_UNAVAILABLE');
+ } finally {
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('mutah-official-notice','mutah-untrusted-notice')").run();
  }
 });
 
@@ -260,10 +311,10 @@ test('public contractor market returns per-source status distribution for the fu
  ];
  for(const [id,source,status,closing] of rows){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
-   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source,id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source,id,id,'Test authority','JO',closing,(source==='mutah'?`https://www.mutah.edu.jo/tenders/notice/${id}`:`https://www.ssc.gov.jo/tenders/notice/${id}`),status);
  }
  try{
-  const all=await get('/api/public/contractor/opportunities');
+  const all=await get('/api/public/contractor/opportunities?status=all');
   assert.deepEqual(all.data.statusCountsBySource.ssc,{total:4,open:1,closed:1,cancelled:0,undated:2});
   assert.deepEqual(all.data.statusCountsBySource.mutah,{total:2,open:1,closed:0,cancelled:0,undated:1});
  }finally{
@@ -278,30 +329,32 @@ test('public contractor market supports open, closed, cancelled and undated arch
   ['closed-no-deadline','closed',null],
   ['expired-but-stale-open','open','2020-01-01'],
   ['closed-record','closed','2020-01-01'],
-  ['cancelled-record','cancelled','2099-12-31']
+  ['cancelled-record','cancelled','2099-12-31'],
+  ['unverified-listing','open','2099-12-31']
  ];
  for(const [id,status,closing] of rows){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
-   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'test-source',id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'mpwh',id,id,'Test authority','JO',closing,id==='unverified-listing'?'https://www.mpwh.gov.jo/Ar/Modules/Tenders':('https://www.mpwh.gov.jo/Ar/Modules/Tenders/notice/'+id),status);
  }
- const all=await get('/api/public/contractor/opportunities');
+ const all=await get('/api/public/contractor/opportunities?status=all');
  assert.equal(all.data.opportunities.find(item=>item.id==='closed-no-deadline').status,'undated','legacy closed rows without a verified closing date must display as undated');
  assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),[
-  'active-future','cancelled-record','closed-no-deadline','closed-record','expired-but-stale-open','legacy-apc-tender','legacy-ted-no-links','open-no-deadline'
+  'active-future','cancelled-record','closed-no-deadline','closed-record','expired-but-stale-open','legacy-ted-no-links','open-no-deadline'
  ].sort(),'default directory includes the full archive, not only active tenders');
  const open=await get('/api/public/contractor/opportunities?status=open');
- assert.deepEqual(open.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links']);
+ assert.deepEqual(open.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-ted-no-links']);
  const closed=await get('/api/public/contractor/opportunities?status=closed');
  assert.deepEqual(closed.data.opportunities.map(item=>item.id).sort(),['closed-record','expired-but-stale-open']);
  const cancelled=await get('/api/public/contractor/opportunities?status=cancelled');
  assert.deepEqual(cancelled.data.opportunities.map(item=>item.id),['cancelled-record']);
  const undated=await get('/api/public/contractor/opportunities?status=undated');
  assert.deepEqual(undated.data.opportunities.map(item=>item.id).sort(),['closed-no-deadline','open-no-deadline'].sort());
- assert.equal(all.data.facets.sources['test-source'],6,'source facets count the full archive');
+ assert.equal(all.data.facets.sources['mpwh'],6,'source facets count the full archive');
  for(const id of ['active-future','closed-record','cancelled-record','open-no-deadline']){
   const detail=await getAsAdmin('/api/public/contractor/opportunities/'+id);
   assert.equal(detail.status,200,'published archive detail remains available: '+id);
  }
+ db.prepare("DELETE FROM tender_opportunities WHERE id IN ('active-future','open-no-deadline','closed-no-deadline','expired-but-stale-open','closed-record','cancelled-record','unverified-listing')").run();
 });
 test('public browse feeds do not expose protected submission or identity routes',async()=>{
  for(const url of ['/api/public/procurement/tenders','/api/public/contractor/opportunities','/api/public/consulting/requests','/api/public/consulting/firm-tenders']){
@@ -345,9 +398,9 @@ test('original portal screens and contractor market expose their intended public
 test('public tender directory requires a paid subscription for every document',async()=>{
  const page=await get('/tender-opportunities/');
  assert.equal(page.status,200);
- assert.ok(page.data.includes('تصفح القوائم والملخصات العامة متاح للجميع'));
+ assert.ok(page.data.includes('فتح المصدر الرسمي يتطلب اشتراكاً فعالاً في دليل العطاءات'));
  assert.ok(page.data.includes('يتطلب اشتراكاً فعالاً في دليل العطاءات'));
- assert.ok(page.data.includes('Opening an individual notice at its official source'));
+ assert.ok(page.data.includes('Opening the official source requires an active Tender Directory subscription.'));
 
  assert.ok(!page.data.includes('أول عطاء وتنزيل مرفقاته مجاناً'));
  assert.ok(!page.data.includes('view one tender with its attachments for free'));

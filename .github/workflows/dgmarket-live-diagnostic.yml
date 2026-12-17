@@ -1,0 +1,35 @@
+name: DGMarket live read-only diagnostic
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/dgmarket-live-diagnostic.yml'
+      - 'scripts/dgmarket-live-diagnostic.js'
+      - 'scripts/dgmarket-alternate-endpoint-probe.js'
+      - 'server/src/lib/jordan-public-sources-sync.js'
+permissions:
+  contents: read
+jobs:
+  inspect-dgmarket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+      - name: Fetch DGMarket listing and sample notice pages without writing data
+        run: |
+          set +e
+          node scripts/dgmarket-live-diagnostic.js
+          primary_status=$?
+          node scripts/dgmarket-alternate-endpoint-probe.js
+          alternate_status=$?
+          echo "DGMarket primary endpoint exit: $primary_status"
+          echo "DGMarket alternate endpoint exit: $alternate_status"
+          if [ "$primary_status" -ne 0 ] && [ "$alternate_status" -ne 0 ]; then
+            exit 1
+          fi
