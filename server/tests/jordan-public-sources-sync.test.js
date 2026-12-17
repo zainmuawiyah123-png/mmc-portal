@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, normalizeOpportunityStatus, discoverPaginationUrls, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -60,6 +60,18 @@ test('public tender status preserves undated notices without marking them open',
   assert.equal(normalizeOpportunityStatus({ status: 'cancelled', closingAt: null }, { archivedOnly: false }, '2026-12-16'), 'cancelled');
 });
 
+
+
+test('official pagination discovery follows only numeric links on the same listing path',()=>{
+ const html='<a href="?page=2">2</a><a href="?page=3">التالي</a><a href="/other?page=4">4</a><a href="https://evil.example/list?page=5">5</a><a href="?page=2">2</a><a href="?page=abc">Next results</a>';
+ assert.deepEqual(discoverPaginationUrls(html,'https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA'),[
+  'https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA?page=2',
+  'https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA?page=3'
+ ]);
+});
+test('pagination discovery ignores links whose path differs even on the same host',()=>{
+ assert.deepEqual(discoverPaginationUrls('<a href="/AR/ListDetails/notice/2">2</a>','https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA'),[]);
+});
 
 test('multi-page Jordan authorities are configured to discover official numbered listing pages', () => {
   const paged = new Set(['moj','moa','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau']);
