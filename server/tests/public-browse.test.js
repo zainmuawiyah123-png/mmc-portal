@@ -176,6 +176,25 @@ test('external official-source navigation requires an active directory entitleme
  }
 });
 
+test('official-source navigation opens verified Mutah notices and rejects untrusted hosts',async()=>{
+ const db=getDB();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,tender_number,source_url,status,closing_at)
+  VALUES('mutah-official-notice','mutah','mutah-2026-01','Mutah official tender','75/ت/2026','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx','open','2099-12-31')`).run();
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('mutah-untrusted-notice','mutah','mutah-2026-02','Untrusted Mutah link','https://attacker.example/notice','open','2099-12-31')`).run();
+ try {
+  const valid=await getAsAdmin('/api/public/contractor/opportunities/mutah-official-notice/official-source');
+  assert.equal(valid.status,200);
+  assert.equal(valid.data.url,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  assert.equal(valid.data.fallback,'source-verified-notice');
+  const invalid=await getAsAdmin('/api/public/contractor/opportunities/mutah-untrusted-notice/official-source');
+  assert.equal(invalid.status,404);
+  assert.equal(invalid.data.error.code,'OFFICIAL_NOTICE_UNAVAILABLE');
+ } finally {
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('mutah-official-notice','mutah-untrusted-notice')").run();
+ }
+});
+
 test('public directory detail stays open while official notice links require entitlement',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
