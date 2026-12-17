@@ -305,6 +305,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   res.setHeader('Cache-Control','no-store');
   const publicNoticeUrl = (() => {
     const sourceKey=String(row.source_key||'').toLowerCase();
+  // Gate every official-source navigation path, including public listing fallbacks.
+  // Public summaries remain readable, but opening any source page requires directory access.
+  if(requireDirectoryAccess()) return;
     // Existing production rows may still store the generic JONEPS list URL
     // because their original import predates the verified individual-link map.
     // Resolve the exact notice at read time without a production sync or DB write.
@@ -381,7 +384,6 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
         tenderTitle:String(row.title||'').trim()
       });
     }
-    if(requireDirectoryAccess()) return;
     return respondWithNotice({
       url:new URL(candidateUrl).toString(),
       noticeType:'authority',
@@ -403,7 +405,6 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   }
   // Other sources require directory entitlement before either an individual
   // notice or the source-list fallback is opened.
-  if(requireDirectoryAccess()) return;
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
     return redirectFallback(fallbackFromClient,{
       code:'OFFICIAL_NOTICE_UNAVAILABLE',
