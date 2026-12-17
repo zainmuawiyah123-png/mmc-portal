@@ -422,8 +422,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
         credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)
       }).then(async response=>{
         const payload=await response.json().catch(()=>({}));
-        // Authentication and subscription denials are terminal: do not use
-        // the public-source fallback to bypass the server's access policy.
+        // Do not use the public-source fallback to bypass the server's access policy.
         if(response.status===402||response.status===401||response.status===403){
           tab.close();
           if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'Sign in and activate Tender Directory access to open this notice.':'سجّل الدخول وفعّل اشتراك دليل العطاءات لفتح الإعلان.');
