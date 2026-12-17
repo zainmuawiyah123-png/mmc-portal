@@ -18,7 +18,7 @@ const SOURCES=[
  {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/EN/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
  {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان'},
- {key:'mutah',name:'جامعة مؤتة - العطاءات المركزية',url:'https://mutah.edu.jo/Lists/Tenders/Tenders.aspx',country:'JO',authority:'جامعة مؤتة'},
+ {key:'mutah',name:'جامعة مؤتة - العطاءات المركزية',url:'https://mutah.edu.jo/Lists/Tenders/Tenders.aspx',country:'JO',authority:'جامعة مؤتة',disabled:true},
  {key:'just',name:'جامعة العلوم والتكنولوجيا الأردنية - العطاءات',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',country:'JO',authority:'جامعة العلوم والتكنولوجيا الأردنية'},
 
 
@@ -676,8 +676,9 @@ async function syncGAM(){
 }
 async function syncJordanPublicSources(options={}){
  const results={};
- const selected=Array.isArray(options.includeKeys)&&options.includeKeys.length
-  ? SOURCES.filter(source=>options.includeKeys.includes(source.key)) : SOURCES;
+ const requested=Array.isArray(options.includeKeys)&&options.includeKeys.length?options.includeKeys:null;
+ // Sources explicitly deferred by operations are excluded from every scheduled/manual run.
+ const selected=SOURCES.filter(source=>!source.disabled&&(!requested||requested.includes(source.key)));
  for(let i=0;i<selected.length;i+=4){
   const batch=await Promise.all(selected.slice(i,i+4).map(async source=>{
    const sourceStarted=Date.now();
