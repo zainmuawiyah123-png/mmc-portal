@@ -7,6 +7,7 @@ on:
       - 'server/tests/jordan-public-sources-sync.test.js'
       - 'server/src/lib/scheduler.js'
       - 'server/src/routes/public-browse.js'
+      - 'server/tests/public-browse.test.js'
       - '.github/workflows/dgmarket-gcc-regression.yml'
 permissions:
   contents: read
@@ -28,6 +29,8 @@ jobs:
         run: |
           node --check src/lib/jordan-public-sources-sync.js
           node --test tests/jordan-public-sources-sync.test.js
+      - name: Verify entitled DGMarket official notice navigation
+        run: node --test tests/public-browse.test.js
       - name: Live DGMarket GCC country-by-country listing and detail diagnostics
         run: |
           node <<'NODE'
