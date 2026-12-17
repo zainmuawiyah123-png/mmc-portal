@@ -1,0 +1,81 @@
+'use strict';
+// Read-only live diagnostic: fetch official listing/detail pages and parse notices.
+// It never opens a database connection and never imports or modifies tender records.
+const { SOURCES, discoverPaginationUrls, parseSource } = require('../server/src/lib/jordan-public-sources-sync');
+
+const TARGET_KEYS = ['mpwh','mutah','just','moh','moj','mol','jrms','yu','hu','bau'];
+const headers = {
+  Accept: 'text/html,application/xhtml+xml',
+  'User-Agent': 'MMC-public-tender-readonly-diagnostic/1.0 (+https://mmc-portal-1.onrender.com)'
+};
+async function getHtml(url) {
+  const response = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(25000) });
+  if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + response.statusText);
+  return { html: await response.text(), status: response.status, finalUrl: response.url };
+}
+(async () => {
+  let failed = false;
+  for (const key of TARGET_KEYS) {
+    const source = SOURCES.find(item => item.key === key);
+    if (!source) { console.log(key + '_DIAGNOSTIC ' + JSON.stringify({ error: 'source key missing' })); failed = true; continue; }
+    try {
+      const first = await getHtml(source.url);
+      const pages = [{ url: source.url, ...first }];
+      const visited = new Set([source.url]);
+      const queue = [];
+      const maxPages = Math.max(1, Number(source.pagination?.maxPages) || 1);
+      const addDiscovered = html => {
+        for (const url of discoverPaginationUrls(html, source.url)) {
+          if (!visited.has(url) && !queue.includes(url)) queue.push(url);
+        }
+      };
+      if (source.pagination?.discoverLinks) addDiscovered(first.html);
+      if (source.pagination?.queryParam) {
+        const base = new URL(source.url);
+        const start = Number(base.searchParams.get(source.pagination.queryParam) || 1);
+        for (let page = start + 1; page <= maxPages; page++) {
+          const next = new URL(source.url);
+          next.searchParams.set(source.pagination.queryParam, String(page));
+          queue.push(next.toString());
+        }
+      }
+      while (queue.length && pages.length < maxPages) {
+        const url = queue.shift();
+        if (visited.has(url)) continue;
+        visited.add(url);
+        const result = await getHtml(url);
+        if (!result.html || result.html.length < 200) throw new Error('empty/short pagination page: ' + url);
+        pages.push({ url, ...result });
+        if (source.pagination?.discoverLinks) addDiscovered(result.html);
+      }
+      const parsedById = new Map();
+      const pageStats = pages.map(page => {
+        const rows = parseSource(page.html, source);
+        for (const row of rows) parsedById.set(String(row.id), row);
+        return { url: page.url, http: page.status, parsed: rows.length };
+      });
+      const details = [...new Set([...parsedById.values()].map(row => row.sourceUrl).filter(url => url && url !== source.url))].slice(0, 3);
+      const detailChecks = [];
+      for (const url of details) {
+        try {
+          const result = await getHtml(url);
+          detailChecks.push({ url, http: result.status, finalUrl: result.finalUrl });
+        } catch (error) {
+          detailChecks.push({ url, error: String(error.message || error).slice(0, 180) });
+        }
+      }
+      const paginationIncomplete = queue.length > 0;
+      if (paginationIncomplete || pages.length === 0) failed = true;
+      console.log(key + '_DIAGNOSTIC ' + JSON.stringify({
+        source: source.name, listingUrl: source.url, pagesFetched: pages.length,
+        pageStats, uniqueParsedNotices: parsedById.size,
+        detailUrlsChecked: detailChecks.length, detailChecks,
+        paginationIncomplete, pendingPages: queue.length
+      }));
+    } catch (error) {
+      failed = true;
+      console.log(key + '_DIAGNOSTIC_ERROR ' + JSON.stringify({ sourceUrl: source.url, error: String(error && error.stack || error).slice(0, 1600) }));
+    }
+  }
+  if (failed) process.exitCode = 1;
+})();
