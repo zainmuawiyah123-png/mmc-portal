@@ -1648,6 +1648,31 @@ test('JONEPS notices are included in the matching Ministry of Health source filt
   }
 });
 
+test('JONEPS buyer authority cards separate Health, Justice and Public Works notices', async () => {
+  const db=getDB(), token='joneps-authority-'+uniq(), admin='joneps-authority-admin';
+  await makeAdmin(admin);
+  const insert=db.prepare(`INSERT INTO tender_opportunities
+    (id,source_key,external_id,title,authority,country,sector,tender_number,summary,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const records=[
+    ['health','وزارة الصحة'],
+    ['justice','وزارة العدل'],
+    ['works','وزارة الأشغال العامة والاسكان'],
+    ['other','وزارة التربية والتعليم']
+  ];
+  for(const [key,authority] of records)insert.run('joneps-'+key+'-'+token,'joneps',key+'-'+token,'إعلان '+key,authority,'JO','توريدات',key+'-'+token,'JONEPS authority test','2099-12-31','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','ar');
+  try {
+    for(const [source,expected] of [['moh','health'],['moj','justice'],['mpwh','works']]){
+      const response=await call(admin,'GET','/api/opportunities?source='+source+'&country=JO&q='+encodeURIComponent(token));
+      assert.equal(response.status,200,JSON.stringify(response.data));
+      assert.equal(response.data.count,1);
+      assert.equal(response.data.opportunities[0].id,'joneps-'+expected+'-'+token);
+    }
+  } finally {
+    db.prepare('DELETE FROM tender_opportunities WHERE external_id IN (?,?,?,?)').run(...records.map(([key])=>key+'-'+token));
+  }
+});
+
 test('95 — استيراد عطاءات أمانة عمّان وFAO متاح للمسؤول ويحدّث السجلات دون تكرار', async () => {
   const db = getDB(), admin = 'curated-import-admin';
   const denied = await call('anon-curated-import', 'POST', '/api/opportunities/admin/import/amman-curated', { body: {} });
