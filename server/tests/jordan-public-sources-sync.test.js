@@ -1,7 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseDGMarket, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const fs = require('node:fs');
+const path = require('node:path');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseDGMarket, extractNoticeDetails, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -81,4 +83,22 @@ test('DGMarket Jordan parser imports only dated Jordan bid notices with verified
  assert.equal(rows[0].status,'open');
  assert.equal(rows[1].sourceUrl,'https://www.dgmarket.in/Notice/119334103');
  assert.equal(rows[1].closingAt,'2027-01-06');
+});
+
+
+test('DGMarket notice details extraction retains the public detail text and deadline',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');
+ const item={title:'Purchase of electrical systems',sourceUrl:'https://www.dgmarket.in/Notice/119334106',closingAt:'2026-12-31',tenderNumber:null,publishedAt:null};
+ const html='<html><body><h1>Purchase of electrical systems</h1><p>Scope of Work: Supply and commissioning of electrical power systems for the facility.</p><p>Submission method: Electronic tender submission.</p></body></html>';
+ const details=extractNoticeDetails(html,source,item);
+ assert.equal(details.closingAt,'2026-12-31');
+ assert.equal(details.detailSourceUrl,item.sourceUrl);
+ assert.match(details.fullText,/Supply and commissioning of electrical power systems/);
+ assert.match(details.submissionMethod,/Electronic tender submission/);
+});
+
+test('DGMarket Jordan remains included in the scheduled public-source sync',()=>{
+ const schedulerPath=path.join(__dirname,'../src/lib/scheduler.js');
+ const scheduler=fs.readFileSync(schedulerPath,'utf8');
+ assert.match(scheduler,/includeKeys:\s*\[[^\]]*['"]dgmarket_jo['"]/);
 });

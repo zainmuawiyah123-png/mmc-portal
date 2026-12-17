@@ -6,12 +6,14 @@ on:
     paths:
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/tests/jordan-public-sources-sync.test.js'
+      - 'server/src/lib/scheduler.js'
       - '.github/workflows/dgmarket-jordan-regression.yml'
   pull_request:
     branches: [main]
     paths:
       - 'server/src/lib/jordan-public-sources-sync.js'
       - 'server/tests/jordan-public-sources-sync.test.js'
+      - 'server/src/lib/scheduler.js'
       - '.github/workflows/dgmarket-jordan-regression.yml'
 permissions:
   contents: read
@@ -47,5 +49,35 @@ jobs:
             console.log(JSON.stringify({ endpoint: source.url, httpStatus: response.status, htmlBytes: Buffer.byteLength(html), parsedRows: rows.length, samples: rows.slice(0, 5).map(({ id, title, closingAt, sourceUrl }) => ({ id, title, closingAt, sourceUrl })) }, null, 2));
             if (html.length < 1000) throw new Error('DGMarket listing response is unexpectedly small');
             if (rows.length === 0) throw new Error('Live DGMarket page loaded but parser extracted zero eligible notices');
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
+
+      - name: Live DGMarket Jordan notice detail smoke test
+        run: |
+          node <<'NODE'
+          const { SOURCES, parseDGMarket, extractNoticeDetails } = require('./src/lib/jordan-public-sources-sync');
+          (async () => {
+            const source = SOURCES.find((item) => item.key === 'dgmarket_jo');
+            const listingResponse = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
+            if (!listingResponse.ok) throw new Error('DGMarket listing HTTP ' + listingResponse.status);
+            const listingHtml = await listingResponse.text();
+            const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+            const notices = parseDGMarket(listingHtml, source, today).filter((item) => item.status === 'open').slice(0, 5);
+            if (!notices.length) throw new Error('No dated open DGMarket Jordan notices available for detail smoke test');
+            let extracted = 0;
+            for (const notice of notices) {
+              try {
+                const response = await fetch(notice.sourceUrl, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' }, signal: AbortSignal.timeout(20000) });
+                if (!response.ok) { console.log(JSON.stringify({ id: notice.id, httpStatus: response.status, extracted: false })); continue; }
+                const html = await response.text();
+                const details = extractNoticeDetails(html, source, notice);
+                const textLength = (details.fullText || '').trim().length;
+                const ok = textLength >= 120 && details.detailSourceUrl === notice.sourceUrl;
+                console.log(JSON.stringify({ id: notice.id, httpStatus: response.status, htmlBytes: Buffer.byteLength(html), extracted: ok, textLength }));
+                if (ok) extracted++;
+              } catch (error) { console.log(JSON.stringify({ id: notice.id, error: String(error.message || error).slice(0, 180), extracted: false })); }
+            }
+            if (!extracted) throw new Error('DGMarket listing parsed, but no individual notice detail page could be extracted');
+            console.log(JSON.stringify({ tested: notices.length, detailsExtracted: extracted }));
           })().catch((error) => { console.error(error); process.exit(1); });
           NODE
