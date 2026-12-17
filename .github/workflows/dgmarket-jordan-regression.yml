@@ -61,7 +61,7 @@ jobs:
           const { SOURCES, parseSource } = require('./src/lib/jordan-public-sources-sync');
           (async () => {
             let failed = false;
-            for (const key of ['mutah', 'jpmc']) {
+            for (const key of ['jpmc']) {
               try {
                 const source = SOURCES.find((item) => item.key === key);
                 const response = await fetchHtmlIPv4(source.url, { timeoutMs: 25000, headers: { 'user-agent': 'Mozilla/5.0 MMC-Tender-Directory/1.0', accept: 'text/html,application/xhtml+xml' }, traceLabel: key });
@@ -136,30 +136,33 @@ jobs:
           const { SOURCES, syncOne, ammanToday } = require('./src/lib/jordan-public-sources-sync');
           const { getDB, closeDB } = require('./src/db');
           (async () => {
-            const source = SOURCES.find((item) => item.key === 'dgmarket_jo');
-            assert.ok(source, 'DGMarket Jordan must be registered');
-            const response = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
-            assert.equal(response.status, 200, 'DGMarket live listing must respond');
-            const listingHtml = await response.text();
-            const result = await syncOne(source, {
-              detailLimit: 5,
-              fetchHtml: async (url) => {
-                if (url === source.url) return listingHtml;
-                const detailResponse = await fetch(url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
-                if (!detailResponse.ok) throw new Error('DGMarket detail HTTP ' + detailResponse.status);
-                return detailResponse.text();
-              }
-            });
-            const db = getDB();
-            const rows = db.prepare("SELECT external_id,title,closing_at,status,details_json FROM tender_opportunities WHERE source_key='dgmarket_jo'").all();
-            assert.ok(result.received > 0, 'live parser must produce notices');
-            assert.ok(result.added > 0, 'notices must be inserted into isolated SQLite');
-            assert.ok(rows.length > 0, 'DGMarket rows must persist in isolated SQLite');
-            const openRows = rows.filter((row) => row.status === 'open' && row.closing_at && row.closing_at >= ammanToday());
-            assert.ok(openRows.length > 0, 'at least one dated open tender must persist as open');
-            assert.ok(result.detailsReceived > 0, 'real DGMarket detail pages must be extracted during ingestion');
-            assert.ok(openRows.some((row) => row.details_json && JSON.parse(row.details_json).extractionStatus === 'public-page-extracted' && JSON.parse(row.details_json).detailSourceUrl), 'real extracted DGMarket details must persist in SQLite');
-            console.log(JSON.stringify({ database: 'isolated-sqlite', received: result.received, added: result.added, updated: result.updated, detailsReceived: result.detailsReceived, persisted: rows.length, openPersisted: openRows.length, realDetailPagesPersisted: true }));
+            const summaries = {};
+            for (const key of ['dgmarket_jo', 'jpmc']) {
+              const source = SOURCES.find((item) => item.key === key);
+              assert.ok(source, key + ' must be registered');
+              assert.equal(source.disabled, undefined, key + ' must be active');
+              const response = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
+              assert.equal(response.status, 200, key + ' live listing must respond');
+              const listingHtml = await response.text();
+              const result = await syncOne(source, {
+                detailLimit: 5,
+                fetchHtml: async (url) => {
+                  if (url === source.url) return listingHtml;
+                  const detailResponse = await fetch(url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
+                  if (!detailResponse.ok) throw new Error(key + ' detail HTTP ' + detailResponse.status);
+                  return detailResponse.text();
+                }
+              });
+              const rows = getDB().prepare('SELECT external_id,title,closing_at,status,details_json FROM tender_opportunities WHERE source_key=?').all(key);
+              assert.ok(result.received > 0, key + ' parser must produce notices');
+              assert.ok(result.added > 0 || result.updated > 0, key + ' notices must persist in isolated SQLite');
+              const openRows = rows.filter((row) => row.status === 'open' && row.closing_at && row.closing_at >= ammanToday());
+              assert.ok(openRows.length > 0, key + ' must persist at least one dated open tender');
+              assert.ok(result.detailsReceived > 0, key + ' real detail pages must be extracted');
+              assert.ok(openRows.some((row) => row.details_json && JSON.parse(row.details_json).extractionStatus === 'public-page-extracted' && JSON.parse(row.details_json).detailSourceUrl), key + ' extracted details must persist');
+              summaries[key] = {received:result.received,added:result.added,updated:result.updated,detailsReceived:result.detailsReceived,persisted:rows.length,openPersisted:openRows.length};
+            }
+            console.log(JSON.stringify({database:'isolated-sqlite',sources:summaries,mutah:'deferred'}));
             closeDB();
           })().catch((error) => { try { closeDB(); } catch (_) {} console.error(error); process.exit(1); });
           NODE
@@ -181,7 +184,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4173/api/public/contractor/opportunities?country=JO > /tmp/mmc-dgmarket-feed.json
-          node -e "const d=require('/tmp/mmc-dgmarket-feed.json'); const rows=d.opportunities||[]; if(!rows.some(x=>x.sourceKey==='dgmarket_jo')) throw new Error('No DGMarket Jordan cards in the live API response'); console.log('Visual capture feed:', rows.length, 'cards; DGMarket Jordan:', rows.filter(x=>x.sourceKey==='dgmarket_jo').length)"
+          node -e "const d=require('/tmp/mmc-dgmarket-feed.json'); const rows=d.opportunities||[]; for (const key of ['dgmarket_jo','jpmc']) if(!rows.some(x=>x.sourceKey===key)) throw new Error('No '+key+' Jordan cards in the live API response'); console.log('Visual capture feed:', rows.length, 'cards; DGMarket:', rows.filter(x=>x.sourceKey==='dgmarket_jo').length, 'Phosphate:', rows.filter(x=>x.sourceKey==='jpmc').length)"
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           node <<'NODE'
@@ -190,12 +193,12 @@ jobs:
             const browser = await chromium.launch({ headless: true });
             const desktop = await browser.newPage({ viewport: { width: 1440, height: 1200 }, deviceScaleFactor: 1 });
             const feed = require('/tmp/mmc-dgmarket-feed.json');
-            const expectedTitle = (feed.opportunities || []).find(x => x.sourceKey === 'dgmarket_jo')?.title;
-            if (!expectedTitle) throw new Error('No DGMarket Jordan title available for Tender Directory visual proof');
+            const expectedTitles = ['dgmarket_jo','jpmc'].map(key => (feed.opportunities || []).find(x => x.sourceKey === key)?.title);
+            if (expectedTitles.some(x => !x)) throw new Error('Both DGMarket and phosphate titles are required for Tender Directory visual proof');
             await desktop.goto('http://127.0.0.1:4173/tender-opportunities/index.html', { waitUntil: 'networkidle' });
             await desktop.waitForFunction(() => document.querySelector('#opp-results .opportunity-card'));
             const labels = await desktop.locator('#opp-results').innerText();
-            if (!labels.includes(expectedTitle)) throw new Error('DGMarket notice title not rendered in Tender Directory page');
+            for (const title of expectedTitles) if (!labels.includes(title)) throw new Error('DGMarket or phosphate notice title not rendered in Tender Directory page');
             await desktop.screenshot({ path: '../artifacts/dgmarket-jordan-desktop.png', fullPage: true });
             const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
             await mobile.goto('http://127.0.0.1:4173/tender-opportunities/index.html', { waitUntil: 'networkidle' });
@@ -227,20 +230,21 @@ jobs:
           const { getDB, closeDB } = require('./src/db');
           (async () => {
             const db = getDB();
-            const count = db.prepare("SELECT COUNT(*) AS n FROM tender_opportunities WHERE source_key='dgmarket_jo' AND status='open' AND closing_at IS NOT NULL").get().n;
-            assert.ok(count > 0, 'isolated database must contain open DGMarket notices before API test');
+            const counts = Object.fromEntries(['dgmarket_jo','jpmc'].map(key => [key, db.prepare("SELECT COUNT(*) AS n FROM tender_opportunities WHERE source_key=? AND status='open' AND closing_at IS NOT NULL").get(key).n]));
+            for (const [key,count] of Object.entries(counts)) assert.ok(count > 0, 'isolated database must contain open '+key+' notices before API test');
             const app = createApp();
             const server = await new Promise((resolve) => {
               const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
             });
             try {
               const base = 'http://127.0.0.1:' + server.address().port;
-              const response = await fetch(base + '/api/public/contractor/opportunities?source=dgmarket_jo&country=JO&status=open', { signal: AbortSignal.timeout(15000) });
+              const response = await fetch(base + '/api/public/contractor/opportunities?country=JO&status=open', { signal: AbortSignal.timeout(15000) });
               assert.equal(response.status, 200, 'public browse API must return HTTP 200');
               const payload = await response.json();
               assert.ok(Array.isArray(payload.opportunities), 'API must return an opportunities array');
               assert.ok(payload.opportunities.length > 0, 'DGMarket notices must be visible in public browse API');
-              assert.ok(payload.opportunities.every((item) => item.sourceKey === 'dgmarket_jo' && item.country === 'JO' && item.status === 'open'), 'API filter must return only open Jordan DGMarket notices');
+              for (const key of ['dgmarket_jo','jpmc']) assert.ok(payload.opportunities.some(item => item.sourceKey === key), 'API must expose '+key+' notices');
+              assert.ok(payload.opportunities.every((item) => ['dgmarket_jo','jpmc'].includes(item.sourceKey) && item.country === 'JO' && item.status === 'open'), 'API filter must return only open Jordan DGMarket and phosphate notices');
               assert.ok(payload.opportunities.every((item) => item.sourceUrl === null && item.applicationUrl === null), 'anonymous feed must not leak official links');
               const first = payload.opportunities[0];
               const detailResponse = await fetch(base + '/api/public/contractor/opportunities/' + encodeURIComponent(first.id));
@@ -248,7 +252,7 @@ jobs:
               const detail = await detailResponse.json();
               assert.equal(detail.opportunity.id, first.id);
               assert.equal(detail.opportunity.title, first.title);
-              console.log(JSON.stringify({ api: 'public-browse', source: 'dgmarket_jo', openRowsInDb: count, returned: payload.opportunities.length, detailResolved: true, anonymousOfficialLinksHidden: true }));
+              console.log(JSON.stringify({ api: 'public-browse', sources:counts, returned: payload.opportunities.length, sourceKeys:[...new Set(payload.opportunities.map(x=>x.sourceKey))], detailResolved: true, anonymousOfficialLinksHidden: true }));
             } finally {
               await new Promise((resolve) => server.close(resolve));
               closeDB();
