@@ -121,7 +121,7 @@ async function runOpportunitySyncJob() {
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jpmc',()=>require('./jpmc-curated-sync').syncJPMCCurated());
   await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({
-    includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
+    includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moj','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
     onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
   }));
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
