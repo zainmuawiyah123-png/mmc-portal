@@ -349,9 +349,6 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const row=db.prepare("SELECT id,source_key,external_id,tender_number,title,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
-  // Gate every official-source navigation path, including public listing fallbacks.
-  // Public summaries remain readable, but opening any source page requires directory access.
-  if(requireDirectoryAccess()) return;
   const fallbackFromClient=String(req.query.fallbackUrl||'').trim();
   const redirectFallback=(fallbackUrl,error)=>{
     const candidate=String(fallbackUrl||fallbackFromClient||'').trim();
@@ -366,6 +363,9 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
     }
     return res.status(402).type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الاشتراك مطلوب</title><main style="max-width:680px;margin:12vh auto;padding:28px;font-family:Arial,sans-serif;line-height:1.8"><h1>يتطلب فتح الإعلان اشتراك دليل العطاءات</h1><p>يمكنك مشاهدة ملخص العطاء، لكن فتح الإعلان الفردي من خلال MMC يتطلب اشتراكاً فعالاً بقيمة 10 دولارات شهرياً.</p><a href="/portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders" style="display:inline-block;padding:10px 18px;background:#c56612;color:white;border-radius:8px;text-decoration:none">الاشتراك وتفعيل الوصول</a><p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></html>');
   };
+  // Gate every official-source navigation path, including public listing fallbacks.
+  // Public summaries remain readable, but opening any source page requires directory access.
+  if(requireDirectoryAccess()) return;
   const respondWithNotice=(payload)=>{
     if(redirectMode) return res.redirect(302,payload.url);
     return res.json(payload);
