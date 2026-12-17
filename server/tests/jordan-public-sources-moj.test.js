@@ -21,3 +21,13 @@ test('MOJ parser rejects links outside the official Ministry host',()=>{
  const html='<div><h5>دعوة مناقصة لتوريد مواد</h5><a href="https://example.com/AR/ListDetails/x/1/4">اقرأ المزيد</a></div>';
  assert.deepEqual(parseMOJ(html,source),[]);
 });
+
+test('MOJ parser merges notices from concatenated listing pages and deduplicates repeated cards',()=>{
+ const page1='<div><h5>دعوة مناقصة للعطاء رقم (ش ل/3/2026)</h5><p>2026/04/13</p><a href="/AR/ListDetails/الاعلانات/2299/254">اقرأ المزيد</a></div>';
+ const page2='<div><h5>دعوة مناقصة محلية للعطاء رقم (ش أ/4/2026)</h5><p>2026/03/17</p><a href="/AR/ListDetails/الاعلانات/2299/251">اقرأ المزيد</a></div>';
+ const page3=page1+'<div><h5>اعلان بيع بالمزاد العلني</h5><a href="/AR/ListDetails/الاعلانات/2299/270">اقرأ المزيد</a></div>';
+ const rows=parseMOJ([page1,page2,page3].join('\\n'),source,'2026-12-17');
+ assert.deepEqual(rows.map(row=>row.id),['moj:254','moj:251']);
+ assert.equal(rows[0].publishedAt,'2026-04-13');
+ assert.equal(rows[1].publishedAt,'2026-03-17');
+});
