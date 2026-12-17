@@ -333,9 +333,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details:directoryAccess?details:safePublicDetails(details),
-    // Preserve the one-tender free download trial for public viewers.
-    // Each document endpoint independently enforces the free-trial or paid entitlement.
-    documents
+    // Do not expose document metadata or download endpoints to public viewers.
+    // The download route independently checks paid Tender Directory entitlement.
+    documents:directoryAccess?documents:[]
   });
 });
 
