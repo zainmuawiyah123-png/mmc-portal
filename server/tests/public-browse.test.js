@@ -547,10 +547,10 @@ test('native official-source redirects preserve public listings and block paid i
  try{
   const joneps=await fetch(base+'/api/public/contractor/opportunities/redirect-joneps-list/official-source?redirect=1',{redirect:'manual'});
   assert.equal(joneps.status,402,'anonymous viewers must not reach the JONEPS listing through a tender title');
-  assert.match(joneps.headers.get('content-type')||'',/text\\/html/);
+  assert.match(joneps.headers.get('content-type')||'',/text\/html/);
   const mutah=await fetch(base+'/api/public/contractor/opportunities/redirect-mutah-list/official-source?redirect=1',{redirect:'manual'});
   assert.equal(mutah.status,402,'anonymous viewers must not reach the Mutah listing through a tender title');
-  assert.match(mutah.headers.get('content-type')||'',/text\\/html/);
+  assert.match(mutah.headers.get('content-type')||'',/text\/html/);
   const protectedNotice=await fetch(base+'/api/public/contractor/opportunities/redirect-dgmarket-notice/official-source?redirect=1',{redirect:'manual'});
   assert.equal(protectedNotice.status,402,'public viewers must not be redirected to a paid individual notice');
   assert.match(protectedNotice.headers.get('content-type')||'',/text\/html/);
