@@ -333,7 +333,9 @@ router.get('/contractor/opportunities/:id', (req,res) => {
       status:row.status,language:row.language,sourceKey:row.source_key,importedAt:row.imported_at
     },
     details:directoryAccess?details:safePublicDetails(details),
-    documents
+    // Do not even advertise protected document endpoints to public viewers.
+    // The download route remains independently entitlement-checked as defense in depth.
+    documents:directoryAccess?documents:[]
   });
 });
 
