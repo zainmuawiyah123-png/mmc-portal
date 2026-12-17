@@ -38,14 +38,14 @@ const headers = {
       const text = clean(html);
       const detailChecks = [];
       const detailCandidates = [...new Map(noticeRows
-        .filter(row => /\\/Notice\\/\\d+/i.test(row.href))
+        .filter(row => row.href.includes('/Notice/'))
         .map(row => [row.href, row])).values()].slice(0, 3);
       for (const row of detailCandidates) {
         try {
           const detailResponse = await fetchHtmlIPv4(row.href, { headers, timeoutMs: 30000, family });
           const detailHtml = await detailResponse.text();
-          const detailTitle = (detailHtml.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '')
-            .replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
+          const detailTitle = (detailHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '')
+            .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
           detailChecks.push({
             url: row.href, status: detailResponse.status,
             htmlLength: detailHtml.length, title: detailTitle || null,
