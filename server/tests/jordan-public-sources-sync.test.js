@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, parseMPWH, parseYWC, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, hasStructuredNoticeDetails, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, parseMPWH, parseYWC, parseJRMS, parseDGMarket, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, hasStructuredNoticeDetails, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('detail extraction diagnostics distinguish structured content from an HTML page with no tender details', () => {
   assert.equal(hasStructuredNoticeDetails({ description: 'A long page body with navigation only.', documents: [] }), false);
@@ -261,4 +261,29 @@ test('EHS official parser keeps a notice open by its submission deadline, not th
   }]);
   const withoutPdf = html.replace('<a href="/sites/default/files/2026-12/rfp.pdf">PDF</a>', 'No file published');
   assert.deepEqual(parseEHS(withoutPdf, source, '2026-12-17'), []);
+});
+
+test('DGMarket Jordan parser imports dated bid notices only and preserves official notice links',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');
+ assert.ok(source);
+ const html='<div><a href="https://www.dgmarket.in/Notice/119193296">Provision for Management Engine System Development Contract</a>'+
+ ' Buyer : Ministry of Digital Economy Create/Change Date : 2026-12-15 08:25:26 Countries : [Jordan] Deadline : 2026-12-27 00:00:00 Type : Invitation for Bids Original Language : Arabic</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119193297">Contract award for medical supply</a> Buyer : Ministry of Health Deadline : 2026-12-28 00:00:00 Type : Contract Award</div>'+
+ '<div><a href="https://evil.example/Notice/119193298">Fake notice</a> Buyer : Fake Deadline : 2026-12-30 Type : Invitation for Bids</div>'+
+ '<div><a href="https://ar.dgmarket.com/Notice/119193299">Undated notice</a> Buyer : Buyer X Type : Invitation for Bids</div>';
+ const rows=parseDGMarket(html,source,'2026-12-17');
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].id,'dgmarket_jo:119193296');
+ assert.equal(rows[0].authority,'Ministry of Digital Economy');
+ assert.equal(rows[0].closingAt,'2026-12-27');
+ assert.equal(rows[0].status,'open');
+ assert.equal(rows[0].sourceUrl,'https://www.dgmarket.in/Notice/119193296');
+ assert.match(rows[0].summary,/مصدر تجميعي/);
+});
+test('DGMarket expired dated bid notices are imported as closed',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');
+ const html='<a href="/Notice/119193300">Road rehabilitation works</a> Buyer : Municipality Deadline : 2026-12-10 00:00:00 Type : Invitation for Bids';
+ const rows=parseDGMarket(html,source,'2026-12-17');
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].status,'closed');
 });

@@ -37,6 +37,7 @@ const SOURCES=[
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة',pagination:{discoverLinks:true,maxPages:20}},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
+ {key:'dgmarket_jo',name:'DGMarket - مناقصات الأردن (مصدر تجميعي)',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=jo&sub=tenders-in-Jordan',country:'JO',authority:'جهات الشراء الأردنية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:15}},
  {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'ywc',name:'شركة مياه اليرموك - العطاءات المطروحة',url:'https://www.yw.com.jo/Tenders.aspx',country:'JO',authority:'شركة مياه اليرموك',pagination:{discoverLinks:true,maxPages:30}},
@@ -514,7 +515,43 @@ function parseEHS(html,source,today=ammanToday()){
  }
  return items;
 }
+
+function parseDGMarket(html,source,today=ammanToday()){
+ const raw=String(html||''),items=[],seen=new Set();
+ const matches=[...raw.matchAll(/<a\b[^>]*href=["']([^"']*\/Notice\/\d+[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)];
+ for(const a of matches){
+  let detail;
+  try{detail=new URL(a[1],source.url);}catch(_){continue;}
+  if(detail.protocol!=='https:'||!/(?:^|\.)dgmarket\.(?:com|in)$/i.test(detail.hostname))continue;
+  const idMatch=detail.pathname.match(/\/Notice\/(\d+)/i);
+  if(!idMatch)continue;
+  const noticeId=idMatch[1],title=decode(a[2]).replace(/\s+/g,' ').trim();
+  if(seen.has(noticeId)||title.length<8||/^(?:view details|details|read more)$/i.test(title))continue;
+  const pos=a.index||0,context=decode(raw.slice(Math.max(0,pos-1800),Math.min(raw.length,pos+2200))).replace(/\s+/g,' ');
+  const deadline=context.match(/(?:deadline|closing\s*date|آخر\s*موعد(?:\s*للتقديم)?|تاريخ\s*الإغلاق)\s*[:：]?\s*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})/i);
+  const closingAt=deadline?dateISO(deadline[1]):null;
+  if(!closingAt)continue;
+  const type=context.match(/(?:type|notice\s*type|نوع\s*الإعلان)\s*[:：]?\s*(Invitation for Bids|Request for Proposals?|Request for Quotations?|Request for Expressions of Interest|Expression of Interest|IFB|RFP|RFQ|طلب تقديم عروض|دعوة لتقديم العطاءات|دعوة مناقصة|Contract Award|Prequalification Notice)/i);
+  const noticeType=type?type[1]:'';
+  if(/contract\s*award|منح\s*العقد|إحالة/i.test(noticeType))continue;
+  if(noticeType&&!/(invitation for bids|request for proposals?|request for quotations?|request for expressions of interest|expression of interest|\bifb\b|\brfp\b|\brfq\b|طلب تقديم عروض|دعوة لتقديم العطاءات|دعوة مناقصة)/i.test(noticeType))continue;
+  const buyerMatch=context.match(/buyer\s*[:：]?\s*(.{2,180}?)(?=\s+(?:create\/change date|countries|deadline|type|original language|estimated value)\s*[:：]?|$)/i);
+  const buyer=buyerMatch?buyerMatch[1].trim().replace(/\s+/g,' ').slice(0,180):'جهة الشراء غير محددة — يلزم التحقق';
+  const numberMatch=context.match(/(?:notice\/contract\s*number|tender\s*(?:no\.?|number)|رقم\s*العطاء)\s*[:：]?\s*([A-Z0-9][A-Z0-9\/-]{2,})/i);
+  seen.add(noticeId);
+  items.push({id:source.key+':'+noticeId,title:title.slice(0,300),authority:buyer,country:'JO',sector:null,
+   tenderNumber:numberMatch?numberMatch[1]:null,
+   summary:'إعلان مناقصة أردني كما نشره DGMarket. الجهة المشترية: '+buyer+
+    (noticeType?' | النوع: '+noticeType:'')+' | آخر موعد المنشور: '+closingAt+
+    ' | مصدر تجميعي؛ يلزم مراجعة الجهة الأصلية ووثائقها قبل التقديم.',
+   publishedAt:null,closingAt,sourceUrl:detail.toString(),applicationUrl:null,
+   status:closingAt<today?'closed':'open',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
+ }
+ return items;
+}
+
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='dgmarket_jo')return parseDGMarket(html,source,today);
  if(source.key==='ehs')return parseEHS(html,source,today);
  if(source.key==='ncc')return parseNCC(html,source,today);
  if(source.key==='mpwh')return parseMPWH(html,source,today);
@@ -841,4 +878,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseYWC,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseNCC,parseEHS,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseYWC,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseDGMarket,parseNCC,parseEHS,parseSource,syncOne,syncGAM,syncJordanPublicSources};

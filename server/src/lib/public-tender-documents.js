@@ -35,6 +35,7 @@ const SOURCE_HOSTS = Object.freeze({
   moehrd: ['moehrd.gov.jo','www.moehrd.gov.jo'],
   moa: ['moa.gov.jo','www.moa.gov.jo'],
   freetender_jo: ['freetender.net','www.freetender.net'],
+  dgmarket_jo: ['dgmarket.com','www.dgmarket.com','ar.dgmarket.com','www2.dgmarket.com','dgmarket.in','www.dgmarket.in'],
   amman: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
   ehs: ['ehs.com.jo','www.ehs.com.jo'],
