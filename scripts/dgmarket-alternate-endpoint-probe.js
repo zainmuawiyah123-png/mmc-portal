@@ -36,10 +36,32 @@ const headers = {
         .filter(x => /Notice|Tender|Bid|Procurement|Invitation|Expression/i.test(x.label + ' ' + x.href))
         .slice(0, 40);
       const text = clean(html);
+      const detailChecks = [];
+      const detailCandidates = [...new Map(noticeRows
+        .filter(row => /\\/Notice\\/\\d+/i.test(row.href))
+        .map(row => [row.href, row])).values()].slice(0, 3);
+      for (const row of detailCandidates) {
+        try {
+          const detailResponse = await fetchHtmlIPv4(row.href, { headers, timeoutMs: 30000, family });
+          const detailHtml = await detailResponse.text();
+          const detailTitle = (detailHtml.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '')
+            .replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
+          detailChecks.push({
+            url: row.href, status: detailResponse.status,
+            htmlLength: detailHtml.length, title: detailTitle || null,
+            hasNoticeContent: /deadline|buyer|invitation for bids|procurement/i.test(clean(detailHtml))
+          });
+        } catch (error) {
+          detailChecks.push({ url: row.href, error: String(error.message || error).slice(0, 200) });
+        }
+      }
       console.log('DGMARKET_ALTERNATE_ENDPOINT ' + JSON.stringify({
         endpoint: url, status: response.status, title, htmlLength: html.length,
-        noticeRows, sampleText: text.slice(0, 2200)
+        noticeRows, detailChecks, sampleText: text.slice(0, 2200)
       }));
+      if (!detailChecks.length || detailChecks.some(item => item.status !== 200 || !item.hasNoticeContent)) {
+        process.exitCode = 1;
+      }
       return;
     } catch (error) {
       attempts.push({ family: family || 'auto', error: String(error.message || error).slice(0, 220) });
