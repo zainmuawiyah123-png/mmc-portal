@@ -4,6 +4,7 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
+const {fetchHtmlIPv4}=require('./ipv4-fetch');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 // Individually verified JONEPS notice links. Add entries only after following
 // the source's own "open tender" link and confirming the exact tender/sequence.
@@ -14,16 +15,39 @@ const VERIFIED_NOTICE_URLS={
 };
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
-async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
- let lastError=null;
- for(let index=0;index<3;index++){
+async function fetchJonepsPage(url,{fetchImpl=null,fetchHtmlIPv4Impl=fetchHtmlIPv4,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+ const headers={...JONEPS_HEADERS};
+ // Tests may inject the legacy fetch implementation. Production uses the same
+ // explicit IPv4-first transport already used by MMC's Jordan public-source connectors.
+ if(fetchImpl){
+  let lastError=null;
+  for(let index=0;index<3;index++){
+   try{
+    const response=await fetchImpl(url,{
+     method:'GET',
+     headers,
+     redirect:'follow',
+     signal:AbortSignal.timeout(20000)
+    });
+    if(!response.ok){
+     const error=new Error('JONEPS returned HTTP '+response.status);
+     error.status=response.status;
+     if(response.status<500&&response.status!==429)throw Object.assign(error,{permanent:true});
+     throw error;
+    }
+    return await response.text();
+   }catch(error){
+    lastError=error;
+    if(error.permanent)break;
+    if(index<2)await sleep(700*(index+1));
+   }
+  }
+  throw new Error('JONEPS request failed after native-fetch retries: '+(lastError?.message||String(lastError)));
+ }
+ const failures=[];
+ for(const family of [4,null]){
   try{
-   const response=await fetchImpl(url,{
-    method:'GET',
-    headers:JONEPS_HEADERS,
-    redirect:'follow',
-    signal:AbortSignal.timeout(20000)
-   });
+   const response=await fetchHtmlIPv4Impl(url,{headers,timeoutMs:20000,family});
    if(!response.ok){
     const error=new Error('JONEPS returned HTTP '+response.status);
     error.status=response.status;
@@ -32,12 +56,12 @@ async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise
    }
    return await response.text();
   }catch(error){
-   lastError=error;
+   failures.push((family===4?'IPv4':'automatic DNS')+': '+String(error.message||error).slice(0,180));
    if(error.permanent)break;
-   if(index<2)await sleep(700*(index+1));
+   if(family===4)await sleep(700);
   }
  }
- throw new Error('JONEPS request failed after native-fetch retries: '+(lastError?.message||String(lastError)));
+ throw new Error('JONEPS request failed after IPv4 and automatic address-family attempts: '+failures.join(' | '));
 }
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
