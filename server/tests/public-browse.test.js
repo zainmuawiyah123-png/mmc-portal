@@ -561,6 +561,17 @@ test('native official-source redirects preserve public listings and block paid i
   assert.match(html,/يتطلب فتح الإعلان اشتراك دليل العطاءات/);
   assert.match(html,/register\.html\?purpose=tenders/);
   assert.doesNotMatch(html,/dgmarket\.in\/Notice/);
+
+  const adminHeaders=seedAdmin();
+  const entitledJoneps=await fetch(base+'/api/public/contractor/opportunities/redirect-joneps-list/official-source?redirect=1',{headers:adminHeaders,redirect:'manual'});
+  assert.equal(entitledJoneps.status,302,'entitled users must be redirected to the JONEPS fallback');
+  assert.equal(entitledJoneps.headers.get('location'),'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+  const entitledMutah=await fetch(base+'/api/public/contractor/opportunities/redirect-mutah-list/official-source?redirect=1',{headers:adminHeaders,redirect:'manual'});
+  assert.equal(entitledMutah.status,302,'entitled users must be redirected to the Mutah fallback');
+  assert.equal(entitledMutah.headers.get('location'),'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  const entitledNotice=await fetch(base+'/api/public/contractor/opportunities/redirect-dgmarket-notice/official-source?redirect=1',{headers:adminHeaders,redirect:'manual'});
+  assert.equal(entitledNotice.status,302,'entitled users must be redirected to the verified individual notice');
+  assert.equal(entitledNotice.headers.get('location'),'https://www.dgmarket.in/Notice/119334089');
  }finally{
   db.prepare("DELETE FROM tender_opportunities WHERE id IN ('redirect-joneps-list','redirect-mutah-list','redirect-dgmarket-notice')").run();
  }
