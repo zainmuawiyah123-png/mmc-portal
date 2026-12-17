@@ -20,7 +20,7 @@ test('tender titles use a native server-validated official-source link', () => {
   assert.ok(html.includes("const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))"));
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
   assert.ok(html.includes("official-source?redirect=1"), 'title links use the server redirect endpoint');
-  assert.ok(html.includes("titleLink.target='_blank'"), 'open in a browser-managed tab');
+  assert.ok(html.includes("titleLink.target='_self'"), 'open in a browser-managed tab');
   assert.ok(html.includes("titleHeading.replaceChildren(titleLink)"), 'the tender title itself is clickable');
   assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'do not rely on a delayed about:blank popup');
   assert.ok(!html.includes('const openNotice='), 'remove the legacy competing card navigation handler');
@@ -73,5 +73,5 @@ test('public listing fallbacks are handled by the server redirect endpoint', () 
 test('JONEPS and Mutah retain public listing fallbacks through the server redirect route', () => {
   assert.ok(html.includes("official-source?redirect=1"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
-  assert.ok(html.includes("titleLink.target='_blank'"));
+  assert.ok(html.includes("titleLink.target='_self'"));
 });
