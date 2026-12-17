@@ -15,6 +15,7 @@ const SOURCE_HOSTS = Object.freeze({
   aseza: ['aseza.jo','www.aseza.jo'],
   adc: ['adc.jo','www.adc.jo'],
   mpwh: ['mpwh.gov.jo','www.mpwh.gov.jo'],
+  ywc: ['yw.com.jo','www.yw.com.jo'],
   mola: ['mola.gov.jo','www.mola.gov.jo'],
   jrms: ['jrms.jaf.mil.jo'],
   mutah: ['mutah.edu.jo','www.mutah.edu.jo'],
