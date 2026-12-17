@@ -36,6 +36,7 @@ const SOURCES=[
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة'},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
+ {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
@@ -346,7 +347,37 @@ function parseBAU(html,source,today=ammanToday()){
  }
  return items;
 }
+
+function parseEHS(html,source,today=ammanToday()){
+ const items=[],seen=new Set();
+ for(const match of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+  const row=match[0];
+  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<6||/Tender No\\.?|رقم العطاء/i.test(cells[0]))continue;
+  const number=cells[0].trim(),title=cells[1].trim();
+  const copyPrice=cells[2].trim(),bond=cells[3].trim();
+  const purchaseDate=dateISO(cells[4]),closingAt=dateISO(cells[5]);
+  if(!number||!title||!closingAt||seen.has(number))continue;
+  const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
+  const pdf=links.find(a=>/\\.pdf(?:$|[?#])/i.test(a.url)||/download|تحميل/i.test(a.label));
+  seen.add(number);
+  items.push({
+   id:source.key+':'+number.replace(/\\s+/g,''),
+   title:title.slice(0,300),authority:source.authority,country:'JO',sector:'الصحة وتقنية المعلومات',
+   tenderNumber:number,summary:'ثمن نسخة العطاء: '+(copyPrice||'غير مذكور')+' | الكفالة: '+(bond||'غير مذكورة')+
+    ' | آخر موعد لشراء الوثائق: '+(purchaseDate||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt+
+    ' | النسخة الكاملة تُشترى من الجهة وفق الإعلان الرسمي.',
+   publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:null,
+   documents:pdf?[{label:pdf.label||'ملف إعلان العطاء PDF',url:pdf.url,availability:'public-source-link'}]:[],
+   status:closingAt<today?'closed':'open',language:'en'
+  });
+ }
+ return items;
+}
+
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='ehs')return parseEHS(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
  if(source.key==='yu')return parseYarmouk(html,source,today);
@@ -613,4 +644,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseEHS,parseSource,syncOne,syncGAM,syncJordanPublicSources};
