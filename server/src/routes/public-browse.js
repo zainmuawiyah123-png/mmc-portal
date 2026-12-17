@@ -107,21 +107,6 @@ router.get('/contractor/opportunities', (req,res) => {
     GROUP BY ${column}
     ORDER BY ${column}
   `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
-  // Keep source health visible independently from the selected live/archive filter.
-  // An undated record is never counted as open; stale "open" rows past deadline are closed.
-  const statusCountsBySource={};
-  for(const row of db.prepare(`
-    SELECT source_key AS key, COUNT(*) AS total,
-      SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
-      SUM(CASE WHEN closing_at IS NULL OR closing_at='' THEN 1 ELSE 0 END) AS undated,
-      SUM(CASE WHEN closing_at IS NOT NULL AND closing_at!='' AND substr(closing_at,1,10)>=? AND status!='cancelled' THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN closing_at IS NOT NULL AND closing_at!='' AND (status='closed' OR (status='open' AND substr(closing_at,1,10)<?)) THEN 1 ELSE 0 END) AS closed
-    FROM tender_opportunities
-    WHERE source_key IS NOT NULL AND source_key!=''
-    GROUP BY source_key
-  `).all(today,today)){
-    statusCountsBySource[row.key]={total:Number(row.total)||0,open:Number(row.open)||0,closed:Number(row.closed)||0,cancelled:Number(row.cancelled)||0,undated:Number(row.undated)||0};
-  }
   const statusCountsBySource={};
   for(const row of db.prepare(`
     SELECT source_key AS key, COUNT(*) AS total,
