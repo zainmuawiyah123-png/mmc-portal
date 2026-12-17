@@ -66,7 +66,7 @@ test('GAM is registered only through the dedicated live amman scheduler source',
 });
 
 
-const { parseJRMS, parseBAU, parseGTD } = require('../src/lib/jordan-public-sources-sync');
+const { parseJRMS, parseBAU, parseGTD, parseFreeTender } = require('../src/lib/jordan-public-sources-sync');
 
 test('Royal Medical Services retains a titled notice when the official row has no closing date', () => {
   const source = { key: 'jrms', authority: 'الخدمات الطبية الملكية', url: 'https://jrms.jaf.mil.jo/Tendersar.aspx' };
@@ -79,7 +79,7 @@ test('Royal Medical Services retains a titled notice when the official row has n
 
 test('Balqa Applied University retains a valid tender row without a parsed deadline', () => {
   const source = { key: 'bau', authority: 'جامعة البلقاء التطبيقية', url: 'https://www.bau.edu.jo/bauar/Units/Tenders/Tender_Main.aspx' };
-  const rows = parseBAU('<table><tr><th>رقم</th><th>الموضوع</th><th>الثمن</th><th>الإغلاق</th><th>الفتح</th><th>الكفالة</th></tr><tr><td>BAU/8/2026</td><td>صيانة مباني الجامعة</td><td>20 دينار</td><td>غير محدد</td><td>غير محدد</td><td>500 دينار</td></tr></table>', source, '2026-12-16');
+  const rows = parseBAU('<table><tr><th>رقم العطاء</th><th>موضوعه</th><th>الثمن</th><th>الإغلاق</th><th>الفتح</th><th>الكفالة</th></tr><tr><td>BAU/8/2026</td><td>صيانة مباني الجامعة</td><td>20 دينار</td><td>غير محدد</td><td>غير محدد</td><td>500 دينار</td></tr></table>', source, '2026-12-16');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].tenderNumber, 'BAU/8/2026');
   assert.equal(rows[0].closingAt, null);
