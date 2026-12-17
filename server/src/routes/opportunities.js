@@ -55,7 +55,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
   const rows=db.prepare('SELECT * FROM tender_opportunities WHERE '+clauses.join(' AND ')+' ORDER BY CASE status WHEN \'open\' THEN 0 ELSE 1 END, COALESCE(closing_at,\'9999\') ASC, imported_at DESC LIMIT 250').all(...vals);
   const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
   res.setHeader('Cache-Control','private, max-age=60');
-  res.json({opportunities:rows.map(r=>shape(r,includeSourceLinks)),count:rows.length});
+  res.json({opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:!r.closing_at&&r.status==='closed'?'undated':r.status})),count:rows.length});
 }));
 
 // Unified feed inside the contractor portal: tenders published on the platform by procurement
