@@ -317,7 +317,7 @@ function parseJRMS(html,source,today=ammanToday()){
    .find(a=>a.url&&/تفاصيل|details/i.test(a.label));
   seen.add(number);
   items.push({id:source.key+':'+number.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
-   summary:'آخر موعد للإغلاق حسب صفحة الخدمات الطبية الملكية: '+closingAt,publishedAt:null,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
+   summary:'آخر موعد للإغلاق حسب صفحة الخدمات الطبية الملكية: '+closingAt,publishedAt:null,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,status:!closingAt?'undated':(closingAt<today?'closed':'open'),language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
@@ -549,6 +549,10 @@ function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(!item||!item.closingAt)return 'closed';
  return item.closingAt>=today?'open':'closed';
 }
+function hasExplicitNoCurrentTenders(html){
+ const text=decode(String(html||'')).replace(/\s+/g,' ');
+ return /(?:لا\s*(?:يوجد|توجد)\s*عطاءات?\s*(?:حالي(?:ة|اً)?|مطروحة)?|there\s+are\s+no\s+current\s+tenders)/i.test(text);
+}
 function discoverPaginationUrls(pageHtml,baseUrl){
  const base=new URL(baseUrl),urls=[];
  for(const match of String(pageHtml||'').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
@@ -615,6 +619,7 @@ async function syncOne(source,options={}){
  // Keep dated historical records closed; never promote an undated notice to open.
  const undated=parsedItems.filter(item=>!item.closingAt&&item.status!=='cancelled').length;
  const items=parsedItems.map(item=>({...item,status:normalizeOpportunityStatus(item,source,today)}));
+ if(!items.length&&['moh','mol'].includes(source.key)&&hasExplicitNoCurrentTenders(html))return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true,confirmedEmpty:true};
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
@@ -711,4 +716,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,discoverPaginationUrls,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
