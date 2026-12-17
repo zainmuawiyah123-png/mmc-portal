@@ -392,16 +392,32 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
         return;
       }
       tab.opener=null;
+      // Start copying while the click still carries browser user activation.
+      // This preserves the historical JONEPS workflow: click the tender,
+      // open its source, and have the title ready to paste into source search.
+      const title=String(o.title||'').trim();
+      let titleCopyPromise=Promise.resolve(false);
+      try{
+        if(title&&navigator.clipboard&&window.isSecureContext){
+          titleCopyPromise=navigator.clipboard.writeText(title).then(()=>true,()=>false);
+        }else if(title){
+          const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
+          document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
+          titleCopyPromise=Promise.resolve(Boolean(copied));
+        }
+      }catch(_){titleCopyPromise=Promise.resolve(false);}
       const useFallback=()=>{
         if(fallbackUrl){
           tab.location.replace(fallbackUrl);
           const isAggregator=sourceKey.startsWith('dgmarket_');
-          if(copyStatus)copyStatus.textContent=isAggregator
-            ?(en?'Opened the DGMarket listing (aggregator, not the contracting authority). Paste the copied title to find this notice.':'فُتحت قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). الصق اسم العطاء المنسوخ للعثور على الإعلان.')
-            :(en?'Opened the authority search page. Paste the copied title to find this notice.':'فُتحت صفحة الجهة الرسمية. الصق اسم العطاء المنسوخ للعثور على الإعلان.');
+          Promise.resolve(titleCopyPromise).then(copied=>{
+            if(copyStatus)copyStatus.textContent=isAggregator
+              ?(en?'Opened the DGMarket listing (aggregator, not the contracting authority). '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'فُتحت قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'))
+              :(en?'Opened the authority search page. '+(copied?'Tender title copied; paste it into search.':'Use Copy tender title, then paste it into search.'):'فُتحت صفحة الجهة الرسمية. '+(copied?'تم نسخ اسم العطاء؛ الصقه في البحث.':'استخدم زر نسخ اسم العطاء ثم الصقه في البحث.'));
+          });
         }else{
           tab.close();
-          if(copyStatus)copyStatus.textContent=en?'The source page is not configured; copy the title and search the authority website.':'صفحة المصدر غير مهيأة؛ انسخ الاسم وابحث عنه في موقع الجهة.';
+          if(copyStatus)copyStatus.textContent=en?'The source page is not configured; use Copy tender title to search the authority website.':'صفحة المصدر غير مهيأة؛ استخدم زر نسخ اسم العطاء للبحث في موقع الجهة.';
         }
       };
       fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{
@@ -427,7 +443,9 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
         const target=new URL(payload.url);
         if(target.protocol!=='https:')throw new Error('untrusted-notice-url');
         tab.location.replace(target.href);
-        if(copyStatus)copyStatus.textContent=en?'Opened the individual notice.':'تم فتح الإعلان الفردي.';
+        if(copyStatus)copyStatus.textContent=payload.noticeType==='aggregator'
+          ?(en?'Opened the individual DGMarket notice (aggregator, not the contracting authority).':'تم فتح إعلان DGMarket الفردي (منصة تجميع وليست الجهة صاحبة العطاء).')
+          :(en?'Opened the individual notice.':'تم فتح الإعلان الفردي.');
       }).catch(error=>{
         tab.close();
         if(copyStatus)copyStatus.textContent=en?'Could not verify access or the notice link. Please retry.':'تعذر التحقق من صلاحية الوصول أو رابط الإعلان. يرجى إعادة المحاولة.';
