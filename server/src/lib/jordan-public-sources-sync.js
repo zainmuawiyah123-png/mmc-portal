@@ -37,7 +37,7 @@ const SOURCES=[
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة',pagination:{discoverLinks:true,maxPages:20}},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
- {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية',notBefore:'2026-12-20'},
+ {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'ncc',name:'شركة إسمنت الشمالية - العطاءات',url:'https://www.njcco.net/tender',country:'JO',authority:'شركة إسمنت الشمالية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
@@ -477,7 +477,7 @@ function parseEHS(html,source,today=ammanToday()){
   const id=source.key+':'+number;if(seen.has(id))continue;seen.add(id);
   const status=closingAt<today||(source.notBefore&&today<source.notBefore)?'closed':'open';
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:'تقنية المعلومات والاتصالات',
-   tenderNumber:number,summary:'ثمن نسخة العطاء: '+(cells[2]||'غير مذكور')+' JOD | كفالة الدخول: '+(cells[3]||'غير مذكورة')+' JOD | آخر موعد لشراء الوثائق: '+purchaseAt+' | تاريخ إتاحة العطاء وفق وثيقته: '+(source.notBefore||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt,
+   tenderNumber:number,summary:'ثمن نسخة العطاء: '+(cells[2]||'غير مذكور')+' JOD | كفالة الدخول: '+(cells[3]||'غير مذكورة')+' JOD | آخر موعد لشراء الوثائق: '+purchaseAt+' | آخر موعد لتقديم العروض: '+closingAt,
    publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:pdf?pdf.url:null,documents:[],status,language:'en'});
  }
  return items;
