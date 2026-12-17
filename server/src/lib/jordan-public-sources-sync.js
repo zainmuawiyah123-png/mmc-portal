@@ -474,11 +474,16 @@ function parseEHS(html,source,today=ammanToday()){
   const pdf=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
    .find(a=>a.url&&/\.pdf(?:$|[?#])/i.test(a.url));
+  // EHS rows are only importable when the official row exposes its own PDF.
+  // Keep the listing page as the official notice URL and store the individual PDF
+  // as a public document; otherwise syncOne records zero documents for every EHS row.
+  if(!pdf)continue;
   const id=source.key+':'+number;if(seen.has(id))continue;seen.add(id);
-  const status=closingAt<today||(source.notBefore&&today<source.notBefore)?'closed':'open';
+  const status=closingAt<today?'closed':'open';
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:'تقنية المعلومات والاتصالات',
    tenderNumber:number,summary:'ثمن نسخة العطاء: '+(cells[2]||'غير مذكور')+' JOD | كفالة الدخول: '+(cells[3]||'غير مذكورة')+' JOD | آخر موعد لشراء الوثائق: '+purchaseAt+' | آخر موعد لتقديم العروض: '+closingAt,
-   publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:pdf?pdf.url:null,documents:[],status,language:'en'});
+   publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:pdf.url,
+   documents:[{label:pdf.label||('ملف العطاء '+number),url:pdf.url,availability:'public-source-link'}],status,language:'en'});
  }
  return items;
 }
