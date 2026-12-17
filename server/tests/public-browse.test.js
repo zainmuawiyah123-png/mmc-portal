@@ -148,6 +148,38 @@ test('external official-source navigation requires an active directory entitleme
  }
 });
 
+test('active Tender Directory subscription grants details and document metadata to consultant accounts',async()=>{
+ const db=getDB();
+ const userId='consultant-tender-subscriber-regression';
+ const email='consultant-tender-subscriber@example.test';
+ const noticeId='consultant-tender-entitlement-notice';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+  VALUES(?,?,'x','Consultant Tender Subscriber','consultant','JO','free','active')`).run(userId,email);
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+  VALUES('consultant-tender-entitlement-sub',?,'tenders_10','active','manual',?)`).run(userId,Math.floor(Date.now()/1000)+86400);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,details_json)
+  VALUES(?,'apc','consultant-entitlement-1','Consultant subscriber notice','https://arabpotash.com/EN/Modules/Tenders','open','2099-12-31',?)`)
+  .run(noticeId,JSON.stringify({remarks:'Subscriber-only notice details'}));
+ db.prepare(`INSERT INTO tender_opportunity_public_documents(id,opportunity_id,label,document_url,availability)
+  VALUES('consultant-entitlement-doc',?,'Tender document','https://arabpotash.com/documents/consultant-entitlement.pdf','public-source-link')`).run(noticeId);
+ try{
+  const headers={Cookie:'tpkit_session='+signToken({id:userId,email})};
+  const detail=await get('/api/public/contractor/opportunities/'+noticeId,{headers});
+  assert.equal(detail.status,200);
+  assert.equal(detail.data.requiresSubscription,false,'an active tenders subscription must unlock details regardless of account role');
+  assert.equal(detail.data.details.remarks,'Subscriber-only notice details');
+  assert.equal(detail.data.documents.length,1,'an active tenders subscription must receive document metadata');
+  assert.ok(detail.data.documents[0].downloadUrl);
+  const access=await get('/api/public/contractor/directory-access',{headers});
+  assert.equal(access.status,204,'the same subscriber must pass the directory access check');
+ }finally{
+  db.prepare("DELETE FROM tender_opportunity_public_documents WHERE id='consultant-entitlement-doc'").run();
+  db.prepare("DELETE FROM tender_opportunities WHERE id=?").run(noticeId);
+  db.prepare("DELETE FROM subscriptions WHERE id='consultant-tender-entitlement-sub'").run();
+  db.prepare("DELETE FROM users WHERE id=?").run(userId);
+ }
+});
+
 test('authenticated contractors without a current Tender Directory subscription cannot open official sources',async()=>{
  const db=getDB();
  const noticeId='contractor-entitlement-regression-notice';
