@@ -92,8 +92,10 @@ async function getHtml(url) {
         sampleNotices: [...parsedById.values()].slice(0, 8).map(row => ({
           id: row.id || null,
           title: row.title || row.name || null,
-          closingDate: row.closingDate || row.deadline || null,
-          sourceUrl: row.sourceUrl || null
+          closingDate: row.closingAt || row.closingDate || row.deadline || null,
+          sourceUrl: row.sourceUrl || null,
+          summary: row.summary || null,
+          documentLinks: Array.isArray(row.documents) ? row.documents.slice(0, 5).map(doc => ({ label: doc.label || null, url: doc.url || null })) : []
         })),
         listingState: parsedById.size > 0 ? 'notices_parsed' :
           /لا يوجد عطاءات حاليا|لا توجد عطاءات حالياً|لا يوجد عطاءات حالياً/i.test(first.html) ? 'official_page_says_no_current_tenders' : 'zero_parsed_unknown',
@@ -103,7 +105,12 @@ async function getHtml(url) {
       }));
     } catch (error) {
       failed = true;
-      console.log(key + '_DIAGNOSTIC_ERROR ' + JSON.stringify({ sourceUrl: source.url, error: String(error && error.stack || error).slice(0, 1600) }));
+      console.log(key + '_DIAGNOSTIC_ERROR ' + JSON.stringify({
+        sourceUrl: source.url,
+        error: String(error && error.stack || error).slice(0, 1600),
+        causeCode: error && error.cause && (error.cause.code || error.cause.name) || null,
+        causeMessage: error && error.cause && error.cause.message || null
+      }));
     }
   }
   if (failed) process.exitCode = 1;
