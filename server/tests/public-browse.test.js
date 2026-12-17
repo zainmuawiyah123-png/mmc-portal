@@ -311,7 +311,7 @@ test('public contractor market returns per-source status distribution for the fu
  ];
  for(const [id,source,status,closing] of rows){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
-   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source,id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source,id,id,'Test authority','JO',closing,`https://www.${source}.gov.jo/tenders/${id}`,status);
  }
  try{
   const all=await get('/api/public/contractor/opportunities?status=all');
@@ -333,7 +333,7 @@ test('public contractor market supports open, closed, cancelled and undated arch
  ];
  for(const [id,status,closing] of rows){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
-   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'test-source',id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
+   VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'mpwh',id,id,'Test authority','JO',closing,'https://www.mpwh.gov.jo/Ar/Modules/Tenders/notice/'+id,status);
  }
  const all=await get('/api/public/contractor/opportunities?status=all');
  assert.equal(all.data.opportunities.find(item=>item.id==='closed-no-deadline').status,'undated','legacy closed rows without a verified closing date must display as undated');
@@ -348,7 +348,7 @@ test('public contractor market supports open, closed, cancelled and undated arch
  assert.deepEqual(cancelled.data.opportunities.map(item=>item.id),['cancelled-record']);
  const undated=await get('/api/public/contractor/opportunities?status=undated');
  assert.deepEqual(undated.data.opportunities.map(item=>item.id).sort(),['closed-no-deadline','open-no-deadline'].sort());
- assert.equal(all.data.facets.sources['test-source'],6,'source facets count the full archive');
+ assert.equal(all.data.facets.sources['mpwh'],6,'source facets count the full archive');
  for(const id of ['active-future','closed-record','cancelled-record','open-no-deadline']){
   const detail=await getAsAdmin('/api/public/contractor/opportunities/'+id);
   assert.equal(detail.status,200,'published archive detail remains available: '+id);
