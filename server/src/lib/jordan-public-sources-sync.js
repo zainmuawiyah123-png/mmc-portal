@@ -411,27 +411,27 @@ function parseDGMarket(html,source,today=ammanToday()){
 }
 
 function parseJPMCDate(value){
- const m=String(value||'').match(/^(\\d{1,2})-(\\d{1,2})-(20\\d{2})$/);
+ const m=String(value||'').match(/^(\d{1,2})-(\d{1,2})-(20\d{2})$/);
  if(!m)return null;
  const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);
  return dateISO(year+'-'+month+'-'+day);
 }
 function parseJPMC(html,source,today=ammanToday()){
  const items=[],seen=new Set();
- const blocks=[...String(html||'').matchAll(/<div\\b[^>]*class=["'][^"']*\\bads-card\\b[^"']*["'][^>]*>[\\s\\S]*?<\\/div>\\s*<\\/div>/gi)].map(m=>m[0]);
+ const blocks=[...String(html||'').matchAll(/<div\b[^>]*class=["'][^"']*\bads-card\b[^"']*["'][^>]*>[\s\S]*?<\/div>\s*<\/div>/gi)].map(m=>m[0]);
  for(const block of blocks){
   const plain=decode(block);
-  const titleMatch=plain.match(/<h[1-6]\\b[^>]*>([\\s\\S]*?)<\\/h[1-6]>/i);
-  const title=titleMatch?decode(titleMatch[1]).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim():'';
+  const titleMatch=block.match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i);
+  const title=titleMatch?decode(titleMatch[1]).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim():'';
   if(!title||!/(?:عطاء|مناقصة|tender|bid)/i.test(title))continue;
-  const dates=[...plain.matchAll(/(?:تاريخ\\s*بدء\\s*العطاء|تاريخ\\s*انتهاء\\s*العطاء)\\s*:\\s*(\\d{1,2}-\\d{1,2}-20\\d{2})/gi)].map(m=>parseJPMCDate(m[1])).filter(Boolean);
+  const dates=[...plain.matchAll(/(?:تاريخ\s*بدء\s*العطاء|تاريخ\s*انتهاء\s*العطاء)\s*:\s*(\d{1,2}-\d{1,2}-20\d{2})/gi)].map(m=>parseJPMCDate(m[1])).filter(Boolean);
   const closingAt=dates.length?dates[dates.length-1]:null;
-  const href=[...block.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>/gi)].map(m=>allowedUrl(m[1],source.url)).find(u=>u&&/\\/ar\\/tender\\//i.test(u));
+  const href=[...block.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi)].map(m=>allowedUrl(m[1],source.url)).find(u=>u&&/\/ar\/tender\//i.test(u));
   if(!closingAt||!href)continue;
-  const number=(title.match(/\\b(T\\d{4}\\/\\d+\\s*[A-Z]{1,3})\\b/i)||[])[1]||null;
+  const number=(title.match(/\b(T\d{4}\/\d+\s*[A-Z]{1,3})\b/i)||[])[1]||null;
   const id=source.key+':'+(number||BufferlessHash(href));
   if(seen.has(id))continue;seen.add(id);
-  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:dates.length>1?'تاريخ بدء العطاء: '+dates[0]+' | تاريخ انتهاء العطاء: '+closingAt:'تاريخ انتهاء العطاء: '+closingAt,publishedAt:dates.length>1?dates[0]:null,closingAt,sourceUrl:href,applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'تاريخ الانتهاء: '+closingAt,publishedAt:dates.length>1?dates[0]:null,closingAt,sourceUrl:href,applicationUrl:null,status:closingAt<today?'closed':'open',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
