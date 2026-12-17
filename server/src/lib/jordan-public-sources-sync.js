@@ -185,7 +185,7 @@ function parseIDECO(html,source,today=ammanToday()){
   const key=tenderNumber||title.toLowerCase();if(seen.has(key))continue;seen.add(key);
   const doc=[...block.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
     .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).find(a=>a.url&&/تحميل نسخة عطاء|download tender/i.test(a.label));
-  items.push({id:source.key+':'+key.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber,summary:'آخر موعد للتقديم: '+closingAt+(doc?' | وثائق العطاء متاحة من صفحة الجهة الرسمية.':''),publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:doc?.url||null,documents:doc?[{label:doc.label||'وثائق العطاء',url:doc.url}]:[],status:closingAt<today?'closed':'open',language:'en'});
+  items.push({id:source.key+':'+key.replace(/\s+/g,''),title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber,summary:'آخر موعد للتقديم: '+closingAt+(doc?' | وثائق العطاء متاحة من صفحة الجهة الرسمية.':''),publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:doc?.url||null,documents:doc?[{label:doc.label||'وثائق العطاء',url:doc.url}]:[],status:closingAt<today||(source.notBefore&&today<source.notBefore)?'closed':'open',language:'en'});
  }
  return items;
 }
@@ -542,6 +542,7 @@ function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(item&&item.status==='cancelled')return 'cancelled';
  // SQLite stores only open/closed/cancelled/draft; the public API derives 'undated' from a missing closing_at.
  if(!item||!item.closingAt)return 'closed';
+ if(source&&source.notBefore&&today<source.notBefore)return 'closed';
  return item.closingAt>=today?'open':'closed';
 }
 async function syncOne(source,options={}){
