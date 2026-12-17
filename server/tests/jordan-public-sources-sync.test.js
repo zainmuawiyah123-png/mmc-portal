@@ -124,3 +124,10 @@ test('JPMC parser extracts only individually linked tender cards with verified c
  const html='<div class="ads-card"><div class="ads-card-content"><h3>اعلان طرح العطاء رقم (T2026/55 SH) OPEN-PIT MINING WORKS</h3><a href="/ar/tender/tender-announcement-no-t202655-sh">اقرأ المزيد</a></div><span>تاريخ بدء العطاء: 13-12-2026</span><span>تاريخ انتهاء العطاء: 31-01-2027</span></div></div>'+'<div class="ads-card"><div class="ads-card-content"><h3>اعلان تمديد العطاء رقم (T2026/51 SH)</h3><a href="/ar/tender/extension-tender-51">اقرأ المزيد</a></div><span>تاريخ بدء العطاء: 13-12-2026</span><span>تاريخ انتهاء العطاء: 28-12-2026</span></div></div>'+'<div class="ads-card"><div class="ads-card-content"><h3>عطاء منتهي رقم (T2026/50 SH)</h3><a href="/ar/tender/old">اقرأ المزيد</a></div><span>تاريخ انتهاء العطاء: 10-12-2026</span></div></div>';
  const rows=parseSource(html,source,'2026-12-17');assert.equal(rows.length,3);assert.equal(rows[0].tenderNumber,'T2026/55 SH');assert.equal(rows[0].closingAt,'2027-01-31');assert.equal(rows[0].status,'open');assert.equal(rows[1].closingAt,'2026-12-28');assert.equal(rows[2].status,'closed');assert.match(rows[0].sourceUrl,/tender-announcement-no-t202655-sh/);
 });
+
+test('GTD remains disabled until its live listing is reachable and verified', () => {
+ const source=SOURCES.find(item=>item.key==='gtd');
+ assert.ok(source);
+ assert.equal(source.disabled,true);
+ assert.match(source.url,/\/AR\/modules\/tendersunderoffering$/);
+});
