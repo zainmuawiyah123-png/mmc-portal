@@ -15,14 +15,14 @@ const headers = {
       const html = await response.text();
       attempts.push({ family: family || 'auto', status: response.status, htmlLength: html.length, finalUrl: url });
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      const title = (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
-      const links = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+      const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
         .map(m => ({
-          label: m[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\s+/g, ' ').trim().slice(0, 180),
+          label: m[2].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim().slice(0, 180),
           href: (() => { try { return new URL(m[1], url).href; } catch { return null; } })()
         })).filter(x => x.href).slice(0, 50);
-      const text = html.replace(/<(script|style|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\s+/g, ' ').trim();
+      const text = html.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
       console.log('DGMARKET_ALTERNATE_ENDPOINT ' + JSON.stringify({
         endpoint: url, status: response.status, title, htmlLength: html.length,
         noticeLikeLinks: links.filter(x => /notice|detail|view|tender/i.test(x.href + ' ' + x.label)).slice(0, 25),
