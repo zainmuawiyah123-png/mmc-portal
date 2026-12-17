@@ -30,7 +30,8 @@ const validUrl = (v) => {
 // JONEPS is the authoritative national feed. Keep its original source key and
 // expose verified buyer-authority matches through the corresponding authority cards.
 const JONEPS_AUTHORITY_ALIASES = {
-  moh: ['وزارة الصحة']
+  moh: ['وزارة الصحة'],
+  moj: ['وزارة العدل']
 };
 function sourceClause(source, clauses, vals) {
   const authorities=JONEPS_AUTHORITY_ALIASES[source];
@@ -122,7 +123,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
   opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):(['open','closed'].includes(r.status)?'undated':r.status),saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
-  openBySource:(()=>{const counts=group('source_key');for(const [alias,authorities] of Object.entries(JONEPS_AUTHORITY_ALIASES)){counts[alias]=db.prepare("SELECT COUNT(*) n FROM tender_opportunities WHERE source_key='joneps' AND authority IN ("+authorities.map(()=>'?').join(',')+") AND ("+OPEN+")").get(...authorities,today).n;}return counts;})(), openByCountry:group('country'),
+  openBySource:(()=>{const counts=group('source_key');for(const [alias,authorities] of Object.entries(JONEPS_AUTHORITY_ALIASES)){counts[alias]=db.prepare("SELECT COUNT(*) n FROM tender_opportunities WHERE (source_key=? OR (source_key='joneps' AND authority IN ("+authorities.map(()=>'?').join(',')+"))) AND ("+OPEN+")").get(alias,...authorities,today).n;}return counts;})(), openByCountry:group('country'),
   connectedSources,sourceHealth,lastSyncBySource});
 }));
 
