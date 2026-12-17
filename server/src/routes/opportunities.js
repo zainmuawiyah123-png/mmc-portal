@@ -27,6 +27,21 @@ const validUrl = (v) => {
   if (u.protocol !== 'https:') throw E.badRequest('يجب أن يبدأ الرابط بـ HTTPS.');
   return u.toString();
 };
+// JONEPS is the authoritative national feed. Keep its original source key and
+// expose verified buyer-authority matches through the corresponding authority cards.
+const JONEPS_AUTHORITY_ALIASES = {
+  moh: ['وزارة الصحة']
+};
+function sourceClause(source, clauses, vals) {
+  const authorities=JONEPS_AUTHORITY_ALIASES[source];
+  if(authorities&&authorities.length){
+    clauses.push("(source_key=? OR (source_key='joneps' AND authority IN ("+authorities.map(()=>'?').join(',')+")))");
+    vals.push(source,...authorities);
+    return;
+  }
+  clauses.push('source_key=?');
+  vals.push(source);
+}
 const shape = (r, includeSourceLinks=true) => ({
   id:r.id, title:r.title, authority:r.authority, country:r.country, sector:r.sector,
   tenderNumber:r.tender_number, summary:r.summary, publishedAt:r.published_at,
@@ -50,7 +65,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
   const clauses=["((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))"], vals=[today];
   if(country){clauses.push('country=?');vals.push(country);}
   if(sector){clauses.push('sector=?');vals.push(sector);}
-  if(source){clauses.push('source_key=?');vals.push(source);}
+  if(source)sourceClause(source,clauses,vals);
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
   const rows=db.prepare('SELECT * FROM tender_opportunities WHERE '+clauses.join(' AND ')+' ORDER BY CASE status WHEN \'open\' THEN 0 ELSE 1 END, COALESCE(closing_at,\'9999\') ASC, imported_at DESC LIMIT 250').all(...vals);
   const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
@@ -76,7 +91,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  // Undated notices are visible as informational records, never as open opportunities.
  const VISIBLE="((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))";
  const cl=['('+VISIBLE+')'], vals=[today];
- if(source){cl.push('source_key=?');vals.push(source);}
+ if(source)sourceClause(source,cl,vals);
  if(country){cl.push('country=?');vals.push(country);}
  if(within){cl.push("status='open' AND closing_at IS NOT NULL AND closing_at<=?");vals.push(ymd(within));}
  if(req.query.saved==='1'){cl.push('id IN (SELECT opportunity_id FROM opportunity_saved WHERE user_id=?)');vals.push(me);}
@@ -107,7 +122,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
   opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):(['open','closed'].includes(r.status)?'undated':r.status),saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
-  openBySource:group('source_key'), openByCountry:group('country'),
+  openBySource:(()=>{const counts=group('source_key');for(const [alias,authorities] of Object.entries(JONEPS_AUTHORITY_ALIASES)){counts[alias]=db.prepare("SELECT COUNT(*) n FROM tender_opportunities WHERE source_key='joneps' AND authority IN ("+authorities.map(()=>'?').join(',')+") AND ("+OPEN+")").get(...authorities,today).n;}return counts;})(), openByCountry:group('country'),
   connectedSources,sourceHealth,lastSyncBySource});
 }));
 
