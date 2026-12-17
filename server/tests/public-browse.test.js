@@ -167,10 +167,10 @@ test('authenticated contractors without a current Tender Directory subscription 
    assert.equal(access.status,402,user.id+' must not receive directory entitlement');
    assert.equal(access.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
    const official=await get('/api/public/contractor/opportunities/'+noticeId+'/official-source',{headers});
-   assert.equal(official.status,402,user.id+' must not receive an official notice URL');
-   assert.equal(official.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
-   assert.equal(official.data.url,undefined,'denied response must not expose a source URL');
-   assert.equal(official.data.fallbackUrl,undefined,'denied response must not expose a fallback URL');
+   assert.equal(official.status,404,user.id+' may open only the public JONEPS listing fallback');
+   assert.equal(official.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
+   assert.equal(official.data.url,undefined,'fallback response must not expose an individual notice URL');
+   assert.equal(official.data.error.fallbackUrl,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
   }
  } finally {
   db.prepare("DELETE FROM subscriptions WHERE id IN ('expired-tenders-regression','inactive-tenders-regression')").run();
@@ -228,8 +228,9 @@ test('public tender detail exposes only current verified JONEPS notice URLs and 
  assert.equal(publicDetail.status,200,'anonymous viewer can read the tender summary');
  assert.equal(publicDetail.data.opportunity.sourceUrl,null,'anonymous detail response must not reveal the official URL');
  const blockedSource=await get('/api/public/contractor/opportunities/joneps-detail-link/official-source');
- assert.equal(blockedSource.status,402,'opening the official notice requires an active subscription');
- assert.equal(blockedSource.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ assert.equal(blockedSource.status,404,'anonymous users may open the public JONEPS listing when no individual notice is verified');
+ assert.equal(blockedSource.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
+ assert.equal(blockedSource.data.error.fallbackUrl,'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
  const individual=await getAsAdmin('/api/public/contractor/opportunities/joneps-detail-link');
  assert.equal(individual.status,200);
  assert.equal(individual.data.opportunity.sourceUrl,null,'legacy GoodsDetails URLs must not be exposed as working individual notices');
@@ -481,8 +482,8 @@ test('Mutah official-source endpoint returns the official listing fallback, whil
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
   VALUES('mutah-www-canonical','mutah','mutah-www-canonical','Mutah test tender','https://mutah.edu.jo/Lists/Tenders/Tenders.aspx','open','2099-12-31')`).run();
  try{
-  const official=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical/official-source');
-  assert.equal(official.status,404);
+  const official=await get('/api/public/contractor/opportunities/mutah-www-canonical/official-source');
+  assert.equal(official.status,404,'public Mutah listing fallback does not require directory entitlement');
   assert.equal(official.data.error.code,'INDIVIDUAL_NOTICE_UNAVAILABLE');
   assert.equal(official.data.error.fallbackUrl,'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
   const detail=await getAsAdmin('/api/public/contractor/opportunities/mutah-www-canonical');

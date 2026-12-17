@@ -66,3 +66,10 @@ test('subscription and authentication denials never fall through to public-sourc
   assert.ok(html.includes('copyTitleForFallback();'), 'clipboard write must not block fallback navigation');
   assert.ok(!html.includes('titleCopyPromise'), 'title must not be copied before entitlement is checked');
 });
+
+
+test('JONEPS and Mutah retain the public listing fallback when individual notice verification fails', () => {
+  assert.ok(html.includes("if(['joneps','mutah'].includes(sourceKey.toLowerCase()))"));
+  assert.ok(html.includes('preserve the original search workflow'));
+  assert.ok(html.includes('useFallback();'));
+});

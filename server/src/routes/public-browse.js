@@ -341,11 +341,13 @@ router.get('/contractor/opportunities/:id', (req,res) => {
 // which would fetch the TED PDF once for HEAD and again for the actual download.
 router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   res.setHeader('Cache-Control','no-store');
-  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const db=getDB();
   const row=db.prepare("SELECT id,source_key,external_id,tender_number,title,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
+  // Public source search pages are not paid MMC content. If an individual
+  // notice cannot be verified, allow search on the official listing without
+  // granting access to MMC details or downloadable documents.
   // Prefer an exact, verified JONEPS individual notice URL. Use the mapped
   // URL for known legacy records, otherwise validate the saved importer URL.
   // Manual search is returned as a last-resort fallback only when neither exists.
@@ -355,12 +357,13 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
     if(!isVerifiedJonepsNoticeUrl(row.external_id,candidateUrl)) {
       return res.status(404).json({error:{
         code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
-        message:'لم نعثر على رابط الإعلان الفردي المطابق في JONEPS. البحث اليدوي حل أخير.',
+        message:'لم نعثر على رابط الإعلان الفردي المطابق في JONEPS. افتح صفحة البحث الرسمية وابحث باسم العطاء.',
         fallbackUrl:'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
         tenderNumber:String(row.tender_number||row.external_id||'').trim(),
         tenderTitle:String(row.title||'').trim()
       }});
     }
+    if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
     return res.json({
       url:new URL(candidateUrl).toString(),
       noticeType:'authority',
@@ -384,6 +387,8 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
     fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
     tenderTitle:String(row.title||'').trim()
   }});
+  // Other sources expose individual notice URLs only to entitled subscribers.
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
     return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
   }
