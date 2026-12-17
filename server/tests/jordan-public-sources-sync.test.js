@@ -102,3 +102,12 @@ test('DGMarket Jordan remains included in the scheduled public-source sync',()=>
  const scheduler=fs.readFileSync(schedulerPath,'utf8');
  assert.match(scheduler,/includeKeys:\s*\[[^\]]*['"]dgmarket_jo['"]/);
 });
+
+
+test('DGMarket rejects notices with missing or non-Jordan country metadata',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');assert.ok(source);
+ const missingCountry='<div><a href="https://www.dgmarket.in/Notice/119334201">Invitation for Jordan road works</a> Buyer : Buyer A Deadline : 2027-01-20 Type : Invitation for Bids</div>';
+ const ambiguousCountry='<div><a href="https://www.dgmarket.in/Notice/119334202">Invitation for regional road works</a> Buyer : Buyer B Countries : [Kenya] Deadline : 2027-01-20 Type : Invitation for Bids</div>';
+ assert.deepEqual(parseDGMarket(missingCountry,source,'2026-12-17'),[]);
+ assert.deepEqual(parseDGMarket(ambiguousCountry,source,'2026-12-17'),[]);
+});
