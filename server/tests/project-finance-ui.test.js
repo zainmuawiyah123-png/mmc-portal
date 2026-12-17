@@ -374,6 +374,24 @@ test('OPP-09 — تفاصيل العطاء والوثائق العامة تُع�
   assert.ok(migration.includes('details_json'));
 });
 
+
+test('MMCUI-05 — دليل العطاءات مقسم إلى أربعة أقسام محلية ودولية دون تكرار مصادر الخليج',()=>{
+ const localSync=tenderDirectory.indexOf('id="mmc-synced-title"');
+ const localOfficial=tenderDirectory.indexOf('id="official-sources-title"');
+ const intlSync=tenderDirectory.indexOf('id="international-sync-group"');
+ const intlOfficial=tenderDirectory.indexOf('id="international-official-group"');
+ assert.ok(localSync>=0&&localOfficial>localSync&&intlSync>localOfficial&&intlOfficial>intlSync,'four tender sections must appear in the requested order');
+ for(const key of ['dgmarket_sa','dgmarket_ae','dgmarket_kw','dgmarket_bh','dgmarket_qa','dgmarket_om']){
+  const occurrences=[...tenderDirectory.matchAll(new RegExp('data-source-key="'+key+'"','g'))];
+  assert.equal(occurrences.length,1,key+' must have one source card only');
+  assert.ok(tenderDirectory.includes('value="'+key+'"'),key+' must be available in the source filter');
+ }
+ for(const url of ['https://tenders.etimad.sa/','https://etendering.tenderboard.gov.bh/','https://monaqasat.mof.gov.qa/','https://capt.gov.kw/','https://etendering.tenderboard.gov.om/product/publicDash']){
+  assert.ok(tenderDirectory.includes(url),'official GCC portal missing: '+url);
+ }
+ assert.ok(tenderDirectory.includes('internationalOfficialHosts'),'international official source classifier must be present');
+});
+
 test('MMCUI-04 — كل بطاقات الجهات لها فلاتر مصدر فعلية ولا تبقى مفاتيح قديمة', () => {
   const selectStart = tenderDirectory.indexOf('<select id="opp-source"');
   const selectEnd = tenderDirectory.indexOf('</select>', selectStart);
