@@ -371,13 +371,17 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // contracting authority's own website. Return its explicit type so the UI
   // never labels it as an official authority notice.
   const candidateUrl=normalizePublicOpportunityUrl(sourceKey,row.source_url);
+  // Mutah records currently do not have a proven, stable individual-notice
+  // route. Always direct users to the university's central tender listing
+  // rather than treating any university URL (including stale list/detail URLs)
+  // as a verified individual notice.
+  if(sourceKey==='mutah') return res.status(404).json({error:{
+    code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
+    message:'افتح قائمة العطاءات الرسمية في جامعة مؤتة وابحث باسم العطاء.',
+    fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
+    tenderTitle:String(row.title||'').trim()
+  }});
   if(!isAllowedPublicDocumentUrl(sourceKey,candidateUrl)) {
-    if(sourceKey==='mutah') return res.status(404).json({error:{
-      code:'INDIVIDUAL_NOTICE_UNAVAILABLE',
-      message:'تعذر الوصول إلى رابط العطاء الفردي؛ افتح قائمة العطاءات الرسمية في جامعة مؤتة وابحث باسم العطاء.',
-      fallbackUrl:'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
-      tenderTitle:String(row.title||'').trim()
-    }});
     return res.status(404).json({error:{code:'OFFICIAL_NOTICE_UNAVAILABLE',message:'لا يتوفر رابط إعلان فردي موثوق لهذا العطاء حالياً.'}});
   }
   try {
