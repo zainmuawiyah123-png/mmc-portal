@@ -310,14 +310,14 @@ function parseJUST(html,source,today=ammanToday()){
  // JUST renders current notices as links under "New Tenders" and separates
  // historical awards under "Awarding Tenders". Restrict extraction to the
  // current-notice section so awarded contracts are never re-imported as open tenders.
- const heading=/<(?:h[1-6]|strong|b)\\b[^>]*>\\s*New\\s+Tenders\\s*<\\/(?:h[1-6]|strong|b)>/i.exec(raw);
+ const heading=/<(?:h[1-6]|strong|b)\b[^>]*>\s*New\s+Tenders\s*<\/(?:h[1-6]|strong|b)>/i.exec(raw);
  if(!heading)return [];
  const start=heading.index+heading[0].length;
  const rest=raw.slice(start);
- const next=/<(?:h[1-6]|strong|b)\\b[^>]*>\\s*Awarding\\s+Tenders\\s*<\\/(?:h[1-6]|strong|b)>/i.exec(rest);
+ const next=/<(?:h[1-6]|strong|b)\b[^>]*>\s*Awarding\s+Tenders\s*<\/(?:h[1-6]|strong|b)>/i.exec(rest);
  const section=next?rest.slice(0,next.index):rest.slice(0,50000);
- for(const match of section.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)){
-  const title=decode(match[2]).replace(/\\s+/g,' ').trim();
+ for(const match of section.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  const title=decode(match[2]).replace(/\s+/g,' ').trim();
   const link=allowedUrl(match[1],source.url);
   if(!link||title.length<12||/^(?:more|read more|details|تحميل|مرفق)$/i.test(title))continue;
   const id=source.key+':'+BufferlessHash(link);
@@ -325,7 +325,7 @@ function parseJUST(html,source,today=ammanToday()){
   seen.add(id);
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:null,
    summary:'إعلان عطاء منشور ضمن قسم العطاءات الجديدة على الموقع الرسمي لجامعة العلوم والتكنولوجيا الأردنية. تاريخ الإغلاق غير ظاهر في قائمة العطاءات؛ يرجى فتح الإعلان الأصلي للتحقق.',
-   publishedAt:null,closingAt:null,sourceUrl:link,applicationUrl:null,status:'undated',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+   publishedAt:null,closingAt:null,sourceUrl:link,applicationUrl:null,status:'undated',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
