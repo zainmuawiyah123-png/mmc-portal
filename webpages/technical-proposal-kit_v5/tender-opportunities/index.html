@@ -346,81 +346,67 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
        : '<button type="button" class="btn" data-opportunity-detail>'+ (en?'View details & public documents':'عرض التفاصيل والوثائق العامة')+'</button><div class="opportunity-detail" hidden></div>'),
      (o.sourceKey!=='joneps'&&o.applicationUrl?'<a href="'+esc(o.applicationUrl)+'" target="_blank" rel="noopener">'+(en?'Official submission ↗':'التقديم الرسمي ↗')+'</a>':'')
     ].join('');
-    // One navigation workflow for every source: try the verified individual
-    // notice first. If unavailable, open that source's official tender page
-    // and let the user search by the copied tender title (JONEPS fallback).
-    const sourceKey=String(o.sourceKey||'');
+    // Familiar workflow: click the tender name, copy it, and open the
+    // source's official listing in the current tab.
+    const sourceKey=String(o.sourceKey||'').toLowerCase();
     const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))
-      .find(item=>item.dataset.sourceKey===sourceKey);
+      .find(item=>String(item.dataset.sourceKey||'').toLowerCase()===sourceKey);
     const fallbackUrl=sourceCard?.dataset.sourceUrl||'';
     const copyTitle=card.querySelector('[data-copy-tender-title]');
     const copyStatus=card.querySelector('[data-copy-tender-status]');
+    const titleHeading=card.querySelector('h3');
+    const officialListingHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1&listing=1'+
+      (fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl):'');
+    const copyTenderTitle=async()=>{
+      const title=String(o.title||'').trim();
+      if(!title)throw new Error(en?'The tender title is unavailable.':'اسم العطاء غير متاح.');
+      if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(title);
+      else{
+        const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
+        document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
+        if(!copied)throw new Error('copy-failed');
+      }
+      if(copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
+    };
     if(copyTitle)copyTitle.addEventListener('click',async event=>{
       event.preventDefault();event.stopPropagation();copyTitle.disabled=true;
       try{
-        // The official-source endpoint is the entitlement gate. Never expose
-        // title-copy as a route around a required Tender Directory subscription.
-        const access=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{
+        const access=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?listing=1',{
           credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)
         });
-        const accessPayload=await access.json().catch(()=>({}));
         if(access.status===402||access.status===401||access.status===403){
-          if(copyStatus)copyStatus.textContent=accessPayload.error?.message||(en?'Sign in and activate Tender Directory access to copy this title.':'سجّل الدخول وفعّل اشتراك دليل العطاءات لنسخ اسم العطاء.');
+          const payload=await access.json().catch(()=>({}));
+          if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'An active paid Tender Directory subscription is required.':'نسخ اسم العطاء وفتح الموقع الرسمي يتطلب اشتراكاً مدفوعاً وفعالاً.');
           return;
         }
-        if(!(access.ok||(access.status===404&&['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(accessPayload.error?.code)))){
-          throw new Error(accessPayload.error?.message||(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.'));
-        }
-        const title=String(accessPayload.error?.tenderTitle||o.title||'').trim();
-        if(!title)throw new Error(en?'The tender title is unavailable.':'اسم العطاء غير متاح.');
-        if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(title);
-        else{
-          const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
-          document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
-          if(!copied)throw new Error('copy-failed');
-        }
-        if(copyStatus)copyStatus.textContent=en?'Tender title copied. Paste it into the source website search.':'تم نسخ اسم العطاء. الصقه في بحث موقع الجهة.';
+        if(!access.ok)throw new Error(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.');
+        await copyTenderTitle();
       }catch(error){if(copyStatus)copyStatus.textContent=error.message||(en?'Could not copy the tender title.':'تعذر نسخ اسم العطاء.');}
       finally{copyTitle.disabled=false;}
     });
-    // Use a real same-origin redirect link rather than opening about:blank and
-    // replacing it after an asynchronous entitlement request. The browser owns
-    // the navigation; the server validates entitlement and the destination.
-    const officialSourceHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'+
-      (fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl):'');
-    const titleHeading=card.querySelector('h3');
     if(titleHeading){
       const titleLink=document.createElement('a');
-      titleLink.href=officialSourceHref;
+      titleLink.href=officialListingHref;
       titleLink.target='_self';
       titleLink.rel='noopener noreferrer';
       titleLink.textContent=String(o.title||'');
-      titleLink.setAttribute('aria-label',(en?'Open official tender notice: ':'فتح الإعلان الرسمي: ')+String(o.title||''));
+      titleLink.setAttribute('aria-label',(en?'Copy title and open official tender listing: ':'نسخ اسم العطاء وفتح صفحة الجهة الرسمية: ')+String(o.title||''));
       titleLink.addEventListener('click',()=>{
         const title=String(o.title||'').trim();
         if(!title)return;
-        // Copy synchronously from the user's click while the native link keeps
-        // its normal browser navigation. The copy is a convenience, never an
-        // authorization bypass.
         if(navigator.clipboard&&window.isSecureContext){
           navigator.clipboard.writeText(title).then(()=>{
             if(copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
-          }).catch(()=>{
-            try{
-              const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
-              document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
-              if(copyStatus)copyStatus.textContent=copied?(en?'Tender title copied.':'تم نسخ اسم العطاء.'):(en?'Copy the title manually if needed.':'يمكنك نسخ اسم العطاء يدوياً عند الحاجة.');
-            }catch(_){}
-          });
+          }).catch(()=>{});
         }else{
           try{
             const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
-            document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
-            if(copyStatus)copyStatus.textContent=copied?(en?'Tender title copied.':'تم نسخ اسم العطاء.'):(en?'Copy the title manually if needed.':'يمكنك نسخ اسم العطاء يدوياً عند الحاجة.');
+            document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();
           }catch(_){}
         }
       });
-      titleHeading.replaceChildren(titleLink);
+      titleHeading.textContent='';
+      titleHeading.appendChild(titleLink);
     }
     const detailButton=card.querySelector('[data-opportunity-detail]');
     if(detailButton)detailButton.addEventListener('click',event=>{
