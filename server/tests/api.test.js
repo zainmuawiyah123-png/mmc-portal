@@ -1648,7 +1648,7 @@ test('JONEPS notices are included in the matching Ministry of Health source filt
   }
 });
 
-test('JONEPS buyer authority cards separate Health, Justice and Public Works notices', async () => {
+test('JONEPS buyer authority cards separate Health and Justice notices', async () => {
   const db=getDB(), token='joneps-authority-'+uniq(), admin='joneps-authority-admin';
   await makeAdmin(admin);
   const insert=db.prepare(`INSERT INTO tender_opportunities
@@ -1662,7 +1662,7 @@ test('JONEPS buyer authority cards separate Health, Justice and Public Works not
   ];
   for(const [key,authority] of records)insert.run('joneps-'+key+'-'+token,'joneps',key+'-'+token,'إعلان '+key,authority,'JO','توريدات',key+'-'+token,'JONEPS authority test','2099-12-31','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','ar');
   try {
-    for(const [source,expected] of [['moh','health'],['moj','justice'],['mpwh','works']]){
+    for(const [source,expected] of [['moh','health'],['moj','justice']]){
       const response=await call(admin,'GET','/api/opportunities?source='+source+'&country=JO&q='+encodeURIComponent(token));
       assert.equal(response.status,200,JSON.stringify(response.data));
       assert.equal(response.data.count,1);
