@@ -295,23 +295,7 @@ router.get('/admin', wrap(async(req,res)=>{
  const rows=getDB().prepare('SELECT * FROM tender_opportunities ORDER BY imported_at DESC LIMIT 500').all();
  res.json({opportunities:rows.map(shape),count:rows.length});
 }));
-router.post('/admin', wrap(async(req,res)=>{
- const b=req.body||{};
- const sourceKey=clean(b.sourceKey,80), externalId=clean(b.externalId,160), title=clean(b.title,300);
- const sourceUrl=validUrl(b.sourceUrl), applicationUrl=validUrl(b.applicationUrl);
- if(!sourceKey||!externalId||!title||!sourceUrl) throw E.badRequest('المصدر والمعرّف والعنوان ورابط المصدر حقول إلزامية.');
- const country=clean(b.country||'JO',2).toUpperCase();
- if(!/^(?:[A-Z]{2}|INT)$/.test(country)) throw E.badRequest('رمز الدولة يجب أن يتكون من حرفين أو INT للدولي.');
- const status=['open','closed','cancelled','draft'].includes(b.status)?b.status:'open';
- const id=uid('opp_'), db=getDB();
- try {
- db.prepare(`INSERT INTO tender_opportunities
- (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,created_by)
- VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,sourceKey,externalId,title,clean(b.authority,200)||null,country,clean(b.sector,100)||null,clean(b.tenderNumber,120)||null,clean(b.summary,3000)||null,clean(b.publishedAt,40)||null,clean(b.closingAt,40)||null,sourceUrl,applicationUrl,status,clean(b.language,5)||'ar',req.user.id);
- } catch(err) { if(String(err.message).includes('UNIQUE')) throw E.conflict('هذا الإعلان مسجل مسبقاً لهذا المصدر.'); throw err; }
- audit({action:'opportunity_create',entity:'tender_opportunity',entityId:id,userId:req.user.id,ip:req.ip,detail:{sourceKey,country,status}});
- res.status(201).json({opportunity:shape(db.prepare('SELECT * FROM tender_opportunities WHERE id=?').get(id))});
-}));
+router.post('/admin', (req,res)=>res.status(403).json({error:{code:'MANUAL_ENTRY_DISABLED',message:'تُنشأ بطاقات العطاءات من مزامنة المصادر الرسمية فقط؛ الإدخال اليدوي معطّل.'}}));
 router.patch('/admin/:id', wrap(async(req,res)=>{
  const db=getDB(), row=db.prepare('SELECT * FROM tender_opportunities WHERE id=?').get(req.params.id);
  if(!row) throw E.notFound('الإعلان غير موجود.');
