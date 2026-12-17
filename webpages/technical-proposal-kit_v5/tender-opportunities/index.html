@@ -382,7 +382,10 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
       const useFallback=()=>{
         if(fallbackUrl){
           tab.location.replace(fallbackUrl);
-          if(copyStatus)copyStatus.textContent=en?'Opened the source search page. Paste the copied title to find this notice.':'فُتحت صفحة الجهة الرسمية. الصق اسم العطاء المنسوخ للعثور على الإعلان.';
+          const isAggregator=sourceKey.startsWith('dgmarket_');
+          if(copyStatus)copyStatus.textContent=isAggregator
+            ?(en?'Opened the DGMarket listing (aggregator, not the contracting authority). Paste the copied title to find this notice.':'فُتحت قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). الصق اسم العطاء المنسوخ للعثور على الإعلان.')
+            :(en?'Opened the authority search page. Paste the copied title to find this notice.':'فُتحت صفحة الجهة الرسمية. الصق اسم العطاء المنسوخ للعثور على الإعلان.');
         }else{
           tab.close();
           if(copyStatus)copyStatus.textContent=en?'The source page is not configured; copy the title and search the authority website.':'صفحة المصدر غير مهيأة؛ انسخ الاسم وابحث عنه في موقع الجهة.';
