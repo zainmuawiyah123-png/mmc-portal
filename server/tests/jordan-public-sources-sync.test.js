@@ -97,10 +97,17 @@ test('DGMarket notice details extraction retains the public detail text and dead
  assert.match(details.submissionMethod,/Electronic tender submission/);
 });
 
-test('DGMarket Jordan remains included in the scheduled public-source sync',()=>{
+test('DGMarket and JPMC run first as independent live Jordan sync sources',()=>{
  const schedulerPath=path.join(__dirname,'../src/lib/scheduler.js');
  const scheduler=fs.readFileSync(schedulerPath,'utf8');
- assert.match(scheduler,/includeKeys:\s*\[[^\]]*['"]dgmarket_jo['"]/);
+ const dg=scheduler.indexOf("await runSource('dgmarket_jo'");
+ const jpmc=scheduler.indexOf("await runSource('jpmc'");
+ const modee=scheduler.indexOf("await runSource('modee'");
+ assert.ok(dg>=0,'DGMarket must be explicitly scheduled');
+ assert.ok(jpmc>dg,'JPMC must run immediately after DGMarket');
+ assert.ok(modee>jpmc,'priority Jordan feeds must run before unrelated sources');
+ assert.match(scheduler,/includeKeys:\s*\[key\]/);
+ assert.match(scheduler,/fetchDetails:\s*true/);
 });
 
 

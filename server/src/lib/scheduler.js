@@ -109,7 +109,15 @@ async function runOpportunitySyncJob() {
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
-  // Run MoDEE first so its official documents are not held behind slower public feeds.
+  // Prioritize the two Jordan feeds requested by MMC. They must not wait behind
+  // slower unrelated sources during the first production cycle after deployment.
+  const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
+    includeKeys:[key],fetchDetails:true,
+    onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
+  });
+  await runSource('dgmarket_jo',()=>syncJordanSource('dgmarket_jo'));
+  await runSource('jpmc',()=>syncJordanSource('jpmc'));
+  // Continue with the remaining Jordan and international feeds after the priority pair.
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('amman',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
@@ -119,9 +127,8 @@ async function runOpportunitySyncJob() {
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
-  await runSource('jpmc',()=>require('./jpmc-curated-sync').syncJPMCCurated());
   await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({
-    includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','dgmarket_jo','jordan_bromine','unicef_jo','unhcr_jo'],
+    includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
     onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
   }));
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
