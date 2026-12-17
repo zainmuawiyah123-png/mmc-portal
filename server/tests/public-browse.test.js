@@ -542,11 +542,11 @@ test('native official-source redirects preserve public listings and block paid i
   VALUES('redirect-dgmarket-notice','dgmarket_jo','119334089','Redirect DGMarket notice','https://www.dgmarket.in/Notice/119334089','open','2099-12-31')`).run();
  try{
   const joneps=await fetch(base+'/api/public/contractor/opportunities/redirect-joneps-list/official-source?redirect=1',{redirect:'manual'});
-  assert.equal(joneps.status,302);
-  assert.equal(joneps.headers.get('location'),'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
+  assert.equal(joneps.status,402,'anonymous viewers must not reach the JONEPS listing through a tender title');
+  assert.match(joneps.headers.get('content-type')||'',/text\\/html/);
   const mutah=await fetch(base+'/api/public/contractor/opportunities/redirect-mutah-list/official-source?redirect=1',{redirect:'manual'});
-  assert.equal(mutah.status,302);
-  assert.equal(mutah.headers.get('location'),'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx');
+  assert.equal(mutah.status,402,'anonymous viewers must not reach the Mutah listing through a tender title');
+  assert.match(mutah.headers.get('content-type')||'',/text\\/html/);
   const protectedNotice=await fetch(base+'/api/public/contractor/opportunities/redirect-dgmarket-notice/official-source?redirect=1',{redirect:'manual'});
   assert.equal(protectedNotice.status,402,'public viewers must not be redirected to a paid individual notice');
   assert.match(protectedNotice.headers.get('content-type')||'',/text\/html/);
