@@ -45,12 +45,12 @@ async function getHtml(url) {
   throw new Error('All production-equivalent network routes failed: ' + failures.join(' | '));
 }
 function inspectTenderRows(html, baseUrl) {
-  return [...String(html || '').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)].slice(0, 16).map(match => {
+  return [...String(html || '').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].slice(0, 16).map(match => {
     const row = match[0];
-    const cells = [...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)]
-      .map(cell => cell[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\\s+/g, ' ').trim().slice(0, 220));
-    const links = [...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
-      .map(link => ({ label: link[2].replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 100), href: (() => { try { return new URL(link[1], baseUrl).href; } catch { return null; } })() }))
+    const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+      .map(cell => cell[1].replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim().slice(0, 220));
+    const links = [...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+      .map(link => ({ label: link[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100), href: (() => { try { return new URL(link[1], baseUrl).href; } catch { return null; } })() }))
       .filter(link => link.href).slice(0, 8);
     return { cells, links };
   }).filter(row => row.cells.length >= 3).slice(0, 10);
