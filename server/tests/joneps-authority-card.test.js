@@ -43,11 +43,15 @@ test('JONEPS and Jordan authority cards expose their official source fallback de
   }
 });
 
-test('DGMarket fallback is explicitly described as an aggregator, not the contracting authority', () => {
-  assert.ok(html.includes('const isAggregator=sourceKey.startsWith(\'dgmarket_\')'));
-  assert.ok(html.includes('منصة تجميع وليست الجهة صاحبة العطاء'));
+test('JONEPS and DGMarket source cards show synchronized MMC results; only the nested source link opens externally', () => {
+  assert.ok(html.includes('openSourceResults(card)'));
+  assert.ok(html.includes("if(event.target.closest('small a'))return;"));
+  assert.ok(!html.includes("window.open(destination,'_blank','noopener,noreferrer')"),
+    'clicking the authority card body must not open the source website');
+  assert.ok(html.includes("if(card.dataset.sourceKey==='joneps'){label.textContent='عرض عطاءات JONEPS داخل MMC';return;}"));
+  assert.ok(html.includes("link.href=destination;"));
+  assert.ok(html.includes("link.target='_blank';"));
 });
-
 test('subscription and authentication denials never fall through to public-source navigation', () => {
   assert.ok(html.includes('if(access.status===402||access.status===401||access.status===403)'));
   assert.ok(html.includes('if(response.status===402||response.status===401||response.status===403)'));
