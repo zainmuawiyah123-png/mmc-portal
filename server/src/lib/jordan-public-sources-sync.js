@@ -430,7 +430,36 @@ function parseMOJ(html,source,today=ammanToday()){
  return items;
 }
 
+function parseNCC(html,source,today=ammanToday()){
+ // The public /tender route currently renders site navigation and links to
+ // News/Home/Contact, not a structured tender register. Do not let generic
+ // keyword scraping turn those navigation links into fake tender notices.
+ const raw=String(html||''),items=[],seen=new Set();
+ for(const block of candidateBlocks(raw)){
+  const plain=decode(block);
+  if(!/(?:tender|عطاء|مناقصة|request for quotation|rfq|invitation to bid)/i.test(plain))continue;
+  const dateMatches=[...plain.matchAll(/(?:20\\d{2}[\\/-]\\d{1,2}[\\/-]\\d{1,2}|\\d{1,2}[\\/-]\\d{1,2}[\\/-]20\\d{2}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\\s+20\\d{2})/gi)].map(m=>dateISO(m[0])).filter(Boolean);
+  const links=[...block.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
+   .filter(a=>a.url&&!/(?:^|\\/)(?:tender|news|contact-us|get-quotes|let-us-know|about-us|products|)$/.test(new URL(a.url).pathname.replace(/\\/$/,'')));
+  // Require a real notice identifier plus a published/deadline date and a
+  // non-navigation detail URL. A generic "Tender" menu item is insufficient.
+  const number=(plain.match(/(?:tender\\s*(?:no\\.?|#)?|عطاء\\s*(?:رقم)?|مناقصة\\s*(?:رقم)?|rfq)[:#№\\s-]*([A-Z0-9][A-Z0-9\\/-]{2,})/i)||[])[1]||null;
+  if(!number||!dateMatches.length||!links.length)continue;
+  const title=links.map(a=>a.label).find(label=>label.length>8&&!/read more|details|download|المزيد|التفاصيل|تحميل/i.test(label))||plain.slice(0,220);
+  const id=source.key+':'+number.replace(/\\s+/g,'');
+  if(seen.has(id))continue;seen.add(id);
+  const closingAt=dateMatches[dateMatches.length-1];
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
+   summary:plain.slice(0,2500),publishedAt:dateMatches.length>1?dateMatches[0]:null,closingAt,
+   sourceUrl:links[0].url,applicationUrl:null,status:closingAt&&closingAt<today?'closed':'open',
+   language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+ }
+ return items;
+}
+
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='ncc')return parseNCC(html,source,today);
  if(source.key==='mpwh')return parseMPWH(html,source,today);
  if(source.key==='moj')return parseMOJ(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
@@ -753,4 +782,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseNCC,parseSource,syncOne,syncGAM,syncJordanPublicSources};
