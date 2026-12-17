@@ -43,14 +43,16 @@ test('JONEPS and Jordan authority cards expose their official source fallback de
   }
 });
 
-test('JONEPS and DGMarket source cards show synchronized MMC results; only the nested source link opens externally', () => {
-  assert.ok(html.includes('openSourceResults(card)'));
-  assert.ok(html.includes("if(event.target.closest('small a'))return;"));
-  assert.ok(!html.includes("window.open(destination,'_blank','noopener,noreferrer')"),
-    'clicking the authority card body must not open the source website');
-  assert.ok(html.includes("if(card.dataset.sourceKey==='joneps'){label.textContent='عرض عطاءات JONEPS داخل MMC';return;}"));
-  assert.ok(html.includes("link.href=destination;"));
-  assert.ok(html.includes("link.target='_blank';"));
+test('source-card navigation is separated by directory section', () => {
+  assert.ok(html.includes("groupId==='mmc-synced-title'||groupId==='international-sync-title'"));
+  assert.ok(html.includes("groupId==='official-sources-title'||groupId==='international-official-title'"));
+  assert.ok(html.includes('if(!isSyncCard(card))return;'));
+  assert.ok(html.includes('card.href=destination;'));
+  assert.ok(html.includes("card.target='_blank';"));
+  assert.ok(!html.includes("if(event.target.closest('small a'))return;"),
+    'synced card body and labels must both filter MMC results');
+  assert.ok(html.includes("label.setAttribute('data-en','View JONEPS tenders in MMC')"));
+  assert.ok(html.includes("if(!source)return;"));
 });
 test('subscription and authentication denials never fall through to public-source navigation', () => {
   assert.ok(html.includes('if(access.status===402||access.status===401||access.status===403)'));
