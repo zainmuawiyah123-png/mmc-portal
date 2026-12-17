@@ -36,7 +36,7 @@ function tsCompact(d = new Date()) {
 function tsIso() { return new Date().toISOString().replace(/[:.]/g, '-'); }
 function sha256(buf) { return crypto.createHash('sha256').update(buf).digest('hex'); }
 
-const TABLES = ['users', 'plans', 'subscriptions', 'tenders', 'files', 'requests', 'audit_log'];
+const TABLES = ['users', 'plans', 'subscriptions', 'tenders', 'files', 'requests', 'audit_log', 'opportunity_sync_runs', 'tender_opportunities', 'tender_opportunity_public_documents', 'public_tender_download_trials', 'opportunity_saved'];
 
 function countRows(db) {
   const out = {};
