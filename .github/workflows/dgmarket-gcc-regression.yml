@@ -9,6 +9,8 @@ on:
       - 'server/src/routes/public-browse.js'
       - 'server/tests/public-browse.test.js'
       - '.github/workflows/dgmarket-gcc-regression.yml'
+      - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
+      - 'server/tests/joneps-authority-card.test.js'
 permissions:
   contents: read
 jobs:
