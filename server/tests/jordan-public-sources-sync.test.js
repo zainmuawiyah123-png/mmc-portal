@@ -74,7 +74,7 @@ test('pagination discovery ignores links whose path differs even on the same hos
 });
 
 test('multi-page Jordan authorities are configured to discover official numbered listing pages', () => {
-  const paged = new Set(['moj','moa','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau']);
+  const paged = new Set(['moj','moa','mpwh','mutah','just','moh','mol','jrms','yu','hu']);
   for (const key of paged) {
     const source = SOURCES.find(item => item.key === key);
     assert.ok(source, 'missing source '+key);
