@@ -436,7 +436,8 @@ function parseJPMC(html,source,today=ammanToday()){
  return items;
 }
 function parseSource(html,source,today=ammanToday()){
- if(source.key==='mutah')return parseMutah(html,source,today);\n if(source.key==='jpmc')return parseJPMC(html,source,today);
+ if(source.key==='mutah')return parseMutah(html,source,today);
+ if(source.key==='jpmc')return parseJPMC(html,source,today);
  if(source.key==='dgmarket_jo')return parseDGMarket(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
