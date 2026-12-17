@@ -144,7 +144,7 @@ test('GAM is registered only through the dedicated live amman scheduler source',
 });
 
 
-const { parseBAU, parseGTD, parseFreeTender } = require('../src/lib/jordan-public-sources-sync');
+const { parseBAU, parseGTD, parseFreeTender, parseEHS } = require('../src/lib/jordan-public-sources-sync');
 
 test('Royal Medical Services retains a titled notice when the official row has no closing date', () => {
   const source = { key: 'jrms', authority: 'الخدمات الطبية الملكية', url: 'https://jrms.jaf.mil.jo/Tendersar.aspx' };
@@ -221,4 +221,25 @@ test('JUST parser reads only New Tenders links and excludes Awarding Tenders',()
 test('JUST parser returns no records when current tender section is absent',()=>{
  const source={key:'just',authority:'جامعة العلوم والتكنولوجيا الأردنية',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx'};
  assert.deepEqual(parseJUST('<h2>Awarding Tenders</h2><a href="/award">Awarded tender</a>',source),[]);
+});
+
+test('EHS parser imports only numbered tender rows with real submission dates and official PDF links',()=>{
+ const source={key:'ehs',authority:'شركة الحوسبة الصحية (EHS)',url:'https://ehs.com.jo/media/tenders-announcements'};
+ const html='<table><tr><th>Tender No.</th><th>Tender Name</th><th>Cost</th><th>Bond</th><th>Last Purchase Date</th><th>Last Submitting Date</th><th>Download</th></tr>'+
+ '<tr><td>RFP-EHS-PROC-14-2026</td><td>Cleaning services for the year 2026–2027</td><td>30</td><td>300</td><td>Apr 21,2026</td><td>Apr 28,2026</td><td><a href="/sites/default/files/2026-01/rfp-cleaning.pdf">Download PDF</a></td></tr>'+
+ '<tr><td>RFP-EHS-PROC-15-2026</td><td>Network Infrastructure Solution for New Ma’an Military Hospital</td><td>150</td><td>4500</td><td>28-APR-2026</td><td>10-MAY-2026</td><td><a href="/sites/default/files/2026-01/rfp-network.pdf">Download</a></td></tr>'+
+ '<tr><td>Contact</td><td>Procurement contact</td><td></td><td></td><td></td><td></td><td><a href="/contact">Contact</a></td></tr></table>';
+ const rows=parseEHS(html,source,'2026-12-17');
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].tenderNumber,'RFP-EHS-PROC-14-2026');
+ assert.equal(rows[0].closingAt,'2026-04-28');
+ assert.equal(rows[0].status,'closed');
+ assert.equal(rows[0].documents[0].url,'https://ehs.com.jo/sites/default/files/2026-01/rfp-cleaning.pdf');
+ assert.equal(rows[1].closingAt,'2026-05-10');
+ assert.equal(rows[1].documents.length,1);
+});
+test('EHS is registered as a distinct company procurement source',()=>{
+ const source=SOURCES.find(item=>item.key==='ehs');
+ assert.ok(source);
+ assert.equal(source.url,'https://ehs.com.jo/media/tenders-announcements');
 });
