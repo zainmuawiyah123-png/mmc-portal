@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/dgmarket-live-diagnostic.yml'
       - 'scripts/dgmarket-live-diagnostic.js'
+      - 'scripts/dgmarket-alternate-endpoint-probe.js'
       - 'server/src/lib/jordan-public-sources-sync.js'
 permissions:
   contents: read
@@ -21,4 +22,6 @@ jobs:
         run: npm ci
         working-directory: server
       - name: Fetch DGMarket listing and sample notice pages without writing data
-        run: node scripts/dgmarket-live-diagnostic.js
+        run: |
+          node scripts/dgmarket-live-diagnostic.js
+          node scripts/dgmarket-alternate-endpoint-probe.js
