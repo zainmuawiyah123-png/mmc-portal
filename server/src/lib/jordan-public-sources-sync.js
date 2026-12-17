@@ -625,7 +625,7 @@ async function syncOne(source,options={}){
  // Keep dated historical records closed; never promote an undated notice to open.
  const undated=parsedItems.filter(item=>!item.closingAt&&item.status!=='cancelled').length;
  const items=parsedItems.map(item=>({...item,status:normalizeOpportunityStatus(item,source,today)}));
- if(!items.length&&['moh','mol'].includes(source.key)&&hasExplicitNoCurrentTenders(html))return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,pagesFetched,detailAttempts:0,detailFailures:0,source:source.key,sourceUrl:source.url,empty:true,confirmedEmpty:true};
+ if(!items.length&&['moh','mol'].includes(source.key)&&hasExplicitNoCurrentTenders(html))return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,pagesFetched,detailAttempts:0,detailSuccesses:0,detailFailures:0,detailParseFailures:0,source:source.key,sourceUrl:source.url,empty:true,confirmedEmpty:true};
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,pagesFetched,detailAttempts:0,detailFailures:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
