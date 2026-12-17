@@ -532,7 +532,15 @@ function parseDGMarket(html,source,today=ammanToday()){
   if(!idMatch)continue;
   const noticeId=idMatch[1],title=decode(a[2]).replace(/\s+/g,' ').trim();
   if(seen.has(noticeId)||title.length<8||/^(?:view details|details|read more)$/i.test(title))continue;
-  const pos=a.index||0,context=decode(raw.slice(Math.max(0,pos-1800),Math.min(raw.length,pos+2200))).replace(/\s+/g,' ');
+  const pos=a.index||0;
+  // Keep metadata scoped to the notice's own HTML container. A wide character
+  // window can leak a neighbour's deadline/type into this notice and create false cards.
+  const before=raw.slice(0,pos),after=raw.slice(pos);
+  const containerStart=Math.max(before.lastIndexOf('<div'),before.lastIndexOf('<tr'),before.lastIndexOf('<li'),before.lastIndexOf('<article'));
+  const containerEndCandidates=['</div>','</tr>','</li>','</article>'].map(tag=>after.indexOf(tag)).filter(n=>n>=0);
+  const containerEnd=containerEndCandidates.length?Math.min(...containerEndCandidates):Math.min(after.length,2200);
+  const scoped=containerStart>=0?raw.slice(containerStart,pos+containerEnd):raw.slice(pos,Math.min(raw.length,pos+2200));
+  const context=decode(scoped).replace(/\\s+/g,' ');
   const deadline=context.match(/(?:deadline|closing\s*date|آخر\s*موعد(?:\s*للتقديم)?|تاريخ\s*الإغلاق)\s*[:：]?\s*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+20\d{2})/i);
   const closingAt=deadline?dateISO(deadline[1]):null;
   if(!closingAt)continue;
