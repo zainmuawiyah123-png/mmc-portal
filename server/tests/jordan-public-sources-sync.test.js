@@ -1,7 +1,31 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
+
+
+test('EHS parses the current official 2026 RFP with verified deadline and official PDF link', () => {
+  const html = '<table><tr><th>Tender No.</th><th>Tender Name</th><th>Tender Cost (JOD)</th><th>Bid Bond (JOD)</th><th>Last Purchase Date</th><th>Last Submitting Date</th><th>Download the tender file</th></tr>' +
+    '<tr><td>RFP-EHS-PROC-17-2026</td><td>Dell EMC PowerScale Scale-Out NAS Solution Expansion for Hakeem MOH Main &amp; DR Datacenters</td><td>1,200.00</td><td>36,000.00</td><td>28-DEC-2026</td><td>10-JAN-2027</td><td><a href="https://ehs.com.jo/sites/default/files/2026-12/rfp-ehs-proc-17-2026.pdf">Download PDF</a></td></tr></table>';
+  const source = SOURCES.find(item => item.key === 'ehs');
+  assert.ok(source, 'EHS source must be registered');
+  const rows = parseEHS(html, source, '2026-12-17');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tenderNumber, 'RFP-EHS-PROC-17-2026');
+  assert.equal(rows[0].closingAt, '2027-01-10');
+  assert.equal(rows[0].status, 'open');
+  assert.match(rows[0].summary, /1,200.00/);
+  assert.match(rows[0].summary, /36,000.00/);
+  assert.equal(rows[0].documents.length, 1);
+  assert.equal(isAllowedPublicDocumentUrl('ehs', rows[0].documents[0].url), true);
+});
+
+test('EHS date parser supports day-month-name-year format without guessing dates', () => {
+  assert.equal(dateISO('28-DEC-2026'), '2026-12-28');
+  assert.equal(dateISO('10-JAN-2027'), '2027-01-10');
+  assert.equal(dateISO('31-FEB-2027'), null);
+});
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);

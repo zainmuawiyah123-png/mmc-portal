@@ -36,6 +36,7 @@ const SOURCE_HOSTS = Object.freeze({
   freetender_jo: ['freetender.net','www.freetender.net'],
   amman: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
   gam: ['gamtenders.gov.jo','www.gamtenders.gov.jo'],
+  ehs: ['ehs.com.jo','www.ehs.com.jo'],
   jpmc: ['jpmc.com.jo'],
   nepco: ['nepco.com.jo'],
   jepco: ['jepco.com.jo'],
