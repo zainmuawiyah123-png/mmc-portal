@@ -410,14 +410,13 @@ test('public tender attachments require paid subscription; admin and preview dem
  }
  seedOpportunity('trial-tender-a','111111-2026');
  seedOpportunity('trial-tender-b','222222-2026');
- // Anonymous viewers can read the tender summary, but not official links or attachments.
+ // Anonymous viewers can read the tender summary, but receive no document metadata or links.
  const detail=await get('/api/public/contractor/opportunities/trial-tender-a');
  assert.equal(detail.status,200);
  assert.equal(detail.data.opportunity.title,'Test tender trial-tender-a');
  assert.equal(detail.data.opportunity.sourceUrl,null);
- assert.ok(Array.isArray(detail.data.documents));
- assert.ok(detail.data.documents.every(doc=>doc.downloadUrl && doc.downloadUrl.startsWith('/api/public/contractor/')));
- assert.ok(!JSON.stringify(detail.data.documents).includes('ted.europa.eu'));
+ assert.deepEqual(detail.data.documents,[]);
+ assert.equal(detail.data.requiresSubscription,true);
  assert.equal(detail.data.details.officialNoticeUrl,undefined);
  assert.ok((detail.headers.get('cache-control')||'').includes('no-store'));
  // Admin access retains the full detail payload for operational verification.
