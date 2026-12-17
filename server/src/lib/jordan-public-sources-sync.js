@@ -17,7 +17,7 @@ const SOURCES=[
  {key:'gpd',name:'دائرة المشتريات الحكومية - أرشيف العطاءات فقط (الحالي على JONEPS)',url:'https://www.gpd.gov.jo/Default/EN/',country:'JO',authority:'دائرة المشتريات الحكومية',discoverTenderAdLinks:true,archivedOnly:true},
  {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/EN/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
- {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان',pagination:{discoverLinks:true,maxPages:30}},
+ {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://www.mpwh.gov.jo/Ar/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان',pagination:{discoverLinks:true,maxPages:30}},
  {key:'mutah',name:'جامعة مؤتة - العطاءات المركزية',url:'https://mutah.edu.jo/Lists/Tenders/Tenders.aspx',country:'JO',authority:'جامعة مؤتة',pagination:{discoverLinks:true,maxPages:30}},
  {key:'just',name:'جامعة العلوم والتكنولوجيا الأردنية - العطاءات',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',country:'JO',authority:'جامعة العلوم والتكنولوجيا الأردنية',pagination:{discoverLinks:true,maxPages:30}},
 
@@ -39,6 +39,7 @@ const SOURCES=[
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
  {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
+ {key:'ywc',name:'شركة مياه اليرموك - العطاءات المطروحة',url:'https://www.yw.com.jo/EN/Tenders.aspx',country:'JO',authority:'شركة مياه اليرموك',pagination:{discoverLinks:true,maxPages:30}},
  {key:'ncc',name:'شركة إسمنت الشمالية - العطاءات',url:'https://www.njcco.net/tender',country:'JO',authority:'شركة إسمنت الشمالية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://jopetrol.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
@@ -404,6 +405,32 @@ function parseMPWH(html,source,today=ammanToday()){
  }
  return items;
 }
+function parseYWC(html,source,today=ammanToday()){
+ const raw=String(html||''),items=[],seen=new Set();
+ for(const match of raw.matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+  const row=match[0];
+  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(cell=>decode(cell[1]));
+  if(cells.length<7)continue;
+  const number=(cells[0].match(/[A-Z0-9][A-Z0-9\\s–—-]{3,35}\\d[A-Z0-9\\s–—-]*/i)||[])[0]?.replace(/\\s+/g,' ').trim();
+  const title=(cells[1]||'').replace(/\\s+/g,' ').trim();
+  if(!number||title.length<8||/tender number|اسم العطاء|رقم العطاء/i.test(number+' '+title))continue;
+  const id=source.key+':'+number.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(seen.has(id))continue;
+  const dates=cells.slice(2,8).map(dateISO).filter(Boolean);
+  if(!dates.length)continue;
+  const closingAt=dates[dates.length-1];
+  const links=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
+  const docs=links.map((a,i)=>({label:a.label|| (i===0?'إعلان العطاء':'ملاحق العطاء'),url:a.url,availability:'public-source-link'}));
+  const detail=links[0]?.url||source.url;
+  seen.add(id);
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:'المياه والصرف الصحي',
+   tenderNumber:number,summary:'تاريخ طرح العطاء: '+(dates[0]||'غير مذكور')+' | آخر موعد للإيداع: '+closingAt,
+   publishedAt:dates[0]||null,closingAt,sourceUrl:detail,applicationUrl:detail,documents:docs,
+   status:closingAt<today?'closed':'open',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+ }
+ return items;
+}
 function parseMOJ(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
  const tenderTitle=/(?:دعوة\s*(?:مناقصة|عطاء)|مناقصة\s*(?:رقم|محلية)?|عطاء\s*(?:رقم|توريد|تركيب|صيانة|شراء|تقديم)?|طلب\s*(?:عروض|شراء)|استدراج\s*عروض)/i;
@@ -491,6 +518,7 @@ function parseSource(html,source,today=ammanToday()){
  if(source.key==='ehs')return parseEHS(html,source,today);
  if(source.key==='ncc')return parseNCC(html,source,today);
  if(source.key==='mpwh')return parseMPWH(html,source,today);
+ if(source.key==='ywc')return parseYWC(html,source,today);
  if(source.key==='moj')return parseMOJ(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='just')return parseJUST(html,source,today);
@@ -715,7 +743,7 @@ async function syncOne(source,options={}){
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,pagesFetched,detailAttempts:0,detailFailures:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
- const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo','ehs'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
+ const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo','ehs','ywc'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
  let detailFailures=0,detailParseFailures=0,detailSuccesses=0;
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
@@ -813,4 +841,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseNCC,parseEHS,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseYWC,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseNCC,parseEHS,parseSource,syncOne,syncGAM,syncJordanPublicSources};
