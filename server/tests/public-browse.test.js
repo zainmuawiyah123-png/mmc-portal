@@ -439,3 +439,39 @@ test('public tender attachments require paid subscription; admin and preview dem
   assert.equal(demoOutsidePreview.status,200,'demo presenter remains exempt when the public directory is opened outside DEMO_MODE');
  } finally { demoConfig.DEMO_MODE=previousDemoMode; }
 });
+
+
+test('DGMarket Jordan official notice route opens the exact verified individual page for an entitled subscriber',async()=>{
+ const db=getDB();
+ const officialUrl='https://www.dgmarket.in/Notice/119334089';
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('dgmarket-jo-official-route','dgmarket_jo','119334089','Jordan DGMarket official notice',?,'open','2099-12-31')`).run(officialUrl);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('dgmarket-jo-untrusted-route','dgmarket_jo','119334090','Untrusted DGMarket link','https://evil.example/Notice/119334090','open','2099-12-31')`).run();
+ const anonymous=await get('/api/public/contractor/opportunities/dgmarket-jo-official-route/official-source');
+ assert.equal(anonymous.status,402,'official notice navigation remains subscription gated');
+ assert.equal(anonymous.data.error.code,'TENDER_SUBSCRIPTION_REQUIRED');
+ const admin=await getAsAdmin('/api/public/contractor/opportunities/dgmarket-jo-official-route/official-source');
+ assert.equal(admin.status,200,'administrator can resolve the official DGMarket notice');
+ assert.equal(admin.data.url,officialUrl,'route must return the exact saved individual notice URL');
+ assert.equal(admin.data.fallback,'verified-individual-notice');
+ const subscriberId='dgmarket-official-route-subscriber';
+ try {
+  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
+   VALUES(?,?,'x','DGMarket Subscriber','contractor','JO','free','active')`).run(subscriberId,'dgmarket-official-route@example.test');
+  db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+   VALUES('dgmarket-official-route-sub',?,'tenders_10','active','manual',?)`).run(subscriberId,Math.floor(Date.now()/1000)+86400);
+  const subscriber=await get('/api/public/contractor/opportunities/dgmarket-jo-official-route/official-source',{
+   headers:{Cookie:'tpkit_session='+signToken({id:subscriberId,email:'dgmarket-official-route@example.test'})}
+  });
+  assert.equal(subscriber.status,200,'active subscriber must not receive OFFICIAL_NOTICE_UNAVAILABLE');
+  assert.equal(subscriber.data.url,officialUrl);
+ } finally {
+  db.prepare("DELETE FROM subscriptions WHERE id='dgmarket-official-route-sub'").run();
+  db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
+ }
+ const untrusted=await getAsAdmin('/api/public/contractor/opportunities/dgmarket-jo-untrusted-route/official-source');
+ assert.equal(untrusted.status,404,'untrusted hosts must remain blocked');
+ assert.equal(untrusted.data.error.code,'OFFICIAL_NOTICE_UNAVAILABLE');
+ db.prepare("DELETE FROM tender_opportunities WHERE id IN ('dgmarket-jo-official-route','dgmarket-jo-untrusted-route')").run();
+});
