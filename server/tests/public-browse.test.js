@@ -86,7 +86,9 @@ test('legacy TED notice without saved link restores MMC PDF download and streams
 test('paid tender feed shows undated notices as informational and excludes expired dated notices',async()=>{
  const db=getDB(),now=Math.floor(Date.now()/1000);
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
-  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-undated-notice','test-source','undated-1','Undated notice','Test authority','JO','https://example.gov.jo/tenders','closed',null);
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-undated-notice','test-source','undated-1','Undated notice','Test authority','JO','https://example.gov.jo/tenders','open',null);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-undated-legacy','test-source','undated-legacy','Legacy undated notice','Test authority','JO','https://example.gov.jo/legacy','closed',null);
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
   VALUES(?,?,?,?,?,?,?,?,?)`).run('feed-open-notice','test-source','open-1','Open notice','Test authority','JO','https://example.gov.jo/open','open','2099-12-31');
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,source_url,status,closing_at)
@@ -96,14 +98,19 @@ test('paid tender feed shows undated notices as informational and excludes expir
   assert.equal(feed.status,200);
   const byId=Object.fromEntries(feed.data.opportunities.map(x=>[x.id,x]));
   assert.equal(byId['feed-undated-notice']?.status,'undated','undated record should be visible but not marked open');
+  assert.equal(byId['feed-undated-legacy']?.status,'undated','legacy undated records with stored closed status should remain visible');
   assert.equal(byId['feed-open-notice']?.status,'open');
   assert.equal(byId['feed-expired-notice'],undefined,'expired dated notices must remain hidden');
   const detail=await getAsAdmin('/api/opportunities/feed-undated-notice');
+  const legacyDetail=await getAsAdmin('/api/opportunities/feed-undated-legacy');
+  assert.equal(legacyDetail.status,200);
+  assert.equal(legacyDetail.data.opportunity.status,'undated');
+  assert.deepEqual(legacyDetail.data.documents,[]);
   assert.equal(detail.status,200);
   assert.equal(detail.data.opportunity.status,'closed');
   assert.deepEqual(detail.data.documents,[],'undated notices must not expose downloadable attachments');
  } finally {
-  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('feed-undated-notice','feed-open-notice','feed-expired-notice')").run();
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('feed-undated-notice','feed-undated-legacy','feed-open-notice','feed-expired-notice')").run();
  }
 });
 
