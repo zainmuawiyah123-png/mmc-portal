@@ -569,6 +569,7 @@ function discoverPaginationUrls(pageHtml,baseUrl){
 async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
  let html=await requestHtml(source.url);
+ let pagesFetched=1;
  if(source.pagination&&source.pagination.discoverLinks){
   // Follow the official site's own numbered pagination links rather than guessing
   // its query-string parameter or assuming that page 1 contains every notice.
@@ -580,19 +581,18 @@ async function syncOne(source,options={}){
    }
   };
   discover(html);
-  let fetchedPages=1;
-  while(queue.length&&fetchedPages<maxPages){
+  while(queue.length&&pagesFetched<maxPages){
    const nextUrl=queue.shift();
    if(visited.has(nextUrl))continue;
    visited.add(nextUrl);
    const pageHtml=await requestHtml(nextUrl);
    if(!pageHtml||pageHtml.length<200)throw new Error(source.key+' pagination returned an empty or invalid page: '+nextUrl);
    html+='\n'+pageHtml;
-   fetchedPages++;
+   pagesFetched++;
    discover(pageHtml);
   }
   if(queue.length)throw new Error(source.key+' pagination incomplete: reached maxPages='+maxPages+' with '+queue.length+' discovered page(s) still pending; no records imported.');
-  console.log('[jordan-public-pagination] source='+source.key+' fetchedPages='+fetchedPages);
+  console.log('[jordan-public-pagination] source='+source.key+' fetchedPages='+pagesFetched);
  }else if(source.pagination&&source.pagination.queryParam&&Number(source.pagination.maxPages)>1){
   const base=new URL(source.url);
   const first=Number(base.searchParams.get(source.pagination.queryParam)||1);
@@ -602,6 +602,7 @@ async function syncOne(source,options={}){
    const pageItems=parseSource(pageHtml,source);
    if(!pageItems.length)break;
    html+='\n'+pageHtml;
+   pagesFetched++;
   }
  }
  if(source.discoverTenderAdLinks){
@@ -624,6 +625,7 @@ async function syncOne(source,options={}){
  if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
  const detailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
+ let detailFailures=0;
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
@@ -635,6 +637,7 @@ async function syncOne(source,options={}){
    try{host=new URL(item.sourceUrl).hostname;}catch(_){}
    const code=String(error&&(error.code||(error.cause&&error.cause.code))||'UPSTREAM_ERROR').slice(0,80);
    console.warn('[jordan-public-detail] source='+source.key+' host='+host+' code='+code+' message='+String(error&&error.message||error).slice(0,180));
+   detailFailures++;
    return {id:item.id,details:null,error:code};
   }
   }));
@@ -677,7 +680,7 @@ async function syncOne(source,options={}){
   }
   return {added,updated,detailsReceived,documentsAdded};
  });
- return {...tx(items),received:items.length,normalized:items.length,source:source.key,sourceUrl:source.url};
+ return {...tx(items),received:items.length,normalized:items.length,pagesFetched,detailAttempts:detailItems.length,detailFailures,source:source.key,sourceUrl:source.url};
 }
 async function syncGAM(){
  // GAM needs the official ASP.NET detail postback to expose closing dates and documents,
