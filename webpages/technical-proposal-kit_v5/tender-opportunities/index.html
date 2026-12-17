@@ -597,7 +597,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
 
  const openSourceResults=card=>{
   source.value=card.dataset.sourceKey||'';
-  if(status)status.value='all';
+  // Keep the live directory restricted to open, deadline-verified notices.
   if(window.reloadTenderList)window.reloadTenderList();
   if(results)results.scrollIntoView({behavior:'smooth',block:'start'});
  };
