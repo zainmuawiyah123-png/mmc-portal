@@ -111,4 +111,10 @@ test('DGMarket rejects notices with missing or non-Jordan country metadata',()=>
  assert.deepEqual(parseDGMarket(missingCountry,source,'2026-12-17'),[]);
  assert.deepEqual(parseDGMarket(ambiguousCountry,source,'2026-12-17'),[]);
 });
-\ntest('Mutah parser reads month/day/year dates and official detail links',()=>{\n const source=SOURCES.find(item=>item.key==='mutah');assert.ok(source);\n const html='<table><tr><th>TenderNo</th><th>Type</th><th>OpenDate</th><th>CloseDate</th><th>TenderName</th><th>Price</th></tr><tr><td>75/ت/2026</td><td>Public</td><td>12/1/2026</td><td>12/30/2026</td><td>تشغيل عربات الغولف</td><td>25 JD</td><td><a href="Disp_Form.aspx?ID=750">تفاصيل</a></td></tr><tr><td>74/ت/2026</td><td>Public</td><td>11/1/2026</td><td>11/30/2026</td><td>توريد مواد</td><td>20 JD</td></tr></table>';\n const rows=parseMutah(html,source,'2026-12-17');assert.equal(rows.length,2);assert.equal(rows[0].closingAt,'2026-12-30');assert.equal(rows[0].status,'open');assert.match(rows[0].sourceUrl,/Disp_Form\\.aspx\\?ID=750/);assert.equal(rows[1].status,'closed');\n});\n
+
+
+test('Mutah parser reads month/day/year dates and official detail links',()=>{
+ const source=SOURCES.find(item=>item.key==='mutah');assert.ok(source);
+ const html='<table><tr><th>TenderNo</th><th>Type</th><th>OpenDate</th><th>CloseDate</th><th>TenderName</th><th>Price</th></tr><tr><td>75/ت/2026</td><td>Public</td><td>12/1/2026</td><td>12/30/2026</td><td>تشغيل عربات الغولف</td><td>25 JD</td><td><a href="Disp_Form.aspx?ID=750">تفاصيل</a></td></tr><tr><td>74/ت/2026</td><td>Public</td><td>11/1/2026</td><td>11/30/2026</td><td>توريد مواد</td><td>20 JD</td></tr></table>';
+ const rows=parseMutah(html,source,'2026-12-17');assert.equal(rows.length,2);assert.equal(rows[0].closingAt,'2026-12-30');assert.equal(rows[0].status,'open');assert.match(rows[0].sourceUrl,/Disp_Form\.aspx\?ID=750/);assert.equal(rows[1].status,'closed');
+});
