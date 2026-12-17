@@ -358,7 +358,20 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     if(copyTitle)copyTitle.addEventListener('click',async event=>{
       event.preventDefault();event.stopPropagation();copyTitle.disabled=true;
       try{
-        const title=String(o.title||'').trim();
+        // The official-source endpoint is the entitlement gate. Never expose
+        // title-copy as a route around a required Tender Directory subscription.
+        const access=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{
+          credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)
+        });
+        const accessPayload=await access.json().catch(()=>({}));
+        if(access.status===402||access.status===401||access.status===403){
+          if(copyStatus)copyStatus.textContent=accessPayload.error?.message||(en?'Sign in and activate Tender Directory access to copy this title.':'سجّل الدخول وفعّل اشتراك دليل العطاءات لنسخ اسم العطاء.');
+          return;
+        }
+        if(!(access.ok||(access.status===404&&accessPayload.error?.code==='INDIVIDUAL_NOTICE_UNAVAILABLE'))){
+          throw new Error(accessPayload.error?.message||(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.'));
+        }
+        const title=String(accessPayload.error?.tenderTitle||o.title||'').trim();
         if(!title)throw new Error(en?'The tender title is unavailable.':'اسم العطاء غير متاح.');
         if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(title);
         else{
@@ -395,12 +408,30 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
         credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)
       }).then(async response=>{
         const payload=await response.json().catch(()=>({}));
-        if(!response.ok||!payload.url)throw new Error(payload.error?.message||'individual-notice-unavailable');
+        // Authentication and subscription denials are terminal: do not use
+        // the public-source fallback to bypass the server's access policy.
+        if(response.status===402||response.status===401||response.status===403){
+          tab.close();
+          if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'Sign in and activate Tender Directory access to open this notice.':'سجّل الدخول وفعّل اشتراك دليل العطاءات لفتح الإعلان.');
+          return;
+        }
+        if(response.status===404&&payload.error?.code==='INDIVIDUAL_NOTICE_UNAVAILABLE'){
+          useFallback();
+          return;
+        }
+        if(!response.ok||!payload.url){
+          tab.close();
+          if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'Could not verify the individual notice. Please retry.':'تعذر التحقق من الإعلان الفردي. يرجى إعادة المحاولة.');
+          return;
+        }
         const target=new URL(payload.url);
         if(target.protocol!=='https:')throw new Error('untrusted-notice-url');
         tab.location.replace(target.href);
         if(copyStatus)copyStatus.textContent=en?'Opened the individual notice.':'تم فتح الإعلان الفردي.';
-      }).catch(()=>useFallback());
+      }).catch(error=>{
+        tab.close();
+        if(copyStatus)copyStatus.textContent=en?'Could not verify access or the notice link. Please retry.':'تعذر التحقق من صلاحية الوصول أو رابط الإعلان. يرجى إعادة المحاولة.';
+      });
     };
     card.addEventListener('click',event=>{
       if(event.target.closest('a,button'))return;
