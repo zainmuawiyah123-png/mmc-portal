@@ -111,10 +111,11 @@ test('anonymous viewers can read tender details but cannot access official sourc
   assert.equal(response.data.details.officialNoticeUrl,undefined);
   assert.equal(response.data.details.submissionUrl,undefined);
   assert.equal(response.data.requiresSubscription,true,'public viewers must receive an explicit subscription state');
-  assert.equal(response.data.documents.length,1,'public viewers must see the eligible document so the one-tender free trial can be used');
-  assert.equal(response.data.documents[0].label,'Tender PDF');
-  assert.match(response.data.documents[0].downloadUrl,/^\/api\/public\/contractor\/opportunities\/subscription-gated-notice\/documents\/.+\/download$/,'the UI receives only the MMC entitlement-checked download endpoint');
-  assert.equal(response.data.documents[0].cached,false);
+  assert.deepEqual(response.data.documents,[],'public viewers must not receive document metadata or download links');
+  const entitled=await getAsAdmin('/api/public/contractor/opportunities/subscription-gated-notice');
+  assert.equal(entitled.status,200);
+  assert.equal(entitled.data.documents.length,1,'entitled administrators retain document metadata for authorized review');
+  assert.match(entitled.data.documents[0].downloadUrl,/^\/api\/public\/contractor\/opportunities\/subscription-gated-notice\/documents\/.+\/download$/);
   assert.ok((response.headers.get('cache-control')||'').includes('no-store'));
   const serialized=JSON.stringify(response.data);
   assert.ok(!serialized.includes('https://arabpotash.com/notice/123'));
