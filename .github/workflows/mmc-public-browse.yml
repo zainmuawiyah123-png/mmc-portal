@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - main
+      - fix/source-empty-health-status
     paths:
       - 'server/**'
       - 'webpages/technical-proposal-kit_v5/**'

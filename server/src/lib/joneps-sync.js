@@ -4,6 +4,7 @@
  * It never submits bids, logs in, or accesses private procurement records.
  */
 const {getDB,uid}=require('../db');
+const {fetchHtmlIPv4}=require('./ipv4-fetch');
 const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 // Individually verified JONEPS notice links. Add entries only after following
 // the source's own "open tender" link and confirming the exact tender/sequence.
@@ -14,16 +15,19 @@ const VERIFIED_NOTICE_URLS={
 };
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
-async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+async function fetchJonepsPage(url,{fetchImpl=null,fetchIPv4=fetchHtmlIPv4,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
  let lastError=null;
- for(let index=0;index<3;index++){
+ // Keep injected fetches deterministic for tests. In production, try IPv4 first,
+ // then Node's normal DNS family selection; the old code retried IPv4 only.
+ const routes=fetchImpl?[null,null,null]:[4,null,4];
+ for(let index=0;index<routes.length;index++){
+  const family=routes[index];
+  const route=fetchImpl?'injected-fetch':family===4?'IPv4':'automatic-DNS';
   try{
-   const response=await fetchImpl(url,{
-    method:'GET',
-    headers:JONEPS_HEADERS,
-    redirect:'follow',
-    signal:AbortSignal.timeout(20000)
-   });
+   const options={method:'GET',headers:JONEPS_HEADERS,redirect:'follow',signal:AbortSignal.timeout(20000)};
+   const response=fetchImpl
+    ? await fetchImpl(url,options)
+    : await fetchIPv4(url,{headers:JONEPS_HEADERS,signal:options.signal,timeoutMs:20000,family,traceLabel:'joneps-'+route});
    if(!response.ok){
     const error=new Error('JONEPS returned HTTP '+response.status);
     error.status=response.status;
@@ -34,10 +38,10 @@ async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise
   }catch(error){
    lastError=error;
    if(error.permanent)break;
-   if(index<2)await sleep(700*(index+1));
+   if(index+1<routes.length)await sleep(700*(index+1));
   }
  }
- throw new Error('JONEPS request failed after native-fetch retries: '+(lastError?.message||String(lastError)));
+ throw new Error('JONEPS request failed after IPv4 and automatic-DNS fallback attempts: '+(lastError?.message||String(lastError)));
 }
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
@@ -68,6 +72,17 @@ function dateISO(value){
  if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return null;
  return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
 }
+async function fetchJonepsPageWithHostFallback(url,{fetchPage=fetchJonepsPage}={}){
+ try{return await fetchPage(url);}catch(firstError){
+  if(firstError?.permanent)throw firstError;
+  const alternate=new URL(url);
+  if(alternate.hostname==='www.joneps.gov.jo')alternate.hostname='joneps.gov.jo';
+  else if(alternate.hostname==='joneps.gov.jo')alternate.hostname='www.joneps.gov.jo';
+  else throw firstError;
+  try{return await fetchPage(alternate.toString());}
+  catch(secondError){throw new Error('JONEPS failed on both official hostnames (www and apex): '+(secondError?.message||String(secondError))+'; first host error: '+(firstError?.message||String(firstError)));}
+ }
+}
 function extractPageUrls(html,maxPage=100){
  const found=new Map([[LIST_URL,1]]);
  for(const match of String(html||'').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
@@ -75,7 +90,7 @@ function extractPageUrls(html,maxPage=100){
   if(!/^\d+$/.test(label)||number<2||number>Math.min(500,Math.max(2,Number(maxPage)||100)))continue;
   try{
    const url=new URL(match[1],LIST_URL);
-   if(url.origin==='https://www.joneps.gov.jo'&&url.pathname==='/ep/invt/selectListTendInvitAL.do')found.set(url.toString(),number);
+   if(['https://www.joneps.gov.jo','https://joneps.gov.jo'].includes(url.origin)&&url.pathname==='/ep/invt/selectListTendInvitAL.do')found.set(url.toString(),number);
   }catch(_){}
  }
  return [...found.entries()].sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
@@ -125,11 +140,12 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
- const firstHtml=await fetchPage(LIST_URL);
+async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPageWithHostFallback}={}){
+ const fetchListPage=url=>fetchPage===fetchJonepsPageWithHostFallback?fetchPage(url):fetchJonepsPageWithHostFallback(url,{fetchPage});
+ const firstHtml=await fetchListPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
  const htmlPages=[firstHtml];
- for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
+ for(const url of pageUrls.slice(1))htmlPages.push(await fetchListPage(url));
  const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
  if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
  const db=getDB();
@@ -154,4 +170,4 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  });
  return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,fetchJonepsPageWithHostFallback,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};

@@ -27,6 +27,23 @@ const validUrl = (v) => {
   if (u.protocol !== 'https:') throw E.badRequest('يجب أن يبدأ الرابط بـ HTTPS.');
   return u.toString();
 };
+// JONEPS is the authoritative national feed. Keep its original source key and
+// expose verified buyer-authority matches through the corresponding authority cards.
+const JONEPS_AUTHORITY_ALIASES = {
+  moh: ['وزارة الصحة'],
+  moj: ['وزارة العدل'],
+  // MPWH and JRMS are intentionally not aliased until exact buyer-name matches are verified.
+};
+function sourceClause(source, clauses, vals) {
+  const authorities=JONEPS_AUTHORITY_ALIASES[source];
+  if(authorities&&authorities.length){
+    clauses.push("(source_key=? OR (source_key='joneps' AND authority IN ("+authorities.map(()=>'?').join(',')+")))");
+    vals.push(source,...authorities);
+    return;
+  }
+  clauses.push('source_key=?');
+  vals.push(source);
+}
 const shape = (r, includeSourceLinks=true) => ({
   id:r.id, title:r.title, authority:r.authority, country:r.country, sector:r.sector,
   tenderNumber:r.tender_number, summary:r.summary, publishedAt:r.published_at,
@@ -47,15 +64,15 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), source=clean(req.query.source,80);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
-  const clauses=["status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?"], vals=[today];
+  const clauses=["((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))"], vals=[today];
   if(country){clauses.push('country=?');vals.push(country);}
   if(sector){clauses.push('sector=?');vals.push(sector);}
-  if(source){clauses.push('source_key=?');vals.push(source);}
+  if(source)sourceClause(source,clauses,vals);
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
   const rows=db.prepare('SELECT * FROM tender_opportunities WHERE '+clauses.join(' AND ')+' ORDER BY CASE status WHEN \'open\' THEN 0 ELSE 1 END, COALESCE(closing_at,\'9999\') ASC, imported_at DESC LIMIT 250').all(...vals);
   const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
   res.setHeader('Cache-Control','private, max-age=60');
-  res.json({opportunities:rows.map(r=>shape(r,includeSourceLinks)),count:rows.length});
+  res.json({opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:!r.closing_at&&r.status==='closed'?'undated':r.status})),count:rows.length});
 }));
 
 // Unified feed inside the contractor portal: tenders published on the platform by procurement
@@ -73,10 +90,12 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const today=ymd(0);
  // لا تظهر في السوق إلا الفرص التي حالتها مفتوحة ولها موعد إغلاق موثق لم ينتهِ.
  const OPEN="status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
- const cl=['('+OPEN+')'], vals=[today];
- if(source){cl.push('source_key=?');vals.push(source);}
+ // Undated notices are visible as informational records, never as open opportunities.
+ const VISIBLE="((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))";
+ const cl=['('+VISIBLE+')'], vals=[today];
+ if(source)sourceClause(source,cl,vals);
  if(country){cl.push('country=?');vals.push(country);}
- if(within){cl.push('closing_at IS NOT NULL AND closing_at<=?');vals.push(ymd(within));}
+ if(within){cl.push("status='open' AND closing_at IS NOT NULL AND closing_at<=?");vals.push(ymd(within));}
  if(req.query.saved==='1'){cl.push('id IN (SELECT opportunity_id FROM opportunity_saved WHERE user_id=?)');vals.push(me);}
  if(q){cl.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
  const where=cl.join(' AND ');
@@ -102,10 +121,10 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
  const lastSyncBySource=Object.fromEntries(sourceHealth.filter(r=>r.status==='success'||r.status==='stale').map(r=>[r.sourceKey,r.lastAttemptAt]));
  res.setHeader('Cache-Control','private, max-age=20');
  res.json({
-  opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):r.status,saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
+  opportunities:rows.map(r=>({...shape(r,includeSourceLinks),status:r.closing_at?(String(r.closing_at).slice(0,10)<today?'closed':'open'):(['open','closed'].includes(r.status)?'undated':r.status),saved:savedSet.has(r.id)})), total, count:rows.length, hasMore:offset+rows.length<total,
   stats:{open:openN(), closingSoon:openN('closing_at IS NOT NULL AND closing_at<=?',ymd(7)), newThisWeek:openN('imported_at>=?',Math.floor(Date.now()/1000)-7*86400),
    saved:db.prepare('SELECT COUNT(*) n FROM opportunity_saved WHERE user_id=?').get(me).n},
-  openBySource:group('source_key'), openByCountry:group('country'),
+  openBySource:(()=>{const counts=group('source_key');for(const [alias,authorities] of Object.entries(JONEPS_AUTHORITY_ALIASES)){counts[alias]=db.prepare("SELECT COUNT(*) n FROM tender_opportunities WHERE (source_key=? OR (source_key='joneps' AND authority IN ("+authorities.map(()=>'?').join(',')+"))) AND ("+OPEN+")").get(alias,...authorities,today).n;}return counts;})(), openByCountry:group('country'),
   connectedSources,sourceHealth,lastSyncBySource});
 }));
 
@@ -113,7 +132,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
 router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
- const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?").get(req.params.id, ymd(0));
+ const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND ((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR (status IN ('open','closed') AND closing_at IS NULL))").get(req.params.id, ymd(0));
  if(!row) throw E.notFound('العطاء غير موجود أو غير منشور.');
  let details={};
  try { details=row.details_json?JSON.parse(row.details_json):{}; } catch (_) { details={}; }
@@ -132,17 +151,17 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
      insertLegacyDoc.run(uid('tdoc_'),row.id,clean(item.title||'Official TED notice PDF',160),url);
    }
  }
- const documents=db.prepare(`SELECT id,label,availability,document_url,source_key AS document_source_key,storage_key,content_type,file_size,downloaded_at
+ const documents=row.closing_at?db.prepare(`SELECT id,label,availability,document_url,source_key AS document_source_key,storage_key,content_type,file_size,downloaded_at
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
      id:doc.id,label:doc.label,availability:doc.availability,
      downloadUrl:isAllowedPublicDocumentUrl(doc.document_source_key||row.source_key,doc.document_url)
        ? '/api/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
-   }));
+   })) : [];
  res.setHeader('Cache-Control','private, max-age=30');
  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
- res.json({opportunity:shape(row,includeSourceLinks),details,documents});
+ res.json({opportunity:{...shape(row,includeSourceLinks),status:!row.closing_at&&['open','closed'].includes(row.status)?'undated':row.status},details,documents});
 }));
 
 // HEAD is a metadata/entitlement preflight only (same shape as PR #215, so the
@@ -276,23 +295,7 @@ router.get('/admin', wrap(async(req,res)=>{
  const rows=getDB().prepare('SELECT * FROM tender_opportunities ORDER BY imported_at DESC LIMIT 500').all();
  res.json({opportunities:rows.map(shape),count:rows.length});
 }));
-router.post('/admin', wrap(async(req,res)=>{
- const b=req.body||{};
- const sourceKey=clean(b.sourceKey,80), externalId=clean(b.externalId,160), title=clean(b.title,300);
- const sourceUrl=validUrl(b.sourceUrl), applicationUrl=validUrl(b.applicationUrl);
- if(!sourceKey||!externalId||!title||!sourceUrl) throw E.badRequest('المصدر والمعرّف والعنوان ورابط المصدر حقول إلزامية.');
- const country=clean(b.country||'JO',2).toUpperCase();
- if(!/^(?:[A-Z]{2}|INT)$/.test(country)) throw E.badRequest('رمز الدولة يجب أن يتكون من حرفين أو INT للدولي.');
- const status=['open','closed','cancelled','draft'].includes(b.status)?b.status:'open';
- const id=uid('opp_'), db=getDB();
- try {
- db.prepare(`INSERT INTO tender_opportunities
- (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,created_by)
- VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,sourceKey,externalId,title,clean(b.authority,200)||null,country,clean(b.sector,100)||null,clean(b.tenderNumber,120)||null,clean(b.summary,3000)||null,clean(b.publishedAt,40)||null,clean(b.closingAt,40)||null,sourceUrl,applicationUrl,status,clean(b.language,5)||'ar',req.user.id);
- } catch(err) { if(String(err.message).includes('UNIQUE')) throw E.conflict('هذا الإعلان مسجل مسبقاً لهذا المصدر.'); throw err; }
- audit({action:'opportunity_create',entity:'tender_opportunity',entityId:id,userId:req.user.id,ip:req.ip,detail:{sourceKey,country,status}});
- res.status(201).json({opportunity:shape(db.prepare('SELECT * FROM tender_opportunities WHERE id=?').get(id))});
-}));
+router.post('/admin', (req,res)=>res.status(403).json({error:{code:'MANUAL_ENTRY_DISABLED',message:'تُنشأ بطاقات العطاءات من مزامنة المصادر الرسمية فقط؛ الإدخال اليدوي معطّل.'}}));
 router.patch('/admin/:id', wrap(async(req,res)=>{
  const db=getDB(), row=db.prepare('SELECT * FROM tender_opportunities WHERE id=?').get(req.params.id);
  if(!row) throw E.notFound('الإعلان غير موجود.');
@@ -429,6 +432,15 @@ router.post('/admin/sync/jprc', wrap(async(req,res)=>{
 router.post('/admin/sync/nepco', wrap(async(req,res)=>{
  const result=await runAndRecordSync('nepco',()=>require('../lib/nepco-sync').syncNEPCO());
  audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'nepco',added:result.added,updated:result.updated,received:result.received}});
+ res.json({ok:true,...result});
+}));
+
+router.post('/admin/sync/ehs', wrap(async(req,res)=>{
+ const jordanSources=require('../lib/jordan-public-sources-sync');
+ const source=jordanSources.SOURCES.find(item=>item.key==='ehs');
+ if(!source) throw E.notFound('موصل EHS غير مهيأ.');
+ const result=await runAndRecordSync('ehs',()=>jordanSources.syncOne(source));
+ audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'ehs',added:result.added,updated:result.updated,received:result.received}});
  res.json({ok:true,...result});
 }));
 router.post('/admin/sync/iraq-itp', wrap(async(req,res)=>{

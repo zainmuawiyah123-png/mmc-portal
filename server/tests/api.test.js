@@ -1581,10 +1581,11 @@ test('93 — سوق العطاءات: ترقيم، فتح بحسب التاري�
     .run('market-feed-'+uniq(), feedUser.id, 'tenders_10', 'active', 'manual', Math.floor(Date.now()/1000), Math.floor(Date.now()/1000)+30*86400);
   const ids = (r) => r.data.opportunities.map((o) => o.id).filter((i) => i.startsWith('mk_'));
   const open = await call('mkt', 'GET', '/api/opportunities/feed?limit=60');
-  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2'], 'يجب استبعاد العطاء المنتهي والعطاء الذي لا يملك موعد إغلاق موثقاً');
+  assert.deepStrictEqual(ids(open), ['mk_1', 'mk_2', 'mk_4'], 'يجب استبعاد العطاء المنتهي مع إظهار الإعلان الذي لا يملك موعد إغلاق بوصفه غير مؤرخ');
+  assert.strictEqual(open.data.opportunities.find(o=>o.id==='mk_4').status,'undated');
   assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?status=closed&limit=60')).includes('mk_3'), false, 'طلب الحالة المغلقة لا يعيد عطاءات قديمة إلى السوق');
   assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?closing=7&limit=60')), ['mk_1']);
-  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_2', 'mk_1'], 'sort=new يرتب الفرص النشطة فقط');
+  assert.deepStrictEqual(ids(await call('mkt', 'GET', '/api/opportunities/feed?sort=new&limit=60')), ['mk_2', 'mk_4', 'mk_1'], 'sort=new يرتب حسب تاريخ الاستيراد مع إبقاء غير المؤرخ ظاهرًا');
   const p1 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=0'); const p2 = await call('mkt', 'GET', '/api/opportunities/feed?limit=1&offset=1');
   assert.strictEqual(p1.data.count, 1); assert.ok(p1.data.total >= 2 && p1.data.hasMore); assert.notStrictEqual(p1.data.opportunities[0].id, p2.data.opportunities[0].id);
   assert.ok(open.data.stats.closingSoon >= 1 && open.data.stats.newThisWeek >= 1 && open.data.stats.open >= 2);
@@ -1620,6 +1621,55 @@ test('94 — دليل العطاءات يرشّح حسب المصدر مع بق�
     assert.strictEqual(filtered.data.opportunities[0].sourceKey, 'jpmc');
   } finally {
     db.prepare("DELETE FROM tender_opportunities WHERE external_id IN (?,?)").run('filter-jpmc-' + token, 'filter-ungm-' + token);
+  }
+});
+
+test('JONEPS notices are included in the matching Ministry of Health source filter without duplicating records', async () => {
+  const db=getDB(), token='joneps-moh-'+uniq(), admin='joneps-moh-admin';
+  await makeAdmin(admin);
+  const insert=db.prepare(`INSERT INTO tender_opportunities
+    (id,source_key,external_id,title,authority,country,sector,tender_number,summary,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  insert.run('joneps-moh-'+token,'joneps',token,'توريد مستلزمات طبية', 'وزارة الصحة','JO','توريدات',token,'إعلان من JONEPS', '2099-12-31','https://www.joneps.gov.jo/ep/supp/selectDetailTendInvitCommon.do?tendNo=2026001860&tendSeq=02','open','ar');
+  insert.run('joneps-other-'+token,'joneps',token+'-other','إنشاء طريق','وزارة الأشغال العامة والإسكان','JO','أشغال',token+'-other','إعلان من JONEPS','2099-12-31','https://www.joneps.gov.jo/','open','ar');
+  try {
+    const filtered=await call(admin,'GET','/api/opportunities?source=moh&country=JO&q='+encodeURIComponent(token));
+    assert.equal(filtered.status,200,JSON.stringify(filtered.data));
+    assert.equal(filtered.data.count,1);
+    assert.equal(filtered.data.opportunities[0].sourceKey,'joneps');
+    assert.equal(filtered.data.opportunities[0].authority,'وزارة الصحة');
+    const feed=await call(admin,'GET','/api/opportunities/feed?source=moh&limit=20&q='+encodeURIComponent(token));
+    assert.equal(feed.status,200,JSON.stringify(feed.data));
+    assert.equal(feed.data.count,1);
+    assert.equal(feed.data.opportunities[0].sourceKey,'joneps');
+    assert.equal(feed.data.openBySource.moh,1);
+  } finally {
+    db.prepare('DELETE FROM tender_opportunities WHERE external_id IN (?,?)').run(token,token+'-other');
+  }
+});
+
+test('JONEPS buyer authority cards separate Health and Justice notices', async () => {
+  const db=getDB(), token='joneps-authority-'+uniq(), admin='joneps-authority-admin';
+  await makeAdmin(admin);
+  const insert=db.prepare(`INSERT INTO tender_opportunities
+    (id,source_key,external_id,title,authority,country,sector,tender_number,summary,closing_at,source_url,status,language)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const records=[
+    ['health','وزارة الصحة'],
+    ['justice','وزارة العدل'],
+    ['works','وزارة الأشغال العامة والاسكان'],
+    ['other','وزارة التربية والتعليم']
+  ];
+  for(const [key,authority] of records)insert.run('joneps-'+key+'-'+token,'joneps',key+'-'+token,'إعلان '+key,authority,'JO','توريدات',key+'-'+token,'JONEPS authority test','2099-12-31','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do','open','ar');
+  try {
+    for(const [source,expected] of [['moh','health'],['moj','justice']]){
+      const response=await call(admin,'GET','/api/opportunities?source='+source+'&country=JO&q='+encodeURIComponent(token));
+      assert.equal(response.status,200,JSON.stringify(response.data));
+      assert.equal(response.data.count,1);
+      assert.equal(response.data.opportunities[0].id,'joneps-'+expected+'-'+token);
+    }
+  } finally {
+    db.prepare('DELETE FROM tender_opportunities WHERE external_id IN (?,?,?,?)').run(...records.map(([key])=>key+'-'+token));
   }
 });
 

@@ -36,13 +36,19 @@ function tsCompact(d = new Date()) {
 function tsIso() { return new Date().toISOString().replace(/[:.]/g, '-'); }
 function sha256(buf) { return crypto.createHash('sha256').update(buf).digest('hex'); }
 
-const TABLES = ['users', 'plans', 'subscriptions', 'tenders', 'files', 'requests', 'audit_log'];
+// Discover every application table from SQLite so newly added MMC modules
+// are included automatically; internal SQLite tables are intentionally excluded.
+function listTables(db) {
+  return db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .all().map((row) => row.name);
+}
 
-function countRows(db) {
+function countRows(db, tables = listTables(db)) {
   const out = {};
-  for (const t of TABLES) {
-    try { out[t] = db.prepare('SELECT COUNT(*) AS n FROM ' + t).get().n; }
-    catch (_) { out[t] = null; }
+  for (const t of tables) {
+    // Table names come only from sqlite_master, and are quoted as identifiers.
+    const quoted = '"' + String(t).replace(/"/g, '""') + '"';
+    out[t] = db.prepare('SELECT COUNT(*) AS n FROM ' + quoted).get().n;
   }
   return out;
 }
@@ -77,18 +83,21 @@ async function main() {
   console.log('  ✓ VACUUM INTO — نسخة متسقة (' + vacuumMs + ' ms)');
   log.steps.push({ step: 'vacuum', ms: vacuumMs, ok: true });
 
-  // عدّ صفوف الأصل (نأخذه من الاتصال الحالي، لا من النسخة)
-  const srcCounts = countRows(src);
+  // عدّ جميع جداول التطبيق في الأصل والنسخة، لا قائمة ثابتة قد تصبح قديمة.
+  const tables = listTables(src);
+  const srcCounts = countRows(src, tables);
 
   // ---------- 2) تحقق من النسخة ----------
   const copy = new Database(tmpPath, { readonly: true });
   const integrity = copy.prepare('PRAGMA integrity_check').get();
   const integrityOk = (integrity.integrity_check || integrity['integrity_check']) === 'ok';
-  const copyCounts = countRows(copy);
+  const copyTables = listTables(copy);
+  const copyCounts = countRows(copy, copyTables);
   copy.close();
   src.close();
 
-  const countsMatch = TABLES.every((t) => srcCounts[t] === copyCounts[t]);
+  const sameTables = tables.length === copyTables.length && tables.every((t, i) => t === copyTables[i]);
+  const countsMatch = sameTables && tables.every((t) => srcCounts[t] === copyCounts[t]);
   console.log('  ' + (integrityOk ? '✓' : '✗') + ' integrity_check: ' + (integrity.integrity_check || JSON.stringify(integrity)));
   console.log('  ' + (countsMatch ? '✓' : '✗') + ' عدّ الصفوف مطابق بين الأصل والنسخة');
   log.steps.push({ step: 'verify', integrityOk, countsMatch, counts: srcCounts });
@@ -352,4 +361,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, applyRetention, countRows, TABLES };
+module.exports = { main, applyRetention, countRows, listTables };
