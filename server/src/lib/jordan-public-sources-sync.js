@@ -463,17 +463,17 @@ function parseNCC(html,source,today=ammanToday()){
 
 function parseEHS(html,source,today=ammanToday()){
  const items=[],seen=new Set();
- for(const match of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+ for(const match of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
   const row=match[0];
-  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(cell=>decode(cell[1]));
-  if(cells.length<6||/tender\\s*no\\.?|رقم العطاء/i.test(cells[0]))continue;
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(cell=>decode(cell[1]));
+  if(cells.length<6||/tender\s*no\.?|رقم العطاء/i.test(cells[0]))continue;
   const number=cells[0].trim(),title=cells[1].trim();
   if(!/^RFP[-/]/i.test(number)||title.length<10)continue;
   const purchaseAt=dateISO(cells[4]),closingAt=dateISO(cells[5]);
   if(!purchaseAt||!closingAt)continue;
-  const pdf=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+  const pdf=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
    .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
-   .find(a=>a.url&&/\\.pdf(?:$|[?#])/i.test(a.url));
+   .find(a=>a.url&&/\.pdf(?:$|[?#])/i.test(a.url));
   const id=source.key+':'+number;if(seen.has(id))continue;seen.add(id);
   const status=closingAt<today||(source.notBefore&&today<source.notBefore)?'closed':'open';
   items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:'تقنية المعلومات والاتصالات',
