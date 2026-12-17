@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseDGMarket, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -63,4 +63,22 @@ test('public tender status preserves undated notices without marking them open',
 test('GAM is registered only through the dedicated live amman scheduler source', () => {
   assert.equal(SOURCES.some(source => source.key === 'gam'), false);
   assert.equal(SOURCES.some(source => source.key === 'amman'), false);
+});
+
+test('DGMarket Jordan parser imports only dated Jordan bid notices with verified notice URLs',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');assert.ok(source);
+ const html='<div><a href="https://www.dgmarket.in/Notice/119334089">Purchase of chronic disease medications</a> Buyer : SEMA Create/Change Date : 2026-12-15 Countries : [Jordan] Deadline : 2026-12-21 00:00:00 Type : Invitation for Bids Original Language : English</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334103">CIP Lounge management at Aqaba Airport</a> Buyer : Aqaba Airports Company Countries : [Jordan] Deadline : 2027-01-06 00:00:00 Type : Invitation for Bids</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334104">Procurement plan for future works</a> Buyer : Buyer X Countries : [Jordan] Deadline : 2027-01-20 Type : Procurement Plan</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334105">Awarded construction contract</a> Buyer : Buyer X Countries : [Jordan] Deadline : 2027-01-20 Type : Contract Award</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334106">Foreign country tender</a> Buyer : Buyer Y Countries : [Saudi Arabia] Deadline : 2027-01-20 Type : Invitation for Bids</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334107">Undated invitation to bid</a> Buyer : Buyer Z Countries : [Jordan] Type : Invitation for Bids</div>';
+ const rows=parseDGMarket(html,source,'2026-12-17');
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].id,'dgmarket_jo:119334089');
+ assert.equal(rows[0].authority,'SEMA');
+ assert.equal(rows[0].closingAt,'2026-12-21');
+ assert.equal(rows[0].status,'open');
+ assert.equal(rows[1].sourceUrl,'https://www.dgmarket.in/Notice/119334103');
+ assert.equal(rows[1].closingAt,'2027-01-06');
 });
