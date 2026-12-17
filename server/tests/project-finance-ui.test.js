@@ -94,8 +94,7 @@ test('OPP-02 — الإدخال اليدوي معطّل وتبقى إدارة ا
   assert.ok(tenderDirectory.includes("me.user?.role==='admin'"));
   assert.ok(tenderDirectory.includes('الإدخال اليدوي معطّل'));
   assert.ok(!tenderDirectory.includes("fetch('/api/opportunities/admin'"), 'لا يجب إبقاء واجهة إدخال يدوي');
-  assert.ok(tenderDirectory.includes('externalId'));
-  assert.ok(tenderDirectory.includes('sourceUrl'));
+  assert.ok(tenderDirectory.includes("'/official-source'"), 'يجب فتح الإعلان عبر واجهة الرابط الرسمي الموثق');
 });
 test('OPP-03 — قاعدة البيانات تدعم معرف المصدر الفريد وروابط التقديم وحالات الإعلان', () => {
   const migration = fs.readFileSync(path.join(__dirname, '../src/migrate.js'), 'utf8');
@@ -378,7 +377,7 @@ test('MMCUI-04 — فلاتر المصادر تُبنى من نتائج العط
   const selectEnd = tenderDirectory.indexOf('</select>', selectStart);
   assert.ok(selectStart >= 0 && selectEnd > selectStart, 'قائمة المصادر غير موجودة');
   const selectHtml = tenderDirectory.slice(selectStart, selectEnd + '</select>'.length);
-  const options = [...selectHtml.matchAll(/<option value="([^"]+)"/g)].map(match => match[1]);
+  const options = [...selectHtml.matchAll(/<option value="([^"]*)"/g)].map(match => match[1]);
   assert.deepEqual(options, [''], 'يجب أن تبدأ قائمة المصادر فارغة عدا خيار الكل');
   assert.equal([...tenderDirectory.matchAll(/data-source-key="/g)].length, 0, 'لا يجوز وجود بطاقات مصدر ثابتة');
   assert.ok(tenderDirectory.includes('rebuildFacetSelect(source,facets.sources'), 'يجب بناء الفلتر من المصادر التي لديها عطاءات مسجلة');
