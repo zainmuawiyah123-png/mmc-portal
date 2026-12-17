@@ -37,7 +37,7 @@ const SOURCES=[
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة',pagination:{discoverLinks:true,maxPages:20}},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
- {key:'dgmarket_jo',name:'DGMarket - مناقصات الأردن (مصدر تجميعي)',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=jo&sub=tenders-in-Jordan',country:'JO',authority:'جهات الشراء الأردنية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:15}},
+ {key:'dgmarket_jo',name:'DGMarket - مناقصات الأردن (مصدر تجميعي)',url:'https://www.dgmarket.in/NoticeList?country=jo',country:'JO',authority:'جهات الشراء الأردنية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:15}},
  {key:'dgmarket_sa',name:'DGMarket - مناقصات السعودية',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=sa&sub=tenders-in-Saudi-Arabia',country:'SA',authority:'جهات الشراء السعودية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
  {key:'dgmarket_qa',name:'DGMarket - مناقصات قطر',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=qa&sub=tenders-in-Qatar',country:'QA',authority:'جهات الشراء القطرية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
  {key:'dgmarket_kw',name:'DGMarket - مناقصات الكويت',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=kw&sub=tenders-in-Kuwait',country:'KW',authority:'جهات الشراء الكويتية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
