@@ -591,7 +591,7 @@ async function syncOne(source,options={}){
    fetchedPages++;
    discover(pageHtml);
   }
-  if(queue.length)console.warn('[jordan-public-pagination] source='+source.key+' stopped at maxPages='+maxPages+' remaining='+queue.length);
+  if(queue.length)throw new Error(source.key+' pagination incomplete: reached maxPages='+maxPages+' with '+queue.length+' discovered page(s) still pending; no records imported.');
   console.log('[jordan-public-pagination] source='+source.key+' fetchedPages='+fetchedPages);
  }else if(source.pagination&&source.pagination.queryParam&&Number(source.pagination.maxPages)>1){
   const base=new URL(source.url);
