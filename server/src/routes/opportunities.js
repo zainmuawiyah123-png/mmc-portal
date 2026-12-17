@@ -30,7 +30,8 @@ const validUrl = (v) => {
 // JONEPS is the authoritative national feed. Keep its original source key and
 // expose verified buyer-authority matches through the corresponding authority cards.
 const JONEPS_AUTHORITY_ALIASES = {
-  moh: ['وزارة الصحة']
+  moh: ['وزارة الصحة'],
+  moj: ['وزارة العدل']
 };
 function sourceClause(source, clauses, vals) {
   const authorities=JONEPS_AUTHORITY_ALIASES[source];
