@@ -11,7 +11,8 @@ const SOURCES=[
  // GAM is synchronized only by the dedicated live connector under source_key='amman' in scheduler.js.
  // Do not register a second date-less 'gam' importer here; it would duplicate authority sync and health records.
  {key:'apc',name:'شركة البوتاس العربية - العطاءات والمشتريات',url:'https://arabpotash.com/EN/Modules/Tenders',country:'JO',authority:'شركة البوتاس العربية'},
- {key:'gtd',name:'دائرة العطاءات الحكومية - قيد الطرح',url:'https://gtd.gov.jo/AR/Modules/TendersUnderOffering',country:'JO',authority:'دائرة العطاءات الحكومية'},
+ // GTD is intentionally disabled: the uploaded Manus diagnosis confirms network timeouts/F5 ASM challenge; do not create cards until live public access is verified.
+ {key:'gtd',name:'دائرة العطاءات الحكومية - قيد الطرح (معلّق حتى التحقق الحي)',url:'https://gtd.gov.jo/AR/modules/tendersunderoffering',country:'JO',authority:'دائرة العطاءات الحكومية',disabled:true},
  {key:'gtd_results',name:'دائرة العطاءات الحكومية - نتائج الفتح',url:'https://gtd.gov.jo/AR/Modules/TendersOpeningResults',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
  {key:'gtd_referrals',name:'دائرة العطاءات الحكومية - الإحالات المبدئية',url:'https://gtd.gov.jo/AR/Modules/TendersReferrals',country:'JO',authority:'دائرة العطاءات الحكومية',archivedOnly:true},
  {key:'gpd',name:'دائرة المشتريات الحكومية - أرشيف العطاءات فقط (الحالي على JONEPS)',url:'https://www.gpd.gov.jo/Default/EN/',country:'JO',authority:'دائرة المشتريات الحكومية',discoverTenderAdLinks:true,archivedOnly:true},
