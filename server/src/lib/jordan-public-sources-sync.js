@@ -37,6 +37,7 @@ const SOURCES=[
  {key:'moa',name:'وزارة الزراعة - العطاءات المطروحة',url:'https://www.moa.gov.jo/ar/modules/tenders',country:'JO',authority:'وزارة الزراعة',pagination:{discoverLinks:true,maxPages:20}},
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
+ {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية',notBefore:'2026-12-20'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'ncc',name:'شركة إسمنت الشمالية - العطاءات',url:'https://www.njcco.net/tender',country:'JO',authority:'شركة إسمنت الشمالية'},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
@@ -62,6 +63,8 @@ const dateISO=s=>{
  if(m)return valid(m[1],m[2],m[3]);
  m=v.match(/(\d{1,2})[\/-](\d{1,2})[\/-](20\d{2})/);
  if(m)return valid(m[3],m[2],m[1]);
+ m=v.match(/(\\d{1,2})[-\\s](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-\\s,]+(20\\d{2})/i);
+ if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0,3).toLowerCase())+1;return valid(m[3],n,m[1]);}
  m=v.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[,]?\s+(20\d{2})/i);
  if(m){const n=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].slice(0,3).toLowerCase())+1;return valid(m[3],n,m[1]);}
  m=v.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(20\d{2})/i);
@@ -458,7 +461,29 @@ function parseNCC(html,source,today=ammanToday()){
  return items;
 }
 
+function parseEHS(html,source,today=ammanToday()){
+ const items=[],seen=new Set();
+ for(const match of String(html||'').matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
+  const row=match[0];
+  const cells=[...row.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(cell=>decode(cell[1]));
+  if(cells.length<6||/tender\\s*no\\.?|رقم العطاء/i.test(cells[0]))continue;
+  const number=cells[0].trim(),title=cells[1].trim();
+  if(!/^RFP[-/]/i.test(number)||title.length<10)continue;
+  const purchaseAt=dateISO(cells[4]),closingAt=dateISO(cells[5]);
+  if(!purchaseAt||!closingAt)continue;
+  const pdf=[...row.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])}))
+   .find(a=>a.url&&/\\.pdf(?:$|[?#])/i.test(a.url));
+  const id=source.key+':'+number;if(seen.has(id))continue;seen.add(id);
+  const status=closingAt<today||(source.notBefore&&today<source.notBefore)?'closed':'open';
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:'تقنية المعلومات والاتصالات',
+   tenderNumber:number,summary:'ثمن نسخة العطاء: '+(cells[2]||'غير مذكور')+' JOD | كفالة الدخول: '+(cells[3]||'غير مذكورة')+' JOD | آخر موعد لشراء الوثائق: '+purchaseAt+' | تاريخ إتاحة العطاء وفق وثيقته: '+(source.notBefore||'غير محدد')+' | آخر موعد لتقديم العروض: '+closingAt,
+   publishedAt:null,closingAt,sourceUrl:source.url,applicationUrl:pdf?pdf.url:null,documents:[],status,language:'en'});
+ }
+ return items;
+}
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='ehs')return parseEHS(html,source,today);
  if(source.key==='ncc')return parseNCC(html,source,today);
  if(source.key==='mpwh')return parseMPWH(html,source,today);
  if(source.key==='moj')return parseMOJ(html,source,today);
@@ -607,6 +632,7 @@ function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(item&&item.status==='cancelled')return 'cancelled';
  // SQLite stores only open/closed/cancelled/draft; the public API derives 'undated' from a missing closing_at.
  if(!item||!item.closingAt)return 'closed';
+ if(source&&source.notBefore&&today<source.notBefore)return 'closed';
  return item.closingAt>=today?'open':'closed';
 }
 function hasExplicitNoCurrentTenders(html){
@@ -782,4 +808,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseNCC,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseNCC,parseEHS,parseSource,syncOne,syncGAM,syncJordanPublicSources};
