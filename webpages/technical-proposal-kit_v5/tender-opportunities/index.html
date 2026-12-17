@@ -461,7 +461,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    }
    if(!res.ok)throw new Error(data.error?.message||(en?'Could not load details':'تعذر تحميل التفاصيل'));
    const subscriptionNotice=data.requiresSubscription
-    ?'<div role="note" style="padding:12px;margin-bottom:12px;border:1px solid #f0b36b;border-radius:9px;background:#fff7e8"><b>'+esc(en?'An active Tender Directory subscription is required to open the official notice.':'فتح الإعلان الرسمي يتطلب اشتراكاً فعالاً في دليل العطاءات بقيمة 10 دولارات شهرياً.')+'</b><p>'+esc(en?'The first tender document download remains available under the one-tender free trial, subject to its existing limit.':'يبقى تنزيل وثيقة عطاء واحد متاحاً ضمن التجربة المجانية ووفق حدّها المعمول به.')+' <a class="btn" href="'+esc('../portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders')+'">'+(en?'Subscribe / activate access':'الاشتراك / تفعيل الوصول')+'</a></p></div>'
+    ?'<div role="note" style="padding:12px;margin-bottom:12px;border:1px solid #f0b36b;border-radius:9px;background:#fff7e8"><b>'+esc(en?'An active paid Tender Directory subscription is required to open official notices and download tender documents.':'فتح الإعلانات الرسمية وتنزيل وثائق العطاءات يتطلب اشتراكاً مدفوعاً وفعالاً في دليل العطاءات بقيمة 10 دولارات شهرياً.')+'</b> <a class="btn" href="'+esc('../portal/pt-9f3c7a1e5b2d/register.html?purpose=tenders')+'">'+(en?'Subscribe / activate access':'الاشتراك / تفعيل الوصول')+'</a></div>'
     :'';
    const d=data.details||{},op=data.opportunity||o;
    const fields=[
