@@ -100,7 +100,15 @@ jobs:
             const response = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
             assert.equal(response.status, 200, 'DGMarket live listing must respond');
             const listingHtml = await response.text();
-            const result = await syncOne(source, { fetchHtml: async () => listingHtml, fetchDetails: false });
+            const result = await syncOne(source, {
+              detailLimit: 5,
+              fetchHtml: async (url) => {
+                if (url === source.url) return listingHtml;
+                const detailResponse = await fetch(url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
+                if (!detailResponse.ok) throw new Error('DGMarket detail HTTP ' + detailResponse.status);
+                return detailResponse.text();
+              }
+            });
             const db = getDB();
             const rows = db.prepare("SELECT external_id,title,closing_at,status,details_json FROM tender_opportunities WHERE source_key='dgmarket_jo'").all();
             assert.ok(result.received > 0, 'live parser must produce notices');
@@ -108,8 +116,9 @@ jobs:
             assert.ok(rows.length > 0, 'DGMarket rows must persist in isolated SQLite');
             const openRows = rows.filter((row) => row.status === 'open' && row.closing_at && row.closing_at >= ammanToday());
             assert.ok(openRows.length > 0, 'at least one dated open tender must persist as open');
-            assert.ok(openRows.every((row) => !row.details_json || !String(row.details_json).includes('Supply and installation of equipment')), 'database test must not persist synthetic detail fixtures');
-            console.log(JSON.stringify({ database: 'isolated-sqlite', received: result.received, added: result.added, updated: result.updated, detailsReceived: result.detailsReceived, persisted: rows.length, openPersisted: openRows.length, syntheticDetailFixture: false }));
+            assert.ok(result.detailsReceived > 0, 'real DGMarket detail pages must be extracted during ingestion');
+            assert.ok(openRows.some((row) => row.details_json && JSON.parse(row.details_json).extractionStatus === 'public-page-extracted' && JSON.parse(row.details_json).detailSourceUrl), 'real extracted DGMarket details must persist in SQLite');
+            console.log(JSON.stringify({ database: 'isolated-sqlite', received: result.received, added: result.added, updated: result.updated, detailsReceived: result.detailsReceived, persisted: rows.length, openPersisted: openRows.length, realDetailPagesPersisted: true }));
             closeDB();
           })().catch((error) => { try { closeDB(); } catch (_) {} console.error(error); process.exit(1); });
           NODE
