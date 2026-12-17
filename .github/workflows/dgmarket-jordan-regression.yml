@@ -52,25 +52,29 @@ jobs:
           })().catch((error) => { console.error(error); process.exit(1); });
           NODE
 
-      - name: Live Mutah and JPMC Jordan source qualification
+      - name: Live Mutah and JPMC Jordan source diagnostics
         working-directory: server
         run: |
           node <<'NODE'
           const { fetchHtmlIPv4 } = require('./src/lib/ipv4-fetch');
           const { SOURCES, parseSource } = require('./src/lib/jordan-public-sources-sync');
           (async () => {
+            let failed = false;
             for (const key of ['mutah', 'jpmc']) {
-              const source = SOURCES.find((item) => item.key === key);
-              if (!source) throw new Error('Missing Jordan source ' + key);
-              const response = await fetchHtmlIPv4(source.url, { timeoutMs: 25000, headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement', accept: 'text/html,application/xhtml+xml' }, traceLabel: key });
-              if (!response.ok) throw new Error(key + ' HTTP ' + response.status);
-              const html = await response.text();
-              const rows = parseSource(html, source, '2026-12-17');
-              const datedOpen = rows.filter((row) => row.status === 'open' && row.closingAt && row.closingAt >= '2026-12-17' && row.sourceUrl && row.sourceUrl !== source.url);
-              console.log(JSON.stringify({ source: key, url: source.url, httpStatus: response.status, htmlBytes: Buffer.byteLength(html), parsed: rows.length, datedOpen: datedOpen.length, samples: datedOpen.slice(0, 5).map(({ title, tenderNumber, closingAt, sourceUrl }) => ({ title, tenderNumber, closingAt, sourceUrl })) }, null, 2));
-              if (!datedOpen.length) throw new Error(key + ' has no individually linked, dated open notices; keep it disabled as a live card source');
+              try {
+                const source = SOURCES.find((item) => item.key === key);
+                const response = await fetchHtmlIPv4(source.url, { timeoutMs: 25000, headers: { 'user-agent': 'Mozilla/5.0 MMC-Tender-Directory/1.0', accept: 'text/html,application/xhtml+xml' }, traceLabel: key });
+                const html = await response.text();
+                const rows = parseSource(html, source, '2026-12-17');
+                const datedOpen = rows.filter((row) => row.status === 'open' && row.closingAt && row.closingAt >= '2026-12-17' && row.sourceUrl && row.sourceUrl !== source.url);
+                const titleProbe = key === 'mutah' ? /75\s*\/\s*ت\s*\/\s*2026|عربات الغولف/i : /T2026\/55\s*SH/i;
+                const pos = html.search(titleProbe);
+                console.log(JSON.stringify({source:key,url:source.url,status:response.status,bytes:Buffer.byteLength(html),parsed:rows.length,datedOpen:datedOpen.length,samples:datedOpen.slice(0,8),probeFound:pos>=0,probeContext:pos>=0?html.slice(Math.max(0,pos-1400),pos+3600):html.slice(0,2400)},null,2));
+                if (!response.ok || !datedOpen.length) failed = true;
+              } catch (e) { console.error(JSON.stringify({source:key,error:e.message})); failed = true; }
             }
-          })().catch((error) => { console.error(error); process.exit(1); });
+            if (failed) process.exitCode = 1;
+          })();
           NODE
 
       - name: Live DGMarket Jordan notice detail smoke test
