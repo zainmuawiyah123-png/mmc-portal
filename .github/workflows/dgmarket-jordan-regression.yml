@@ -1,0 +1,269 @@
+name: DGMarket Jordan isolated regression
+on:
+  push:
+    branches:
+      - feature/dgmarket-jordan-clean-v2
+    paths:
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/tests/jordan-public-sources-sync.test.js'
+      - 'server/src/lib/scheduler.js'
+      - '.github/workflows/dgmarket-jordan-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/jordan-public-sources-sync.js'
+      - 'server/tests/jordan-public-sources-sync.test.js'
+      - 'server/src/lib/scheduler.js'
+      - '.github/workflows/dgmarket-jordan-regression.yml'
+permissions:
+  contents: read
+jobs:
+  dgmarket-jordan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Syntax check
+        run: node --check src/lib/jordan-public-sources-sync.js
+      - name: DGMarket and Jordan source regression tests
+        run: node --test tests/jordan-public-sources-sync.test.js
+      - name: Live DGMarket Jordan parser smoke test
+        run: |
+          node <<'NODE'
+          const { fetchHtmlIPv4 } = require('./src/lib/ipv4-fetch');
+          const { SOURCES, parseDGMarket } = require('./src/lib/jordan-public-sources-sync');
+          (async () => {
+            const source = SOURCES.find((item) => item.key === 'dgmarket_jo');
+            if (!source) throw new Error('dgmarket_jo source is not registered');
+            let response, lastError;
+            for (let attempt=1; attempt<=3; attempt++) {
+              try { response = await fetchHtmlIPv4(source.url, { timeoutMs:25000, headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' }, traceLabel:'dgmarket-listing' }); if(response.ok) break; throw new Error('HTTP '+response.status); }
+              catch(error) { lastError=error; if(attempt<3) await new Promise(resolve=>setTimeout(resolve,700*attempt)); }
+            }
+            if(!response) throw lastError || new Error('DGMarket listing unavailable after retries');
+            if (!response.ok) throw new Error('DGMarket listing HTTP ' + response.status);
+            const html = await response.text();
+            const rows = parseDGMarket(html, source, new Date().toISOString().slice(0, 10));
+            console.log(JSON.stringify({ endpoint: source.url, httpStatus: response.status, htmlBytes: Buffer.byteLength(html), parsedRows: rows.length, samples: rows.slice(0, 5).map(({ id, title, closingAt, sourceUrl }) => ({ id, title, closingAt, sourceUrl })) }, null, 2));
+            if (html.length < 1000) throw new Error('DGMarket listing response is unexpectedly small');
+            if (rows.length === 0) throw new Error('Live DGMarket page loaded but parser extracted zero eligible notices');
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
+
+      - name: Live Mutah and JPMC Jordan source diagnostics
+        continue-on-error: true
+        working-directory: server
+        run: |
+          node <<'NODE'
+          const { fetchHtmlIPv4 } = require('./src/lib/ipv4-fetch');
+          const { SOURCES, parseSource } = require('./src/lib/jordan-public-sources-sync');
+          (async () => {
+            let failed = false;
+            for (const key of ['jpmc']) {
+              try {
+                const source = SOURCES.find((item) => item.key === key);
+                const response = await fetchHtmlIPv4(source.url, { timeoutMs: 25000, headers: { 'user-agent': 'Mozilla/5.0 MMC-Tender-Directory/1.0', accept: 'text/html,application/xhtml+xml' }, traceLabel: key });
+                const html = await response.text();
+                if (key === 'mutah' && response.ok) {
+                  const links = [...html.matchAll(/<a\b[^>]*class=["'][^"']*gdlr-core-course-item-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+                    .map((m) => ({ url: new URL(m[1], source.url).href, label: m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }))
+                    .filter((item) => /75\s*\/\s*ت\s*\/\s*2026|80\s*\/\s*ل\s*ف\s*\/\s*2026/.test(item.label));
+                  for (const item of links) {
+                    try {
+                      const detailResponse = await fetchHtmlIPv4(item.url, { timeoutMs: 25000, headers: { 'user-agent': 'Mozilla/5.0 MMC-Tender-Directory/1.0', accept: 'text/html,application/xhtml+xml' }, traceLabel: 'mutah-detail' });
+                      const detailHtml = await detailResponse.text();
+                      const plain = detailHtml.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+                      const dateMatches = [...plain.matchAll(/\b\d{1,2}\/\d{1,2}\/20\d{2}\b/g)].map((m) => m[0]);
+                      console.log(JSON.stringify({source:'mutah-detail',label:item.label,url:item.url,status:detailResponse.status,bytes:Buffer.byteLength(detailHtml),dates:dateMatches.slice(0,20),text:plain.slice(0,6500)}));
+                    } catch (error) { console.log(JSON.stringify({source:'mutah-detail',label:item.label,url:item.url,error:error.message})); }
+                  }
+                  if (!links.length) console.log(JSON.stringify({source:'mutah-detail',warning:'Target official detail links not found in list markup'}));
+                }
+                const rows = parseSource(html, source, '2026-12-17');
+                const datedOpen = rows.filter((row) => row.status === 'open' && row.closingAt && row.closingAt >= '2026-12-17' && row.sourceUrl && row.sourceUrl !== source.url);
+                const titleProbe = key === 'mutah' ? /75\s*\/\s*ت\s*\/\s*2026|عربات الغولف/i : /T2026\/55\s*SH/i;
+                const pos = html.search(titleProbe);
+                console.log(JSON.stringify({source:key,url:source.url,status:response.status,bytes:Buffer.byteLength(html),parsed:rows.length,datedOpen:datedOpen.length,samples:datedOpen.slice(0,8),probeFound:pos>=0,probeContext:pos>=0?html.slice(Math.max(0,pos-1400),pos+3600):html.slice(0,2400)},null,2));
+                if (!response.ok || !datedOpen.length) failed = true;
+              } catch (e) { console.error(JSON.stringify({source:key,error:e.message})); failed = true; }
+            }
+            if (failed) process.exitCode = 1;
+          })();
+          NODE
+
+      - name: Live DGMarket Jordan notice detail smoke test
+        run: |
+          node <<'NODE'
+          const { fetchHtmlIPv4 } = require('./src/lib/ipv4-fetch');
+          const { SOURCES, parseDGMarket, extractNoticeDetails } = require('./src/lib/jordan-public-sources-sync');
+          const fetchRetry = async (url,label) => { let last; for(let n=1;n<=3;n++){ try { const r=await fetchHtmlIPv4(url,{timeoutMs:25000,headers:{'user-agent':'MMC-Tender-Directory/1.0 contact: procurement'},traceLabel:label}); if(!r.ok)throw new Error('HTTP '+r.status); return r; } catch(error){last=error;if(n<3)await new Promise(resolve=>setTimeout(resolve,500*n));} } throw last; };
+          (async () => {
+            const source = SOURCES.find((item) => item.key === 'dgmarket_jo');
+            const listingResponse = await fetchRetry(source.url,'dgmarket-listing-details');
+            if (!listingResponse.ok) throw new Error('DGMarket listing HTTP ' + listingResponse.status);
+            const listingHtml = await listingResponse.text();
+            const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+            const notices = parseDGMarket(listingHtml, source, today).filter((item) => item.status === 'open').slice(0, 5);
+            if (!notices.length) throw new Error('No dated open DGMarket Jordan notices available for detail smoke test');
+            let extracted = 0;
+            for (const notice of notices) {
+              try {
+                const response = await fetchRetry(notice.sourceUrl,'dgmarket-detail');
+                if (!response.ok) { console.log(JSON.stringify({ id: notice.id, httpStatus: response.status, extracted: false })); continue; }
+                const html = await response.text();
+                const details = extractNoticeDetails(html, source, notice);
+                const textLength = (details.fullText || '').trim().length;
+                const ok = textLength >= 120 && details.detailSourceUrl === notice.sourceUrl;
+                console.log(JSON.stringify({ id: notice.id, httpStatus: response.status, htmlBytes: Buffer.byteLength(html), extracted: ok, textLength }));
+                if (ok) extracted++;
+              } catch (error) { console.log(JSON.stringify({ id: notice.id, error: String(error.message || error).slice(0, 180), extracted: false })); }
+            }
+            if (!extracted) throw new Error('DGMarket listing parsed, but no individual notice detail page could be extracted');
+            console.log(JSON.stringify({ tested: notices.length, detailsExtracted: extracted }));
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
+
+      - name: Isolated SQLite database ingestion smoke test
+        working-directory: server
+        env:
+          DB_PATH: ${{ runner.temp }}/dgmarket-jordan-isolated.db
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { migrate } = require('./src/migrate');
+          const migrationDb = migrate();
+          migrationDb.close();
+          const { SOURCES, syncOne, ammanToday } = require('./src/lib/jordan-public-sources-sync');
+          const { getDB, closeDB } = require('./src/db');
+          (async () => {
+            const summaries = {};
+            for (const key of ['dgmarket_jo', 'jpmc']) {
+              const source = SOURCES.find((item) => item.key === key);
+              assert.ok(source, key + ' must be registered');
+              assert.equal(source.disabled, undefined, key + ' must be active');
+              const response = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
+              assert.equal(response.status, 200, key + ' live listing must respond');
+              const listingHtml = await response.text();
+              const result = await syncOne(source, {
+                detailLimit: 5,
+                fetchHtml: async (url) => {
+                  if (url === source.url) return listingHtml;
+                  const detailResponse = await fetch(url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' } });
+                  if (!detailResponse.ok) throw new Error(key + ' detail HTTP ' + detailResponse.status);
+                  return detailResponse.text();
+                }
+              });
+              const rows = getDB().prepare('SELECT external_id,title,closing_at,status,details_json FROM tender_opportunities WHERE source_key=?').all(key);
+              assert.ok(result.received > 0, key + ' parser must produce notices');
+              assert.ok(result.added > 0 || result.updated > 0, key + ' notices must persist in isolated SQLite');
+              const openRows = rows.filter((row) => row.status === 'open' && row.closing_at && row.closing_at >= ammanToday());
+              assert.ok(openRows.length > 0, key + ' must persist at least one dated open tender');
+              assert.ok(result.detailsReceived > 0, key + ' real detail pages must be extracted');
+              assert.ok(openRows.some((row) => row.details_json && JSON.parse(row.details_json).extractionStatus === 'public-page-extracted' && JSON.parse(row.details_json).detailSourceUrl), key + ' extracted details must persist');
+              summaries[key] = {received:result.received,added:result.added,updated:result.updated,detailsReceived:result.detailsReceived,persisted:rows.length,openPersisted:openRows.length};
+            }
+            console.log(JSON.stringify({database:'isolated-sqlite',sources:summaries,mutah:'deferred'}));
+            closeDB();
+          })().catch((error) => { try { closeDB(); } catch (_) {} console.error(error); process.exit(1); });
+          NODE
+
+      - name: Capture real DGMarket cards in desktop and mobile browsers
+        working-directory: server
+        env:
+          DB_PATH: ${{ runner.temp }}/dgmarket-jordan-isolated.db
+          NODE_ENV: test
+          JWT_SECRET: dgmarket-visual-test-secret
+          DEMO_MODE: 'true'
+          PORT: '4173'
+        run: |
+          set -euo pipefail
+          mkdir -p ../artifacts
+          node -e "require('./src/migrate').migrate(); require('./src/index').createApp().listen(4173, '127.0.0.1')" > /tmp/mmc-visual-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/api/public/contractor/opportunities?country=JO > /tmp/mmc-dgmarket-feed.json
+          node -e "const d=require('/tmp/mmc-dgmarket-feed.json'); const rows=d.opportunities||[]; for (const key of ['dgmarket_jo','jpmc']) if(!rows.some(x=>x.sourceKey===key)) throw new Error('No '+key+' Jordan cards in the live API response'); console.log('Visual capture feed:', rows.length, 'cards; DGMarket:', rows.filter(x=>x.sourceKey==='dgmarket_jo').length, 'Phosphate:', rows.filter(x=>x.sourceKey==='jpmc').length)"
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const desktop = await browser.newPage({ viewport: { width: 1440, height: 1200 }, deviceScaleFactor: 1 });
+            const feed = require('/tmp/mmc-dgmarket-feed.json');
+            const expectedTitles = ['dgmarket_jo','jpmc'].map(key => (feed.opportunities || []).find(x => x.sourceKey === key)?.title);
+            if (expectedTitles.some(x => !x)) throw new Error('Both DGMarket and phosphate titles are required for Tender Directory visual proof');
+            await desktop.goto('http://127.0.0.1:4173/tender-opportunities/index.html', { waitUntil: 'networkidle' });
+            await desktop.waitForFunction(() => document.querySelector('#opp-results .opportunity-card'));
+            const labels = await desktop.locator('#opp-results').innerText();
+            for (const title of expectedTitles) if (!labels.includes(title)) throw new Error('DGMarket or phosphate notice title not rendered in Tender Directory page');
+            await desktop.screenshot({ path: '../artifacts/dgmarket-jordan-desktop.png', fullPage: true });
+            const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+            await mobile.goto('http://127.0.0.1:4173/tender-opportunities/index.html', { waitUntil: 'networkidle' });
+            await mobile.waitForFunction(() => document.querySelector('#opp-results .opportunity-card'));
+            await mobile.screenshot({ path: '../artifacts/dgmarket-jordan-mobile.png', fullPage: true });
+            console.log('Rendered desktop and mobile screenshots from the isolated SQLite database.');
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+      - name: Upload DGMarket visual proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: dgmarket-jordan-visual-proof
+          path: artifacts/dgmarket-jordan-*.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: DGMarket records appear in the public browse API
+        working-directory: server
+        env:
+          DB_PATH: ${{ runner.temp }}/dgmarket-jordan-isolated.db
+          NODE_ENV: test
+          JWT_SECRET: dgmarket-api-smoke-test-secret
+          DEMO_MODE: 'true'
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { createApp } = require('./src/index');
+          const { getDB, closeDB } = require('./src/db');
+          (async () => {
+            const db = getDB();
+            const counts = Object.fromEntries(['dgmarket_jo','jpmc'].map(key => [key, db.prepare("SELECT COUNT(*) AS n FROM tender_opportunities WHERE source_key=? AND status='open' AND closing_at IS NOT NULL").get(key).n]));
+            for (const [key,count] of Object.entries(counts)) assert.ok(count > 0, 'isolated database must contain open '+key+' notices before API test');
+            const app = createApp();
+            const server = await new Promise((resolve) => {
+              const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+            });
+            try {
+              const base = 'http://127.0.0.1:' + server.address().port;
+              const response = await fetch(base + '/api/public/contractor/opportunities?country=JO&status=open', { signal: AbortSignal.timeout(15000) });
+              assert.equal(response.status, 200, 'public browse API must return HTTP 200');
+              const payload = await response.json();
+              assert.ok(Array.isArray(payload.opportunities), 'API must return an opportunities array');
+              assert.ok(payload.opportunities.length > 0, 'DGMarket notices must be visible in public browse API');
+              for (const key of ['dgmarket_jo','jpmc']) assert.ok(payload.opportunities.some(item => item.sourceKey === key), 'API must expose '+key+' notices');
+              assert.ok(payload.opportunities.every((item) => ['dgmarket_jo','jpmc'].includes(item.sourceKey) && item.country === 'JO' && item.status === 'open'), 'API filter must return only open Jordan DGMarket and phosphate notices');
+              assert.ok(payload.opportunities.every((item) => item.sourceUrl === null && item.applicationUrl === null), 'anonymous feed must not leak official links');
+              const first = payload.opportunities[0];
+              const detailResponse = await fetch(base + '/api/public/contractor/opportunities/' + encodeURIComponent(first.id));
+              assert.equal(detailResponse.status, 200, 'public tender detail API must resolve imported DGMarket notice');
+              const detail = await detailResponse.json();
+              assert.equal(detail.opportunity.id, first.id);
+              assert.equal(detail.opportunity.title, first.title);
+              console.log(JSON.stringify({ api: 'public-browse', sources:counts, returned: payload.opportunities.length, sourceKeys:[...new Set(payload.opportunities.map(x=>x.sourceKey))], detailResolved: true, anonymousOfficialLinksHidden: true }));
+            } finally {
+              await new Promise((resolve) => server.close(resolve));
+              closeDB();
+            }
+          })().catch((error) => { try { closeDB(); } catch (_) {} console.error(error); process.exit(1); });
+          NODE

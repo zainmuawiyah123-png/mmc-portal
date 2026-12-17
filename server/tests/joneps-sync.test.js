@@ -138,3 +138,36 @@ test('JONEPS parser extracts detail URL from a short continuation row', () => {
   const [notice] = parseJonepsRows(html);
   assert.equal(notice.sourceUrl, new URL(detail, LIST_URL).href);
 });
+
+
+test('JONEPS tries IPv4 then automatic DNS when the default network route fails', async () => {
+  const families = [];
+  const html = '<html><body>JONEPS over automatic DNS</body></html>';
+  const result = await fetchJonepsPage(LIST_URL, {
+    sleep: async () => {},
+    fetchIpv4: async (_url, options) => {
+      families.push(options.family);
+      if (families.length === 1) throw Object.assign(new Error('TLS socket reset'), { code: 'ECONNRESET' });
+      return { ok: true, status: 200, text: async () => html };
+    }
+  });
+  assert.equal(result, html);
+  assert.deepEqual(families, [4, null]);
+});
+
+test('JONEPS preserves the underlying network error code after all fallback attempts fail', async () => {
+  let calls = 0;
+  await assert.rejects(fetchJonepsPage(LIST_URL, {
+    sleep: async () => {},
+    fetchIpv4: async () => {
+      calls += 1;
+      throw Object.assign(new Error('connection closed'), { code: calls === 1 ? 'ETIMEDOUT' : 'ECONNRESET' });
+    }
+  }), error => {
+    assert.match(error.message, /IPv4\/DNS fallback/);
+    assert.match(error.message, /ETIMEDOUT/);
+    assert.match(error.message, /ECONNRESET/);
+    return true;
+  });
+  assert.equal(calls, 3);
+});

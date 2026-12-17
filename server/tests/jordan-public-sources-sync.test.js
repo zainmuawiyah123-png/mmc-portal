@@ -1,7 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, normalizeOpportunityStatus, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const fs = require('node:fs');
+const path = require('node:path');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMutah, parseDGMarket, extractNoticeDetails, normalizeOpportunityStatus, parseSource, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -63,4 +65,69 @@ test('public tender status preserves undated notices without marking them open',
 test('GAM is registered only through the dedicated live amman scheduler source', () => {
   assert.equal(SOURCES.some(source => source.key === 'gam'), false);
   assert.equal(SOURCES.some(source => source.key === 'amman'), false);
+});
+
+test('DGMarket Jordan parser imports only dated Jordan bid notices with verified notice URLs',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');assert.ok(source);
+ const html='<div><a href="https://www.dgmarket.in/Notice/119334089">Purchase of chronic disease medications</a> Buyer : SEMA Create/Change Date : 2026-12-15 Countries : [Jordan] Deadline : 2026-12-21 00:00:00 Type : Invitation for Bids Original Language : English</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334103">CIP Lounge management at Aqaba Airport</a> Buyer : Aqaba Airports Company Countries : [Jordan] Deadline : 2027-01-06 00:00:00 Type : Invitation for Bids</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334104">Procurement plan for future works</a> Buyer : Buyer X Countries : [Jordan] Deadline : 2027-01-20 Type : Procurement Plan</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334105">Awarded construction contract</a> Buyer : Buyer X Countries : [Jordan] Deadline : 2027-01-20 Type : Contract Award</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334106">Foreign country tender</a> Buyer : Buyer Y Countries : [Saudi Arabia] Deadline : 2027-01-20 Type : Invitation for Bids</div>'+
+ '<div><a href="https://www.dgmarket.in/Notice/119334107">Undated invitation to bid</a> Buyer : Buyer Z Countries : [Jordan] Type : Invitation for Bids</div>'+'<div><a href="https://www.dgmarket.in/Notice/119334108">Request for proposals - design services</a> Buyer : Buyer A Countries : [Jordan] Deadline : 2027-01-20 Type : Request for Proposals</div>'+'<div><a href="https://www.dgmarket.in/Notice/119334109">Request for quotations - supplies</a> Buyer : Buyer B Countries : [Jordan] Deadline : 2027-01-20 Type : Request for Quotations</div>'+'<div><a href="https://www.dgmarket.in/Notice/119334110">Expression of interest - consultant</a> Buyer : Buyer C Countries : [Jordan] Deadline : 2027-01-20 Type : Expression of Interest</div>';
+ const rows=parseDGMarket(html,source,'2026-12-17');
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].id,'dgmarket_jo:119334089');
+ assert.equal(rows[0].authority,'SEMA');
+ assert.equal(rows[0].closingAt,'2026-12-21');
+ assert.equal(rows[0].status,'open');
+ assert.equal(rows[1].sourceUrl,'https://www.dgmarket.in/Notice/119334103');
+ assert.equal(rows[1].closingAt,'2027-01-06');
+});
+
+
+test('DGMarket notice details extraction retains the public detail text and deadline',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');
+ const item={title:'Purchase of electrical systems',sourceUrl:'https://www.dgmarket.in/Notice/119334106',closingAt:'2026-12-31',tenderNumber:null,publishedAt:null};
+ const html='<html><body><h1>Purchase of electrical systems</h1><p>Scope of Work: Supply and commissioning of electrical power systems for the facility.</p><p>Submission method: Electronic tender submission.</p></body></html>';
+ const details=extractNoticeDetails(html,source,item);
+ assert.equal(details.closingAt,'2026-12-31');
+ assert.equal(details.detailSourceUrl,item.sourceUrl);
+ assert.match(details.fullText,/Supply and commissioning of electrical power systems/);
+ assert.match(details.submissionMethod,/Electronic tender submission/);
+});
+
+test('DGMarket Jordan remains included in the scheduled public-source sync',()=>{
+ const schedulerPath=path.join(__dirname,'../src/lib/scheduler.js');
+ const scheduler=fs.readFileSync(schedulerPath,'utf8');
+ assert.match(scheduler,/includeKeys:\s*\[[^\]]*['"]dgmarket_jo['"]/);
+});
+
+
+test('DGMarket rejects notices with missing or non-Jordan country metadata',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_jo');assert.ok(source);
+ const missingCountry='<div><a href="https://www.dgmarket.in/Notice/119334201">Invitation for Jordan road works</a> Buyer : Buyer A Deadline : 2027-01-20 Type : Invitation for Bids</div>';
+ const ambiguousCountry='<div><a href="https://www.dgmarket.in/Notice/119334202">Invitation for regional road works</a> Buyer : Buyer B Countries : [Kenya] Deadline : 2027-01-20 Type : Invitation for Bids</div>';
+ assert.deepEqual(parseDGMarket(missingCountry,source,'2026-12-17'),[]);
+ assert.deepEqual(parseDGMarket(ambiguousCountry,source,'2026-12-17'),[]);
+});
+
+
+test('Mutah parser reads month/day/year dates and official detail links',()=>{
+ const source=SOURCES.find(item=>item.key==='mutah');assert.ok(source);assert.equal(source.disabled,true,'Mutah is deferred and must not run in the active source sync');
+ const html='<table><tr><th>TenderNo</th><th>Type</th><th>OpenDate</th><th>CloseDate</th><th>TenderName</th><th>Price</th></tr><tr><td>75/ت/2026</td><td>Public</td><td>12/1/2026</td><td>12/30/2026</td><td>تشغيل عربات الغولف</td><td>25 JD</td><td><a href="Disp_Form.aspx?ID=750">تفاصيل</a></td></tr><tr><td>74/ت/2026</td><td>Public</td><td>11/1/2026</td><td>11/30/2026</td><td>توريد مواد</td><td>20 JD</td></tr></table>';
+ const rows=parseMutah(html,source,'2026-12-17');assert.equal(rows.length,2);assert.equal(rows[0].closingAt,'2026-12-30');assert.equal(rows[0].status,'open');assert.match(rows[0].sourceUrl,/Disp_Form\.aspx\?ID=750/);assert.equal(rows[1].status,'closed');
+});
+
+test('JPMC parser extracts only individually linked tender cards with verified closing dates',()=>{
+ const source=SOURCES.find(item=>item.key==='jpmc');assert.ok(source);assert.equal(source.disabled,undefined,'Jordan Phosphate must remain an active source');
+ const html='<div class="ads-card"><div class="ads-card-content"><h3>اعلان طرح العطاء رقم (T2026/55 SH) OPEN-PIT MINING WORKS</h3><a href="/ar/tender/tender-announcement-no-t202655-sh">اقرأ المزيد</a></div><span>تاريخ بدء العطاء: 13-12-2026</span><span>تاريخ انتهاء العطاء: 31-01-2027</span></div></div>'+'<div class="ads-card"><div class="ads-card-content"><h3>اعلان تمديد العطاء رقم (T2026/51 SH)</h3><a href="/ar/tender/extension-tender-51">اقرأ المزيد</a></div><span>تاريخ بدء العطاء: 13-12-2026</span><span>تاريخ انتهاء العطاء: 28-12-2026</span></div></div>'+'<div class="ads-card"><div class="ads-card-content"><h3>عطاء منتهي رقم (T2026/50 SH)</h3><a href="/ar/tender/old">اقرأ المزيد</a></div><span>تاريخ انتهاء العطاء: 10-12-2026</span></div></div>';
+ const rows=parseSource(html,source,'2026-12-17');assert.equal(rows.length,3);assert.equal(rows[0].tenderNumber,'T2026/55 SH');assert.equal(rows[0].closingAt,'2027-01-31');assert.equal(rows[0].status,'open');assert.equal(rows[1].closingAt,'2026-12-28');assert.equal(rows[2].status,'closed');assert.match(rows[0].sourceUrl,/tender-announcement-no-t202655-sh/);
+});
+
+test('GTD remains disabled until its live listing is reachable and verified', () => {
+ const source=SOURCES.find(item=>item.key==='gtd');
+ assert.ok(source);
+ assert.equal(source.disabled,true);
+ assert.match(source.url,/\/AR\/modules\/tendersunderoffering$/);
 });
