@@ -52,6 +52,26 @@ jobs:
           })().catch((error) => { console.error(error); process.exit(1); });
           NODE
 
+      - name: Live Mutah and JPMC Jordan source qualification
+        working-directory: server
+        run: |
+          node <<'NODE'
+          const { SOURCES, parseSource } = require('./src/lib/jordan-public-sources-sync');
+          (async () => {
+            for (const key of ['mutah', 'jpmc']) {
+              const source = SOURCES.find((item) => item.key === key);
+              if (!source) throw new Error('Missing Jordan source ' + key);
+              const response = await fetch(source.url, { headers: { 'user-agent': 'MMC-Tender-Directory/1.0 contact: procurement' }, signal: AbortSignal.timeout(25000) });
+              if (!response.ok) throw new Error(key + ' HTTP ' + response.status);
+              const html = await response.text();
+              const rows = parseSource(html, source, '2026-12-17');
+              const datedOpen = rows.filter((row) => row.status === 'open' && row.closingAt && row.closingAt >= '2026-12-17' && row.sourceUrl && row.sourceUrl !== source.url);
+              console.log(JSON.stringify({ source: key, url: source.url, httpStatus: response.status, htmlBytes: Buffer.byteLength(html), parsed: rows.length, datedOpen: datedOpen.length, samples: datedOpen.slice(0, 4).map(({ title, tenderNumber, closingAt, sourceUrl }) => ({ title, tenderNumber, closingAt, sourceUrl })) }, null, 2));
+              if (!datedOpen.length) throw new Error(key + ' has no individually linked, dated open notices; do not enable it as a live card source');
+            }
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
+
       - name: Live DGMarket Jordan notice detail smoke test
         run: |
           node <<'NODE'
