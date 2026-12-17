@@ -21,9 +21,10 @@ test('all tender cards try the individual official notice and fall back to their
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
   assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
   assert.ok(html.includes('const useFallback=async(payloadError={})=>'));
-  assert.ok(html.includes('window.location.assign(targetUrl)'), 'configured or server-provided fallback must navigate the current tab rather than rely on a delayed popup');
-  assert.ok(html.includes('window.location.assign(target.href)'), 'verified individual notices must navigate the current tab');
-  assert.ok(!html.includes("window.open('about:blank'"), 'do not create an empty popup before the async entitlement check');
+  assert.ok(html.includes("const tab=window.open(initialUrl||'about:blank','_blank')"), 'open the official source synchronously during the click gesture');
+  assert.ok(html.includes('tab.location.replace(targetUrl)'), 'fallback must navigate the already-open tab');
+  assert.ok(html.includes('tab.location.replace(target.href)'), 'verified individual notices must navigate the already-open tab');
+  assert.ok(html.includes("const initialUrl=sourceKey.toLowerCase()==='joneps'"), 'JONEPS must open its official listing immediately');
   assert.ok(html.includes('card.addEventListener(\'click\',event=>'));
   assert.ok(html.includes("if(event.key==='Enter'||event.key===' ')"));
   assert.ok(!html.includes('openDgMarketNotice'), 'DGMarket must use the shared navigation path');
@@ -59,9 +60,9 @@ test('source-card navigation is separated by directory section', () => {
 test('subscription and authentication denials never fall through to public-source navigation', () => {
   assert.ok(html.includes('if(access.status===402||access.status===401||access.status===403)'));
   assert.ok(html.includes('if(response.status===402||response.status===401||response.status===403)'));
-  assert.ok(html.includes('Do not use the public-source fallback to bypass the server\'s access policy.'));
+  assert.ok(html.includes('Do not expose a protected notice.'), 'entitlement denials must never reveal individual notice URLs');
   assert.ok(html.includes("['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(payload.error?.code)"), 'both explicit unavailable-notice codes must use the configured source fallback');
-  assert.ok(html.includes('The official-source endpoint is the entitlement gate. Never expose'));
+  assert.ok(html.includes('if(![\'joneps\',\'mutah\'].includes(sourceKey.toLowerCase()))tab.close()'), 'non-public-source tabs close on entitlement denial');
   assert.ok(html.includes('const copyTitleForFallback=async()=>'));
   assert.ok(html.includes('copyTitleForFallback();'), 'clipboard write must not block fallback navigation');
   assert.ok(!html.includes('titleCopyPromise'), 'title must not be copied before entitlement is checked');
@@ -70,6 +71,7 @@ test('subscription and authentication denials never fall through to public-sourc
 
 test('JONEPS and Mutah retain the public listing fallback when individual notice verification fails', () => {
   assert.ok(html.includes("if(['joneps','mutah'].includes(sourceKey.toLowerCase()))"));
-  assert.ok(html.includes('preserve the original search workflow'));
+  assert.ok(html.includes('const initialUrl=sourceKey.toLowerCase()===\'joneps\''), 'JONEPS opens its official listing before awaiting the API');
+  assert.ok(html.includes('tab.location.replace(targetUrl)'), 'verification failures retain the official listing fallback');
   assert.ok(html.includes('useFallback();'));
 });

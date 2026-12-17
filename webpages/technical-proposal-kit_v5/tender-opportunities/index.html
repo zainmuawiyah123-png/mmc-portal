@@ -385,9 +385,22 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     });
     card.setAttribute('role','link');card.tabIndex=0;card.style.cursor='pointer';
     const openNotice=()=>{
-      // Navigate the current browsing context after entitlement is verified.
-      // This avoids opening an about:blank tab that can remain empty in iOS
-      // in-app browsers and WebViews when navigation happens after an await.
+      // Open the known public listing synchronously from the user's click.
+      // This preserves the original mobile/iOS navigation gesture and avoids
+      // waiting for an async API request before opening an external page.
+      const initialUrl=sourceKey.toLowerCase()==='joneps'
+        ?'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
+        :sourceKey.toLowerCase()==='mutah'
+          ?'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'
+          :fallbackUrl;
+      const tab=window.open(initialUrl||'about:blank','_blank');
+      if(!tab){
+        if(copyStatus)copyStatus.textContent=en
+          ?'Allow pop-ups to open the official source website.'
+          :'اسمح بفتح النوافذ المنبثقة لفتح موقع المصدر الرسمي.';
+        return;
+      }
+      tab.opener=null;
       const copyTitleForFallback=async()=>{
         const title=String(o.title||'').trim();
         if(!title)return false;
@@ -399,28 +412,25 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
         }catch(_){return false;}
       };
       const useFallback=async(payloadError={})=>{
-        const targetUrl=String(payloadError.fallbackUrl||fallbackUrl||'').trim();
-        if(targetUrl){
-          // Start clipboard write without awaiting it: a slow/rejected clipboard
-          // promise must never block navigation to the official source listing.
-          copyTitleForFallback();
-          const isAggregator=sourceKey.startsWith('dgmarket_');
-          if(copyStatus)copyStatus.textContent=isAggregator
-            ?(en?'Opening the DGMarket listing (aggregator, not the contracting authority). Paste the tender title into search.':'جارٍ فتح قائمة DGMarket (منصة تجميع وليست الجهة صاحبة العطاء). الصق اسم العطاء في البحث.')
-            :(en?'Opening the official authority tender list. Paste the tender title into search.':'جارٍ فتح قائمة العطاءات الرسمية. الصق اسم العطاء في البحث.');
-          window.location.assign(targetUrl);
-        }else if(copyStatus){
-          copyTitleForFallback();
-          copyStatus.textContent=en?'The official source page is not configured.':'صفحة المصدر الرسمية غير مهيأة.';
-        }
+        const targetUrl=String(payloadError.fallbackUrl||fallbackUrl||initialUrl||'').trim();
+        if(targetUrl)tab.location.replace(targetUrl);
+        else tab.close();
+        copyTitleForFallback();
+        if(copyStatus)copyStatus.textContent=en
+          ?'Opened the official source listing. Paste the tender title into its search.'
+          :'تم فتح قائمة الجهة الرسمية. الصق اسم العطاء في البحث.';
       };
       fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{
         credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000)
       }).then(async response=>{
         const payload=await response.json().catch(()=>({}));
-        // Do not use the public-source fallback to bypass the server's access policy.
         if(response.status===402||response.status===401||response.status===403){
-          if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'Sign in and activate Tender Directory access to open this notice.':'سجّل الدخول وفعّل اشتراك دليل العطاءات لفتح الإعلان.');
+          // Do not expose a protected notice. A public JONEPS/Mutah listing
+          // remains open, while other temporary blank tabs are closed.
+          if(!['joneps','mutah'].includes(sourceKey.toLowerCase()))tab.close();
+          if(copyStatus)copyStatus.textContent=payload.error?.message||(en
+            ?'Sign in and activate Tender Directory access to open this notice.'
+            :'سجّل الدخول وفعّل اشتراك دليل العطاءات لفتح الإعلان.');
           return;
         }
         if(response.status===404&&['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(payload.error?.code)){
@@ -428,30 +438,31 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
           return;
         }
         if(!response.ok||!payload.url){
-          // Any non-entitlement verification failure must preserve the known
-          // public listing route for these two sources.
           if(['joneps','mutah'].includes(sourceKey.toLowerCase())){
-            useFallback(payload.error||{});
+            await useFallback(payload.error||{});
             return;
           }
-          if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'Could not verify the individual notice. Please retry.':'تعذر التحقق من الإعلان الفردي. يرجى إعادة المحاولة.');
+          tab.close();
+          if(copyStatus)copyStatus.textContent=payload.error?.message||(en
+            ?'Could not verify the individual notice. Please retry.'
+            :'تعذر التحقق من الإعلان الفردي. يرجى إعادة المحاولة.');
           return;
         }
         const target=new URL(payload.url);
         if(target.protocol!=='https:')throw new Error('untrusted-notice-url');
+        tab.location.replace(target.href);
         if(copyStatus)copyStatus.textContent=payload.noticeType==='aggregator'
           ?(en?'Opening the individual DGMarket notice (aggregator, not the contracting authority).':'جارٍ فتح إعلان DGMarket الفردي (منصة تجميع وليست الجهة صاحبة العطاء).')
           :(en?'Opening the individual notice.':'جارٍ فتح الإعلان الفردي.');
-        window.location.assign(target.href);
-      }).catch(error=>{
-        // JONEPS and Mutah have stable public listing pages. If verification
-        // is temporarily unavailable, preserve the original search workflow;
-        // this reveals no MMC-only details or document downloads.
+      }).catch(async error=>{
         if(['joneps','mutah'].includes(sourceKey.toLowerCase())){
-          useFallback();
+          await useFallback();
           return;
         }
-        if(copyStatus)copyStatus.textContent=error.message||(en?'Could not verify access or the notice link. Please retry.':'تعذر التحقق من صلاحية الوصول أو رابط الإعلان. يرجى إعادة المحاولة.');
+        tab.close();
+        if(copyStatus)copyStatus.textContent=error.message||(en
+          ?'Could not verify access or the notice link. Please retry.'
+          :'تعذر التحقق من صلاحية الوصول أو رابط الإعلان. يرجى إعادة المحاولة.');
       });
     };
     card.addEventListener('click',event=>{
