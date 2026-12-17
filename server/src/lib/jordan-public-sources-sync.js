@@ -23,7 +23,7 @@ const SOURCES=[
 
 
  {key:'moh',name:'وزارة الصحة - العطاءات المطروحة حالياً',url:'https://www.moh.gov.jo/en/modules/tenders',country:'JO',authority:'وزارة الصحة'},
- {key:'moj',name:'وزارة العدل - دعوات المناقصات والعطاءات',url:'https://www.moj.gov.jo/AR/List/الاعلانات',country:'JO',authority:'وزارة العدل'},
+ {key:'moj',name:'وزارة العدل - دعوات المناقصات والعطاءات',url:'https://www.moj.gov.jo/AR/List/الاعلانات',country:'JO',authority:'وزارة العدل',pagination:{discoverLinks:true,maxPages:40}},
  {key:'mol',name:'وزارة العمل - العطاءات المطروحة حالياً',url:'https://www.mol.gov.jo/En/Modules/Tenders',country:'JO',authority:'وزارة العمل'},
  {key:'jrms',name:'الخدمات الطبية الملكية - العطاءات المطروحة',url:'https://jrms.jaf.mil.jo/Tendersar.aspx',country:'JO',authority:'الخدمات الطبية الملكية'},
  {key:'yu',name:'جامعة اليرموك - نظام المناقصات',url:'https://tendering.yu.edu.jo/tendering/',country:'JO',authority:'جامعة اليرموك'},
@@ -522,7 +522,37 @@ function normalizeOpportunityStatus(item,source,today=ammanToday()){
 async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
  let html=await requestHtml(source.url);
- if(source.pagination&&source.pagination.queryParam&&Number(source.pagination.maxPages)>1){
+ if(source.pagination&&source.pagination.discoverLinks){
+  // Follow the official site's own numbered pagination links rather than guessing
+  // its query-string parameter or assuming that page 1 contains every notice.
+  const base=new URL(source.url),maxPages=Math.max(1,Number(source.pagination.maxPages)||40);
+  const queue=[],visited=new Set([base.toString()]);
+  const discover=pageHtml=>{
+   for(const match of String(pageHtml||'').matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)){
+    const label=decode(match[2]);
+    if(!/^\\d+$/.test(label)&&!/^(?:التالي|السابق|\\u2039|\\u203a|next|previous|last|first|\\.\\.\\.)$/i.test(label))continue;
+    let candidate;try{candidate=new URL(match[1],base);}catch(_){continue;}
+    if(candidate.protocol!=='https:'||candidate.hostname!==base.hostname||candidate.pathname!==base.pathname)continue;
+    candidate.hash='';
+    const href=candidate.toString();
+    if(!visited.has(href)&&!queue.includes(href))queue.push(href);
+   }
+  };
+  discover(html);
+  let fetchedPages=1;
+  while(queue.length&&fetchedPages<maxPages){
+   const nextUrl=queue.shift();
+   if(visited.has(nextUrl))continue;
+   visited.add(nextUrl);
+   const pageHtml=await requestHtml(nextUrl);
+   if(!pageHtml||pageHtml.length<200)throw new Error('MOJ pagination returned an empty or invalid page: '+nextUrl);
+   html+='\\n'+pageHtml;
+   fetchedPages++;
+   discover(pageHtml);
+  }
+  if(queue.length)console.warn('[jordan-public-pagination] source=moj stopped at maxPages='+maxPages+' remaining='+queue.length);
+  console.log('[jordan-public-pagination] source=moj fetchedPages='+fetchedPages);
+ }else if(source.pagination&&source.pagination.queryParam&&Number(source.pagination.maxPages)>1){
   const base=new URL(source.url);
   const first=Number(base.searchParams.get(source.pagination.queryParam)||1);
   for(let page=first+1;page<=Number(source.pagination.maxPages);page++){
