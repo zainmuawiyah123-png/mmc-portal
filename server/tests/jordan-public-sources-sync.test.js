@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, parseMPWH, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, hasStructuredNoticeDetails, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseEHS, parseMPWH, parseYWC, parseJRMS, hasExplicitNoCurrentTenders, normalizeOpportunityStatus, hasStructuredNoticeDetails, discoverPaginationUrls, syncOne, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('detail extraction diagnostics distinguish structured content from an HTML page with no tender details', () => {
   assert.equal(hasStructuredNoticeDetails({ description: 'A long page body with navigation only.', documents: [] }), false);
@@ -80,6 +80,22 @@ test('pagination discovery ignores links whose path differs even on the same hos
 });
 
 
+test('YWC parser imports only numbered official tender rows with dated closing deadlines and official PDF links',()=>{
+ const source={key:'ywc',authority:'شركة مياه اليرموك',url:'https://www.yw.com.jo/EN/Tenders.aspx'};
+ const html='<table><tr><th>Tender number</th><th>Name of tender</th><th>Start date</th><th>Sale date</th><th>Inquiry</th><th>Reply</th><th>Last date for deposit</th><th>Price</th><th>Declaration</th><th>Appendices</th></tr>'+
+ '<tr><td>C-T-G-2026-188</td><td>توريد مواسير تعليق 4 للآبار العاملة في شركة مياه اليرموك</td><td>30/11/2026</td><td>13/12/2026</td><td></td><td></td><td>14/12/2026</td><td>75</td><td><a href="/ImageUpload/188.pdf">عرض</a></td><td><a href="/ImageUpload/188-appendix.pdf">عرض</a></td></tr>'+
+ '<tr><td>YWC-C-T-W-2026-092</td><td>Replacement of Three Pumps and Rehabilitation of Hofa Pump Station</td><td>08/12/2026</td><td>20/12/2026</td><td></td><td></td><td>28/12/2026</td><td>125</td><td><a href="/ImageUpload/092.pdf">View</a></td><td></td></tr></table>';
+ const rows=parseYWC(html,source,'2026-12-17');
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].tenderNumber,'C-T-G-2026-188');
+ assert.equal(rows[0].closingAt,'2026-12-14');
+ assert.equal(rows[0].status,'closed');
+ assert.equal(rows[0].documents.length,2);
+ assert.equal(rows[0].documents[0].url,'https://www.yw.com.jo/ImageUpload/188.pdf');
+ assert.equal(rows[1].closingAt,'2026-12-28');
+ assert.equal(rows[1].status,'open');
+ assert.equal(rows[1].sourceUrl,'https://www.yw.com.jo/ImageUpload/092.pdf');
+});
 test('MPWH parser extracts current local tender number, title, deadline and official detail link',()=>{
  const source={key:'mpwh',authority:'وزارة الأشغال العامة والإسكان',url:'https://mpwh.gov.jo/AR/Modules/Tenders'};
  const html='<div class="tender-card"><h3>العطاء المحلي رقم (ش/2026/71) الخاص بصيانة جسر مدينة الملك عبد الله الثاني الصناعية / مدينة سحاب</h3><p>آخر موعد لتقديم العروض: 16/12/2026</p><a href="/AR/ListDetails/12345">اقرأ المزيد</a></div>';
