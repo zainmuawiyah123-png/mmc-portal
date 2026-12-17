@@ -22,6 +22,15 @@ const SOURCE_HOSTS = Object.freeze({
   just: ['just.edu.jo','www.just.edu.jo'],
   hu: ['hu.edu.jo','www.hu.edu.jo'],
   bau: ['bau.edu.jo','www.bau.edu.jo'],
+  // DGMarket notice pages are the verified individual announcement URLs
+  // stored by the six GCC feeds and the Jordan feed. Keep them source-key scoped.
+  dgmarket_jo: ['dgmarket.in','www.dgmarket.in','dgmarket.com','www.dgmarket.com'],
+  dgmarket_sa: ['dgmarket.in','www.dgmarket.in','dgmarket.com','www.dgmarket.com'],
+  dgmarket_ae: ['dgmarket.in','www.dgmarket.in','dgmarket.com','www.dgmarket.com'],
+  dgmarket_kw: ['dgmarket.in','www.dgmarket.in','dgmarket.com','www.dgmarket.com'],
+  dgmarket_bh: ['dgmarket.in','www.dgmarket.in','dgmarket.com','www.dgmarket.com'],
+  dgmarket_qa: ['dgmarket.in','www.dgmarket.in','dgmarket.com','www.dgmarket.com'],
+  dgmarket_om: ['dgmarket.in','www.dgmarket.in','dgmarket.com','www.dgmarket.com'],
   // International public procurement platforms.
   austender: ['tenders.gov.au'],
   'vendorpanel-australia': ['vendorpanel.com.au','www.vendorpanel.com.au'],
