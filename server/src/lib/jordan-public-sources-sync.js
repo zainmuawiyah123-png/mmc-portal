@@ -18,7 +18,7 @@ const SOURCES=[
  {key:'aseza',name:'سلطة منطقة العقبة الاقتصادية الخاصة',url:'https://www.aseza.jo/EN/Modules/Tenders',country:'JO',authority:'سلطة منطقة العقبة الاقتصادية الخاصة'},
  {key:'adc',name:'شركة تطوير العقبة',url:'https://www.adc.jo/procurement-tenders?lang=en',country:'JO',authority:'شركة تطوير العقبة'},
  {key:'mpwh',name:'وزارة الأشغال العامة والإسكان - العطاءات المحلية',url:'https://mpwh.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الأشغال العامة والإسكان'},
- {key:'mutah',name:'جامعة مؤتة - العطاءات المركزية',url:'https://mutah.edu.jo/Lists/Tenders/Tenders.aspx',country:'JO',authority:'جامعة مؤتة'},
+ {key:'mutah',name:'جامعة مؤتة - العطاءات المركزية',url:'https://www.mutah.edu.jo/Lists/Tenders/AllItems.aspx',country:'JO',authority:'جامعة مؤتة'},
  {key:'just',name:'جامعة العلوم والتكنولوجيا الأردنية - العطاءات',url:'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',country:'JO',authority:'جامعة العلوم والتكنولوجيا الأردنية'},
 
 
@@ -86,6 +86,33 @@ function candidateBlocks(html){
  for(const m of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi))out.push(m[0]);
  for(const m of String(html||'').matchAll(/<(?:article|li)\b[\s\S]*?<\/(?:article|li)>/gi))out.push(m[0]);
  return out;
+}
+function parseMutahDate(value){
+ const m=String(value||'').match(/^(\d{1,2})\/(\d{1,2})\/(20\d{2})$/);
+ if(!m)return null;
+ const month=Number(m[1]),day=Number(m[2]),year=Number(m[3]);
+ const iso=dateISO(year+'-'+month+'-'+day);
+ return iso;
+}
+function parseMutah(html,source,today=ammanToday()){
+ const items=[],seen=new Set();
+ for(const match of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
+  const row=match[0];
+  const cells=[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  if(cells.length<6||/TenderNo|TenderName|رقم العطاء/i.test(cells[0]))continue;
+  const number=cells[0].trim(),publishedAt=parseMutahDate(cells[2]),closingAt=parseMutahDate(cells[3]),title=cells[4].trim();
+  if(!number||!title||!closingAt)continue;
+  const id=source.key+':'+number.replace(/\s+/g,'');
+  if(seen.has(id))continue;seen.add(id);
+  const links=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+   .map(a=>({url:allowedUrl(a[1],source.url),label:decode(a[2])})).filter(a=>a.url);
+  const detail=links.find(a=>/Disp_Form\.aspx\?ID=/i.test(a.url));
+  const documents=links.filter(a=>/[.]pdf(?:$|[?#])/i.test(a.url)).map(a=>({label:a.label||'وثيقة العطاء',url:a.url,availability:'public-source-link'}));
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,
+   summary:'تاريخ الطرح: '+(publishedAt||'غير مذكور')+' | آخر موعد: '+closingAt+' | ثمن النسخة: '+(cells[5]||'غير مذكور'),
+   publishedAt,closingAt,sourceUrl:detail?.url||source.url,applicationUrl:null,documents,status:closingAt<today?'closed':'open',language:'ar'});
+ }
+ return items;
 }
 function parseJprc(html,source,today=ammanToday()){
  const raw=String(html||''),items=[],seen=new Set();
@@ -384,6 +411,7 @@ function parseDGMarket(html,source,today=ammanToday()){
 }
 
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='mutah')return parseMutah(html,source,today);
  if(source.key==='dgmarket_jo')return parseDGMarket(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
@@ -652,4 +680,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseDGMarket,extractNoticeDetails,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseMutah, parseDGMarket,extractNoticeDetails,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
