@@ -287,3 +287,19 @@ test('DGMarket expired dated bid notices are imported as closed',()=>{
  assert.equal(rows.length,1);
  assert.equal(rows[0].status,'closed');
 });
+
+test('DGMarket parser uses the configured Gulf country rather than hardcoding Jordan',()=>{
+ const source=SOURCES.find(item=>item.key==='dgmarket_qa');
+ assert.ok(source);
+ const html='<div><a href="https://ar.dgmarket.com/Notice/119193401">Road and infrastructure development works in Doha</a>'+
+ ' Buyer : Public Works Authority Deadline : 2027-01-12 00:00:00 Type : Request for Proposals Original Language : English</div>';
+ const rows=parseDGMarket(html,source,'2026-12-17');
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].country,'QA');
+ assert.match(rows[0].summary,/QA/);
+});
+test('DGMarket source registry includes all GCC country codes as separate sources',()=>{
+ for(const key of ['dgmarket_jo','dgmarket_sa','dgmarket_ae','dgmarket_qa','dgmarket_kw','dgmarket_om','dgmarket_bh']){
+  assert.ok(SOURCES.some(source=>source.key===key),key+' source missing');
+ }
+});

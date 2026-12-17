@@ -38,6 +38,12 @@ const SOURCES=[
 
  {key:'freetender_jo',name:'FreeTender - الأردن (مصدر تجميعي مرخّص)',url:'https://freetender.net/feed.json?country=JO',country:'JO',authority:'مصادر رسمية متعددة - الأردن',format:'json'},
  {key:'dgmarket_jo',name:'DGMarket - مناقصات الأردن (مصدر تجميعي)',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=jo&sub=tenders-in-Jordan',country:'JO',authority:'جهات الشراء الأردنية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:15}},
+ {key:'dgmarket_sa',name:'DGMarket - مناقصات السعودية',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=sa&sub=tenders-in-Saudi-Arabia',country:'SA',authority:'جهات الشراء السعودية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
+ {key:'dgmarket_ae',name:'DGMarket - الإمارات (قيد التحقق)',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=ae&sub=tenders-in-United-Arab-Emirates',country:'AE',authority:'جهات الشراء الإماراتية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
+ {key:'dgmarket_qa',name:'DGMarket - مناقصات قطر',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=qa&sub=tenders-in-Qatar',country:'QA',authority:'جهات الشراء القطرية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
+ {key:'dgmarket_kw',name:'DGMarket - مناقصات الكويت',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=kw&sub=tenders-in-Kuwait',country:'KW',authority:'جهات الشراء الكويتية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
+ {key:'dgmarket_om',name:'DGMarket - مناقصات عُمان',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=om&sub=tenders-in-Oman',country:'OM',authority:'جهات الشراء العُمانية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
+ {key:'dgmarket_bh',name:'DGMarket - مناقصات البحرين',url:'https://ar.dgmarket.com/tenders/list.do?locationISO=bh&sub=tenders-in-Bahrain',country:'BH',authority:'جهات الشراء البحرينية — عبر DGMarket',pagination:{discoverLinks:true,maxPages:20}},
  {key:'ehs',name:'شركة الحوسبة الصحية - إعلانات العطاءات',url:'https://ehs.com.jo/media/tenders-announcements',country:'JO',authority:'شركة الحوسبة الصحية'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
  {key:'ywc',name:'شركة مياه اليرموك - العطاءات المطروحة',url:'https://www.yw.com.jo/Tenders.aspx',country:'JO',authority:'شركة مياه اليرموك',pagination:{discoverLinks:true,maxPages:30}},
@@ -539,9 +545,9 @@ function parseDGMarket(html,source,today=ammanToday()){
   const buyer=buyerMatch?buyerMatch[1].trim().replace(/\s+/g,' ').slice(0,180):'جهة الشراء غير محددة — يلزم التحقق';
   const numberMatch=context.match(/(?:notice\/contract\s*number|tender\s*(?:no\.?|number)|رقم\s*العطاء)\s*[:：]?\s*([A-Z0-9][A-Z0-9\/-]{2,})/i);
   seen.add(noticeId);
-  items.push({id:source.key+':'+noticeId,title:title.slice(0,300),authority:buyer,country:'JO',sector:null,
+  items.push({id:source.key+':'+noticeId,title:title.slice(0,300),authority:buyer,country:source.country||'JO',sector:null,
    tenderNumber:numberMatch?numberMatch[1]:null,
-   summary:'إعلان مناقصة أردني كما نشره DGMarket. الجهة المشترية: '+buyer+
+   summary:'إعلان مناقصة في '+(source.country||'JO')+' كما نشره DGMarket. الجهة المشترية: '+buyer+
     (noticeType?' | النوع: '+noticeType:'')+' | آخر موعد المنشور: '+closingAt+
     ' | مصدر تجميعي؛ يلزم مراجعة الجهة الأصلية ووثائقها قبل التقديم.',
    publishedAt:null,closingAt,sourceUrl:detail.toString(),applicationUrl:null,
@@ -551,7 +557,7 @@ function parseDGMarket(html,source,today=ammanToday()){
 }
 
 function parseSource(html,source,today=ammanToday()){
- if(source.key==='dgmarket_jo')return parseDGMarket(html,source,today);
+ if(source.key.startsWith('dgmarket_'))return parseDGMarket(html,source,today);
  if(source.key==='ehs')return parseEHS(html,source,today);
  if(source.key==='ncc')return parseNCC(html,source,today);
  if(source.key==='mpwh')return parseMPWH(html,source,today);
