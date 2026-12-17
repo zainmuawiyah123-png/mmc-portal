@@ -52,6 +52,6 @@ test('subscription and authentication denials never fall through to public-sourc
   assert.ok(html.includes('if(access.status===402||access.status===401||access.status===403)'));
   assert.ok(html.includes('if(response.status===402||response.status===401||response.status===403)'));
   assert.ok(html.includes('Do not use the public-source fallback to bypass the server\'s access policy.'));
-  assert.ok(html.includes("if(response.status===404&&payload.error?.code==='INDIVIDUAL_NOTICE_UNAVAILABLE')"));
+  assert.ok(html.includes("['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(payload.error?.code)"), 'both explicit unavailable-notice codes must use the configured source fallback');
   assert.ok(html.includes('Never expose title-copy as a route around a required Tender Directory subscription.'));
 });
