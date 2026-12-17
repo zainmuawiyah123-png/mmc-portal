@@ -89,6 +89,14 @@ async function getHtml(url) {
       console.log(key + '_DIAGNOSTIC ' + JSON.stringify({
         source: source.name, listingUrl: source.url, pagesFetched: pages.length,
         pageStats, uniqueParsedNotices: parsedById.size,
+        sampleNotices: [...parsedById.values()].slice(0, 8).map(row => ({
+          id: row.id || null,
+          title: row.title || row.name || null,
+          closingDate: row.closingDate || row.deadline || null,
+          sourceUrl: row.sourceUrl || null
+        })),
+        listingState: parsedById.size > 0 ? 'notices_parsed' :
+          /لا يوجد عطاءات حاليا|لا توجد عطاءات حالياً|لا يوجد عطاءات حالياً/i.test(first.html) ? 'official_page_says_no_current_tenders' : 'zero_parsed_unknown',
         unparsedPageSample: parsedById.size === 0 && ['just','yu'].includes(key) ? inspectUnparsedPage(first.html, source.url) : undefined,
         detailUrlsChecked: detailChecks.length, detailChecks,
         paginationIncomplete, pendingPages: queue.length
