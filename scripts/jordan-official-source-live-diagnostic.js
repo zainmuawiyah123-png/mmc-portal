@@ -2,6 +2,7 @@
 // Read-only live diagnostic: fetch official listing/detail pages and parse notices.
 // It never opens a database connection and never imports or modifies tender records.
 const { SOURCES, discoverPaginationUrls, parseSource } = require('../server/src/lib/jordan-public-sources-sync');
+const { fetchHtmlIPv4 } = require('../server/src/lib/ipv4-fetch');
 
 const TARGET_KEYS = ['mpwh','mutah','just','moh','moj','mol','jrms','yu','hu','bau'];
 const headers = {
@@ -29,9 +30,11 @@ function inspectUnparsedPage(html, baseUrl) {
   return { title, bodyText: body.slice(0, 7000), links, scripts, htmlLength: raw.length };
 }
 async function getHtml(url) {
-  const response = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(25000) });
-  if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + response.statusText);
-  return { html: await response.text(), status: response.status, finalUrl: response.url };
+  // Match the production connector's IPv4 transport; Node fetch may prefer IPv6
+  // and report connect timeouts that do not reproduce the live collector path.
+  const response = await fetchHtmlIPv4(url, { headers, timeoutMs: 25000 });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return { html: await response.text(), status: response.status, finalUrl: url };
 }
 (async () => {
   let failed = false;
