@@ -54,4 +54,7 @@ test('subscription and authentication denials never fall through to public-sourc
   assert.ok(html.includes('Do not use the public-source fallback to bypass the server\'s access policy.'));
   assert.ok(html.includes("['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(payload.error?.code)"), 'both explicit unavailable-notice codes must use the configured source fallback');
   assert.ok(html.includes('Never expose title-copy as a route around a required Tender Directory subscription.'));
+  assert.ok(html.includes('const copyTitleForFallback=async()=>'));
+  assert.ok(html.includes('const copied=await copyTitleForFallback();'));
+  assert.ok(!html.includes('titleCopyPromise'), 'title must not be copied before entitlement is checked');
 });
