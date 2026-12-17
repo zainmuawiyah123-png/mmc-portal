@@ -305,6 +305,30 @@ function parseHashemite(html,source,today=ammanToday()){
  }
  return items;
 }
+function parseJUST(html,source,today=ammanToday()){
+ const raw=String(html||''),items=[],seen=new Set();
+ // JUST renders current notices as links under "New Tenders" and separates
+ // historical awards under "Awarding Tenders". Restrict extraction to the
+ // current-notice section so awarded contracts are never re-imported as open tenders.
+ const heading=/<(?:h[1-6]|strong|b)\\b[^>]*>\\s*New\\s+Tenders\\s*<\\/(?:h[1-6]|strong|b)>/i.exec(raw);
+ if(!heading)return [];
+ const start=heading.index+heading[0].length;
+ const rest=raw.slice(start);
+ const next=/<(?:h[1-6]|strong|b)\\b[^>]*>\\s*Awarding\\s+Tenders\\s*<\\/(?:h[1-6]|strong|b)>/i.exec(rest);
+ const section=next?rest.slice(0,next.index):rest.slice(0,50000);
+ for(const match of section.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)){
+  const title=decode(match[2]).replace(/\\s+/g,' ').trim();
+  const link=allowedUrl(match[1],source.url);
+  if(!link||title.length<12||/^(?:more|read more|details|تحميل|مرفق)$/i.test(title))continue;
+  const id=source.key+':'+BufferlessHash(link);
+  if(seen.has(id))continue;
+  seen.add(id);
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:null,
+   summary:'إعلان عطاء منشور ضمن قسم العطاءات الجديدة على الموقع الرسمي لجامعة العلوم والتكنولوجيا الأردنية. تاريخ الإغلاق غير ظاهر في قائمة العطاءات؛ يرجى فتح الإعلان الأصلي للتحقق.',
+   publishedAt:null,closingAt:null,sourceUrl:link,applicationUrl:null,status:'undated',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+ }
+ return items;
+}
 function parseJRMS(html,source,today=ammanToday()){
  const items=[],seen=new Set();
  for(const match of String(html||'').matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
@@ -409,6 +433,7 @@ function parseSource(html,source,today=ammanToday()){
  if(source.key==='mpwh')return parseMPWH(html,source,today);
  if(source.key==='moj')return parseMOJ(html,source,today);
  if(source.key==='bau')return parseBAU(html,source,today);
+ if(source.key==='just')return parseJUST(html,source,today);
  if(source.key==='jrms')return parseJRMS(html,source,today);
  if(source.key==='yu')return parseYarmouk(html,source,today);
  if(source.key==='hu')return parseHashemite(html,source,today);
@@ -727,4 +752,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,hasStructuredNoticeDetails,discoverPaginationUrls,hasExplicitNoCurrentTenders,parseMPWH,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJUST,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
