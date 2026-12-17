@@ -308,8 +308,11 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     // Existing production rows may still store the generic JONEPS list URL
     // because their original import predates the verified individual-link map.
     // Resolve the exact notice at read time without a production sync or DB write.
+    // Never fall back to a stored legacy JONEPS URL here. The same strict
+    // verification rule must govern both detail metadata and official-source
+    // navigation; otherwise stale GoodsDetails/WorkDetails links leak through.
     const candidateUrl=sourceKey==='joneps'
-      ? (getVerifiedJonepsNoticeUrl(row.external_id)||row.source_url)
+      ? getVerifiedJonepsNoticeUrl(row.external_id)
       : normalizePublicOpportunityUrl(sourceKey,row.source_url);
     if (!isAllowedPublicDocumentUrl(row.source_key,candidateUrl)) return null;
     try {
