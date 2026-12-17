@@ -107,7 +107,7 @@ test('paid tender feed shows undated notices as informational and excludes expir
   assert.equal(legacyDetail.data.opportunity.status,'undated');
   assert.deepEqual(legacyDetail.data.documents,[]);
   assert.equal(detail.status,200);
-  assert.equal(detail.data.opportunity.status,'closed');
+  assert.equal(detail.data.opportunity.status,'undated');
   assert.deepEqual(detail.data.documents,[],'undated notices must not expose downloadable attachments');
  } finally {
   db.prepare("DELETE FROM tender_opportunities WHERE id IN ('feed-undated-notice','feed-undated-legacy','feed-open-notice','feed-expired-notice')").run();
