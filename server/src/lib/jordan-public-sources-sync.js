@@ -519,6 +519,19 @@ function normalizeOpportunityStatus(item,source,today=ammanToday()){
  if(!item||!item.closingAt)return 'closed';
  return item.closingAt>=today?'open':'closed';
 }
+function discoverPaginationUrls(pageHtml,baseUrl){
+ const base=new URL(baseUrl),urls=[];
+ for(const match of String(pageHtml||'').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+  const label=decode(match[2]);
+  if(!/^\d+$/.test(label)&&!/^(?:التالي|السابق|\u2039|\u203a|next|previous|last|first|\.\.\.)$/i.test(label))continue;
+  let candidate;try{candidate=new URL(match[1],base);}catch(_){continue;}
+  if(candidate.protocol!=='https:'||candidate.hostname!==base.hostname||candidate.pathname!==base.pathname)continue;
+  candidate.hash='';
+  const href=candidate.toString();
+  if(href!==base.toString()&&!urls.includes(href))urls.push(href);
+ }
+ return urls;
+}
 async function syncOne(source,options={}){
  const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
  let html=await requestHtml(source.url);
@@ -528,13 +541,7 @@ async function syncOne(source,options={}){
   const base=new URL(source.url),maxPages=Math.max(1,Number(source.pagination.maxPages)||40);
   const queue=[],visited=new Set([base.toString()]);
   const discover=pageHtml=>{
-   for(const match of String(pageHtml||'').matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
-    const label=decode(match[2]);
-    if(!/^\d+$/.test(label)&&!/^(?:التالي|السابق|\u2039|\u203a|next|previous|last|first|\.\.\.)$/i.test(label))continue;
-    let candidate;try{candidate=new URL(match[1],base);}catch(_){continue;}
-    if(candidate.protocol!=='https:'||candidate.hostname!==base.hostname||candidate.pathname!==base.pathname)continue;
-    candidate.hash='';
-    const href=candidate.toString();
+   for(const href of discoverPaginationUrls(pageHtml,source.url)){
     if(!visited.has(href)&&!queue.includes(href))queue.push(href);
    }
   };
@@ -674,4 +681,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,discoverPaginationUrls,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseMOJ,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
