@@ -438,6 +438,13 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
           :(en?'Opening the individual notice.':'جارٍ فتح الإعلان الفردي.');
         window.location.assign(target.href);
       }).catch(error=>{
+        // JONEPS and Mutah have stable public listing pages. If verification
+        // is temporarily unavailable, preserve the original search workflow;
+        // this reveals no MMC-only details or document downloads.
+        if(['joneps','mutah'].includes(sourceKey.toLowerCase())){
+          useFallback();
+          return;
+        }
         if(copyStatus)copyStatus.textContent=error.message||(en?'Could not verify access or the notice link. Please retry.':'تعذر التحقق من صلاحية الوصول أو رابط الإعلان. يرجى إعادة المحاولة.');
       });
     };
