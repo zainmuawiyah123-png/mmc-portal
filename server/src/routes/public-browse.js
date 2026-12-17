@@ -305,9 +305,6 @@ router.get('/contractor/opportunities/:id', (req,res) => {
   res.setHeader('Cache-Control','no-store');
   const publicNoticeUrl = (() => {
     const sourceKey=String(row.source_key||'').toLowerCase();
-  // Gate every official-source navigation path, including public listing fallbacks.
-  // Public summaries remain readable, but opening any source page requires directory access.
-  if(requireDirectoryAccess()) return;
     // Existing production rows may still store the generic JONEPS list URL
     // because their original import predates the verified individual-link map.
     // Resolve the exact notice at read time without a production sync or DB write.
@@ -352,6 +349,9 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const row=db.prepare("SELECT id,source_key,external_id,tender_number,title,source_url FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
   const sourceKey=String(row.source_key||'').toLowerCase();
+  // Gate every official-source navigation path, including public listing fallbacks.
+  // Public summaries remain readable, but opening any source page requires directory access.
+  if(requireDirectoryAccess()) return;
   const fallbackFromClient=String(req.query.fallbackUrl||'').trim();
   const redirectFallback=(fallbackUrl,error)=>{
     const candidate=String(fallbackUrl||fallbackFromClient||'').trim();
