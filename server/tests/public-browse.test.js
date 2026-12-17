@@ -314,7 +314,7 @@ test('public contractor market returns per-source status distribution for the fu
    VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source,id,id,'Test authority','JO',closing,'https://example.gov.jo/tenders',status);
  }
  try{
-  const all=await get('/api/public/contractor/opportunities');
+  const all=await get('/api/public/contractor/opportunities?status=all');
   assert.deepEqual(all.data.statusCountsBySource.ssc,{total:4,open:1,closed:1,cancelled:0,undated:2});
   assert.deepEqual(all.data.statusCountsBySource.mutah,{total:2,open:1,closed:0,cancelled:0,undated:1});
  }finally{
@@ -396,9 +396,9 @@ test('original portal screens and contractor market expose their intended public
 test('public tender directory requires a paid subscription for every document',async()=>{
  const page=await get('/tender-opportunities/');
  assert.equal(page.status,200);
- assert.ok(page.data.includes('تصفح القوائم والملخصات العامة متاح للجميع'));
+ assert.ok(page.data.includes('فتح المصدر الرسمي يتطلب اشتراكاً فعالاً في دليل العطاءات'));
  assert.ok(page.data.includes('يتطلب اشتراكاً فعالاً في دليل العطاءات'));
- assert.ok(page.data.includes('Opening an individual notice at its official source'));
+ assert.ok(page.data.includes('Opening the official source requires an active Tender Directory subscription.'));
 
  assert.ok(!page.data.includes('أول عطاء وتنزيل مرفقاته مجاناً'));
  assert.ok(!page.data.includes('view one tender with its attachments for free'));
