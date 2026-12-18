@@ -399,8 +399,9 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const fallbackFromClient=String(req.query.fallbackUrl||'').trim();
   const redirectFallback=(fallbackUrl,error)=>{
     const candidate=String(fallbackUrl||fallbackFromClient||'').trim();
-    if(redirectMode && candidate && isAllowedPublicDocumentUrl(sourceKey,candidate)) return res.redirect(302,candidate);
-    return res.status(404).json({error});
+    const safeFallback=candidate&&isAllowedPublicDocumentUrl(sourceKey,candidate)?candidate:'';
+    if(redirectMode && safeFallback) return res.redirect(302,safeFallback);
+    return res.status(404).json({error:{...error,...(safeFallback?{fallbackUrl:safeFallback}:{})}});
   };
   const requireDirectoryAccess=()=>{
     if(TrialAccess.hasDirectoryAccess(req)) return false;
