@@ -514,10 +514,10 @@ async function fetchHtml(url,options={}){
  const timeoutMs=Number.isFinite(Number(options.timeoutMs))?Math.min(Math.max(Number(options.timeoutMs),5000),30000):30000;
  const families=Object.hasOwn(options,'family')?[options.family]:[4,null];
  const failures=[];
+ const externalSignal=options.signal;
  for(const family of families){
   for(let attempt=0;attempt<attempts;attempt++){
    const controller=new AbortController();
-   const externalSignal=options.signal;
    const abortFromExternal=()=>controller.abort(externalSignal.reason||Object.assign(new Error('Jordan source cancelled'),{code:'ABORT_ERR'}));
    if(externalSignal?.aborted)abortFromExternal();
    else externalSignal?.addEventListener('abort',abortFromExternal,{once:true});
