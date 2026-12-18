@@ -24,6 +24,10 @@ const OFFICIAL_LISTING_URLS = Object.freeze({
   ssc: 'https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/',
   ideco: 'https://www.ideco.com.jo/ideconewsite/Tenders/',
   mutah: 'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
+  moa: 'https://www.moa.gov.jo/ar/modules/tenders',
+  yu: 'https://tendering.yu.edu.jo/tendering/',
+  mol: 'https://www.mol.gov.jo/En/Modules/Tenders',
+  moj: 'https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA',
   just: 'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',
   adc: 'https://www.adc.jo/procurement-tenders?lang=en',
   mola: 'https://mola.gov.jo/AR/Modules/Tenders',
@@ -399,8 +403,9 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   const fallbackFromClient=String(req.query.fallbackUrl||'').trim();
   const redirectFallback=(fallbackUrl,error)=>{
     const candidate=String(fallbackUrl||fallbackFromClient||'').trim();
-    if(redirectMode && candidate && isAllowedPublicDocumentUrl(sourceKey,candidate)) return res.redirect(302,candidate);
-    return res.status(404).json({error});
+    const safeFallback=candidate&&isAllowedPublicDocumentUrl(sourceKey,candidate)?candidate:'';
+    if(redirectMode && safeFallback) return res.redirect(302,safeFallback);
+    return res.status(404).json({error:{...error,...(safeFallback?{fallbackUrl:safeFallback}:{})}});
   };
   const requireDirectoryAccess=()=>{
     if(TrialAccess.hasDirectoryAccess(req)) return false;
@@ -417,7 +422,8 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // copied title can be pasted there. Other sources resolve to a verified
   // individual notice first, with only a validated source-specific fallback.
   // Every destination remains behind the same paid directory access gate.
-  if(redirectMode && sourceKey==='joneps' && String(req.query.listing||'')==='1') {
+  const titleCopyListingSources=new Set(['joneps','mutah','modee','moa','yu','moj','mol']);
+  if(redirectMode && titleCopyListingSources.has(sourceKey) && String(req.query.listing||'')==='1') {
     const clientListing=isAllowedPublicDocumentUrl(sourceKey,fallbackFromClient)?fallbackFromClient:'';
     const defaultListing=OFFICIAL_LISTING_URLS[sourceKey]||'';
     const listingUrl=clientListing||defaultListing;
