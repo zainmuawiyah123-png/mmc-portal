@@ -49,6 +49,8 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   }
   assert.ok(source.includes("for (const universityKey of ['aabu','mutah','bau','yu','hu'])"), 'all five universities must run through the dedicated parser');
   assert.ok(source.includes("runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey))"));
+  assert.ok(source.indexOf("runSource('joneps'") > source.indexOf("runSource(universityKey"), 'JONEPS must not block Jordan public feeds or universities');
+  assert.ok(source.includes("syncJONEPS({maxPages:5})"), 'scheduled JONEPS pagination must be bounded');
   const syncSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
   const transportSource = fs.readFileSync(path.join(__dirname, '../src/lib/ipv4-fetch.js'), 'utf8');
   assert.ok(syncSource.includes('async function fetchHtmlModee(url)'));
