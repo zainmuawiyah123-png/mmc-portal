@@ -42,6 +42,7 @@ const SOURCE_HOSTS = Object.freeze({
   ssc: ['ssc.gov.jo','www.ssc.gov.jo'],
   moh: ['moh.gov.jo','www.moh.gov.jo'],
   mol: ['mol.gov.jo','www.mol.gov.jo'],
+  moj: ['moj.gov.jo','www.moj.gov.jo'],
   moehrd: ['moehrd.gov.jo','www.moehrd.gov.jo'],
   moa: ['moa.gov.jo','www.moa.gov.jo'],
   freetender_jo: ['freetender.net','www.freetender.net'],
