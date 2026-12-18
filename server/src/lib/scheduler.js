@@ -117,12 +117,24 @@ async function runOpportunitySyncJob() {
   // Publish non-runnable source states immediately; they must not look like never-configured cards.
   persistOpportunitySync('gtd',Date.now(),{ok:false,skipped:true,error:'Disabled pending live source verification'});
   if(!config.UNGM_ACCESS_TOKEN) persistOpportunitySync('ungm',Date.now(),{ok:false,skipped:true,error:'UNGM_ACCESS_TOKEN is not configured'});
-  const runSource=async(name,fn)=>{
+  const runSource=async(name,fn,timeoutMs=45000)=>{
     const sourceStarted=Date.now();
     console.log('[scheduler] بدء المصدر '+name);
     persistOpportunitySync(name,sourceStarted,{ok:true,running:true});
-    try { results[name]={ok:true,...await fn()}; }
+    let timeout;
+    // A single stalled authority must never stop every later feed. Keep the
+    // original promise observed: some connectors cannot abort an in-flight
+    // upstream request, but their bounded request timeout will settle it.
+    const sourcePromise=Promise.resolve().then(fn);
+    sourcePromise.catch(()=>{});
+    try {
+      const deadline=new Promise((_,reject)=>{
+        timeout=setTimeout(()=>reject(Object.assign(new Error('انتهت مهلة المصدر بعد '+timeoutMs+'ms؛ تم تجاوزه ومتابعة بقية الجهات'),{code:'ETIMEDOUT'})),timeoutMs);
+      });
+      results[name]={ok:true,...await Promise.race([sourcePromise,deadline])};
+    }
     catch(err) { console.error('[scheduler] stack '+name,err&&err.stack||err); results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
+    finally { if(timeout)clearTimeout(timeout); }
     // Per-authority Jordan health is persisted incrementally by onSourceResult,
     // while this aggregate row remains useful for cycle-level diagnostics.
     persistOpportunitySync(name,sourceStarted,results[name]);
