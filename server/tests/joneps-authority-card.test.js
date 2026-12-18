@@ -20,7 +20,7 @@ test('tender titles use a native server-validated official-source link', () => {
   assert.ok(html.includes("const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))"));
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
   assert.ok(html.includes("sourceKey==='joneps'"), 'JONEPS keeps its official listing workflow');
-  assert.ok(html.includes('window.location.assign(destination)'), 'official destination is selected after server validation');
+  assert.ok(html.includes('titleLink.href=officialSourceHref;'), 'official destination is a same-tab link through the server validator');
   assert.ok(html.includes("titleLink.target='_self'"), 'open in a browser-managed tab');
   assert.ok(html.includes('titleHeading.appendChild(titleLink)'), 'the tender title itself is clickable');
   assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'do not rely on a delayed about:blank popup');
@@ -38,6 +38,8 @@ test('JONEPS and Jordan authority cards expose their official source fallback de
     ['mutah','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
     ['yu','https://tendering.yu.edu.jo/tendering/'],
     ['moa','https://www.moa.gov.jo/ar/modules/tenders'],
+    ['moj','https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA'],
+    ['mol','https://www.mol.gov.jo/En/Modules/Tenders'],
     ['dgmarket_jo','https://www.dgmarket.in/NoticeList?country=jo']
   ]) {
     assert.ok(html.includes('data-source-key="'+key+'"'), 'missing source card: '+key);
@@ -58,23 +60,25 @@ test('source-card navigation is separated by directory section', () => {
 });
 test('tender title click copies the title without bypassing the server entitlement check', () => {
   assert.ok(html.includes("titleLink.addEventListener('click'"), 'copy is bound to the title click');
-  assert.ok(html.includes('navigator.clipboard.writeText(title)'), 'the title is copied when supported');
+  assert.ok(html.includes('const copyTitleSynchronously=()=>'), 'the title click copies synchronously before navigation');
   assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"), 'the destination always passes through the server entitlement endpoint');
-  assert.ok(html.includes('response.status===402') && html.includes('response.status===403'), 'the UI honors server entitlement failures');
+  assert.ok(html.includes('copyTitle.addEventListener(\'click\',async event=>'), 'the dedicated copy control checks access separately');
+  assert.ok(html.includes('response.status===401||response.status===402||response.status===403'), 'the UI honors server entitlement failures');
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
   assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'no delayed popup can bypass server validation');
 });
 
 test('public listing fallbacks are handled by the server redirect endpoint', () => {
   assert.ok(html.includes("sourceKey==='joneps'"));
-  assert.ok(html.includes('payload.error?.fallbackUrl||fallbackUrl'));
+  assert.ok(html.includes("sourceKey==='joneps'?'&listing=1':''"));
+  assert.ok(html.includes("officialSourceHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
 });
 
 
 test('JONEPS and Mutah retain public listing fallbacks through the server redirect route', () => {
-  assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
+  assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.target='_self'"));
 });
