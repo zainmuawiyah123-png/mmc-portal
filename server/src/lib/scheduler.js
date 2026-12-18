@@ -135,9 +135,13 @@ async function runOpportunitySyncJob() {
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({
-    includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
+    includeKeys:['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
     onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
   }));
+  // Dedicated university parsers; keep a separate health row for each institution.
+  for (const universityKey of ['aabu','mutah','bau','yu','hu']) {
+    await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
+  }
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
