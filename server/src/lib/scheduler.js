@@ -180,11 +180,14 @@ async function runOpportunitySyncJob() {
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
-  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({
-    includeKeys:['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
-    onSourceStart:(sourceKey,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,{ok:true,running:true}),
-    onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
-  }));
+  // Run each Jordan public authority as its own scheduler job. The old aggregate
+  // wrapper gave 17 sequential sources one 45-second outer deadline; slow sites
+  // then marked the whole batch failed even when later authorities imported rows.
+  // syncJordanSource persists each authority's own start/result and the scheduler
+  // now gives every source an independent deadline and result row.
+  for (const sourceKey of ['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo']) {
+    await runSource(sourceKey,()=>syncJordanSource(sourceKey));
+  }
   // Dedicated university parsers; keep a separate health row for each institution.
   for (const universityKey of ['aabu','mutah','bau','yu','hu']) {
     await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
