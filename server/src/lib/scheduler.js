@@ -124,6 +124,7 @@ async function runOpportunitySyncJob() {
   // Critical MMC feeds run first and independently: a slow authority must never
   // prevent JONEPS or TED from receiving a fresh attempt and persisted result.
   await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}));
+  await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:[key],fetchDetails:true,
     onSourceStart:(sourceKey,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,{ok:true,running:true}),
@@ -166,7 +167,7 @@ async function runOpportunitySyncJob() {
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
   else { results['egypt-eoneps']={ok:false,skipped:true,error:'EGYPT_EONEPS_SYNC_ENABLED is not configured'}; persistOpportunitySync('egypt-eoneps',Date.now(),results['egypt-eoneps']); }
   await runSource('worldbank',()=>require('./opportunity-sync').syncWorldBank({rows:100,offset:0,pages:5}));
-  await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
+
   if(config.UNGM_ACCESS_TOKEN) await runSource('ungm',()=>require('./ungm-sync').syncUNGM({accessToken:config.UNGM_ACCESS_TOKEN,rows:100,pages:5}));
   else { results.ungm={ok:false,skipped:true,error:'UNGM_ACCESS_TOKEN is not configured'}; persistOpportunitySync('ungm',Date.now(),results.ungm); }
   const ms=Date.now()-started;
