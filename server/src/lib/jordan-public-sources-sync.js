@@ -714,7 +714,7 @@ async function syncJordanPublicSources(options={}){
    rejectDeadline(error);
   },sourceDeadlineMs);
   console.log('[jordan-public] بدء '+source.key+' '+source.url);
-  if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error));}}
+  if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error)));}}
   try{
    const boundedFetch=options.fetchHtml||(source.key==='modee'
     ?(url=>fetchHtmlModee(url,{signal:sourceController.signal,timeoutMs:8000}))
