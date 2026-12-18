@@ -15,6 +15,20 @@ test('every synchronized tender card uses the shared title-copy control', () => 
   assert.ok(!html.includes('data-copy-joneps-title'), 'copy action must not be JONEPS-only');
 });
 
+test('copy button is independent from official navigation and remains entitlement-gated', () => {
+  assert.ok(html.includes("const officialSourceApi='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
+  assert.ok(html.includes("copyTitle.addEventListener('click',async event=>"));
+  assert.ok(html.includes('fetch(officialSourceApi'));
+  assert.ok(html.includes('navigator.clipboard.writeText(title)'));
+  assert.ok(html.includes('copyTitle.disabled=true'));
+  assert.ok(html.includes('copyTitle.disabled=false'));
+  assert.ok(html.includes("titleLink.href=officialSourceHref;"));
+  assert.ok(html.includes("window.location.assign(officialSourceHref)"));
+  assert.ok(html.includes("sourceKey==='joneps'?'&listing=1':''"));
+  assert.ok(html.includes('data-source-key="moj"'));
+  assert.ok(html.includes('<option value="moj"'));
+});
+
 test('tender titles use a native server-validated official-source link', () => {
   assert.ok(html.includes("const sourceKey=String(o.sourceKey||'').toLowerCase()"));
   assert.ok(html.includes("const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))"));
