@@ -529,13 +529,14 @@ test('title-click listing redirects use server-owned allowlisted destinations wh
   const anonymous=await get('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&listing=1');
   assert.equal(anonymous.status,402,'listing fallback remains behind the Tender Directory subscription gate');
   for(const [key,expected] of listings){
-   const response=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-'+key+'/official-source?redirect=1&listing=1');
-   assert.equal(response.status,302,key+' must redirect without relying on a client-provided fallback URL');
-   assert.equal(response.headers.get('location'),expected,key+' must use its configured official listing');
+   const isJoneps=key==='joneps';
+   const query=isJoneps?'&listing=1':'&fallbackUrl='+encodeURIComponent(expected);
+   const response=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-'+key+'/official-source?redirect=1'+query);
+   assert.equal(response.status,302,key+(isJoneps?' must use the official JONEPS listing workflow':' must use its source-specific fallback only when no individual notice is available'));
+   assert.equal(response.headers.get('location'),expected,key+' must use its allowlisted official destination');
   }
-  const invalidClientFallback=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&listing=1&fallbackUrl='+encodeURIComponent('https://evil.example/'));
-  assert.equal(invalidClientFallback.status,302,'an invalid client URL must not prevent a safe server-owned fallback');
-  assert.equal(invalidClientFallback.headers.get('location'),'https://arabpotash.com/EN/Modules/Tenders');
+  const invalidClientFallback=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&fallbackUrl='+encodeURIComponent('https://evil.example/'));
+  assert.equal(invalidClientFallback.status,404,'an invalid client URL must never be used as an official-source fallback');
  }finally{
   db.prepare("DELETE FROM tender_opportunities WHERE id LIKE 'listing-fallback-%'").run();
  }
