@@ -19,7 +19,8 @@ test('tender titles use a native server-validated official-source link', () => {
   assert.ok(html.includes("const sourceKey=String(o.sourceKey||'').toLowerCase()"));
   assert.ok(html.includes("const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))"));
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
-  assert.ok(html.includes("official-source?redirect=1&listing=1"), 'title links open the official listing through the server redirect endpoint');
+  assert.ok(html.includes("const listingQuery=sourceKey==='joneps'?'&listing=1':''"), 'only JONEPS title clicks force the official listing workflow');
+  assert.ok(html.includes("titleLink.href=officialSourceHref;"), 'all title links use the server official-source resolver');
   assert.ok(html.includes("titleLink.target='_self'"), 'open in a browser-managed tab');
   assert.ok(html.includes('titleHeading.appendChild(titleLink)'), 'the tender title itself is clickable');
   assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'do not rely on a delayed about:blank popup');
@@ -64,7 +65,8 @@ test('tender title click copies the title without bypassing the server entitleme
 });
 
 test('public listing fallbacks are handled by the server redirect endpoint', () => {
-  assert.ok(html.includes("official-source?redirect=1&listing=1"));
+  assert.ok(html.includes("const listingQuery=sourceKey==='joneps'?'&listing=1':''"));
+  assert.ok(html.includes("titleLink.href=officialSourceHref;"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
 });
