@@ -200,8 +200,9 @@ async function runOpportunitySyncJob() {
   if(extraSourceConnector.loadSources().length) await runSource('extra-sources',()=>extraSourceConnector.syncExtraSources());
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
-  if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
-  else { results['egypt-eoneps']={ok:false,skipped:true,error:'EGYPT_EONEPS_SYNC_ENABLED is not configured'}; persistOpportunitySync('egypt-eoneps',Date.now(),results['egypt-eoneps']); }
+  // Egypt EONEPS is suspended: no recent, useful public opportunities have been verified.
+  results['egypt-eoneps']={ok:false,skipped:true,error:'Suspended pending verified recent public listings'};
+  persistOpportunitySync('egypt-eoneps',Date.now(),results['egypt-eoneps']);
   if(String(process.env.BAHRAIN_TENDER_BOARD_SYNC_ENABLED||'').toLowerCase()==='true') await runSource('bahrain-tender-board',()=>require('./bahrain-sync').syncBahrain());
   else { results['bahrain-tender-board']={ok:false,skipped:true,error:'BAHRAIN_TENDER_BOARD_SYNC_ENABLED is not configured'}; persistOpportunitySync('bahrain-tender-board',Date.now(),results['bahrain-tender-board']); }
   await runSource('worldbank',()=>require('./opportunity-sync').syncWorldBank({rows:100,offset:0,pages:5}));
