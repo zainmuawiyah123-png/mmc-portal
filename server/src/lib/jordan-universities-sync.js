@@ -1,7 +1,7 @@
 'use strict';
 
 const { getDB, uid } = require('../db');
-const { httpFetch } = require('./http');
+const { fetchHtmlIPv4 } = require('./ipv4-fetch');
 
 const SOURCES = {
   aabu:{name:'جامعة آل البيت',authority:'جامعة آل البيت — Al al-Bayt University',url:'https://www.aabu.edu.jo/en/departments/tenders/pages/AllAnnouncements.aspx',base:'https://www.aabu.edu.jo'},
@@ -66,10 +66,20 @@ function parseHu(html){
  }return items;
 }
 const PARSERS={aabu:parseAabu,mutah:parseMutah,bau:parseBau,yu:parseYu,hu:parseHu};
+async function fetchText(url,timeoutMs=30000){
+ const failures=[];
+ for(const family of [4,null]){
+  try{
+   const res=await fetchHtmlIPv4(url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; MMC-TenderBot/1.0)','Accept':'text/html,*/*'},signal:AbortSignal.timeout(timeoutMs),timeoutMs,family});
+   if(!res.ok)throw new Error('HTTP '+res.status+' from '+url);
+   return await res.text();
+  }catch(error){failures.push((family===null?'auto':'IPv4')+': '+String(error.message||error).slice(0,180));}
+ }
+ throw new Error('تعذر جلب المصدر '+url+' ('+failures.join(' | ')+')');
+}
 async function syncOne(key,{html=null,timeoutMs=30000}={}){
  const source=SOURCES[key];if(!source)throw new Error('Unknown university source: '+key);
- let body=html;
- if(body==null){const res=await httpFetch(source.url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; MMC-TenderBot/1.0)','Accept':'text/html,*/*'},signal:AbortSignal.timeout(timeoutMs)});if(!res.ok)throw new Error('HTTP '+res.status+' from '+source.url);body=await res.text();}
+ const body=html!=null?html:await fetchText(source.url,timeoutMs);
  const items=PARSERS[key](body),db=getDB();
  const upsert=db.prepare(`INSERT INTO tender_opportunities
  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language)
