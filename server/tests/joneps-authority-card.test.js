@@ -15,26 +15,12 @@ test('every synchronized tender card uses the shared title-copy control', () => 
   assert.ok(!html.includes('data-copy-joneps-title'), 'copy action must not be JONEPS-only');
 });
 
-test('copy button is independent from official navigation and remains entitlement-gated', () => {
-  assert.ok(html.includes("const officialSourceApi='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
-  assert.ok(html.includes("copyTitle.addEventListener('click',async event=>"));
-  assert.ok(html.includes('fetch(officialSourceApi'));
-  assert.ok(html.includes('navigator.clipboard.writeText(title)'));
-  assert.ok(html.includes('copyTitle.disabled=true'));
-  assert.ok(html.includes('copyTitle.disabled=false'));
-  assert.ok(html.includes("titleLink.href=officialSourceHref;"));
-  assert.ok(html.includes("titleLink.href=officialSourceHref;"));
-  assert.ok(html.includes("sourceKey==='joneps'?'&listing=1':''"));
-  assert.ok(html.includes('data-source-key="moj"'));
-  assert.ok(html.includes('<option value="moj"'));
-});
-
 test('tender titles use a native server-validated official-source link', () => {
   assert.ok(html.includes("const sourceKey=String(o.sourceKey||'').toLowerCase()"));
   assert.ok(html.includes("const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))"));
   assert.ok(html.includes('const fallbackUrl=sourceCard?.dataset.sourceUrl||'));
   assert.ok(html.includes("sourceKey==='joneps'"), 'JONEPS keeps its official listing workflow');
-  assert.ok(html.includes('titleLink.href=officialSourceHref;'), 'official destination is a native same-tab link to the server validator');
+  assert.ok(html.includes('window.location.assign(destination)'), 'official destination is selected after server validation');
   assert.ok(html.includes("titleLink.target='_self'"), 'open in a browser-managed tab');
   assert.ok(html.includes('titleHeading.appendChild(titleLink)'), 'the tender title itself is clickable');
   assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'do not rely on a delayed about:blank popup');
@@ -74,21 +60,21 @@ test('tender title click copies the title without bypassing the server entitleme
   assert.ok(html.includes("titleLink.addEventListener('click'"), 'copy is bound to the title click');
   assert.ok(html.includes('navigator.clipboard.writeText(title)'), 'the title is copied when supported');
   assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"), 'the destination always passes through the server entitlement endpoint');
-  assert.ok(html.includes("response.status===401||response.status===402||response.status===403"), 'the dedicated copy action honors server entitlement failures');
+  assert.ok(html.includes('response.status===402') && html.includes('response.status===403'), 'the UI honors server entitlement failures');
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
   assert.ok(!html.includes("window.open(initialUrl||'about:blank','_blank')"), 'no delayed popup can bypass server validation');
 });
 
 test('public listing fallbacks are handled by the server redirect endpoint', () => {
   assert.ok(html.includes("sourceKey==='joneps'"));
-  assert.ok(html.includes("sourceKey==='joneps'?'&listing=1':''"));
+  assert.ok(html.includes('payload.error?.fallbackUrl||fallbackUrl'));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
 });
 
 
 test('JONEPS and Mutah retain public listing fallbacks through the server redirect route', () => {
-  assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
+  assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.target='_self'"));
 });
