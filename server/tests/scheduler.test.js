@@ -47,10 +47,8 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   for (const archivedKey of ['gtd_results','gtd_referrals','gpd']) {
     assert.ok(!jordanBatch[1].includes("'"+archivedKey+"'"), 'archived-only source must not be scheduled as a live opportunity');
   }
-  for (const key of ['aabu','mutah','bau','yu','hu']) {
-    assert.ok(source.includes("runSource('"+key+"'"), 'missing dedicated university sync: '+key);
-  }
-  assert.ok(source.includes("require('./jordan-universities-sync').syncOne(universityKey)"));
+  assert.ok(source.includes("for (const universityKey of ['aabu','mutah','bau','yu','hu'])"), 'all five universities must run through the dedicated parser');
+  assert.ok(source.includes("runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey))"));
   const syncSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
   const transportSource = fs.readFileSync(path.join(__dirname, '../src/lib/ipv4-fetch.js'), 'utf8');
   assert.ok(syncSource.includes('async function fetchHtmlModee(url)'));
