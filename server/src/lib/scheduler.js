@@ -122,16 +122,31 @@ async function runOpportunitySyncJob() {
     console.log('[scheduler] بدء المصدر '+name);
     persistOpportunitySync(name,sourceStarted,{ok:true,running:true});
     let timeout;
-    // A single stalled authority must never stop every later feed. Keep the
-    // original promise observed: some connectors cannot abort an in-flight
-    // upstream request, but their bounded request timeout will settle it.
+    let exceededDeadline=false;
+    // Never abandon a connector promise after a timeout: several legacy
+    // adapters cannot cancel their in-flight HTTP request, and may still write
+    // to SQLite. Mark it late, but wait for it to settle before starting the
+    // next source so writes from different authorities cannot overlap.
     const sourcePromise=Promise.resolve().then(fn);
     sourcePromise.catch(()=>{});
     try {
-      const deadline=new Promise((_,reject)=>{
-        timeout=setTimeout(()=>reject(Object.assign(new Error('انتهت مهلة المصدر بعد '+timeoutMs+'ms؛ تم تجاوزه ومتابعة بقية الجهات'),{code:'ETIMEDOUT'})),timeoutMs);
+      const deadline=new Promise(resolve=>{
+        timeout=setTimeout(()=>resolve({deadline:true}),timeoutMs);
       });
-      results[name]={ok:true,...await Promise.race([sourcePromise,deadline])};
+      const first=await Promise.race([
+        sourcePromise.then(value=>({value}),error=>({error})),
+        deadline
+      ]);
+      let settled=first;
+      if(first.deadline){
+        exceededDeadline=true;
+        console.warn('[scheduler] تجاوز المصدر '+name+' المهلة '+timeoutMs+'ms؛ لن يبدأ المصدر التالي قبل انتهاء الطلب الحالي.');
+        settled=await sourcePromise.then(value=>({value}),error=>({error}));
+      }
+      if(settled.error) throw settled.error;
+      results[name]=exceededDeadline
+        ? {...(settled.value||{}),ok:false,error:'اكتمل المصدر بعد المهلة المحددة ('+timeoutMs+'ms)؛ انتظر النظام انتهاءه لمنع تداخل الكتابة.'}
+        : {ok:true,...(settled.value||{})};
     }
     catch(err) { console.error('[scheduler] stack '+name,err&&err.stack||err); results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
     finally { if(timeout)clearTimeout(timeout); }
