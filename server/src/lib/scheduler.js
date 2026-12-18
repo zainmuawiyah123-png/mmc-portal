@@ -142,7 +142,6 @@ async function runOpportunitySyncJob() {
   };
   // Critical MMC feeds run first and independently: a slow authority must never
   // prevent JONEPS or TED from receiving a fresh attempt and persisted result.
-  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:100}));
   await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:[key],fetchDetails:true,
@@ -175,6 +174,9 @@ async function runOpportunitySyncJob() {
   for (const universityKey of ['aabu','mutah','bau','yu','hu']) {
     await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
   }
+  // JONEPS has an upstream connection timeout on this collector. Run it only
+  // after all Jordan authority and university feeds have had their opportunity.
+  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}),25000);
   // MoDEE can time out on Render's outbound route; keep it after the other Jordan feeds and universities.
   // MoDEE has a 60-second network deadline; keep it after the other Jordan sources and universities.
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
