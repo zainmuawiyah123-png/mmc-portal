@@ -20,23 +20,27 @@ async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise
   try{
    const controller=new AbortController();
    let timeout;
-   const request=Promise.resolve().then(()=>fetchImpl(url,{
-    method:'GET',
-    headers:JONEPS_HEADERS,
-    redirect:'follow',
-    signal:controller.signal
-   }));
-   const response=await Promise.race([
-    request,
-    new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(Object.assign(new Error('JONEPS request timed out after 20000ms'),{code:'ETIMEDOUT'}));},20000);})
+   const operation=(async()=>{
+    const response=await fetchImpl(url,{
+     method:'GET',
+     headers:JONEPS_HEADERS,
+     redirect:'follow',
+     signal:controller.signal
+    });
+    if(!response.ok){
+     const error=new Error('JONEPS returned HTTP '+response.status);
+     error.status=response.status;
+     if(response.status<500&&response.status!==429)throw Object.assign(error,{permanent:true});
+     throw error;
+    }
+    // Keep the same deadline active while consuming the response body; some
+    // upstream connections complete headers but stall indefinitely on body reads.
+    return await response.text();
+   })();
+   return await Promise.race([
+    operation,
+    new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(Object.assign(new Error('JONEPS request/body timed out after 20000ms'),{code:'ETIMEDOUT'}));},20000);})
    ]).finally(()=>clearTimeout(timeout));
-   if(!response.ok){
-    const error=new Error('JONEPS returned HTTP '+response.status);
-    error.status=response.status;
-    if(response.status<500&&response.status!==429)throw Object.assign(error,{permanent:true});
-    throw error;
-   }
-   return await response.text();
   }catch(error){
    const cause=error.cause||{};
    const code=error.code||error.errno||cause.code||cause.errno||'unknown';
