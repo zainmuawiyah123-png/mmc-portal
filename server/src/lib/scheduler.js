@@ -141,6 +141,7 @@ async function runOpportunitySyncJob() {
     await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
   }
   // MoDEE can time out on Render's outbound route; keep it after the other Jordan feeds and universities.
+  // MoDEE has a 60-second network deadline; keep it after the other Jordan sources and universities.
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   // JONEPS can spend up to a minute in network fallbacks; run it after all Jordan feeds
   // so it cannot delay the ministries, public authorities, or the five universities.
