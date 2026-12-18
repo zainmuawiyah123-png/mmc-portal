@@ -30,6 +30,9 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
   assert.ok(source.includes('let opportunityCycleRunning = false'));
   assert.ok(source.includes('finishedAt=result.running?started:Math.floor(Date.now()/1000)'), 'running sync rows must use a non-null finished_at placeholder until completion');
+  const migration = fs.readFileSync(path.join(__dirname, '../src/migrate.js'), 'utf8');
+  assert.ok(migration.includes("CHECK(status IN ('running','success','failed','skipped'))"), 'sync history schema must permit running status');
+  assert.ok(migration.includes('ALTER TABLE opportunity_sync_runs RENAME TO opportunity_sync_runs_legacy'), 'existing databases must be rebuilt to widen the status constraint');
   assert.ok(source.includes('const general = await runOpportunitySyncJob()'));
   assert.ok(source.includes('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.indexOf("runSource('amman'") < source.indexOf("runSource('modee'"), 'slow MoDEE must not delay the remaining Jordan feeds');
