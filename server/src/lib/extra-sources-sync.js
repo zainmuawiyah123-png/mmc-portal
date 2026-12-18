@@ -51,6 +51,7 @@ async function syncExtraSource(source,{html=null}={}){
 }
 async function syncExtraSources({keys=null,file=DATA_PATH}={}){
  const sources=loadSources(file).filter(s=>!keys||keys.includes(s.key)),results={};
+ if(!sources.length)return{ok:true,skipped:true,source:'extra-sources',message:'لا توجد مصادر إضافية مفعّلة حالياً.',received:0,added:0,updated:0,succeeded:0,failed:0,sources:results};
  for(let i=0;i<sources.length;i+=3){
   const batch=await Promise.all(sources.slice(i,i+3).map(async s=>{
    try{return[s.key,{ok:true,...await syncExtraSource(s)}];}
