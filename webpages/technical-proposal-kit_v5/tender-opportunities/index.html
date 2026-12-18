@@ -298,6 +298,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     const label=!health?(en?'No MMC sync record':'لا يوجد سجل مزامنة في MMC')
       :status==='success'?(en?'Synced in last 24h':'تمت المزامنة خلال آخر 24 ساعة')
       :status==='stale'?(en?'Last sync is older than 24h':'آخر مزامنة أقدم من 24 ساعة')
+      :status==='running'?(en?'Sync in progress':'جارٍ تنفيذ المزامنة')
       :status==='failed'?(en?'Latest sync failed':'فشلت آخر مزامنة')
       :status==='skipped'?(en?'Sync skipped':'تم تخطي المزامنة')
       :(en?'Sync status unavailable':'حالة المزامنة غير متاحة');
