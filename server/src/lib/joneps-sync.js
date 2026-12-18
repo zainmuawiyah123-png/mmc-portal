@@ -80,6 +80,17 @@ function getVerifiedJonepsNoticeUrl(externalId){
  const url=VERIFIED_NOTICE_URLS[id]||null;
  return isVerifiedJonepsNoticeUrl(id,url)?url:null;
 }
+// An official list-page fallback is allowed when JONEPS exposes the detail
+// action only through fn_goDetail(...) and no verified detail URL is present.
+// This keeps the notice discoverable without fabricating a detail endpoint.
+function isAllowedJonepsSourceUrl(externalId,rawUrl){
+ if(isVerifiedJonepsNoticeUrl(externalId,rawUrl))return true;
+ try{
+  const u=new URL(String(rawUrl||''));
+  return u.protocol==='https:'&&u.hostname.toLowerCase()==='www.joneps.gov.jo'&&
+   u.pathname==='/ep/invt/selectListTendInvitAL.do'&&!u.search&&!u.hash&&!u.username&&!u.password&&(!u.port||u.port==='443');
+ }catch(_){return false;}
+}
 function dateISO(value){
  const m=String(value||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
  if(!m)return null;
@@ -137,7 +148,7 @@ function parseJonepsRows(html){
   const nextCells=[...nextRow.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
   const nextNumber=clean(nextCells[0]?.[1]||'');
   const continuationRow=nextCells.length>0&&nextCells.length<6&&!/^\d{4,}(?:-\d+)+$/.test(nextNumber)?nextRow:'';
-  const sourceUrl=extractJonepsDetailUrl(tr+' '+continuationRow,number)||getVerifiedJonepsNoticeUrl(number);
+  const sourceUrl=extractJonepsDetailUrl(tr+' '+continuationRow,number)||getVerifiedJonepsNoticeUrl(number)||LIST_URL;
   const stateText=clean(tr)+(continuationRow?clean(continuationRow):'');
   const cancelled=/ملغي|ملغى|إلغاء|الغاء|cancelled|canceled/i.test(stateText);
   const expired=deadline&&deadline<new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
@@ -184,4 +195,4 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  });
  return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,isAllowedJonepsSourceUrl,LIST_URL};
