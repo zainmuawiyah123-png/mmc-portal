@@ -445,22 +445,23 @@ function parseJPMC(html,source,today=ammanToday()){
 }
 function parseJUST(html,source){
  const raw=String(html||'');
- const start=raw.search(/New\\s+Tenders/i);
+ const start=raw.search(/New\s+Tenders/i);
  if(start<0)return [];
  let section=raw.slice(start);
- const end=section.search(/Awarding\\s+Tenders/i);
+ const end=section.search(/Awarding\s+Tenders/i);
  if(end>=0)section=section.slice(0,end);
  const items=[],seen=new Set();
- for(const match of section.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)){
+ const anchorPattern=/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+ for(const match of section.matchAll(anchorPattern)){
   const href=match[1],title=decode(match[2]);
   if(!title||title.length<6||!/عطاء|مناقص|توريد|شراء|تأهيل|تضمين|tender|bid|supply|purchase|rehabilitat/i.test(title))continue;
   let url;try{url=new URL(href,source.url).toString();}catch(_){continue;}
-  if(!/just\\.edu\\.jo$/i.test(new URL(url).hostname))continue;
-  const itemId=(url.match(/[?&]ItemId=(\\d+)/i)||[])[1];
-  const displayId=(url.match(/[?&]ID=(\\d+)/i)||[])[1];
+  if(!/just\.edu\.jo$/i.test(new URL(url).hostname))continue;
+  const itemId=(url.match(/[?&]ItemId=(\d+)/i)||[])[1];
+  const displayId=(url.match(/[?&]ID=(\d+)/i)||[])[1];
   const id=itemId?'just-'+itemId:displayId?'just-'+displayId:'just-'+BufferlessHash(title);
   if(seen.has(id))continue;seen.add(id);
-  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:(title.match(/(?:رقم|No\\.?)[\\s:：#-]*([\\w/-]{3,})/i)||[])[1]||null,summary:'إعلان عطاء منشور ضمن قسم العطاءات الجديدة في الموقع الرسمي لجامعة العلوم والتكنولوجيا الأردنية. تاريخ الإغلاق غير مستخرج من صفحة القائمة.',publishedAt:null,closingAt:null,sourceUrl:url,applicationUrl:null,status:'closed',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:(title.match(/(?:رقم|No\.?)[\s:：#-]*([\w/-]{3,})/i)||[])[1]||null,summary:'إعلان عطاء منشور ضمن قسم العطاءات الجديدة في الموقع الرسمي لجامعة العلوم والتكنولوجيا الأردنية. تاريخ الإغلاق غير مستخرج من صفحة القائمة.',publishedAt:null,closingAt:null,sourceUrl:url,applicationUrl:null,status:'closed',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
