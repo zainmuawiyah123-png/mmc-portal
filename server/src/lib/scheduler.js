@@ -115,7 +115,7 @@ async function runOpportunitySyncJob() {
     console.log('[scheduler] بدء المصدر '+name);
     persistOpportunitySync(name,sourceStarted,{ok:true,running:true});
     try { results[name]={ok:true,...await fn()}; }
-    catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
+    catch(err) { console.error('[scheduler] stack '+name,err&&err.stack||err); results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
     // Per-authority Jordan health is persisted incrementally by onSourceResult,
     // while this aggregate row remains useful for cycle-level diagnostics.
     persistOpportunitySync(name,sourceStarted,results[name]);
