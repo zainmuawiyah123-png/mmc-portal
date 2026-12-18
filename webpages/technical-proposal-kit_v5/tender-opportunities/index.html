@@ -346,8 +346,8 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
        : '<button type="button" class="btn" data-opportunity-detail>'+ (en?'View details & public documents':'عرض التفاصيل والوثائق العامة')+'</button><div class="opportunity-detail" hidden></div>'),
      (o.sourceKey!=='joneps'&&o.applicationUrl?'<a href="'+esc(o.applicationUrl)+'" target="_blank" rel="noopener">'+(en?'Official submission ↗':'التقديم الرسمي ↗')+'</a>':'')
     ].join('');
-    // Familiar workflow: click the tender name, copy it, and open the
-    // source's official listing in the current tab.
+    // Familiar workflow: click the tender name to copy it and open the
+    // source-specific official destination in the current tab.
     const sourceKey=String(o.sourceKey||'').toLowerCase();
     const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))
       .find(item=>String(item.dataset.sourceKey||'').toLowerCase()===sourceKey);
