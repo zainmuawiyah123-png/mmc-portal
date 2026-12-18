@@ -83,3 +83,22 @@ test('JONEPS and Mutah retain public listing fallbacks through the server redire
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.target='_self'"));
 });
+
+
+test('title click prevents navigation until clipboard copy resolves', () => {
+  const start = html.indexOf("titleLink.addEventListener('click',async event=>");
+  const end = html.indexOf("titleHeading.textContent='';", start);
+  assert.ok(start >= 0 && end > start, 'title click handler must be present');
+  const handler = html.slice(start, end);
+  assert.ok(handler.includes('event.preventDefault()'), 'native navigation must be stopped first');
+  const copyIndex = handler.indexOf('await navigator.clipboard.writeText(title)');
+  const navigateIndex = handler.indexOf('window.location.assign(titleLink.href)');
+  assert.ok(copyIndex >= 0 && navigateIndex > copyIndex,
+    'official navigation must occur only after the clipboard promise resolves');
+  assert.ok(handler.includes('else if(!copyTitleSynchronously())'),
+    'unsupported clipboard environments must use the synchronous fallback');
+  assert.ok(handler.includes('if(copyTitleSynchronously()){'),
+    'a rejected Clipboard API write must get the legacy fallback');
+  assert.ok(handler.includes('copyStatus.textContent=en?\'Could not copy the title. The official page was not opened.\''),
+    'do not navigate when both copy methods fail');
+});
