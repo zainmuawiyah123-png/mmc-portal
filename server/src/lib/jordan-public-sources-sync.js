@@ -487,7 +487,8 @@ function parseSource(html,source,today=ammanToday()){
  return parseGenericSource(html,source,today);
 }
 function parseGenericSource(html,source,today=ammanToday()){
- if(source.key==='just')return parseJUST(html,source);\n if(source.key==='gam')return parseGAM(html,source,today);
+ if(source.key==='just')return parseJUST(html,source);
+  if(source.key==='gam')return parseGAM(html,source,today);
  if(source.key==='jprc')return parseJprc(html,source,today);
  const blocks=candidateBlocks(html),items=[],seen=new Set();
  const consume=(block,baseUrl)=>{
