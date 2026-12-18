@@ -606,13 +606,45 @@ function upgradeOpportunitySyncRuns(db) {
       source_key TEXT NOT NULL,
       started_at INTEGER NOT NULL,
       finished_at INTEGER NOT NULL,
-      status TEXT NOT NULL CHECK(status IN ('success','failed','skipped')),
+      status TEXT NOT NULL CHECK(status IN ('running','success','failed','skipped')),
       received INTEGER NOT NULL DEFAULT 0,
       added INTEGER NOT NULL DEFAULT 0,
       updated INTEGER NOT NULL DEFAULT 0,
       duration_ms INTEGER NOT NULL DEFAULT 0,
       error TEXT
     );
+  `);
+  // Existing databases may have the older CHECK constraint. Rebuild this
+  // small history table additively so in-progress source runs can be recorded.
+  const schema = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='opportunity_sync_runs'").get();
+  if (schema && !schema.sql.includes("'running'")) {
+    const rebuild = db.transaction(() => {
+      db.exec('ALTER TABLE opportunity_sync_runs RENAME TO opportunity_sync_runs_legacy');
+      db.exec(`
+        CREATE TABLE opportunity_sync_runs (
+          id TEXT PRIMARY KEY,
+          source_key TEXT NOT NULL,
+          started_at INTEGER NOT NULL,
+          finished_at INTEGER NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('running','success','failed','skipped')),
+          received INTEGER NOT NULL DEFAULT 0,
+          added INTEGER NOT NULL DEFAULT 0,
+          updated INTEGER NOT NULL DEFAULT 0,
+          duration_ms INTEGER NOT NULL DEFAULT 0,
+          error TEXT
+        )
+      `);
+      db.exec(`
+        INSERT INTO opportunity_sync_runs
+          (id,source_key,started_at,finished_at,status,received,added,updated,duration_ms,error)
+        SELECT id,source_key,started_at,finished_at,status,received,added,updated,duration_ms,error
+        FROM opportunity_sync_runs_legacy
+      `);
+      db.exec('DROP TABLE opportunity_sync_runs_legacy');
+    });
+    rebuild();
+  }
+  db.exec(`
     CREATE INDEX IF NOT EXISTS idx_opportunity_sync_runs_source
       ON opportunity_sync_runs(source_key, finished_at DESC);
   `);
