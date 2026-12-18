@@ -510,14 +510,15 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url,options={}){
  // Official Jordanian hosts differ in IPv4/IPv6 reachability; try the fixed IPv4
  // route first and then let the resolver pick a family, with a bounded total wait.
- const attempts=Number(options.attempts)||2;
+ const attempts=Number.isInteger(options.attempts)&&options.attempts>0?Math.min(options.attempts,2):2;
+ const timeoutMs=Number.isFinite(Number(options.timeoutMs))?Math.min(Math.max(Number(options.timeoutMs),5000),30000):30000;
  const families=Object.hasOwn(options,'family')?[options.family]:[4,null];
  const failures=[];
  for(const family of families){
   for(let attempt=0;attempt<attempts;attempt++){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after 30000ms'),{code:'ETIMEDOUT'})),35000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+5000);
    try{
-    const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs:30000,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family});
+    const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family});
     if(!r.ok)throw new Error('HTTP '+r.status);
     if(family===null)console.log('[jordan-net] اتصال ناجح عبر اختيار DNS تلقائي host='+new URL(url).hostname);
     return await r.text();
@@ -589,7 +590,9 @@ function normalizeOpportunityStatus(item,source,today=ammanToday()){
  return item.closingAt>=today?'open':'closed';
 }
 async function syncOne(source,options={}){
- const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:fetchHtml);
+ // Keep every authority moving: a failed upstream host must not hold the full
+ // six-hour cycle for minutes per retry. Use one bounded attempt per address family.
+ const requestHtml=options.fetchHtml||(source.key==='modee'?fetchHtmlModee:(url=>fetchHtml(url,{attempts:1,timeoutMs:12000})));
  let html=await requestHtml(source.url);
  if(source.pagination&&source.pagination.queryParam&&Number(source.pagination.maxPages)>1){
   const base=new URL(source.url);
@@ -694,7 +697,13 @@ async function syncJordanPublicSources(options={}){
    console.log('[jordan-public] بدء '+source.key+' '+source.url);
    if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error)));}}
    try{
-    const result=await syncOne(source,{fetchDetails:options.fetchDetails,fetchHtml:options.fetchHtml});
+    const result=await syncOne(source,{
+     fetchDetails:options.fetchDetails,
+     fetchHtml:options.fetchHtml||(source.key==='modee'?fetchHtmlModee:(url=>fetchHtml(url,{attempts:1,timeoutMs:12000}))),
+     // Detail pages are best-effort. Cap per-source work so one large authority
+     // cannot prevent later authorities from receiving a sync attempt/history row.
+     detailLimit:Number.isInteger(options.detailLimit)?options.detailLimit:8
+    });
     sourceResult={ok:true,...result};
     console.log('[jordan-public] انتهاء '+source.key+' OK '+JSON.stringify(result));
    }catch(e){
