@@ -44,9 +44,8 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(!source.includes("for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))"));
 
   const jordanKeys=['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'];
-  for (const key of jordanKeys) {
-    assert.ok(source.includes("await runSource('"+key+"',()=>syncJordanSource('"+key+"'))"), 'each Jordan authority must have an independent scheduler deadline: '+key);
-  }
+  assert.ok(source.includes("for (const sourceKey of ['"+jordanKeys.join("','")+"'])"), 'all live Jordan public authorities must remain scheduled independently');
+  assert.ok(source.includes('await runSource(sourceKey,()=>syncJordanSource(sourceKey))'), 'each Jordan authority must receive an independent scheduler deadline');
   assert.ok(!source.includes("runSource('jordan-public'"), 'Jordan authorities must not share one aggregate timeout');
   for (const archivedKey of ['gtd_results','gtd_referrals','gpd']) {
     assert.ok(!jordanKeys.includes(archivedKey), 'archived-only source must not be scheduled as a live opportunity');
