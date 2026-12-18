@@ -121,8 +121,9 @@ async function runOpportunitySyncJob() {
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
-  // Prioritize the two Jordan feeds requested by MMC. They must not wait behind
-  // slower unrelated sources during the first production cycle after deployment.
+  // Critical MMC feeds run first and independently: a slow authority must never
+  // prevent JONEPS or TED from receiving a fresh attempt and persisted result.
+  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}));
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:[key],fetchDetails:true,
     onSourceStart:(sourceKey,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,{ok:true,running:true}),
@@ -157,9 +158,6 @@ async function runOpportunitySyncJob() {
   // MoDEE can time out on Render's outbound route; keep it after the other Jordan feeds and universities.
   // MoDEE has a 60-second network deadline; keep it after the other Jordan sources and universities.
   await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
-  // JONEPS can spend up to a minute in network fallbacks; run it after all Jordan feeds
-  // so it cannot delay the ministries, public authorities, or the five universities.
-  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}));
   // Optional ministry feeds are scheduled only after an operator explicitly enables a verified source.
   const extraSourceConnector=require('./extra-sources-sync');
   if(extraSourceConnector.loadSources().length) await runSource('extra-sources',()=>extraSourceConnector.syncExtraSources());
