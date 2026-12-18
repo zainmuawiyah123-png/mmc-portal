@@ -172,6 +172,7 @@ router.get('/contractor/opportunities', (req,res) => {
     ORDER BY ${column}
   `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+  res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma','no-cache');
   const latestRuns=db.prepare(`SELECT source_key,started_at,finished_at,status,received,added,updated,error
     FROM (SELECT source_key,started_at,finished_at,status,received,added,updated,error,
