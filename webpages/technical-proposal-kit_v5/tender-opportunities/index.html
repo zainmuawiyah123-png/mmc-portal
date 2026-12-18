@@ -402,7 +402,31 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
        titleLink.rel='noopener noreferrer';
        titleLink.textContent=String(o.title||'');
        titleLink.setAttribute('aria-label',(en?'Copy title and open official source: ':'نسخ اسم العطاء وفتح المصدر الرسمي: ')+String(o.title||''));
-       titleLink.addEventListener('click',()=>{copyTitleSynchronously();});
+       titleLink.addEventListener('click',async event=>{
+         // Do not allow the browser's default navigation to race the clipboard.
+         // Navigate in the same tab only after the title has actually been copied.
+         event.preventDefault();
+         event.stopPropagation();
+         const title=String(o.title||'').trim();
+         if(!title)return;
+         try{
+           if(navigator.clipboard&&window.isSecureContext){
+             await navigator.clipboard.writeText(title);
+           }else if(!copyTitleSynchronously()){
+             throw new Error('copy-failed');
+           }
+           if(copyStatus)copyStatus.textContent=en?'Tender title copied. Opening official source…':'تم نسخ اسم العطاء. جارٍ فتح الموقع الرسمي…';
+           window.location.assign(titleLink.href);
+         }catch(_){
+           // Older mobile browsers may reject Clipboard API; try the synchronous
+           // selection fallback while still in this click flow.
+           if(copyTitleSynchronously()){
+             window.location.assign(titleLink.href);
+           }else if(copyStatus){
+             copyStatus.textContent=en?'Could not copy the title. The official page was not opened.':'تعذر نسخ الاسم؛ لم يتم فتح الموقع حتى لا تفقد اسم العطاء.';
+           }
+         }
+       });
        titleHeading.textContent='';
        titleHeading.appendChild(titleLink);
      }
