@@ -514,7 +514,7 @@ test('title-click listing redirects use server-owned allowlisted destinations wh
   ['apc','https://arabpotash.com/EN/Modules/Tenders'],
   ['joneps','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'],
   ['mutah','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
-  ['moh','https://www.moh.gov.jo/en/modules/tenders'],
+  ['moh','https://www.moh.gov.jo/ar/modules/tenders'],
   ['mol','https://www.mol.gov.jo/En/Modules/Tenders']
  ];
  for(const [key] of listings){
