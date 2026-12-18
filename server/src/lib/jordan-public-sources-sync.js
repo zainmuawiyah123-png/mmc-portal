@@ -692,6 +692,7 @@ async function syncJordanPublicSources(options={}){
    const sourceStarted=Date.now();
    let sourceResult;
    console.log('[jordan-public] بدء '+source.key+' '+source.url);
+   if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error)));}}
    try{
     const result=await syncOne(source,{fetchDetails:options.fetchDetails,fetchHtml:options.fetchHtml});
     sourceResult={ok:true,...result};
