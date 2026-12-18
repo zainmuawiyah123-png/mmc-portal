@@ -397,6 +397,9 @@ test('public tender directory requires a paid subscription for every document',a
  assert.ok(page.data.includes('data-copy-tender-title'),'every tender card must retain a dedicated copy-title control');
  assert.ok(page.data.includes('const copyTitleSynchronously=()=>'),'tender title is copied synchronously on the trusted click');
  assert.ok(page.data.includes('window.location.assign(officialSourceHref)'),'the resolved official destination opens through the current-tab, server-gated redirect');
+ assert.ok(page.data.includes("copyTitle.addEventListener('click',async event=>"),'the dedicated copy control must copy without navigating away');
+ assert.ok(page.data.includes('fetch(officialSourceApi'),'the copy control verifies the paid directory entitlement');
+ assert.ok(page.data.includes('navigator.clipboard.writeText(title)'),'the dedicated control copies the exact tender title');
  assert.ok(page.data.includes("sourceKey==='joneps'"),'JONEPS keeps its official search-list workflow');
  assert.ok(page.data.includes('data-source-key="moj"'),'Ministry of Justice is connected to the same official-source fallback flow');
 
