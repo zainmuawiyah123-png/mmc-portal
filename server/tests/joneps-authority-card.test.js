@@ -70,7 +70,8 @@ test('tender title click copies the title without bypassing the server entitleme
 
 test('public listing fallbacks are handled by the server redirect endpoint', () => {
   assert.ok(html.includes("sourceKey==='joneps'"));
-  assert.ok(html.includes("sourceKey==='joneps'?'&listing=1':''"));
+  assert.ok(html.includes("titleCopyListingSources.includes(sourceKey)?'&listing=1':''"));
+  assert.ok(html.includes("titleCopyListingSources=['joneps','mutah','modee','moa','yu','moj','mol']"));
   assert.ok(html.includes("officialSourceHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
