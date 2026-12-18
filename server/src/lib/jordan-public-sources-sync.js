@@ -508,40 +508,46 @@ function parseGenericSource(html,source,today=ammanToday()){
 function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url,options={}){
- // Official Jordanian hosts differ in IPv4/IPv6 reachability; try IPv4 then
- // resolver-selected addressing. A per-source signal can cancel the active socket.
- const attempts=Number.isInteger(options.attempts)&&options.attempts>0?Math.min(options.attempts,2):2;
+ // Try Node's native Fetch transport first (the transport used by the previously
+ // working JONEPS connector), then retain the isolated IPv4/DNS fallbacks.
  const timeoutMs=Number.isFinite(Number(options.timeoutMs))?Math.min(Math.max(Number(options.timeoutMs),5000),30000):30000;
- const families=Object.hasOwn(options,'family')?[options.family]:[4,null];
- const failures=[];
  const externalSignal=options.signal;
- for(const family of families){
-  for(let attempt=0;attempt<attempts;attempt++){
-   const controller=new AbortController();
-   const abortFromExternal=()=>controller.abort(externalSignal.reason||Object.assign(new Error('Jordan source cancelled'),{code:'ABORT_ERR'}));
-   if(externalSignal?.aborted)abortFromExternal();
-   else externalSignal?.addEventListener('abort',abortFromExternal,{once:true});
-   const timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+1000);
-   try{
-    const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    if(family===null)console.log('[jordan-net] اتصال ناجح عبر اختيار DNS تلقائي host='+new URL(url).hostname);
-    return await r.text();
-   }catch(error){
-    const cause=error.cause||{};
-    const code=error.code||error.errno||cause.code||cause.errno||'unknown';
-    failures.push((family===null?'auto':'IPv4')+': code='+code+' message='+String(error.message||'unknown').slice(0,140));
-    if(externalSignal?.aborted)break;
-    if(attempt+1<attempts)await wait(Number(options.retryDelayMs)||350);
-   }finally{
-    clearTimeout(timer);
-    externalSignal?.removeEventListener('abort',abortFromExternal);
-   }
+ const headers={Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
+ const failures=[];
+ const attempt=async(label,run)=>{
+  const controller=new AbortController();
+  const abortFromExternal=()=>controller.abort(externalSignal.reason||Object.assign(new Error('Jordan source cancelled'),{code:'ABORT_ERR'}));
+  if(externalSignal?.aborted)abortFromExternal();
+  else externalSignal?.addEventListener('abort',abortFromExternal,{once:true});
+  const timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs);
+  try{
+   const response=await run(controller.signal);
+   if(!response.ok)throw Object.assign(new Error('HTTP '+response.status),{status:response.status});
+   return await response.text();
+  }catch(error){
+   const cause=error.cause||{},code=error.code||error.errno||cause.code||cause.errno||'unknown';
+   failures.push(label+': code='+code+' message='+String(error.message||error).slice(0,140));
+   if(error.status&&error.status<500&&error.status!==429)throw error;
+   return null;
+  }finally{
+   clearTimeout(timer);
+   externalSignal?.removeEventListener('abort',abortFromExternal);
+  }
+ };
+ if(typeof global.fetch==='function'){
+  const html=await attempt('native-fetch',signal=>global.fetch(url,{headers,redirect:'follow',signal}));
+  if(html!==null)return html;
+ }
+ for(const family of [4,null]){
+  const html=await attempt(family===null?'auto':'IPv4',signal=>fetchHtmlIPv4(url,{headers,signal,timeoutMs,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family}));
+  if(html!==null){
+   if(family===null)console.log('[jordan-net] اتصال ناجح عبر اختيار DNS تلقائي host='+new URL(url).hostname);
+   return html;
   }
   if(externalSignal?.aborted)break;
  }
  const host=new URL(url).hostname;
- throw new Error('تعذر الاتصال بالمصدر الرسمي host='+host+' بعد محاولات IPv4 واختيار DNS تلقائي؛ قد يكون الموقع محجوباً عن الخادم أو الشبكة غير مستقرة ('+failures.join(' | ')+')');
+ throw new Error('تعذر الاتصال بالمصدر الرسمي host='+host+' عبر native fetch ثم مسارات IPv4/DNS ('+failures.join(' | ')+')');
 }
 async function fetchHtmlModee(url,options={}){
  const failures=[];
