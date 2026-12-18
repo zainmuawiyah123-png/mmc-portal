@@ -14,6 +14,7 @@ const VERIFIED_NOTICE_URLS=Object.freeze({});
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
 async function fetchJonepsPage(url,{fetchImpl=global.fetch}={}){
+ const startedAt=Date.now();
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),20000);
  try{
@@ -23,8 +24,27 @@ async function fetchJonepsPage(url,{fetchImpl=global.fetch}={}){
    redirect:'follow',
    signal:controller.signal
   });
-  if(!response.ok)throw new Error('JONEPS returned HTTP '+response.status);
+  if(!response.ok)throw Object.assign(new Error('JONEPS returned HTTP '+response.status),{status:response.status});
   return await response.text();
+ }catch(error){
+  const cause=error&&error.cause||null;
+  const diagnostic={
+   host:new URL(url).hostname,
+   elapsedMs:Date.now()-startedAt,
+   name:error&&error.name||'Error',
+   message:String(error&&error.message||error).slice(0,240),
+   code:error&&(error.code||error.errno)||null,
+   causeName:cause&&cause.name||null,
+   causeMessage:cause&&String(cause.message||'').slice(0,240)||null,
+   causeCode:cause&&(cause.code||cause.errno)||null,
+   causeAddress:cause&&cause.address||null,
+   causePort:cause&&cause.port||null,
+   aborted:controller.signal.aborted
+  };
+  console.error('[joneps-native-fetch-diagnostic] '+JSON.stringify(diagnostic));
+  const enriched=new Error('JONEPS native fetch failed: '+diagnostic.message+'; cause='+(diagnostic.causeCode||diagnostic.causeMessage||'none')+'; elapsedMs='+diagnostic.elapsedMs);
+  enriched.cause=error;
+  throw enriched;
  }finally{clearTimeout(timer);}
 }
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
