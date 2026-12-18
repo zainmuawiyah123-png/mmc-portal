@@ -1,0 +1,9 @@
+{
+  "_readme":"مصادر إضافية. moin وmodee مفعّلان بعد التحقق من صفحات القوائم، وmop/moa معطلان حتى تثبت صفحة العطاءات الفعلية. لا يُحفظ أي إعلان دون تاريخ موثق.",
+  "sources":[
+    {"key":"moin","name":"وزارة الاستثمار","authority":"وزارة الاستثمار — Ministry of Investment","url":"https://moin.gov.jo/En/Modules/Tenders","country":"JO","enabled":true},
+    {"key":"modee","name":"وزارة الاقتصاد الرقمي والريادة","authority":"وزارة الاقتصاد الرقمي والريادة — MoDEE","url":"https://modee.gov.jo/en/modules/advancedtenders","country":"JO","enabled":true},
+    {"key":"mop","name":"وزارة التخطيط والتعاون الدولي","authority":"وزارة التخطيط والتعاون الدولي — MoPIC","url":"https://mop.gov.jo/En/Modules/Tenders","country":"JO","enabled":false},
+    {"key":"moa","name":"وزارة الزراعة","authority":"وزارة الزراعة — Ministry of Agriculture","url":"https://www.moa.gov.jo/En/Modules/Tenders","country":"JO","enabled":false}
+  ]
+}
