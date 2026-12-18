@@ -43,13 +43,13 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes('// Per-authority Jordan health is persisted incrementally by onSourceResult'));
   assert.ok(!source.includes("for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))"));
 
-  const jordanBatch = source.match(/runSource\('jordan-public',\(\)=>require\('\.\/jordan-public-sources-sync'\)\.syncJordanPublicSources\(\{\s*includeKeys:\[([^\]]+)\]/);
-  assert.ok(jordanBatch, 'the scheduled Jordan public-source batch must be configured');
-  for (const key of ['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo']) {
-    assert.ok(jordanBatch[1].includes("'"+key+"'"), 'missing scheduled Jordan source: '+key);
+  const jordanKeys=['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'];
+  for (const key of jordanKeys) {
+    assert.ok(source.includes("await runSource('"+key+"',()=>syncJordanSource('"+key+"'))"), 'each Jordan authority must have an independent scheduler deadline: '+key);
   }
+  assert.ok(!source.includes("runSource('jordan-public'"), 'Jordan authorities must not share one aggregate timeout');
   for (const archivedKey of ['gtd_results','gtd_referrals','gpd']) {
-    assert.ok(!jordanBatch[1].includes("'"+archivedKey+"'"), 'archived-only source must not be scheduled as a live opportunity');
+    assert.ok(!jordanKeys.includes(archivedKey), 'archived-only source must not be scheduled as a live opportunity');
   }
   assert.ok(source.includes("for (const universityKey of ['aabu','mutah','bau','yu','hu'])"), 'all five universities must run through the dedicated parser');
   assert.ok(source.includes("runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey))"));
