@@ -191,6 +191,7 @@ body{background:#f59e0b!important}
 </div>
 <div id="opp-results" class="grid"><p class="muted">جارٍ تحميل العطاءات المسجلة...</p></div>
 <p class="muted" id="opp-count"></p>
+<button type="button" class="btn" id="opp-more" hidden style="margin:10px auto;display:block">عرض المزيد</button>
 <div id="opp-admin" class="source-admin" hidden style="margin-top:18px">
 <h3>إدارة مصادر العطاءات (للمسؤولين فقط)</h3><button class="btn" id="oa-sync-joneps" type="button">مزامنة عطاءات JONEPS الأردنية</button><button class="btn" id="oa-sync-modee" type="button">مزامنة عطاءات وزارة الاقتصاد الرقمي</button><button class="btn" id="oa-sync-iraq-itp" type="button">مزامنة عطاءات العراق</button><button class="btn" id="oa-sync-egypt-eoneps" type="button">مزامنة عطاءات مصر</button><button class="btn" id="oa-sync-apc" type="button">مزامنة عطاءات البوتاس</button><button class="btn" id="oa-sync-jprc" type="button">مزامنة مصفاة البترول JPRC</button><button class="btn" id="oa-sync-nepco" type="button">مزامنة شركة الكهرباء الوطنية NEPCO</button><button class="btn" id="oa-import-jpmc" type="button">إدخال لقطة الفوسفات JPMC المتحققة</button><button class="btn" id="oa-import-amman" type="button">مزامنة عطاءات أمانة عمّان الآن</button><button class="btn" id="oa-sync-ted" type="button">مزامنة عطاءات TED الآن</button><button class="btn" id="oa-sync-worldbank" type="button">مزامنة إعلانات البنك الدولي الآن</button><button class="btn" id="oa-sync-ungm" type="button">مزامنة إعلانات UNGM</button><button class="btn" id="oa-sync-vendorpanel" type="button">مزامنة عطاءات أستراليا — VendorPanel</button><button class="btn" id="oa-import-ungm" type="button">إدخال إعلان FAO الأردن الموثق — يغلق 7/11</button><span id="oa-sync-message" class="muted"></span><h3>سجل المزامنة</h3><button class="btn" id="oa-sync-history-refresh" type="button">تحديث سجل المصادر</button><div id="oa-sync-history" class="muted">لم يتم تحميل سجل المزامنة بعد.</div><h3>إضافة إعلان يدوياً</h3>
 <p class="muted">أدخل بيانات الإعلان كما وردت في المصدر الأصلي. لا تضع رابطاً غير رسمي للتقديم.</p>
@@ -220,6 +221,8 @@ body{background:#f59e0b!important}
  const dateFrom=document.getElementById('opp-date-from'),dateTo=document.getElementById('opp-date-to');
  const sortSelect=document.getElementById('opp-sort');
  let selectedCategory='all';
+ let oppOffset=0;
+ const oppPageSize=200;
  const categoryRules={buildings:/build|building|construction|civil works|مبان|أبنية|إنشاء|مدني/i,roads:/road|infrastructure|highway|شبك|طرق|بنية تحتية/i,energy:/energy|electric|power|utility|utilities|petroleum|fuel|طاقة|كهرباء|نفط|مشتقات/i,water:/water|wastewater|sewer|sanitation|مياه|صرف صحي/i,mep:/mechanical|electrical|hvac|plumbing|mep|كهروميكانيك|ميكانيك|تكييف/i,supplies:/supply|supplies|goods|equipment|materials|لوازم|توريد|مواد|معدات/i,consulting:/consult|design|supervision|engineering service|استشار|تصميم|إشراف|هندسة/i,it:/software|information technology|digital|telecom|systems|تقنية|برمجيات|أنظمة|اتصالات/i,maintenance:/maintenance|operation|cleaning|security|صيانة|تشغيل|نظافة|حراسة/i};
  const categoryLabels={all:['كل المجالات','All sectors'],buildings:['الأبنية والإنشاءات','Buildings & construction'],roads:['الطرق والبنية التحتية','Roads & infrastructure'],energy:['الطاقة والكهرباء','Energy & electricity'],water:['المياه والصرف الصحي','Water & wastewater'],mep:['الميكانيك والتكييف','MEP & HVAC'],supplies:['المواد والتوريدات','Supplies & materials'],consulting:['الاستشارات والتصميم','Consulting & design'],it:['تقنية المعلومات','IT & digital'],maintenance:['الخدمات والصيانة','Services & maintenance']};
  const matchesCategory=o=>selectedCategory==='all'||categoryRules[selectedCategory]?.test(String(o.sector||''));
@@ -269,10 +272,10 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   });
   if(selected)select.value=selected;
  };
- async function load(){
+ async function load(append=false){
   const en=isEn();
-  results.textContent=en?'Loading opportunities...':'جارٍ تحميل النتائج...';
-  const p=new URLSearchParams();if(q.value.trim())p.set('q',q.value.trim());if(country.value)p.set('country',country.value);if(status.value)p.set('status',status.value);if(source.value)p.set('source',source.value);
+  if(!append){oppOffset=0;results.textContent=en?'Loading opportunities...':'جارٍ تحميل النتائج...';}
+  const p=new URLSearchParams();if(q.value.trim())p.set('q',q.value.trim());if(country.value)p.set('country',country.value);if(status.value)p.set('status',status.value);if(source.value)p.set('source',source.value);p.set('limit',String(oppPageSize));p.set('offset',String(oppOffset));
   try{
    const res=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin',signal:AbortSignal.timeout(15000)});
    const data=await res.json().catch(()=>({}));
@@ -318,8 +321,8 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    if(dateFrom.value&&dateTo.value&&dateFrom.value>dateTo.value){results.textContent=en?'The start date must be before the end date.':'يجب أن يكون تاريخ البداية قبل تاريخ النهاية.';document.getElementById('opp-count').textContent='';return;}
    const opportunities=allOpportunities.filter(o=>matchesCategory(o)&&matchesClosingDate(o));
    opportunities.sort((a,b)=>{const av=String(a.closingAt||'').slice(0,10),bv=String(b.closingAt||'').slice(0,10);if(sortSelect.value==='title_asc')return String(a.title||'').localeCompare(String(b.title||''),en?'en':'ar');if(!av)return 1;if(!bv)return -1;return sortSelect.value==='closing_desc'?bv.localeCompare(av):av.localeCompare(bv)});
-   results.innerHTML='';
-   if(!opportunities.length){
+   if(!append)results.innerHTML='';
+   if(!opportunities.length&&oppOffset===0){
     const empty=document.createElement('p');empty.className='muted';
     empty.textContent=source.value?(en?'No notices from this source are currently indexed in MMC. Open the official source below.':'لا توجد إعلانات مفهرسة من هذا المصدر داخل MMC حالياً. يمكنك فتح صفحة الجهة الرسمية أدناه.'):(en?'No registered notices match these filters.':'لا توجد إعلانات مسجلة تطابق هذه الفلاتر والتصنيف حالياً.');
     results.appendChild(empty);
@@ -436,7 +439,10 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     });
     results.appendChild(card);
    });
-   document.getElementById('opp-count').textContent=(en?'Results: ':'عدد النتائج: ')+data.count;
+   oppOffset+=allOpportunities.length;
+   const total=Number.isFinite(Number(data.total))?Number(data.total):Number(data.count)||0;
+   document.getElementById('opp-count').textContent=(en?'Results: ':'عدد النتائج: ')+total+(total>oppOffset?' ('+(en?'showing ':'المعروض ')+oppOffset+')':'');
+   const more=document.getElementById('opp-more');if(more){more.hidden=!data.hasMore;more.textContent=en?'Load more':'عرض المزيد';}
    const listed=opportunities;
    const stat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
    stat('opp-stat-count',opportunities.length);
@@ -605,6 +611,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
  window.reloadTenderList=load;
  fetch('/api/demo-sso/presenter-status',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(info=>{if(info&&info.demo)markDemoFullAccess()}).catch(()=>{});
  document.getElementById('opp-search').addEventListener('click',load);
+ const moreButton=document.getElementById('opp-more');if(moreButton)moreButton.addEventListener('click',()=>load(true));
  source.addEventListener('change',load);country.addEventListener('change',load);status.addEventListener('change',load);
  dateFrom.addEventListener('change',load);dateTo.addEventListener('change',load);
  sortSelect.addEventListener('change',load);
