@@ -355,7 +355,11 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     const copyTitle=card.querySelector('[data-copy-tender-title]');
     const copyStatus=card.querySelector('[data-copy-tender-status]');
     const titleHeading=card.querySelector('h3');
-    const officialListingHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1&listing=1'+
+    // JONEPS uses the agreed copy-title + official search-list workflow.
+    // Other sources first open the verified individual notice; the server
+    // falls back to that source's official listing only when no notice exists.
+    const listingQuery=sourceKey==='joneps'?'&listing=1':'';
+    const officialSourceHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'+listingQuery+
       (fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl):'');
     const copyTenderTitle=async()=>{
       const title=String(o.title||'').trim();
@@ -400,11 +404,11 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
     });
     if(titleHeading){
       const titleLink=document.createElement('a');
-      titleLink.href=officialListingHref;
+      titleLink.href=officialSourceHref;
       titleLink.target='_self';
       titleLink.rel='noopener noreferrer';
       titleLink.textContent=String(o.title||'');
-      titleLink.setAttribute('aria-label',(en?'Copy title and open official tender listing: ':'نسخ اسم العطاء وفتح صفحة الجهة الرسمية: ')+String(o.title||''));
+      titleLink.setAttribute('aria-label',(sourceKey==='joneps'?(en?'Copy title and open official JONEPS search: ':'نسخ اسم العطاء وفتح البحث الرسمي في JONEPS: '):(en?'Copy title and open the individual notice: ':'نسخ اسم العطاء وفتح الإعلان الفردي: '))+String(o.title||''));
       titleLink.addEventListener('click',()=>{
         const title=String(o.title||'').trim();
         if(!title)return;
