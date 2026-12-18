@@ -413,9 +413,10 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // Gate every official-source navigation path, including public listing fallbacks.
   // Public summaries remain readable, but opening any source page requires directory access.
   if(requireDirectoryAccess()) return;
-  // The tender-title click intentionally opens the source's listing page (not
-  // an individual notice) so the copied title can be pasted into its search.
-  // Keep the destination server-validated and behind the same subscription gate.
+  // JONEPS title clicks intentionally open its official search listing so the
+  // copied title can be pasted there. Other sources resolve to a verified
+  // individual notice first, with only a validated source-specific fallback.
+  // Every destination remains behind the same paid directory access gate.
   if(redirectMode && sourceKey==='joneps' && String(req.query.listing||'')==='1') {
     const clientListing=isAllowedPublicDocumentUrl(sourceKey,fallbackFromClient)?fallbackFromClient:'';
     const defaultListing=OFFICIAL_LISTING_URLS[sourceKey]||'';
