@@ -2,6 +2,7 @@
 const fs=require('fs');
 const path=require('path');
 const jp=require('./jordan-public-sources-sync');
+const {getDB,uid}=require('../db');
 const DATA_PATH=path.join(__dirname,'..','data','extra-sources.json');
 const RESERVED=new Set(['ted','ungm','worldbank','gtd','ppd','aseza','joneps','amman','gam','jpmc','nepco','jprc','apc','aabu','mutah','bau','yu','hu','ecepp','undp','adb','iom','findatender','contractsfinder','pcs','sell2wales','austender']);
 function loadSources(file=DATA_PATH){
@@ -22,7 +23,31 @@ function parseExtra(html,source,today){return jp.parseSource(html,source,today).
 async function syncExtraSource(source,{html=null}={}){
  const body=html!=null?html:await jp.fetchHtml(source.url),items=parseExtra(body,source);
  if(!items.length)throw new Error('الصفحة فُتحت لكن لم يُقرأ منها عطاء بتاريخ موثق؛ لم يُغيَّر شيء في قاعدة البيانات.');
- return jp.persistItems(source,items,new Map());
+ const db=getDB();
+ const upsert=db.prepare(`INSERT INTO tender_opportunities
+  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
+  VALUES (@rowId,@sourceKey,@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language,@detailsJson)
+  ON CONFLICT(source_key,external_id) DO UPDATE SET title=excluded.title,authority=excluded.authority,country=excluded.country,
+   sector=excluded.sector,tender_number=excluded.tender_number,summary=excluded.summary,
+   published_at=COALESCE(excluded.published_at,tender_opportunities.published_at),
+   closing_at=COALESCE(excluded.closing_at,tender_opportunities.closing_at),source_url=excluded.source_url,
+   application_url=excluded.application_url,status=CASE WHEN tender_opportunities.status='cancelled' THEN 'cancelled' ELSE excluded.status END,
+   language=excluded.language,details_json=COALESCE(excluded.details_json,tender_opportunities.details_json),updated_at=unixepoch()`);
+ const tx=db.transaction(rows=>{
+  let added=0,updated=0;
+  for(const item of rows){
+   const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get(source.key,item.id);
+   const rowId=old?old.id:uid('opp_');
+   upsert.run({rowId,sourceKey:source.key,externalId:item.id,title:item.title,authority:item.authority||source.authority,
+    country:item.country||source.country||'JO',sector:item.sector||null,tenderNumber:item.tenderNumber||null,
+    summary:item.summary||null,publishedAt:item.publishedAt||null,closingAt:item.closingAt||null,
+    sourceUrl:item.sourceUrl||source.url,applicationUrl:item.applicationUrl||null,status:item.status||'open',
+    language:item.language||'ar',detailsJson:item.details?JSON.stringify(item.details):null});
+   if(old)updated++;else added++;
+  }
+  return{added,updated};
+ });
+ return{...tx(items),received:items.length,normalized:items.length,source:source.key,sourceUrl:source.url};
 }
 async function syncExtraSources({keys=null,file=DATA_PATH}={}){
  const sources=loadSources(file).filter(s=>!keys||keys.includes(s.key)),results={};
