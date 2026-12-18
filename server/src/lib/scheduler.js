@@ -142,6 +142,9 @@ async function runOpportunitySyncJob() {
   for (const universityKey of ['aabu','mutah','bau','yu','hu']) {
     await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
   }
+  // Optional ministry feeds are scheduled only after an operator explicitly enables a verified source.
+  const extraSourceConnector=require('./extra-sources-sync');
+  if(extraSourceConnector.loadSources().length) await runSource('extra-sources',()=>extraSourceConnector.syncExtraSources());
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
