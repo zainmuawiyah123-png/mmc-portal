@@ -399,6 +399,7 @@ test('MMCUI-04 — كل بطاقات الجهات لها فلاتر مصدر ف�
   assert.ok(selectMatch, 'قائمة المصادر غير موجودة');
   const options = new Set([...selectMatch[0].matchAll(/<option value="([^"]+)"/g)].map(match => match[1]));
   const cardKeys = [...tenderDirectory.matchAll(/data-source-key="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(tenderDirectory.includes('<option value="moj"'), 'وزارة العدل must be available as a tender source filter');
   for (const key of new Set(cardKeys)) assert.ok(options.has(key), 'مصدر البطاقة غير موجود في القائمة: ' + key);
   assert.ok(options.has('amman'), 'يجب استخدام مفتاح أمانة عمّان المحفوظ في سجلات العطاءات');
   assert.ok(!options.has('gam'), 'يجب عدم استخدام مفتاح gam كفلتر للسجلات المحفوظة باسم amman');
