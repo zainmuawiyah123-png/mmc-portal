@@ -14,6 +14,7 @@ const TrialAccess = require('../lib/public-tender-download-access');
 const OFFICIAL_LISTING_URLS = Object.freeze({
   joneps: 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
   ungm: 'https://www.ungm.org/Public/Notice',
+  aabu: 'https://www.aabu.edu.jo/en/departments/tenders/pages/AllAnnouncements.aspx',
   aseza: 'https://www.aseza.jo/EN/Modules/Tenders',
   modee: 'https://modee.gov.jo/AR/Modules/AdvancedTenders',
   gtd: 'https://gtd.gov.jo/AR/Modules/TendersUnderOffering',
