@@ -338,14 +338,21 @@ function start() {
   // bootstrap it separately here: with scheduled sync disabled that would
   // crawl and persist the same official notices twice on every deploy.
 
-  const jpmcSyncStartedAt = Date.now();
-  try {
-    const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
-    require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: true, ...result });
-    console.log(`[JPMC] verified snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
-  } catch (err) {
-    try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
-    console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+  const jonepsOnlyTest = process.env.JONEPS_ONLY_TEST === 'true';
+  // In the isolated Virginia test, skip every startup import except the
+  // explicitly selected JONEPS connector. This flag is never enabled in production.
+  if (!jonepsOnlyTest) {
+    const jpmcSyncStartedAt = Date.now();
+    try {
+      const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
+      require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: true, ...result });
+      console.log(`[JPMC] verified snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
+    } catch (err) {
+      try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
+      console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+    }
+  } else {
+    console.log('[test-isolation] JPMC and all other startup imports are disabled; JONEPS only.');
   }
 
   const app = createApp();
@@ -371,12 +378,26 @@ function start() {
       console.log('  صحة التخزين  : ✗ خطأ في التهيئة — ' + e.message);
     }
 
-    require('./lib/scheduler').startScheduler();
+    if (!jonepsOnlyTest) require('./lib/scheduler').startScheduler();
+    else console.log('[test-isolation] All cron schedulers are disabled.');
     // When the opportunity scheduler is enabled, it owns the single serialized
     // initial cycle (general/Jordan first, then UK). Avoid launching a duplicate
     // startup sync against the same SQLite database. Keep the legacy one-shot
     // fallback only when scheduled opportunity sync is explicitly disabled.
-    if (!config.OPPORTUNITY_SYNC_ENABLED) {
+    if (jonepsOnlyTest) {
+      setTimeout(async () => {
+        const scheduler = require('./lib/scheduler');
+        const startedAt = Date.now();
+        try {
+          const result = await require('./lib/joneps-sync').syncJONEPS({ maxPages: 5 });
+          scheduler.persistOpportunitySync('joneps', startedAt, { ok: true, ...result });
+          console.log('[test-isolation] JONEPS-only result: ' + JSON.stringify(result));
+        } catch (err) {
+          scheduler.persistOpportunitySync('joneps', startedAt, { ok: false, error: err.message });
+          console.error('[test-isolation] JONEPS-only failed:', err.message);
+        }
+      }, 5000).unref();
+    } else if (!config.OPPORTUNITY_SYNC_ENABLED) {
       setTimeout(async () => {
         const scheduler = require('./lib/scheduler');
         try {
