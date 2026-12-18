@@ -16,16 +16,16 @@ const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; 
 
 async function fetchJonepsPage(url,{fetchImpl=null,fetchIpv4=fetchHtmlIPv4,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
  const injected=typeof fetchImpl==='function';
- const plans=injected?[{name:'test-transport',family:null},{name:'test-transport',family:null},{name:'test-transport',family:null}]:[
-  {name:'IPv4',family:4},{name:'automatic-DNS',family:null},{name:'automatic-DNS-retry',family:null}
+ const plans=injected?[{name:'test-transport',family:null},{name:'test-transport',family:null}]:[
+  {name:'IPv4',family:4},{name:'automatic-DNS',family:null}
  ];
  const failures=[];
  for(let index=0;index<plans.length;index++){
   const plan=plans[index];
   try{
    const response=injected
-    ? await fetchImpl(url,{method:'GET',headers:JONEPS_HEADERS,redirect:'follow',signal:AbortSignal.timeout(20000)})
-    : await fetchIpv4(url,{headers:JONEPS_HEADERS,signal:AbortSignal.timeout(20000),timeoutMs:20000,family:plan.family,traceLabel:'joneps'});
+    ? await fetchImpl(url,{method:'GET',headers:JONEPS_HEADERS,redirect:'follow',signal:AbortSignal.timeout(10000)})
+    : await fetchIpv4(url,{headers:JONEPS_HEADERS,signal:AbortSignal.timeout(20000),timeoutMs:10000,family:plan.family,traceLabel:'joneps'});
    if(!response.ok){
     const error=new Error('JONEPS returned HTTP '+response.status);
     error.status=response.status;
