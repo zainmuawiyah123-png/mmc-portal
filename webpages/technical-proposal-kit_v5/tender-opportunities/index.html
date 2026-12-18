@@ -346,93 +346,88 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
        : '<button type="button" class="btn" data-opportunity-detail>'+ (en?'View details & public documents':'عرض التفاصيل والوثائق العامة')+'</button><div class="opportunity-detail" hidden></div>'),
      (o.sourceKey!=='joneps'&&o.applicationUrl?'<a href="'+esc(o.applicationUrl)+'" target="_blank" rel="noopener">'+(en?'Official submission ↗':'التقديم الرسمي ↗')+'</a>':'')
     ].join('');
-    // Familiar workflow: click the tender name to copy it and open the
-    // source-specific official destination in the current tab.
-    const sourceKey=String(o.sourceKey||'').toLowerCase();
-    const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))
-      .find(item=>String(item.dataset.sourceKey||'').toLowerCase()===sourceKey);
-    const fallbackUrl=sourceCard?.dataset.sourceUrl||'';
-    const copyTitle=card.querySelector('[data-copy-tender-title]');
-    const copyStatus=card.querySelector('[data-copy-tender-status]');
-    const titleHeading=card.querySelector('h3');
-    // JONEPS uses the agreed copy-title + official search-list workflow.
-    // Other sources first open the verified individual notice; the server
-    // falls back to that source's official listing only when no notice exists.
-    const listingQuery=sourceKey==='joneps'?'&listing=1':'';
-    const officialSourceHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'+listingQuery+
-      (fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl):'');
-    const copyTenderTitle=async()=>{
-      const title=String(o.title||'').trim();
-      if(!title)throw new Error(en?'The tender title is unavailable.':'اسم العطاء غير متاح.');
-      if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(title);
-      else{
-        const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
-        document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
-        if(!copied)throw new Error('copy-failed');
-      }
-      if(copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
-    };
-    if(copyTitle)copyTitle.addEventListener('click',async event=>{
-      event.preventDefault();event.stopPropagation();copyTitle.disabled=true;
-      try{
-        // Verify entitlement without following a redirect to JONEPS.
-        // A fetch that follows the listing redirect becomes cross-origin and
-        // is blocked by browser CORS before the title can be copied.
-        const access=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source',{
-          credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000),redirect:'manual'
-        });
-        let accessPayload={};
-        try{accessPayload=await access.json();}catch(_){}
-        if(access.status===402||access.status===401||access.status===403){
-          if(copyStatus)copyStatus.textContent=accessPayload.error?.message||(en?'An active paid Tender Directory subscription is required.':'نسخ اسم العطاء يتطلب اشتراك دليل العطاءات فعالاً.');
-          return;
-        }
-        if(!(access.ok||(access.status===404&&['INDIVIDUAL_NOTICE_UNAVAILABLE','OFFICIAL_NOTICE_UNAVAILABLE'].includes(accessPayload.error?.code)))){
-          throw new Error(accessPayload.error?.message||(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.'));
-        }
-        const title=String(accessPayload.error?.tenderTitle||o.title||'').trim();
-        if(!title)throw new Error(en?'The tender title is unavailable.':'اسم العطاء غير متاح.');
-        if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(title);
-        else{
-          const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
-          document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
-          if(!copied)throw new Error('copy-failed');
-        }
-        if(copyStatus)copyStatus.textContent=en?'Tender title copied. Paste it into the source website search.':'تم نسخ اسم العطاء. الصقه في بحث موقع الجهة.';
-      }catch(error){if(copyStatus)copyStatus.textContent=error.message||(en?'Could not copy the tender title.':'تعذر نسخ اسم العطاء.');}
-      finally{copyTitle.disabled=false;}
-    });
-    if(titleHeading){
-      const titleLink=document.createElement('a');
-      titleLink.href=officialSourceHref;
-      titleLink.target='_self';
-      titleLink.rel='noopener noreferrer';
-      titleLink.textContent=String(o.title||'');
-      titleLink.setAttribute('aria-label',(sourceKey==='joneps'?(en?'Copy title and open official JONEPS search: ':'نسخ اسم العطاء وفتح البحث الرسمي في JONEPS: '):(en?'Copy title and open the individual notice: ':'نسخ اسم العطاء وفتح الإعلان الفردي: '))+String(o.title||''));
-      titleLink.addEventListener('click',()=>{
-        const title=String(o.title||'').trim();
-        if(!title)return;
-        // Copy synchronously inside the trusted click before same-tab navigation.
-        // This avoids losing an asynchronous clipboard promise during page unload.
-        let copied=false;
-        try{
-          const temp=document.createElement('textarea');temp.value=title;temp.setAttribute('readonly','');
-          temp.style.position='fixed';temp.style.top='0';temp.style.left='-9999px';
-          document.body.appendChild(temp);temp.focus();temp.select();temp.setSelectionRange(0,temp.value.length);
-          copied=document.execCommand('copy');temp.remove();
-        }catch(_){}
-        if(copied&&copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
-        // Use the modern API as a secondary attempt where supported.
-        if(!copied&&navigator.clipboard&&window.isSecureContext){
-          navigator.clipboard.writeText(title).then(()=>{
-            if(copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
-          }).catch(()=>{});
-        }
-      });
-      titleHeading.textContent='';
-      titleHeading.appendChild(titleLink);
-    }
-    const detailButton=card.querySelector('[data-opportunity-detail]');
+    // Restore the proven JONEPS-era flow: copy on the trusted click, then
+     // resolve the official destination through the same-origin JSON endpoint.
+     // This handles individual notices and validated listing fallbacks uniformly.
+     const sourceKey=String(o.sourceKey||'').toLowerCase();
+     const sourceCard=Array.from(document.querySelectorAll('.authority-card[data-source-key]'))
+       .find(item=>String(item.dataset.sourceKey||'').toLowerCase()===sourceKey);
+     const fallbackUrl=sourceCard?.dataset.sourceUrl||'';
+     const copyTitle=card.querySelector('[data-copy-tender-title]');
+     const copyStatus=card.querySelector('[data-copy-tender-status]');
+     const titleHeading=card.querySelector('h3');
+     const officialSourceApi='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source';
+     const copyTitleSynchronously=()=>{
+       const title=String(o.title||'').trim();
+       if(!title)return false;
+       try{
+         const temp=document.createElement('textarea');temp.value=title;temp.setAttribute('readonly','');
+         temp.style.position='fixed';temp.style.top='0';temp.style.left='-9999px';
+         document.body.appendChild(temp);temp.focus();temp.select();temp.setSelectionRange(0,temp.value.length);
+         const copied=document.execCommand('copy');temp.remove();
+         if(copied&&copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
+         return copied;
+       }catch(_){return false;}
+     };
+     if(copyTitle)copyTitle.addEventListener('click',async event=>{
+       event.preventDefault();event.stopPropagation();copyTitle.disabled=true;
+       try{
+         const response=await fetch(officialSourceApi,{credentials:'same-origin',cache:'no-store'});
+         const payload=await response.json().catch(()=>({}));
+         if(response.status===402||response.status===401||response.status===403){
+           if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'An active paid Tender Directory subscription is required.':'نسخ اسم العطاء يتطلب اشتراك دليل العطاءات فعالاً.');
+           return;
+         }
+         if(!(response.ok||(response.status===404&&payload.error?.fallbackUrl))){
+           throw new Error(payload.error?.message||(en?'Could not verify access to this tender.':'تعذر التحقق من صلاحية الوصول إلى هذا العطاء.'));
+         }
+         const title=String(payload.tenderTitle||payload.error?.tenderTitle||o.title||'').trim();
+         if(!title)throw new Error(en?'The tender title is unavailable.':'اسم العطاء غير متاح.');
+         if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(title);
+         else{
+           const temp=document.createElement('textarea');temp.value=title;temp.style.position='fixed';temp.style.opacity='0';
+           document.body.appendChild(temp);temp.select();const copied=document.execCommand('copy');temp.remove();
+           if(!copied)throw new Error('copy-failed');
+         }
+         if(copyStatus)copyStatus.textContent=en?'Tender title copied.':'تم نسخ اسم العطاء.';
+       }catch(error){if(copyStatus)copyStatus.textContent=error.message||(en?'Could not copy the tender title.':'تعذر نسخ اسم العطاء.');}
+       finally{copyTitle.disabled=false;}
+     });
+     const openOfficialNotice=async()=>{
+       if(card.dataset.openingOfficialSource==='1')return;
+       card.dataset.openingOfficialSource='1';
+       try{
+         // Clipboard copy is synchronous in the user's click, before awaiting navigation.
+         copyTitleSynchronously();
+         const response=await fetch(officialSourceApi,{credentials:'same-origin',cache:'no-store'});
+         const payload=await response.json().catch(()=>({}));
+         if(response.status===402||response.status===401||response.status===403){
+           if(copyStatus)copyStatus.textContent=payload.error?.message||(en?'An active paid Tender Directory subscription is required.':'يتطلب فتح الإعلان اشتراكاً فعالاً في دليل العطاءات.');
+           return;
+         }
+         // JONEPS intentionally opens its search listing; other sources prefer
+         // the verified individual notice, then the validated official listing.
+         const destination=sourceKey==='joneps'
+           ? fallbackUrl
+           : (payload.url||payload.error?.fallbackUrl||fallbackUrl);
+         if(!destination)throw new Error(payload.error?.message||(en?'The official tender page is unavailable.':'صفحة العطاء الرسمية غير متاحة حالياً.'));
+         window.location.assign(destination);
+       }catch(error){
+         if(copyStatus)copyStatus.textContent=error.message||(en?'Could not open the official tender page.':'تعذر فتح صفحة العطاء الرسمية.');
+       }finally{card.dataset.openingOfficialSource='0';}
+     };
+     if(titleHeading){
+       const titleLink=document.createElement('a');
+       titleLink.href=fallbackUrl||'#opp-results';
+       titleLink.target='_self';
+       titleLink.rel='noopener noreferrer';
+       titleLink.textContent=String(o.title||'');
+       titleLink.setAttribute('aria-label',(en?'Copy title and open official source: ':'نسخ اسم العطاء وفتح المصدر الرسمي: ')+String(o.title||''));
+       titleLink.addEventListener('click',event=>{event.preventDefault();openOfficialNotice();});
+       titleHeading.textContent='';
+       titleHeading.appendChild(titleLink);
+     }
+     const detailButton=card.querySelector('[data-opportunity-detail]');
     if(detailButton)detailButton.addEventListener('click',event=>{
       event.stopPropagation();showOpportunityDetails(o,card);
     });
