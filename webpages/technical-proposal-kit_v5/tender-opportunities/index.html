@@ -40,12 +40,75 @@ body{background:#f59e0b!important}
 .opportunity-card .opportunity-detail{background:#f8fbfc!important;color:var(--ink-2)!important}
 .opportunity-card:hover{border-color:#9bc9d4!important;box-shadow:0 10px 24px rgba(16,42,67,.09)!important}
 
+
+
+/* Marketing landing presentation based on the supplied MMC design. */
+body{background:#f8f9fa!important;color:#1a1a2e}
+.marketing-hero{background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%)!important;border:0!important;border-radius:0 0 28px 28px!important;margin:0 0 32px!important;padding:68px 34px!important;text-align:center;box-shadow:0 16px 40px rgba(16,24,40,.15)!important}
+.marketing-hero:after{border-color:rgba(255,255,255,.09)!important;width:390px;height:390px;inset-inline-end:-110px;top:-170px}
+.marketing-hero .eyebrow{color:#ffb7c2!important;font-size:12px;font-weight:800;letter-spacing:.16em}
+.marketing-hero h1{max-width:900px;margin:14px auto 15px!important;font-size:clamp(30px,5vw,48px)!important;line-height:1.3!important}
+.marketing-hero p{max-width:780px!important;margin:0 auto!important;font-size:clamp(15px,2vw,19px)!important;line-height:1.9!important;color:rgba(255,255,255,.82)!important}
+.hero-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:28px;position:relative;z-index:2}
+.hero-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:13px 25px;border-radius:999px;text-decoration:none;font-weight:800;transition:transform .18s,background .18s}
+.hero-actions a:hover{transform:translateY(-2px)}
+.hero-primary{background:#e94560;color:#fff!important;box-shadow:0 8px 20px rgba(233,69,96,.25)}
+.hero-primary:hover{background:#d93652}
+.hero-secondary{border:1px solid rgba(255,255,255,.38);color:#fff!important;background:rgba(255,255,255,.08)}
+.hero-highlights{display:flex;justify-content:center;gap:10px 22px;flex-wrap:wrap;margin-top:30px;color:rgba(255,255,255,.75);font-size:13px}
+.hero-highlights span:before{content:'✓';color:#ff7187;font-weight:900;margin-inline-end:7px}
+.marketing-section{max-width:1180px;margin:0 auto 36px;padding:28px 20px}
+.marketing-heading{text-align:center;margin:0 auto 25px;max-width:700px}
+.marketing-heading>span{color:#e94560;font-size:12px;font-weight:900;letter-spacing:.05em}
+.marketing-heading h2{font-size:clamp(23px,3vw,31px);color:#1a1a2e;margin:8px 0 9px}
+.marketing-heading p{color:#667085;line-height:1.8;margin:0}
+.marketing-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.marketing-step,.benefit-card{background:#fff;border:1px solid #eaecf0;border-radius:17px;padding:25px;box-shadow:0 5px 22px rgba(16,24,40,.055)}
+.marketing-step{text-align:center}
+.step-number{display:inline-flex;width:48px;height:48px;align-items:center;justify-content:center;background:#e94560;color:#fff;border-radius:50%;font-size:14px;font-weight:900;margin-bottom:14px}
+.marketing-step h3,.benefit-card h3{color:#1a1a2e;font-size:17px;margin:0 0 9px}
+.marketing-step p,.benefit-card p{color:#667085;font-size:14px;line-height:1.8;margin:0}
+.why-section{background:#fff;border:1px solid #eef0f3;border-radius:24px;margin-bottom:40px;padding:36px 25px}
+.marketing-benefits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.benefit-card{box-shadow:none;padding:20px}
+.benefit-icon{display:inline-flex;width:40px;height:40px;align-items:center;justify-content:center;border-radius:12px;background:#fff0f2;color:#e94560;font-size:22px;font-weight:900;margin-bottom:14px}
+.authority-directory{margin-top:38px}
+.authority-heading{background:#fff;border:1px solid #eaecf0;border-radius:17px;padding:22px;margin-bottom:22px}
+.authority-heading h2{font-size:25px}
+.authority-group{margin:25px 0}
+.authority-group h3{font-size:19px}
+.directory-toolbar{border-radius:17px}
+@media(max-width:800px){.marketing-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.marketing-steps{gap:12px}.marketing-step{padding:20px 15px}}
+@media(max-width:600px){.marketing-hero{padding:48px 20px!important;border-radius:0 0 20px 20px!important;margin-inline:-13px!important}.hero-actions{flex-direction:column}.hero-actions a{width:100%}.marketing-section{padding:22px 0;margin-bottom:24px}.marketing-steps,.marketing-benefits{grid-template-columns:1fr}.marketing-step,.benefit-card{padding:20px}.why-section{padding:25px 16px;border-radius:17px}.marketing-heading{margin-bottom:18px}.authority-heading{padding:17px}}
 </style><link rel="stylesheet" href="../assets/mmc-visual-refresh.css?v=20261214">
 </head>
 <body>
 <header class="p-top"><div class="brand"><span class="mark">M</span><span><b>MMC</b><small data-ar="دليل العطاءات والفرص" data-en="Tender & Opportunity Directory">دليل العطاءات والفرص</small></span></div><div class="spacer"></div><a class="btn ghost" href="/" data-ar="الصفحة الرئيسية" data-en="Main home">الصفحة الرئيسية</a><span id="tenderAccountSession" hidden style="padding:6px 10px;border:1px solid #dbe4ee;border-radius:9px;background:#f7fafc;font-size:12px;line-height:1.6"><b id="tenderAccountName"></b><br><span id="tenderAccountEmail" dir="ltr"></span></span><button class="btn ghost" id="tenderLogout" hidden type="button" data-ar="تسجيل الخروج" data-en="Log out">تسجيل الخروج</button><a class="btn tender-login" id="tenderLogin" href="../portal/pt-9f3c7a1e5b2d/login.html" data-ar="تسجيل الدخول" data-en="Sign in">تسجيل الدخول</a><button class="btn ghost" id="lang">EN</button></header>
 <main class="wrap">
-<section class="intro"><div class="eyebrow">MMC · TENDER DISCOVERY</div><h1 data-ar="دليل العطاءات والفرص" data-en="Tender & Opportunity Directory">دليل العطاءات والفرص</h1><p data-ar="بوابة موحدة للوصول إلى إعلانات العطاءات الحكومية والخاصة والدولية. افتح المصدر، راجع الإعلان ووثائقه، ثم قدّم من خلال القناة الرسمية التي تحددها الجهة صاحبة العطاء." data-en="A single directory to reach government, private-sector and international tender notices. Open the source, review the notice and documents, then submit through the official channel specified by the issuing entity.">بوابة موحدة للوصول إلى إعلانات العطاءات الحكومية والخاصة والدولية. افتح المصدر، راجع الإعلان ووثائقه، ثم قدّم من خلال القناة الرسمية التي تحددها الجهة صاحبة العطاء.</p></section>
+<section class="intro marketing-hero">
+ <div class="eyebrow">MMC · TENDER DISCOVERY</div>
+ <h1 data-ar="اكتشف العطاءات المحلية والدولية من مكان واحد" data-en="Discover local and international tenders in one place">اكتشف العطاءات المحلية والدولية من مكان واحد</h1>
+ <p data-ar="دليل موحد للوصول إلى فرص الشراء والعطاءات الحكومية والخاصة والدولية. استكشف الجهات والمصادر، وابحث عن الإعلان المناسب، ثم انتقل إلى القناة الرسمية للتفاصيل والتقديم." data-en="A unified directory for government, private-sector and international procurement opportunities. Explore authorities and sources, find relevant notices, then continue to the official channel for details and submission.">دليل موحد للوصول إلى فرص الشراء والعطاءات الحكومية والخاصة والدولية. استكشف الجهات والمصادر، وابحث عن الإعلان المناسب، ثم انتقل إلى القناة الرسمية للتفاصيل والتقديم.</p>
+ <div class="hero-actions"><a class="hero-primary" href="#opp-results" data-ar="تصفح العطاءات المتاحة" data-en="Browse available tenders">تصفح العطاءات المتاحة</a><a class="hero-secondary" href="#authority-directory" data-ar="استكشف مصادر العطاءات" data-en="Explore tender sources">استكشف مصادر العطاءات</a></div>
+ <div class="hero-highlights"><span data-ar="فرص محلية ودولية" data-en="Local & international opportunities">فرص محلية ودولية</span><span data-ar="مصادر رسمية متعددة" data-en="Multiple official sources">مصادر رسمية متعددة</span><span data-ar="بحث وفلترة حسب المجال" data-en="Search & sector filters">بحث وفلترة حسب المجال</span></div>
+</section>
+<section class="marketing-section how-section" aria-labelledby="how-title">
+ <div class="marketing-heading"><span data-ar="خطوات بسيطة" data-en="A simple process">خطوات بسيطة</span><h2 id="how-title" data-ar="كيف تعمل المنصة؟" data-en="How does it work?">كيف تعمل المنصة؟</h2><p data-ar="من اكتشاف الفرصة إلى الوصول إلى الجهة صاحبة الإعلان، بخطوات واضحة." data-en="From discovering an opportunity to reaching the issuing authority, with clear steps.">من اكتشاف الفرصة إلى الوصول إلى الجهة صاحبة الإعلان، بخطوات واضحة.</p></div>
+ <div class="marketing-steps">
+  <article class="marketing-step"><span class="step-number">01</span><h3 data-ar="استكشف مجالك" data-en="Explore your sector">استكشف مجالك</h3><p data-ar="اختر القطاع المناسب لك، وتصفح الجهات المحلية والمصادر الدولية." data-en="Choose your sector and browse local authorities and international sources.">اختر القطاع المناسب لك، وتصفح الجهات المحلية والمصادر الدولية.</p></article>
+  <article class="marketing-step"><span class="step-number">02</span><h3 data-ar="ابحث وقارن الفرص" data-en="Search and compare">ابحث وقارن الفرص</h3><p data-ar="استخدم البحث والفلاتر للوصول إلى الإعلانات المسجلة والتفاصيل المتاحة." data-en="Use search and filters to find listed notices and available details.">استخدم البحث والفلاتر للوصول إلى الإعلانات المسجلة والتفاصيل المتاحة.</p></article>
+  <article class="marketing-step"><span class="step-number">03</span><h3 data-ar="تابع عبر المصدر الرسمي" data-en="Continue through the official source">تابع عبر المصدر الرسمي</h3><p data-ar="راجع الشروط والوثائق لدى الجهة صاحبة العطاء، وقدّم من خلال قناتها المعتمدة." data-en="Review requirements and documents with the issuing authority and submit through its approved channel.">راجع الشروط والوثائق لدى الجهة صاحبة العطاء، وقدّم من خلال قناتها المعتمدة.</p></article>
+ </div>
+</section>
+<section class="marketing-section why-section" aria-labelledby="why-title">
+ <div class="marketing-heading"><span data-ar="لماذا دليل MMC؟" data-en="Why MMC Directory?">لماذا دليل MMC؟</span><h2 id="why-title" data-ar="كل ما تحتاجه لاكتشاف الفرص بوضوح" data-en="A clearer way to discover opportunities">كل ما تحتاجه لاكتشاف الفرص بوضوح</h2></div>
+ <div class="marketing-benefits">
+  <article class="benefit-card"><span class="benefit-icon">⌖</span><h3 data-ar="نظرة إقليمية" data-en="Regional overview">نظرة إقليمية</h3><p data-ar="الوصول إلى مصادر العطاءات المحلية والإقليمية والدولية من أسواق متعددة." data-en="Access local, regional and international tender sources across multiple markets.">الوصول إلى مصادر العطاءات المحلية والإقليمية والدولية من أسواق متعددة.</p></article>
+  <article class="benefit-card"><span class="benefit-icon">▤</span><h3 data-ar="مصادر متنوعة" data-en="Diverse sources">مصادر متنوعة</h3><p data-ar="صفحات الجهات الرسمية ومصادر الإعلانات المجمعة في دليل واحد." data-en="Official authority websites and aggregated notice sources in one directory.">صفحات الجهات الرسمية ومصادر الإعلانات المجمعة في دليل واحد.</p></article>
+  <article class="benefit-card"><span class="benefit-icon">⌕</span><h3 data-ar="وصول أسهل" data-en="Easier discovery">وصول أسهل</h3><p data-ar="بحث وفلترة تساعدك على تضييق النتائج حسب الدولة والمصدر والمجال." data-en="Search and filters help narrow results by country, source and sector.">بحث وفلترة تساعدك على تضييق النتائج حسب الدولة والمصدر والمجال.</p></article>
+  <article class="benefit-card"><span class="benefit-icon">↗</span><h3 data-ar="الرجوع للأصل" data-en="Official-source access">الرجوع للأصل</h3><p data-ar="تابع تفاصيل الإعلان والتقديم من خلال الموقع الرسمي للجهة صاحبة العطاء." data-en="Continue to the issuing authority’s official website for notice details and submission.">تابع تفاصيل الإعلان والتقديم من خلال الموقع الرسمي للجهة صاحبة العطاء.</p></article>
+ </div>
+</section>
 <section class="authority-directory" id="authority-directory">
  <div class="authority-heading"><h2 data-ar="أقسام العطاءات" data-en="Tender sections">أقسام العطاءات</h2><p data-ar="تنقسم الفرص إلى عطاءات محلية وعطاءات دولية، ولكل منهما مساران منفصلان: العطاءات التي تستوردها وتزامنها MMC، ومواقع الجهات الرسمية للتصفح المباشر. بطاقات المزامنة تعرض الإعلانات المستوردة، أما مواقع الجهات فتنقلك إلى المصدر الأصلي." data-en="Opportunities are organized into local and international tenders. Each has two separate paths: notices synchronized into MMC, and official websites for direct browsing. Synced cards show imported notices; official-site cards open the original source.">تنقسم الفرص إلى عطاءات محلية وعطاءات دولية، ولكل منهما مساران منفصلان: العطاءات التي تستوردها وتزامنها MMC، ومواقع الجهات الرسمية للتصفح المباشر. بطاقات المزامنة تعرض الإعلانات المستوردة، أما مواقع الجهات فتنقلك إلى المصدر الأصلي.</p></div>
  <section class="authority-group" aria-labelledby="mmc-synced-title">
