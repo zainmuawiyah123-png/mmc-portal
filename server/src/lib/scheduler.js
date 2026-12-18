@@ -130,7 +130,7 @@ async function runOpportunitySyncJob() {
   };
   // Critical MMC feeds run first and independently: a slow authority must never
   // prevent JONEPS or TED from receiving a fresh attempt and persisted result.
-  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}));
+  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:100}));
   await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:[key],fetchDetails:true,
