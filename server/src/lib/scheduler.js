@@ -130,7 +130,6 @@ async function runOpportunitySyncJob() {
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
-  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
@@ -142,6 +141,9 @@ async function runOpportunitySyncJob() {
   for (const universityKey of ['aabu','mutah','bau','yu','hu']) {
     await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
   }
+  // JONEPS can spend up to a minute in network fallbacks; run it after all Jordan feeds
+  // so it cannot delay the ministries, public authorities, or the five universities.
+  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}));
   // Optional ministry feeds are scheduled only after an operator explicitly enables a verified source.
   const extraSourceConnector=require('./extra-sources-sync');
   if(extraSourceConnector.loadSources().length) await runSource('extra-sources',()=>extraSourceConnector.syncExtraSources());
