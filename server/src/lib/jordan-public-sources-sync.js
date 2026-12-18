@@ -705,10 +705,12 @@ async function syncJordanPublicSources(options={}){
   const sourceStarted=Date.now();
   let sourceResult;
   const sourceController=new AbortController();
+  let sourceTimedOut=false;
   const sourceDeadlineMs=Number.isFinite(Number(options.sourceTimeoutMs))?Math.min(Math.max(Number(options.sourceTimeoutMs),10000),45000):20000;
   let rejectDeadline;
   const deadlinePromise=new Promise((_,reject)=>{rejectDeadline=reject;});
   const sourceTimer=setTimeout(()=>{
+   sourceTimedOut=true;
    const error=Object.assign(new Error('انتهت مهلة المصدر بعد '+sourceDeadlineMs+'ms؛ تم تجاوزه ومتابعة بقية الجهات'),{code:'ETIMEDOUT'});
    sourceController.abort(error);
    rejectDeadline(error);
@@ -737,7 +739,7 @@ async function syncJordanPublicSources(options={}){
    clearTimeout(sourceTimer);
    if(!sourceController.signal.aborted)sourceController.abort();
   }
-  if(sourceController.signal.aborted&&sourceResult?.ok){
+  if(sourceTimedOut&&sourceResult?.ok){
    sourceResult={ok:false,error:'انتهت مهلة المصدر؛ تم إيقافه ومتابعة بقية الجهات'};
   }
   if(typeof options.onSourceResult==='function'){
