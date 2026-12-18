@@ -33,7 +33,7 @@ async function main() {
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
   const { syncJordanPublicSources } = require('../src/lib/jordan-public-sources-sync');
-  const { syncJONEPS, isVerifiedJonepsNoticeUrl } = require('../src/lib/joneps-sync');
+  const { syncJONEPS, isAllowedJonepsSourceUrl } = require('../src/lib/joneps-sync');
   const { isAllowedPublicDocumentUrl } = require('../src/lib/public-tender-documents');
 
   fs.mkdirSync(path.dirname(config.DB_PATH), { recursive:true });
@@ -72,7 +72,7 @@ async function main() {
     }
     const records = rows.filter((row) =>
       row.source_key === 'joneps'
-        ? isVerifiedJonepsNoticeUrl(row.external_id,row.source_url)
+        ? isAllowedJonepsSourceUrl(row.external_id,row.source_url)
         : isAllowedPublicDocumentUrl(row.source_key,row.source_url)
     ).map((row) => ({
       sourceKey:row.source_key, externalId:row.external_id, title:row.title,
