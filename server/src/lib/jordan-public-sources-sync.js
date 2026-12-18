@@ -705,19 +705,29 @@ async function syncJordanPublicSources(options={}){
   const sourceStarted=Date.now();
   let sourceResult;
   const sourceController=new AbortController();
-  const sourceDeadlineMs=Number.isFinite(Number(options.sourceTimeoutMs))?Math.min(Math.max(Number(options.sourceTimeoutMs),10000),45000):25000;
-  const sourceTimer=setTimeout(()=>sourceController.abort(Object.assign(new Error('انتهت مهلة المصدر بعد '+sourceDeadlineMs+'ms؛ تم تجاوز المصدر ومتابعة بقية الجهات'),{code:'ETIMEDOUT'})),sourceDeadlineMs);
+  const sourceDeadlineMs=Number.isFinite(Number(options.sourceTimeoutMs))?Math.min(Math.max(Number(options.sourceTimeoutMs),10000),45000):20000;
+  let rejectDeadline;
+  const deadlinePromise=new Promise((_,reject)=>{rejectDeadline=reject;});
+  const sourceTimer=setTimeout(()=>{
+   const error=Object.assign(new Error('انتهت مهلة المصدر بعد '+sourceDeadlineMs+'ms؛ تم تجاوزه ومتابعة بقية الجهات'),{code:'ETIMEDOUT'});
+   sourceController.abort(error);
+   rejectDeadline(error);
+  },sourceDeadlineMs);
   console.log('[jordan-public] بدء '+source.key+' '+source.url);
-  if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error)));}}
+  if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error));}}
   try{
    const boundedFetch=options.fetchHtml||(source.key==='modee'
-    ?(url=>fetchHtmlModee(url,{signal:sourceController.signal,timeoutMs:10000}))
-    :(url=>fetchHtml(url,{attempts:1,timeoutMs:10000,signal:sourceController.signal})));
-   const result=await syncOne(source,{
+    ?(url=>fetchHtmlModee(url,{signal:sourceController.signal,timeoutMs:8000}))
+    :(url=>fetchHtml(url,{attempts:1,timeoutMs:8000,signal:sourceController.signal})));
+   const syncPromise=syncOne(source,{
     fetchDetails:options.fetchDetails,
     fetchHtml:boundedFetch,
     detailLimit:Number.isInteger(options.detailLimit)?options.detailLimit:8
    });
+   // Guard the whole source operation as well as its network requests. A parser
+   // or custom detail fetch that ignores AbortSignal cannot block later sources.
+   syncPromise.catch(()=>{});
+   const result=await Promise.race([syncPromise,deadlinePromise]);
    sourceResult={ok:true,...result};
    console.log('[jordan-public] انتهاء '+source.key+' OK '+JSON.stringify(result));
   }catch(e){
@@ -725,6 +735,7 @@ async function syncJordanPublicSources(options={}){
    console.log('[jordan-public] انتهاء '+source.key+' ERROR '+(e.message||String(e)));
   }finally{
    clearTimeout(sourceTimer);
+   if(!sourceController.signal.aborted)sourceController.abort();
   }
   if(sourceController.signal.aborted&&sourceResult?.ok){
    sourceResult={ok:false,error:'انتهت مهلة المصدر؛ تم إيقافه ومتابعة بقية الجهات'};
