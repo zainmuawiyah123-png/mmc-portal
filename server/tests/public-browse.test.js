@@ -575,6 +575,20 @@ test('DGMarket Jordan official notice route opens the exact verified individual 
 });
 
 
+test('DGMarket title navigation ignores listing mode and redirects to the verified individual notice',async()=>{
+ const db=getDB();
+ const individual='https://www.dgmarket.in/Notice/119334089';
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('dgmarket-title-click','dgmarket_jo','119334089','DGMarket title-click regression',?,'open','2099-12-31')`).run(individual);
+ try{
+  const response=await fetch(base+'/api/public/contractor/opportunities/dgmarket-title-click/official-source?redirect=1&listing=1',{headers:seedAdmin(),redirect:'manual'});
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('location'),individual,'DGMarket title click must preserve the individual notice even if a listing flag is supplied');
+ }finally{
+  db.prepare("DELETE FROM tender_opportunities WHERE id='dgmarket-title-click'").run();
+ }
+});
+
 test('native official-source redirects preserve public listings and block paid individual notices',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
