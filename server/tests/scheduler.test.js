@@ -31,7 +31,7 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes('let opportunityCycleRunning = false'));
   assert.ok(source.includes('const general = await runOpportunitySyncJob()'));
   assert.ok(source.includes('const uk = await runUKOpportunitySyncJob()'));
-  assert.ok(source.indexOf("runSource('modee'") < source.indexOf("runSource('amman'"));
+  assert.ok(source.indexOf("runSource('amman'") < source.indexOf("runSource('modee'"), 'slow MoDEE must not delay the remaining Jordan feeds');
   assert.ok(source.indexOf('const general = await runOpportunitySyncJob()') < source.indexOf('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
@@ -49,6 +49,7 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   }
   assert.ok(source.includes("for (const universityKey of ['aabu','mutah','bau','yu','hu'])"), 'all five universities must run through the dedicated parser');
   assert.ok(source.includes("runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey))"));
+  assert.ok(source.indexOf("runSource('modee'") > source.indexOf("runSource(universityKey"), 'MoDEE must run after the five Jordan universities');
   assert.ok(source.indexOf("runSource('joneps'") > source.indexOf("runSource(universityKey"), 'JONEPS must not block Jordan public feeds or universities');
   assert.ok(source.includes("syncJONEPS({maxPages:5})"), 'scheduled JONEPS pagination must be bounded');
   const syncSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
