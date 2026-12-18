@@ -13,39 +13,59 @@ const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 const VERIFIED_NOTICE_URLS=Object.freeze({});
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
-async function fetchJonepsPage(url,{fetchImpl=global.fetch}={}){
- const startedAt=Date.now();
- const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),20000);
- try{
-  const response=await fetchImpl(url,{
-   method:'GET',
-   headers:JONEPS_HEADERS,
-   redirect:'follow',
-   signal:controller.signal
-  });
-  if(!response.ok)throw Object.assign(new Error('JONEPS returned HTTP '+response.status),{status:response.status});
-  return await response.text();
- }catch(error){
-  const cause=error&&error.cause||null;
-  const diagnostic={
-   host:new URL(url).hostname,
-   elapsedMs:Date.now()-startedAt,
-   name:error&&error.name||'Error',
-   message:String(error&&error.message||error).slice(0,240),
-   code:error&&(error.code||error.errno)||null,
-   causeName:cause&&cause.name||null,
-   causeMessage:cause&&String(cause.message||'').slice(0,240)||null,
-   causeCode:cause&&(cause.code||cause.errno)||null,
-   causeAddress:cause&&cause.address||null,
-   causePort:cause&&cause.port||null,
-   aborted:controller.signal.aborted
-  };
-  console.error('[joneps-native-fetch-diagnostic] '+JSON.stringify(diagnostic));
-  const enriched=new Error('JONEPS native fetch failed: '+diagnostic.message+'; cause='+(diagnostic.causeCode||diagnostic.causeMessage||'none')+'; elapsedMs='+diagnostic.elapsedMs);
-  enriched.cause=error;
-  throw enriched;
- }finally{clearTimeout(timer);}
+async function fetchJonepsPage(url,{fetchImpl=global.fetch,fetchIpv4=null,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+ const failures=[];
+ // The normal production path deliberately uses Node's native fetch. Retry
+ // transient network/5xx failures three times, matching the earlier working
+ // transport behavior. fetchIpv4 is retained only as an injectable test seam.
+ const plans=typeof fetchIpv4==='function'
+  ? [{name:'IPv4',family:4},{name:'automatic-DNS',family:null}]
+  : [{name:'native-fetch'},{name:'native-fetch-retry-1'},{name:'native-fetch-retry-2'}];
+ for(let index=0;index<plans.length;index++){
+  const plan=plans[index];
+  const startedAt=Date.now();
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  try{
+   const response=typeof fetchIpv4==='function'
+    ? await fetchIpv4(url,{headers:JONEPS_HEADERS,signal:controller.signal,timeoutMs:20000,family:plan.family,traceLabel:'joneps'})
+    : await fetchImpl(url,{method:'GET',headers:JONEPS_HEADERS,redirect:'follow',signal:controller.signal});
+   if(!response.ok){
+    const error=Object.assign(new Error('JONEPS returned HTTP '+response.status),{status:response.status});
+    if(response.status<500&&response.status!==429)error.permanent=true;
+    throw error;
+   }
+   return await response.text();
+  }catch(error){
+   const cause=error&&error.cause||null;
+   const code=error&&(error.code||error.errno)||(cause&&(cause.code||cause.errno))||'unknown';
+   const detail=plan.name+': code='+code+' message='+String(error&&error.message||error).slice(0,180);
+   failures.push(detail);
+   const diagnostic={
+    host:new URL(url).hostname,
+    attempt:index+1,
+    transport:plan.name,
+    elapsedMs:Date.now()-startedAt,
+    name:error&&error.name||'Error',
+    message:String(error&&error.message||error).slice(0,240),
+    code:error&&(error.code||error.errno)||null,
+    causeName:cause&&cause.name||null,
+    causeMessage:cause&&String(cause.message||'').slice(0,240)||null,
+    causeCode:cause&&(cause.code||cause.errno)||null,
+    causeAddress:cause&&cause.address||null,
+    causePort:cause&&cause.port||null,
+    aborted:controller.signal.aborted
+   };
+   console.error('[joneps-native-fetch-diagnostic] '+JSON.stringify(diagnostic));
+   if(error.permanent||index===plans.length-1){
+    const enriched=new Error('JONEPS request failed after bounded retries; '+failures.join(' | '));
+    enriched.cause=error;
+    throw enriched;
+   }
+   await sleep(index===0?700:1400);
+  }finally{clearTimeout(timer);}
+ }
+ throw new Error('JONEPS request failed without a response.');
 }
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
