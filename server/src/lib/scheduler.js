@@ -82,16 +82,24 @@ function runSubscriptionExpiryJob() {
 function persistOpportunitySync(source, startedAt, result) {
   try {
     const { getDB, uid } = require('../db');
-    const db=getDB(), finishedAt=Math.floor(Date.now()/1000);
-    db.prepare(`INSERT INTO opportunity_sync_runs
-      (id,source_key,started_at,finished_at,status,received,added,updated,duration_ms,error)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
-      uid('sync_'), source, Math.floor(startedAt/1000), finishedAt,
-      result.skipped?'skipped':result.ok?'success':'failed',
-      Number(result.received)||0, Number(result.added)||0, Number(result.updated)||0,
-      Math.max(0,Date.now()-startedAt), result.error?String(result.error).slice(0,500):null
-    );
-    db.prepare(`DELETE FROM opportunity_sync_runs WHERE source_key=? AND id NOT IN (SELECT id FROM opportunity_sync_runs WHERE source_key=? ORDER BY finished_at DESC LIMIT 1000)`).run(source,source);
+    const db=getDB(), started=Math.floor(startedAt/1000), finishedAt=result.running?null:Math.floor(Date.now()/1000);
+    const status=result.running?'running':(result.skipped?'skipped':result.ok?'success':'failed');
+    const existing=db.prepare("SELECT id FROM opportunity_sync_runs WHERE source_key=? AND started_at=? AND status='running' ORDER BY rowid DESC LIMIT 1").get(source,started);
+    if(existing) {
+      db.prepare(`UPDATE opportunity_sync_runs SET finished_at=?,status=?,received=?,added=?,updated=?,duration_ms=?,error=? WHERE id=?`).run(
+        finishedAt,status,Number(result.received)||0,Number(result.added)||0,Number(result.updated)||0,
+        Math.max(0,Date.now()-startedAt),result.error?String(result.error).slice(0,500):null,existing.id
+      );
+    } else {
+      db.prepare(`INSERT INTO opportunity_sync_runs
+        (id,source_key,started_at,finished_at,status,received,added,updated,duration_ms,error)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
+        uid('sync_'),source,started,finishedAt,status,
+        Number(result.received)||0,Number(result.added)||0,Number(result.updated)||0,
+        Math.max(0,Date.now()-startedAt),result.error?String(result.error).slice(0,500):null
+      );
+    }
+    db.prepare(`DELETE FROM opportunity_sync_runs WHERE source_key=? AND id NOT IN (SELECT id FROM opportunity_sync_runs WHERE source_key=? ORDER BY COALESCE(finished_at,started_at) DESC LIMIT 1000)`).run(source,source);
   } catch(err) {
     console.error('[scheduler] تعذر حفظ سجل مزامنة '+source+':',err.message);
   }
@@ -99,9 +107,13 @@ function persistOpportunitySync(source, startedAt, result) {
 
 async function runOpportunitySyncJob() {
   const started=Date.now(), results={};
+  // Publish non-runnable source states immediately; they must not look like never-configured cards.
+  persistOpportunitySync('gtd',Date.now(),{ok:false,skipped:true,error:'Disabled pending live source verification'});
+  if(!config.UNGM_ACCESS_TOKEN) persistOpportunitySync('ungm',Date.now(),{ok:false,skipped:true,error:'UNGM_ACCESS_TOKEN is not configured'});
   const runSource=async(name,fn)=>{
     const sourceStarted=Date.now();
     console.log('[scheduler] بدء المصدر '+name);
+    persistOpportunitySync(name,sourceStarted,{ok:true,running:true});
     try { results[name]={ok:true,...await fn()}; }
     catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
     // Per-authority Jordan health is persisted incrementally by onSourceResult,
@@ -113,6 +125,7 @@ async function runOpportunitySyncJob() {
   // slower unrelated sources during the first production cycle after deployment.
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:[key],fetchDetails:true,
+    onSourceStart:(sourceKey,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,{ok:true,running:true}),
     onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
   });
   await runSource('dgmarket_jo',()=>syncJordanSource('dgmarket_jo'));
