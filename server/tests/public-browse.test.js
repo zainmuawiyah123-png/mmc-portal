@@ -506,6 +506,37 @@ test('Mutah official-source endpoint returns the official listing fallback, whil
  }
 });
 
+test('title-click listing redirects use server-owned allowlisted destinations when the browser sends no fallback',async()=>{
+ const db=getDB();
+ const listings=[
+  ['dgmarket_jo','https://www.dgmarket.in/NoticeList?country=jo'],
+  ['jprc','https://www.jopetrol.com.jo/ar/modules/tenders'],
+  ['apc','https://arabpotash.com/EN/Modules/Tenders'],
+  ['joneps','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'],
+  ['mutah','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
+  ['moh','https://www.moh.gov.jo/ar/modules/tenders'],
+  ['mol','https://www.mol.gov.jo/En/Modules/Tenders']
+ ];
+ for(const [key] of listings){
+  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+   VALUES(?,?,?,?,'https://example.invalid/source','open','2099-12-31')`).run('listing-fallback-'+key,key,'listing-'+key,'Listing fallback '+key);
+ }
+ try{
+  const anonymous=await get('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&listing=1');
+  assert.equal(anonymous.status,402,'listing fallback remains behind the Tender Directory subscription gate');
+  for(const [key,expected] of listings){
+   const response=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-'+key+'/official-source?redirect=1&listing=1');
+   assert.equal(response.status,302,key+' must redirect without relying on a client-provided fallback URL');
+   assert.equal(response.headers.get('location'),expected,key+' must use its configured official listing');
+  }
+  const invalidClientFallback=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&listing=1&fallbackUrl='+encodeURIComponent('https://evil.example/'));
+  assert.equal(invalidClientFallback.status,302,'an invalid client URL must not prevent a safe server-owned fallback');
+  assert.equal(invalidClientFallback.headers.get('location'),'https://arabpotash.com/EN/Modules/Tenders');
+ }finally{
+  db.prepare("DELETE FROM tender_opportunities WHERE id LIKE 'listing-fallback-%'").run();
+ }
+});
+
 test('DGMarket Jordan official notice route opens the exact verified individual page for an entitled subscriber',async()=>{
  const db=getDB();
  const officialUrl='https://www.dgmarket.in/Notice/119334089';

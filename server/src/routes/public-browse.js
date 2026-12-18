@@ -9,6 +9,53 @@ const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename
 const { AppError } = require('../lib/errors');
 const { getVerifiedJonepsNoticeUrl, isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
 const TrialAccess = require('../lib/public-tender-download-access');
+// Server-owned listing destinations make title navigation independent of
+// whether the matching authority card is present in the browser DOM.
+const OFFICIAL_LISTING_URLS = Object.freeze({
+  joneps: 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do',
+  ungm: 'https://www.ungm.org/Public/Notice',
+  aseza: 'https://www.aseza.jo/EN/Modules/Tenders',
+  modee: 'https://modee.gov.jo/AR/Modules/AdvancedTenders',
+  gtd: 'https://gtd.gov.jo/AR/Modules/TendersUnderOffering',
+  mpwh: 'https://mpwh.gov.jo/AR/Modules/Tenders',
+  nepco: 'https://www.nepco.com.jo/Tenders.aspx',
+  jprc: 'https://www.jopetrol.com.jo/ar/modules/tenders',
+  apc: 'https://arabpotash.com/EN/Modules/Tenders',
+  ssc: 'https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/',
+  ideco: 'https://www.ideco.com.jo/ideconewsite/Tenders/',
+  mutah: 'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx',
+  just: 'https://www.just.edu.jo/Units_and_offices/Units/IndependentUnits/CentralTendersDepartment/Pages/Tenders.aspx',
+  adc: 'https://www.adc.jo/procurement-tenders?lang=en',
+  mola: 'https://mola.gov.jo/AR/Modules/Tenders',
+  jordan_bromine: 'https://www.jordanbromine.com/tenders/',
+  unhcr_jo: 'https://www.unhcr.org/jo/get-involved/become-supplier',
+  moh: 'https://www.moh.gov.jo/ar/modules/tenders',
+  mol: 'https://www.mol.gov.jo/En/Modules/Tenders',
+  jrms: 'https://jrms.jaf.mil.jo/Tendersar.aspx',
+  yu: 'https://tendering.yu.edu.jo/tendering/',
+  hu: 'https://hu.edu.jo/unitcenter/tender_anno.aspx?t=0',
+  bau: 'https://www.bau.edu.jo/bauar/Units/Tenders/Tender_Main.aspx',
+  moehrd: 'https://moehrd.gov.jo/ar/international-tenders-edit?page=1',
+  moa: 'https://www.moa.gov.jo/ar/modules/tenders',
+  dgmarket_jo: 'https://www.dgmarket.in/NoticeList?country=jo',
+  jpmc: 'https://www.jpmc.com.jo/ar/tender',
+  freetender_jo: 'https://freetender.net/',
+  unicef_jo: 'https://www.unicef.org/jordan/supply-and-procurement',
+  worldbank: 'https://www.worldbank.org/en/projects-operations/procurement',
+  ted: 'https://ted.europa.eu/en/',
+  austender: 'https://www.tenders.gov.au/',
+  findatender: 'https://www.find-tender.service.gov.uk/Search',
+  contractsfinder: 'https://www.contractsfinder.service.gov.uk/Search',
+  pcs: 'https://www.publiccontractsscotland.gov.uk/search/Search_MainPage.aspx',
+  sell2wales: 'https://www.sell2wales.gov.wales/Search/Search_MainPage.aspx',
+  amman: 'https://gamtenders.gov.jo/adlocaltenders.aspx',
+  dgmarket_sa: 'https://www.dgmarket.in/NoticeList?country=sa',
+  dgmarket_ae: 'https://www.dgmarket.in/NoticeList?country=ae',
+  dgmarket_kw: 'https://www.dgmarket.in/NoticeList?country=kw',
+  dgmarket_bh: 'https://www.dgmarket.in/NoticeList?country=bh',
+  dgmarket_qa: 'https://www.dgmarket.in/NoticeList?country=qa',
+  dgmarket_om: 'https://www.dgmarket.in/NoticeList?country=om'
+});
 const ammanToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
 const normalizePublicOpportunityUrl = (sourceKey, rawUrl) => {
   const value=String(rawUrl||'').trim();
@@ -370,12 +417,9 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // an individual notice) so the copied title can be pasted into its search.
   // Keep the destination server-validated and behind the same subscription gate.
   if(redirectMode && String(req.query.listing||'')==='1') {
-    const defaultListing=sourceKey==='joneps'
-      ? 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'
-      : sourceKey==='mutah'
-        ? 'https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'
-        : '';
-    const listingUrl=fallbackFromClient||defaultListing;
+    const clientListing=isAllowedPublicDocumentUrl(sourceKey,fallbackFromClient)?fallbackFromClient:'';
+    const defaultListing=OFFICIAL_LISTING_URLS[sourceKey]||'';
+    const listingUrl=clientListing||defaultListing;
     if(listingUrl && isAllowedPublicDocumentUrl(sourceKey,listingUrl)) return res.redirect(302,listingUrl);
     return res.status(404).type('text').send('Official tender listing is unavailable.');
   }

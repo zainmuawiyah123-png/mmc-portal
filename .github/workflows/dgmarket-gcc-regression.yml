@@ -105,14 +105,28 @@ jobs:
           const { migrate } = require('./src/migrate');
           const migrationDb = migrate();
           migrationDb.close();
+          const { fetchHtmlIPv4 } = require('./src/lib/ipv4-fetch');
           const { SOURCES, syncOne, ammanToday } = require('./src/lib/jordan-public-sources-sync');
           const { getDB, closeDB } = require('./src/db');
           const { createApp } = require('./src/index');
           const keys = ['dgmarket_sa','dgmarket_ae','dgmarket_kw','dgmarket_bh','dgmarket_qa','dgmarket_om'];
           const fetchText = async (url) => {
-            const response = await fetch(url, {headers:{'user-agent':'MMC-Tender-Directory/1.0 contact: procurement'}});
-            if(!response.ok) throw new Error('HTTP '+response.status+' for '+url);
-            return response.text();
+            let last;
+            for (let attempt=1; attempt<=3; attempt++) {
+              try {
+                const response = await fetchHtmlIPv4(url, {
+                  timeoutMs: 30000,
+                  headers: {'user-agent':'MMC-Tender-Directory/1.0 contact: procurement','accept':'text/html,application/xhtml+xml'},
+                  traceLabel:'gcc-sqlite-'+new URL(url).hostname
+                });
+                if(!response.ok) throw new Error('HTTP '+response.status+' for '+url);
+                return await response.text();
+              } catch(error) {
+                last=error;
+                if(attempt<3) await new Promise(resolve=>setTimeout(resolve,800*attempt));
+              }
+            }
+            throw last;
           };
           (async () => {
             const summaries={};
