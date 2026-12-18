@@ -125,7 +125,6 @@ async function runOpportunitySyncJob() {
   await runSource('dgmarket_qa',()=>syncJordanSource('dgmarket_qa'));
   await runSource('dgmarket_om',()=>syncJordanSource('dgmarket_om'));
   // Continue with the remaining Jordan and international feeds after the DGMarket country feeds.
-  await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('amman',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
@@ -141,6 +140,8 @@ async function runOpportunitySyncJob() {
   for (const universityKey of ['aabu','mutah','bau','yu','hu']) {
     await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
   }
+  // MoDEE can time out on Render's outbound route; keep it after the other Jordan feeds and universities.
+  await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   // JONEPS can spend up to a minute in network fallbacks; run it after all Jordan feeds
   // so it cannot delay the ministries, public authorities, or the five universities.
   await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}));
