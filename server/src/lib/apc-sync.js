@@ -113,7 +113,7 @@ function parseApcDetail(html, baseUrl) {
 async function fetchApcDetail(url) {
   const safeUrl = allowedApcUrl(url, LIST_URL);
   if (!safeUrl) return null;
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 20000);
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch(safeUrl, {
       headers: { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)' },
@@ -138,7 +138,8 @@ async function syncAPC() {
   if (!rows.length) throw new Error('APC page loaded but no recognizable tender rows were found; importer stopped without changing records.');
 
   const enriched = [];
-  const currentRows = rows.filter(row => row.status === 'open');
+  // Import every listing row; enrich only a small bounded sample so slow detail pages cannot block the remaining authority feeds.
+  const currentRows = rows.filter(row => row.status === 'open').slice(0, 12);
   for (let i = 0; i < currentRows.length; i += 4) {
     const batch = currentRows.slice(i, i + 4);
     const details = await Promise.all(batch.map(row => fetchApcDetail(row.sourceUrl)));
