@@ -388,6 +388,18 @@ function start() {
       setTimeout(async () => {
         const scheduler = require('./lib/scheduler');
         const startedAt = Date.now();
+        // Test-only diagnostic: report the actual public egress IP from Virginia.
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+          try {
+            const ipResponse = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
+            const ipData = await ipResponse.json();
+            console.log('[test-isolation] Virginia outbound public IP:', ipData.ip || 'unavailable');
+          } finally { clearTimeout(timer); }
+        } catch (ipError) {
+          console.warn('[test-isolation] outbound IP check unavailable:', String(ipError.message || ipError).slice(0, 120));
+        }
         try {
           const result = await require('./lib/joneps-sync').syncJONEPS({ maxPages: 5 });
           scheduler.persistOpportunitySync('joneps', startedAt, { ok: true, ...result });
