@@ -20,7 +20,8 @@
     "test:public": "node --test tests/public-browse.test.js",
     "test:jordan-universities": "node --test tests/jordan-universities-sync.test.js tests/scheduler.test.js",
     "test:jordan-sync": "node --test tests/joneps-sync.test.js tests/jordan-public-sources-sync.test.js",
-    "test:extra-tenders": "node --test tests/ecepp-import.test.js tests/extra-sources.test.js tests/scheduler-timeout.test.js"
+    "test:ecepp": "node --test tests/ecepp-import.test.js",
+    "test:extra-sources": "node --test tests/extra-sources.test.js"
   },
   "engines": {
     "node": "22.x"
