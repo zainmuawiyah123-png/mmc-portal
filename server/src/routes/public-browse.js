@@ -29,7 +29,7 @@ const OFFICIAL_LISTING_URLS = Object.freeze({
   mola: 'https://mola.gov.jo/AR/Modules/Tenders',
   jordan_bromine: 'https://www.jordanbromine.com/tenders/',
   unhcr_jo: 'https://www.unhcr.org/jo/get-involved/become-supplier',
-  moh: 'https://www.moh.gov.jo/en/modules/tenders',
+  moh: 'https://www.moh.gov.jo/ar/modules/tenders',
   mol: 'https://www.mol.gov.jo/En/Modules/Tenders',
   jrms: 'https://jrms.jaf.mil.jo/Tendersar.aspx',
   yu: 'https://tendering.yu.edu.jo/tendering/',
