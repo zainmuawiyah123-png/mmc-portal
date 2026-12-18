@@ -7,7 +7,7 @@ const { SOURCE_HOSTS, isAllowedPublicDocumentUrl } = require('../lib/public-tend
 
 const router = express.Router();
 const SOURCES = new Set(['ideco', 'ssc', 'freetender_jo', 'modee', 'joneps']);
-const { isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
+const { isAllowedJonepsSourceUrl } = require('../lib/joneps-sync');
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 function safeEqual(a, b) {
   const left = Buffer.from(String(a || ''), 'utf8');
@@ -35,7 +35,7 @@ function normalizeRecord(input) {
   if (!/^[a-z]{2,8}(-[a-z0-9]{2,8})?$/.test(language)) throw new Error('Invalid language');
   const sourceUrl = validHttps(input.sourceUrl, 'sourceUrl');
   if (!isAllowedPublicDocumentUrl(sourceKey, sourceUrl)) throw new Error('Source host is not allowed for source ' + sourceKey);
-  if (sourceKey === 'joneps' && !isVerifiedJonepsNoticeUrl(externalId, sourceUrl)) throw new Error('JONEPS notice URL does not match the exact tender number and sequence');
+  if (sourceKey === 'joneps' && !isAllowedJonepsSourceUrl(externalId, sourceUrl)) throw new Error('JONEPS source URL must be an exact verified detail URL or the official list page');
   const docs = Array.isArray(input.documents) ? input.documents : [];
   if (docs.length > 30) throw new Error('Too many documents for one record');
   const documents = docs.map((doc) => {
