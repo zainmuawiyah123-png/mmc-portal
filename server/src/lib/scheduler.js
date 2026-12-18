@@ -82,7 +82,7 @@ function runSubscriptionExpiryJob() {
 function persistOpportunitySync(source, startedAt, result) {
   try {
     const { getDB, uid } = require('../db');
-    const db=getDB(), started=Math.floor(startedAt/1000), finishedAt=result.running?null:Math.floor(Date.now()/1000);
+    const db=getDB(), started=Math.floor(startedAt/1000), finishedAt=result.running?started:Math.floor(Date.now()/1000);
     const status=result.running?'running':(result.skipped?'skipped':result.ok?'success':'failed');
     const existing=db.prepare("SELECT id FROM opportunity_sync_runs WHERE source_key=? AND started_at=? AND status='running' ORDER BY rowid DESC LIMIT 1").get(source,started);
     if(existing) {
