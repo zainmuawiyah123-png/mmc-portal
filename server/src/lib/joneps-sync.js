@@ -13,43 +13,76 @@ const LIST_URL='https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do';
 const VERIFIED_NOTICE_URLS=Object.freeze({});
 const JONEPS_HEADERS={Accept:'text/html','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'};
 
-async function fetchJonepsPage(url,{fetchImpl=global.fetch,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+async function fetchJonepsPage(url,{fetchImpl=global.fetch,fetchIpv4,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
  if(typeof fetchImpl!=='function')throw new Error('JONEPS requires the native Fetch API.');
  const failures=[];
- for(let attempt=0;attempt<3;attempt++){
-  try{
-   const controller=new AbortController();
-   let timeout;
-   const operation=(async()=>{
-    const response=await fetchImpl(url,{
-     method:'GET',
-     headers:JONEPS_HEADERS,
-     redirect:'follow',
-     signal:controller.signal
-    });
-    if(!response.ok){
-     const error=new Error('JONEPS returned HTTP '+response.status);
-     error.status=response.status;
-     if(response.status<500&&response.status!==429)throw Object.assign(error,{permanent:true});
-     throw error;
+ const isInjectedFetch=fetchImpl!==global.fetch;
+ const requestWithIpv4=fetchIpv4|| (async(target,options)=>{
+  const https=require('node:https');
+  return await new Promise((resolve,reject)=>{
+   const request=https.get(target,{headers:options.headers,family:4,timeout:20000},response=>{
+    if(response.statusCode>=300&&response.statusCode<400&&response.headers.location){
+     response.resume();
+     // Redirects are followed by the native fetch transport, while the first
+     // connection is deliberately pinned to IPv4 to avoid broken AAAA routes.
+     return fetchImpl(new URL(response.headers.location,target).toString(),{
+      method:'GET',headers:options.headers,redirect:'follow',signal:options.signal
+     }).then(resolve,reject);
     }
-    // Keep the same deadline active while consuming the response body; some
-    // upstream connections complete headers but stall indefinitely on body reads.
-    return await response.text();
-   })();
-   return await Promise.race([
-    operation,
-    new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(Object.assign(new Error('JONEPS request/body timed out after 20000ms'),{code:'ETIMEDOUT'}));},20000);})
-   ]).finally(()=>clearTimeout(timeout));
-  }catch(error){
-   const cause=error.cause||{};
-   const code=error.code||error.errno||cause.code||cause.errno||'unknown';
-   failures.push('attempt '+(attempt+1)+': code='+code+' message='+String(error.message||error).slice(0,180));
-   if(error.permanent)break;
-   if(attempt<2)await sleep(500*(attempt+1));
+    const chunks=[];
+    response.on('data',chunk=>chunks.push(chunk));
+    response.on('end',()=>resolve({
+     ok:response.statusCode>=200&&response.statusCode<300,
+     status:response.statusCode,
+     text:async()=>Buffer.concat(chunks).toString('utf8')
+    }));
+   });
+   request.on('timeout',()=>request.destroy(Object.assign(new Error('JONEPS IPv4 request timed out after 20000ms'),{code:'ETIMEDOUT'})));
+   request.on('error',reject);
+   options.signal?.addEventListener('abort',()=>request.destroy(Object.assign(new Error('JONEPS request aborted'),{code:'ABORT_ERR'})),{once:true});
+  });
+ });
+ const readResponse=async response=>{
+  if(!response.ok){
+   const error=new Error('JONEPS returned HTTP '+response.status);
+   error.status=response.status;
+   if(response.status<500&&response.status!==429)throw Object.assign(error,{permanent:true});
+   throw error;
   }
+  return await response.text();
+ };
+ // In production, first pin the connection to IPv4, then fall back to Node's
+ // normal DNS selection. Tests may inject both transports to verify this order.
+ const transports=fetchIpv4?[
+  {name:'IPv4',run:()=>fetchIpv4(url,{method:'GET',headers:JONEPS_HEADERS,redirect:'follow',family:4})},
+  {name:'DNS',run:()=>fetchIpv4(url,{method:'GET',headers:JONEPS_HEADERS,redirect:'follow',family:null})}
+ ]:isInjectedFetch?[
+  {name:'injected-fetch',run:()=>fetchImpl(url,{method:'GET',headers:JONEPS_HEADERS,redirect:'follow'})}
+ ]:[
+  {name:'IPv4',run:()=>requestWithIpv4(url,{headers:JONEPS_HEADERS})},
+  {name:'DNS',run:()=>fetchImpl(url,{method:'GET',headers:JONEPS_HEADERS,redirect:'follow'})}
+ ];
+ for(let attempt=0;attempt<3;attempt++){
+  for(const transport of transports){
+   try{
+    const controller=new AbortController();
+    let timeout;
+    const operation=transport.run();
+    const response=await Promise.race([
+     operation,
+     new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(Object.assign(new Error('JONEPS request/body timed out after 20000ms'),{code:'ETIMEDOUT'}));},20000);})
+    ]).finally(()=>clearTimeout(timeout));
+    return await readResponse(response);
+   }catch(error){
+    const cause=error.cause||{};
+    const code=error.code||error.errno||cause.code||cause.errno||'unknown';
+    failures.push(transport.name+' attempt '+(attempt+1)+': code='+code+' message='+String(error.message||error).slice(0,180));
+    if(error.permanent)throw error;
+   }
+  }
+  if(attempt<2)await sleep(Math.min(30000,5000*Math.pow(2,attempt)));
  }
- throw new Error('JONEPS native HTTPS request failed after three attempts; '+failures.join(' | '));
+ throw new Error('JONEPS IPv4/DNS fallback failed after three rounds; '+failures.join(' | '));
 }
 const clean=s=>String(s||'').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/\s+/g,' ').trim();
 function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
