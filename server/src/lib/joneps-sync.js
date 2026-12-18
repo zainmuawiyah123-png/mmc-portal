@@ -21,7 +21,7 @@ async function fetchJonepsPage(url,options={}){
  const hasInjectedFetch=Object.prototype.hasOwnProperty.call(options,'fetchImpl');
  const fetchImpl=hasInjectedFetch?options.fetchImpl:global.fetch;
  const sleep=options.sleep|| (ms=>new Promise(resolve=>setTimeout(resolve,ms)));
- const timeoutMs=6000;
+ const timeoutMs=20000;
  const headers={...JONEPS_HEADERS,Accept:'text/html,application/xhtml+xml'};
  const runAttempt=async(label,run)=>{
   const controller=new AbortController();
