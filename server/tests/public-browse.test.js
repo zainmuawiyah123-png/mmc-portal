@@ -514,8 +514,12 @@ test('title-click listing redirects use server-owned allowlisted destinations wh
   ['apc','https://arabpotash.com/EN/Modules/Tenders'],
   ['joneps','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'],
   ['mutah','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
-  ['moh','https://www.moh.gov.jo/ar/modules/tenders'],
-  ['mol','https://www.mol.gov.jo/En/Modules/Tenders']
+  ['modee','https://modee.gov.jo/AR/Modules/AdvancedTenders'],
+  ['moa','https://www.moa.gov.jo/ar/modules/tenders'],
+  ['yu','https://tendering.yu.edu.jo/tendering/'],
+  ['moj','https://www.moj.gov.jo/AR/List/%D8%A7%D9%84%D8%A7%D8%B9%D9%84%D8%A7%D9%86%D8%A7%D8%AA'],
+  ['mol','https://www.mol.gov.jo/En/Modules/Tenders'],
+  ['moh','https://www.moh.gov.jo/ar/modules/tenders']
  ];
  for(const [key] of listings){
   db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
@@ -525,10 +529,10 @@ test('title-click listing redirects use server-owned allowlisted destinations wh
   const anonymous=await get('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&listing=1');
   assert.equal(anonymous.status,402,'listing fallback remains behind the Tender Directory subscription gate');
   for(const [key,expected] of listings){
-   const isJoneps=key==='joneps';
-   const query=isJoneps?'&listing=1':'&fallbackUrl='+encodeURIComponent(expected);
+   const usesTitleCopyListing=['joneps','mutah','modee','moa','yu','moj','mol'].includes(key);
+   const query=usesTitleCopyListing?'&listing=1':'&fallbackUrl='+encodeURIComponent(expected);
    const response=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-'+key+'/official-source?redirect=1'+query);
-   assert.equal(response.status,302,key+(isJoneps?' must use the official JONEPS listing workflow':' must use its source-specific fallback only when no individual notice is available'));
+   assert.equal(response.status,302,key+(usesTitleCopyListing?' must use its official listing so the copied tender title can be pasted into source search':' must use its source-specific fallback only when no individual notice is available'));
    assert.equal(response.headers.get('location'),expected,key+' must use its allowlisted official destination');
   }
   const invalidClientFallback=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&fallbackUrl='+encodeURIComponent('https://evil.example/'));

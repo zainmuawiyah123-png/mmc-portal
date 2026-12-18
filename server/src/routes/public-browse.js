@@ -422,7 +422,8 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // copied title can be pasted there. Other sources resolve to a verified
   // individual notice first, with only a validated source-specific fallback.
   // Every destination remains behind the same paid directory access gate.
-  if(redirectMode && sourceKey==='joneps' && String(req.query.listing||'')==='1') {
+  const titleCopyListingSources=new Set(['joneps','mutah','modee','moa','yu','moj','mol']);
+  if(redirectMode && titleCopyListingSources.has(sourceKey) && String(req.query.listing||'')==='1') {
     const clientListing=isAllowedPublicDocumentUrl(sourceKey,fallbackFromClient)?fallbackFromClient:'';
     const defaultListing=OFFICIAL_LISTING_URLS[sourceKey]||'';
     const listingUrl=clientListing||defaultListing;

@@ -356,8 +356,9 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
      const copyStatus=card.querySelector('[data-copy-tender-status]');
      const titleHeading=card.querySelector('h3');
      const officialSourceApi='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'+(fallbackUrl?'?fallbackUrl='+encodeURIComponent(fallbackUrl):'');
+     const titleCopyListingSources=['joneps','mutah','modee','moa','yu','moj','mol'];
      const officialSourceHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'
-       +(sourceKey==='joneps'?'&listing=1':'')
+       +(titleCopyListingSources.includes(sourceKey)?'&listing=1':'')
        +(fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl):'');
      const copyTitleSynchronously=()=>{
        const title=String(o.title||'').trim();
