@@ -131,7 +131,17 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
  const htmlPages=[firstHtml];
- for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
+ const remaining=pageUrls.slice(1);
+ // Fetch pages in small parallel batches so a slow page cannot serialize the whole source.
+ for(let i=0;i<remaining.length;i+=5){
+  const batch=remaining.slice(i,i+5);
+  const settled=await Promise.allSettled(batch.map(url=>fetchPage(url)));
+  for(let j=0;j<settled.length;j++){
+   const result=settled[j];
+   if(result.status==='fulfilled')htmlPages.push(result.value);
+   else console.warn('[joneps] تعذر جلب صفحة إضافية؛ متابعة الصفحات الأخرى:',String(result.reason?.message||result.reason).slice(0,180));
+  }
+ }
  const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
  if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
  const db=getDB();
