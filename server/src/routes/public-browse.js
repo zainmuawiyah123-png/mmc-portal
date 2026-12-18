@@ -416,7 +416,7 @@ router.get('/contractor/opportunities/:id/official-source', (req,res) => {
   // The tender-title click intentionally opens the source's listing page (not
   // an individual notice) so the copied title can be pasted into its search.
   // Keep the destination server-validated and behind the same subscription gate.
-  if(redirectMode && String(req.query.listing||'')==='1') {
+  if(redirectMode && sourceKey==='joneps' && String(req.query.listing||'')==='1') {
     const clientListing=isAllowedPublicDocumentUrl(sourceKey,fallbackFromClient)?fallbackFromClient:'';
     const defaultListing=OFFICIAL_LISTING_URLS[sourceKey]||'';
     const listingUrl=clientListing||defaultListing;
