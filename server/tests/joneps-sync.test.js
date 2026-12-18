@@ -165,5 +165,5 @@ test('JONEPS preserves the underlying network error code after all fallback atte
     assert.match(error.message, /ECONNRESET/);
     return true;
   });
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
 });

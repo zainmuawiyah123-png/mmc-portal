@@ -461,5 +461,25 @@ router.post('/admin/import/ungm-jordan-curated', wrap(async(req,res)=>{
  audit({action:'opportunity_curated_import',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'ungm',added:result.added,updated:result.updated,received:result.received,verifiedAt:result.verifiedAt}});
  res.json({ok:true,...result});
 }));
+
+router.post('/admin/sync/extra-sources', wrap(async(req,res)=>{
+ const keys=Array.isArray(req.body?.keys)&&req.body.keys.length?req.body.keys.map(String).slice(0,50):null;
+ const result=await runAndRecordSync('extra-sources',()=>require('../lib/extra-sources-sync').syncExtraSources({keys}));
+ audit({action:'opportunity_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'extra-sources',added:result.added,updated:result.updated,failed:result.failed}});
+ res.json(result);
+}));
+router.post('/admin/import/ecepp', wrap(async(req,res)=>{
+ const b=req.body||{},urls=(Array.isArray(b.urls)?b.urls:[b.url]).filter(Boolean).slice(0,20);
+ if(!urls.length)throw E.badRequest('أرسل url أو urls لإعلانات ECEPP.');
+ if(b.text!=null&&urls.length!==1)throw E.badRequest('النص الملصوق يخص رابطاً واحداً فقط.');
+ const importer=require('../lib/ecepp-import'),results=[];
+ for(const url of urls){try{results.push({url,ok:true,...await importer.importEceppNotice({url,text:b.text==null?null:String(b.text).slice(0,500000),userId:req.user.id})});}
+ catch(err){results.push({url,ok:false,error:String(err.message||err).slice(0,300)});}}
+ const added=results.filter(r=>r.ok&&r.action==='added').length,updated=results.filter(r=>r.ok&&r.action==='updated').length,failed=results.filter(r=>!r.ok).length;
+ require('../lib/scheduler').persistOpportunitySync('ecepp',Date.now(),{ok:failed===0,received:results.length,added,updated,error:failed?failed+' failed':null});
+ audit({action:'opportunity_ecepp_import',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{added,updated,failed}});
+ res.json({ok:failed===0,added,updated,failed,results});
+}));
+
 router.refreshExpiredOpportunities=refreshExpiredOpportunities;
 module.exports=router;

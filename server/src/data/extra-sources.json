@@ -1,0 +1,8 @@
+{
+  "_readme":"مصادر إضافية. المصادر غير الموثقة معطلة عمداً إلى أن ينجح فحص HTML حيّ من بيئة تصل إلى الموقع. MoDEE مستبعد لأنه موصل قائم بالفعل في MMC.",
+  "sources":[
+    {"key":"moin","name":"وزارة الاستثمار","authority":"وزارة الاستثمار — Ministry of Investment","url":"https://moin.gov.jo/En/Modules/Tenders","country":"JO","enabled":false,"evidence":"ظهرت نسخة مخزنة في نتائج البحث فقط؛ يلزم فحص الصفحة الحية"},
+    {"key":"mop","name":"وزارة التخطيط والتعاون الدولي","authority":"وزارة التخطيط والتعاون الدولي — MoPIC","url":"https://mop.gov.jo/En/Modules/Tenders","country":"JO","enabled":false,"evidence":"رابط القائمة الحالية غير مؤكد"},
+    {"key":"moa","name":"وزارة الزراعة","authority":"وزارة الزراعة — Ministry of Agriculture","url":"https://www.moa.gov.jo/En/Modules/Tenders","country":"JO","enabled":false,"evidence":"صفحة القائمة غير مؤكدة؛ عُثر على وثائق فقط"}
+  ]
+}

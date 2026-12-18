@@ -74,9 +74,16 @@ function fetchHtmlIPv4(input, options = {}) {
       req = request;
       request.on('socket', socket => {
         trace('socket assigned host=' + url.hostname);
-        socket.on('lookup', (error, address, family) => { phase = error ? 'dns-error' : 'dns-resolved'; trace('lookup phase=' + phase + ' address=' + (address || '-') + ' family=' + (family || '-') + ' code=' + (error && error.code || '-')); });
-        socket.on('connect', () => { phase = 'tcp-connected'; trace('tcp connected host=' + url.hostname); });
-        socket.on('secureConnect', () => { phase = 'tls-established'; trace('TLS established host=' + url.hostname); });
+        // A pooled TLS socket can be reused by many requests. Do not attach
+        // permanent diagnostic listeners on every request: that leaks listeners
+        // and eventually raises MaxListenersExceededWarning during large syncs.
+        if (!traceLabel) return;
+        const onLookup=(error,address,family)=>{phase=error?'dns-error':'dns-resolved';trace('lookup phase='+phase+' address='+(address||'-')+' family='+(family||'-')+' code='+(error&&error.code||'-'));};
+        const onConnect=()=>{phase='tcp-connected';trace('tcp connected host='+url.hostname);};
+        const onSecureConnect=()=>{phase='tls-established';trace('TLS established host='+url.hostname);};
+        socket.once('lookup',onLookup);
+        socket.once('connect',onConnect);
+        socket.once('secureConnect',onSecureConnect);
       });
       request.on('response', response => { phase = 'http-response'; trace('HTTP response status=' + response.statusCode + ' host=' + url.hostname); });
       request.on('timeout', () => { const error = Object.assign(new Error('HTTPS socket inactivity timeout after ' + timeoutMs + 'ms; phase=' + phase + '; remote=' + (request.socket && request.socket.remoteAddress || '-')), { code: 'ETIMEDOUT', phase }); trace('timeout phase=' + phase); request.destroy(error); finishError(error); });

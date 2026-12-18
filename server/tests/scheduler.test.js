@@ -29,9 +29,13 @@ test('opportunity source sync can run without enabling backup or subscription sc
 test('UK and general tender feeds run in one serialized cycle', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
   assert.ok(source.includes('let opportunityCycleRunning = false'));
+  assert.ok(source.includes('finishedAt=result.running?started:Math.floor(Date.now()/1000)'), 'running sync rows must use a non-null finished_at placeholder until completion');
+  const migration = fs.readFileSync(path.join(__dirname, '../src/migrate.js'), 'utf8');
+  assert.ok(migration.includes("CHECK(status IN ('running','success','failed','skipped'))"), 'sync history schema must permit running status');
+  assert.ok(migration.includes('ALTER TABLE opportunity_sync_runs RENAME TO opportunity_sync_runs_legacy'), 'existing databases must be rebuilt to widen the status constraint');
   assert.ok(source.includes('const general = await runOpportunitySyncJob()'));
   assert.ok(source.includes('const uk = await runUKOpportunitySyncJob()'));
-  assert.ok(source.indexOf("runSource('modee'") < source.indexOf("runSource('amman'"));
+  assert.ok(source.indexOf("runSource('amman'") < source.indexOf("runSource('modee'"), 'slow MoDEE must not delay the remaining Jordan feeds');
   assert.ok(source.indexOf('const general = await runOpportunitySyncJob()') < source.indexOf('const uk = await runUKOpportunitySyncJob()'));
   assert.ok(source.includes("addJob('opportunity-sync',config.OPPORTUNITY_SYNC_CRON"));
   assert.ok(source.includes("runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}))"));
@@ -39,14 +43,18 @@ test('UK and general tender feeds run in one serialized cycle', () => {
   assert.ok(source.includes('// Per-authority Jordan health is persisted incrementally by onSourceResult'));
   assert.ok(!source.includes("for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))"));
 
-  const jordanBatch = source.match(/runSource\('jordan-public',\(\)=>require\('\.\/jordan-public-sources-sync'\)\.syncJordanPublicSources\(\{\s*includeKeys:\[([^\]]+)\]/);
-  assert.ok(jordanBatch, 'the scheduled Jordan public-source batch must be configured');
-  for (const key of ['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo']) {
-    assert.ok(jordanBatch[1].includes("'"+key+"'"), 'missing scheduled Jordan source: '+key);
-  }
+  const jordanKeys=['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'];
+  assert.ok(source.includes("for (const sourceKey of ['"+jordanKeys.join("','")+"'])"), 'all live Jordan public authorities must remain scheduled independently');
+  assert.ok(source.includes('await runSource(sourceKey,()=>syncJordanSource(sourceKey))'), 'each Jordan authority must receive an independent scheduler deadline');
+  assert.ok(!source.includes("runSource('jordan-public'"), 'Jordan authorities must not share one aggregate timeout');
   for (const archivedKey of ['gtd_results','gtd_referrals','gpd']) {
-    assert.ok(!jordanBatch[1].includes("'"+archivedKey+"'"), 'archived-only source must not be scheduled as a live opportunity');
+    assert.ok(!jordanKeys.includes(archivedKey), 'archived-only source must not be scheduled as a live opportunity');
   }
+  assert.ok(source.includes("for (const universityKey of ['aabu','mutah','bau','yu','hu'])"), 'all five universities must run through the dedicated parser');
+  assert.ok(source.includes("runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey))"));
+  assert.ok(source.indexOf("runSource('modee'") > source.indexOf("runSource(universityKey"), 'MoDEE must run after the five Jordan universities');
+  assert.ok(source.indexOf("runSource('joneps'") > source.indexOf("runSource(universityKey"), 'JONEPS must not block Jordan public feeds or universities');
+  assert.ok(source.includes("syncJONEPS({maxPages:5})"), 'scheduled JONEPS pagination must be bounded');
   const syncSource = fs.readFileSync(path.join(__dirname, '../src/lib/jordan-public-sources-sync.js'), 'utf8');
   const transportSource = fs.readFileSync(path.join(__dirname, '../src/lib/ipv4-fetch.js'), 'utf8');
   assert.ok(syncSource.includes('async function fetchHtmlModee(url)'));

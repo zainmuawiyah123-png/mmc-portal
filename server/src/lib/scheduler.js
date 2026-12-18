@@ -81,38 +81,86 @@ function runSubscriptionExpiryJob() {
 
 function persistOpportunitySync(source, startedAt, result) {
   try {
+    // Store completed attempts only. Older SQLite databases may still have a
+    // CHECK constraint that rejects "running", and source-start callbacks do
+    // not consistently provide a timestamp. A missing/in-progress row must
+    // never hide the last completed result from the public health endpoint.
+    if (result && result.running) return;
     const { getDB, uid } = require('../db');
-    const db=getDB(), finishedAt=Math.floor(Date.now()/1000);
+    const db = getDB();
+    const startedMs = Number.isFinite(Number(startedAt)) && Number(startedAt) > 0
+      ? Number(startedAt) : Date.now();
+    const finishedAt = Math.floor(Date.now() / 1000);
+    const started = Math.floor(startedMs / 1000);
+    const status = result && result.skipped ? 'skipped' : (result && result.ok ? 'success' : 'failed');
+    const received = Number(result && result.received) || 0;
+    const added = Number(result && result.added) || 0;
+    const updated = Number(result && result.updated) || 0;
+    const duration = Math.max(0, Date.now() - startedMs);
+    const error = result && result.error ? String(result.error).slice(0, 500) : null;
     db.prepare(`INSERT INTO opportunity_sync_runs
       (id,source_key,started_at,finished_at,status,received,added,updated,duration_ms,error)
       VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
-      uid('sync_'), source, Math.floor(startedAt/1000), finishedAt,
-      result.skipped?'skipped':result.ok?'success':'failed',
-      Number(result.received)||0, Number(result.added)||0, Number(result.updated)||0,
-      Math.max(0,Date.now()-startedAt), result.error?String(result.error).slice(0,500):null
+      uid('sync_'), source, started, finishedAt, status,
+      received, added, updated, duration, error
     );
-    db.prepare(`DELETE FROM opportunity_sync_runs WHERE source_key=? AND id NOT IN (SELECT id FROM opportunity_sync_runs WHERE source_key=? ORDER BY finished_at DESC LIMIT 1000)`).run(source,source);
-  } catch(err) {
-    console.error('[scheduler] تعذر حفظ سجل مزامنة '+source+':',err.message);
+    db.prepare(`DELETE FROM opportunity_sync_runs WHERE source_key=? AND id NOT IN
+      (SELECT id FROM opportunity_sync_runs WHERE source_key=?
+       ORDER BY finished_at DESC, started_at DESC LIMIT 1000)`).run(source, source);
+  } catch (err) {
+    console.error('[scheduler] تعذر حفظ سجل مزامنة ' + source + ':', err.message);
   }
 }
 
 async function runOpportunitySyncJob() {
   const started=Date.now(), results={};
-  const runSource=async(name,fn)=>{
+  // Publish non-runnable source states immediately; they must not look like never-configured cards.
+  persistOpportunitySync('gtd',Date.now(),{ok:false,skipped:true,error:'Disabled pending live source verification'});
+  if(!config.UNGM_ACCESS_TOKEN) persistOpportunitySync('ungm',Date.now(),{ok:false,skipped:true,error:'UNGM_ACCESS_TOKEN is not configured'});
+  const runSource=async(name,fn,timeoutMs=45000)=>{
     const sourceStarted=Date.now();
     console.log('[scheduler] بدء المصدر '+name);
-    try { results[name]={ok:true,...await fn()}; }
-    catch(err) { results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
+    persistOpportunitySync(name,sourceStarted,{ok:true,running:true});
+    let timeout;
+    let exceededDeadline=false;
+    // Never abandon a connector promise after a timeout: several legacy
+    // adapters cannot cancel their in-flight HTTP request, and may still write
+    // to SQLite. Mark it late, but wait for it to settle before starting the
+    // next source so writes from different authorities cannot overlap.
+    const sourcePromise=Promise.resolve().then(fn);
+    sourcePromise.catch(()=>{});
+    try {
+      const deadline=new Promise(resolve=>{
+        timeout=setTimeout(()=>resolve({deadline:true}),timeoutMs);
+      });
+      const first=await Promise.race([
+        sourcePromise.then(value=>({value}),error=>({error})),
+        deadline
+      ]);
+      let settled=first;
+      if(first.deadline){
+        exceededDeadline=true;
+        console.warn('[scheduler] تجاوز المصدر '+name+' المهلة '+timeoutMs+'ms؛ لن يبدأ المصدر التالي قبل انتهاء الطلب الحالي.');
+        settled=await sourcePromise.then(value=>({value}),error=>({error}));
+      }
+      if(settled.error) throw settled.error;
+      results[name]=exceededDeadline
+        ? {...(settled.value||{}),ok:false,error:'اكتمل المصدر بعد المهلة المحددة ('+timeoutMs+'ms)؛ انتظر النظام انتهاءه لمنع تداخل الكتابة.'}
+        : {ok:true,...(settled.value||{})};
+    }
+    catch(err) { console.error('[scheduler] stack '+name,err&&err.stack||err); results[name]={ok:false,error:(err.message||String(err)).slice(0,300)}; }
+    finally { if(timeout)clearTimeout(timeout); }
     // Per-authority Jordan health is persisted incrementally by onSourceResult,
     // while this aggregate row remains useful for cycle-level diagnostics.
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
-  // Prioritize the two Jordan feeds requested by MMC. They must not wait behind
-  // slower unrelated sources during the first production cycle after deployment.
+  // Critical MMC feeds run first and independently: a slow authority must never
+  // prevent JONEPS or TED from receiving a fresh attempt and persisted result.
+  await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:[key],fetchDetails:true,
+    onSourceStart:(sourceKey,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,{ok:true,running:true}),
     onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
   });
   await runSource('dgmarket_jo',()=>syncJordanSource('dgmarket_jo'));
@@ -125,25 +173,43 @@ async function runOpportunitySyncJob() {
   await runSource('dgmarket_qa',()=>syncJordanSource('dgmarket_qa'));
   await runSource('dgmarket_om',()=>syncJordanSource('dgmarket_om'));
   // Continue with the remaining Jordan and international feeds after the DGMarket country feeds.
-  await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
   await runSource('amman',()=>require('./jordan-public-sources-sync').syncGAM());
   await runSource('austender',()=>require('./austender-sync').syncAusTender());
   // VendorPanel is a separate Australian public marketplace feed; keep it alongside AusTender.
   await runSource('vendorpanel-australia',()=>require('./vendorpanel-australia-sync').syncVendorPanelAustralia());
-  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS());
   await runSource('apc',()=>require('./apc-sync').syncAPC());
   await runSource('jprc',()=>require('./jprc-sync').syncJPRC());
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
-  await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({
-    includeKeys:['gtd','aseza','adc','mpwh','mutah','just','moh','mol','jrms','yu','hu','bau','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
-    onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
-  }));
+  // Run each Jordan public authority as its own scheduler job. The old aggregate
+  // wrapper gave 17 sequential sources one 45-second outer deadline; slow sites
+  // then marked the whole batch failed even when later authorities imported rows.
+  // syncJordanSource persists each authority's own start/result and the scheduler
+  // now gives every source an independent deadline and result row.
+  for (const sourceKey of ['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo']) {
+    await runSource(sourceKey,()=>syncJordanSource(sourceKey));
+  }
+  // Dedicated university parsers; keep a separate health row for each institution.
+  for (const universityKey of ['aabu','mutah','bau','yu','hu']) {
+    await runSource(universityKey,()=>require('./jordan-universities-sync').syncOne(universityKey));
+  }
+  // JONEPS has an upstream connection timeout on this collector. Run it only
+  // after all Jordan authority and university feeds have had their opportunity.
+  await runSource('joneps',()=>require('./joneps-sync').syncJONEPS({maxPages:5}),25000);
+  // MoDEE can time out on Render's outbound route; keep it after the other Jordan feeds and universities.
+  // MoDEE has a 60-second network deadline; keep it after the other Jordan sources and universities.
+  await runSource('modee',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({includeKeys:['modee'],fetchDetails:true}));
+  // Optional ministry feeds are scheduled only after an operator explicitly enables a verified source.
+  const extraSourceConnector=require('./extra-sources-sync');
+  if(extraSourceConnector.loadSources().length) await runSource('extra-sources',()=>extraSourceConnector.syncExtraSources());
   if(config.IRAQ_ITP_SYNC_ENABLED) await runSource('iraq-itp',()=>require('./iraq-itp-sync').syncIraqITP());
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
-  if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
-  else { results['egypt-eoneps']={ok:false,skipped:true,error:'EGYPT_EONEPS_SYNC_ENABLED is not configured'}; persistOpportunitySync('egypt-eoneps',Date.now(),results['egypt-eoneps']); }
+  // Egypt EONEPS is suspended: no recent, useful public opportunities have been verified.
+  results['egypt-eoneps']={ok:false,skipped:true,error:'Suspended pending verified recent public listings'};
+  persistOpportunitySync('egypt-eoneps',Date.now(),results['egypt-eoneps']);
+  if(String(process.env.BAHRAIN_TENDER_BOARD_SYNC_ENABLED||'').toLowerCase()==='true') await runSource('bahrain-tender-board',()=>require('./bahrain-sync').syncBahrain());
+  else { results['bahrain-tender-board']={ok:false,skipped:true,error:'BAHRAIN_TENDER_BOARD_SYNC_ENABLED is not configured'}; persistOpportunitySync('bahrain-tender-board',Date.now(),results['bahrain-tender-board']); }
   await runSource('worldbank',()=>require('./opportunity-sync').syncWorldBank({rows:100,offset:0,pages:5}));
-  await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
+
   if(config.UNGM_ACCESS_TOKEN) await runSource('ungm',()=>require('./ungm-sync').syncUNGM({accessToken:config.UNGM_ACCESS_TOKEN,rows:100,pages:5}));
   else { results.ungm={ok:false,skipped:true,error:'UNGM_ACCESS_TOKEN is not configured'}; persistOpportunitySync('ungm',Date.now(),results.ungm); }
   const ms=Date.now()-started;
@@ -243,7 +309,10 @@ function startScheduler() {
       runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة مزامنة العطاءات:',e.message));
     });
     // تشغيل أولي واحد ومتسلسل بعد الإقلاع؛ يمنع تداخل مجموعتي المصادر.
-    setTimeout(()=>runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة المزامنة الأولية:',e.message)),25000).unref();
+    setTimeout(()=>{
+      console.log('[scheduler] بدء دورة المزامنة الأولية بعد الإقلاع.');
+      runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة المزامنة الأولية:',e.message));
+    },25000);
     console.log('[scheduler] ✓ دورة مزامنة العطاءات مجدولة: "'+config.OPPORTUNITY_SYNC_CRON+'" ('+config.BACKUP_TZ+')');
   }
   if (config.SCHEDULER_ENABLED) {

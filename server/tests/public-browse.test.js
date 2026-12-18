@@ -294,6 +294,22 @@ test('public tender detail exposes only current verified JONEPS notice URLs and 
  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('joneps-detail-link','joneps-list-only','joneps-untrusted-link','joneps-mapped-notice','joneps-de-invt-detail')").run();
 });
 
+test('public contractor market paginates results and reports the full filtered total',async()=>{
+ const db=getDB(),ids=['page-test-1','page-test-2','page-test-3','page-test-4','page-test-5'];
+ for(const id of ids)db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,authority,country,closing_at,source_url,status)
+  VALUES(?,?,?,?,?,?,?,?,?)`).run(id,'page-test',id,id,'Test authority','JO','2099-12-31','https://example.gov.jo/tenders','open');
+ try{
+  const first=await get('/api/public/contractor/opportunities?source=page-test&limit=2&offset=0');
+  const second=await get('/api/public/contractor/opportunities?source=page-test&limit=2&offset=2');
+  assert.equal(first.status,200);assert.equal(first.data.count,2);assert.equal(first.data.total,5);assert.equal(first.data.hasMore,true);
+  assert.equal(second.status,200);assert.equal(second.data.count,2);assert.equal(second.data.total,5);assert.equal(second.data.offset,2);assert.equal(second.data.hasMore,true);
+  assert.notEqual(first.data.opportunities[0].id,second.data.opportunities[0].id);
+  assert.ok(second.data.opportunities.every(item=>item.sourceUrl===null&&item.applicationUrl===null));
+  const last=await get('/api/public/contractor/opportunities?source=page-test&limit=2&offset=4');
+  assert.equal(last.data.count,1);assert.equal(last.data.hasMore,false);
+ }finally{db.prepare("DELETE FROM tender_opportunities WHERE source_key='page-test'").run();}
+});
+
 test('public contractor market returns per-source status distribution for the full archive',async()=>{
  const db=getDB();
  const rows=[
