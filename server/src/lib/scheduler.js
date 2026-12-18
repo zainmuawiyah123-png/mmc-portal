@@ -147,6 +147,7 @@ async function runOpportunitySyncJob() {
   await runSource('nepco',()=>require('./nepco-sync').syncNEPCO());
   await runSource('jordan-public',()=>require('./jordan-public-sources-sync').syncJordanPublicSources({
     includeKeys:['gtd','aseza','adc','mpwh','just','moh','mol','jrms','mola','ideco','ssc','moehrd','moa','freetender_jo','jordan_bromine','unicef_jo','unhcr_jo'],
+    onSourceStart:(sourceKey,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,{ok:true,running:true}),
     onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)
   }));
   // Dedicated university parsers; keep a separate health row for each institution.
