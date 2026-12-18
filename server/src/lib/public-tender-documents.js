@@ -6,6 +6,7 @@ const { AppError } = require('./errors');
 const MAX_REDIRECTS = 8;
 const REQUEST_TIMEOUT_MS = 25000;
 const SOURCE_HOSTS = Object.freeze({
+  ecepp: ['ecepp.ebrd.com'],
   // Jordanian public authorities whose tender notices are imported by the
   // official-source connectors. Keep host checks source-specific.
   gtd: ['gtd.gov.jo','www.gtd.gov.jo'],
