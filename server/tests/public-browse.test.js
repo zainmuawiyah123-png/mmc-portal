@@ -394,6 +394,10 @@ test('public tender directory requires a paid subscription for every document',a
  assert.ok(page.data.includes('تصفح القوائم والملخصات العامة متاح للجميع'));
  assert.ok(page.data.includes('يتطلب اشتراكاً فعالاً في دليل العطاءات'));
  assert.ok(page.data.includes('Opening an individual notice at its official source'));
+ assert.ok(page.data.includes('data-copy-tender-title'),'every tender card must retain a dedicated copy-title control');
+ assert.ok(page.data.includes("sourceKey==='joneps'?'&listing=1':''"),'only JONEPS title clicks may force the official listing workflow');
+ assert.ok(page.data.includes("titleLink.href=officialSourceHref;"),'tender title must navigate through the source-specific official-source resolver');
+
 
  assert.ok(!page.data.includes('أول عطاء وتنزيل مرفقاته مجاناً'));
  assert.ok(!page.data.includes('view one tender with its attachments for free'));
@@ -525,13 +529,14 @@ test('title-click listing redirects use server-owned allowlisted destinations wh
   const anonymous=await get('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&listing=1');
   assert.equal(anonymous.status,402,'listing fallback remains behind the Tender Directory subscription gate');
   for(const [key,expected] of listings){
-   const response=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-'+key+'/official-source?redirect=1&listing=1');
-   assert.equal(response.status,302,key+' must redirect without relying on a client-provided fallback URL');
-   assert.equal(response.headers.get('location'),expected,key+' must use its configured official listing');
+   const isJoneps=key==='joneps';
+   const query=isJoneps?'&listing=1':'&fallbackUrl='+encodeURIComponent(expected);
+   const response=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-'+key+'/official-source?redirect=1'+query);
+   assert.equal(response.status,302,key+(isJoneps?' must use the official JONEPS listing workflow':' must use its source-specific fallback only when no individual notice is available'));
+   assert.equal(response.headers.get('location'),expected,key+' must use its allowlisted official destination');
   }
-  const invalidClientFallback=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&listing=1&fallbackUrl='+encodeURIComponent('https://evil.example/'));
-  assert.equal(invalidClientFallback.status,302,'an invalid client URL must not prevent a safe server-owned fallback');
-  assert.equal(invalidClientFallback.headers.get('location'),'https://arabpotash.com/EN/Modules/Tenders');
+  const invalidClientFallback=await getAsAdmin('/api/public/contractor/opportunities/listing-fallback-apc/official-source?redirect=1&fallbackUrl='+encodeURIComponent('https://evil.example/'));
+  assert.equal(invalidClientFallback.status,404,'an invalid client URL must never be used as an official-source fallback');
  }finally{
   db.prepare("DELETE FROM tender_opportunities WHERE id LIKE 'listing-fallback-%'").run();
  }
@@ -574,6 +579,20 @@ test('DGMarket Jordan official notice route opens the exact verified individual 
  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('dgmarket-jo-official-route','dgmarket-jo-untrusted-route')").run();
 });
 
+
+test('DGMarket title navigation ignores listing mode and redirects to the verified individual notice',async()=>{
+ const db=getDB();
+ const individual='https://www.dgmarket.in/Notice/119334089';
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
+  VALUES('dgmarket-title-click','dgmarket_jo','119334089','DGMarket title-click regression',?,'open','2099-12-31')`).run(individual);
+ try{
+  const response=await fetch(base+'/api/public/contractor/opportunities/dgmarket-title-click/official-source?redirect=1&listing=1',{headers:seedAdmin(),redirect:'manual'});
+  assert.equal(response.status,302);
+  assert.equal(response.headers.get('location'),individual,'DGMarket title click must preserve the individual notice even if a listing flag is supplied');
+ }finally{
+  db.prepare("DELETE FROM tender_opportunities WHERE id='dgmarket-title-click'").run();
+ }
+});
 
 test('native official-source redirects preserve public listings and block paid individual notices',async()=>{
  const db=getDB();
