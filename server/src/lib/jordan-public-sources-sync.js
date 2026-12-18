@@ -508,38 +508,47 @@ function parseGenericSource(html,source,today=ammanToday()){
 function BufferlessHash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function fetchHtml(url,options={}){
- // Official Jordanian hosts differ in IPv4/IPv6 reachability; try the fixed IPv4
- // route first and then let the resolver pick a family, with a bounded total wait.
+ // Official Jordanian hosts differ in IPv4/IPv6 reachability; try IPv4 then
+ // resolver-selected addressing. A per-source signal can cancel the active socket.
  const attempts=Number.isInteger(options.attempts)&&options.attempts>0?Math.min(options.attempts,2):2;
  const timeoutMs=Number.isFinite(Number(options.timeoutMs))?Math.min(Math.max(Number(options.timeoutMs),5000),30000):30000;
  const families=Object.hasOwn(options,'family')?[options.family]:[4,null];
  const failures=[];
  for(const family of families){
   for(let attempt=0;attempt<attempts;attempt++){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+5000);
+   const controller=new AbortController();
+   const externalSignal=options.signal;
+   const abortFromExternal=()=>controller.abort(externalSignal.reason||Object.assign(new Error('Jordan source cancelled'),{code:'ABORT_ERR'}));
+   if(externalSignal?.aborted)abortFromExternal();
+   else externalSignal?.addEventListener('abort',abortFromExternal,{once:true});
+   const timer=setTimeout(()=>controller.abort(Object.assign(new Error('Jordan source connection deadline exceeded after '+timeoutMs+'ms'),{code:'ETIMEDOUT'})),timeoutMs+1000);
    try{
     const r=await fetchHtmlIPv4(url,{headers:{Accept:'text/html,application/xhtml+xml','User-Agent':'Mozilla/5.0 (compatible; MMC-Tender-Directory/1.0)'},signal:controller.signal,timeoutMs,insecureHTTPParser:new URL(url).hostname.endsWith('ssc.gov.jo'),family});
     if(!r.ok)throw new Error('HTTP '+r.status);
     if(family===null)console.log('[jordan-net] اتصال ناجح عبر اختيار DNS تلقائي host='+new URL(url).hostname);
     return await r.text();
    }catch(error){
-    const host=new URL(url).hostname;
     const cause=error.cause||{};
     const code=error.code||error.errno||cause.code||cause.errno||'unknown';
     failures.push((family===null?'auto':'IPv4')+': code='+code+' message='+String(error.message||'unknown').slice(0,140));
+    if(externalSignal?.aborted)break;
     if(attempt+1<attempts)await wait(Number(options.retryDelayMs)||350);
-   }finally{clearTimeout(timer);}
+   }finally{
+    clearTimeout(timer);
+    externalSignal?.removeEventListener('abort',abortFromExternal);
+   }
   }
+  if(externalSignal?.aborted)break;
  }
  const host=new URL(url).hostname;
  throw new Error('تعذر الاتصال بالمصدر الرسمي host='+host+' بعد محاولات IPv4 واختيار DNS تلقائي؛ قد يكون الموقع محجوباً عن الخادم أو الشبكة غير مستقرة ('+failures.join(' | ')+')');
 }
-async function fetchHtmlModee(url){
+async function fetchHtmlModee(url,options={}){
  const failures=[];
  // Try the established IPv4 route first, then let Node select the available address family.
  for(const family of [4,null]){
   try{
-   const html=await fetchHtml(url,{family,attempts:1});
+   const html=await fetchHtml(url,{family,attempts:1,timeoutMs:options.timeoutMs||12000,signal:options.signal});
    console.log('[modee-net] اتصال ناجح عبر '+(family===null?'اختيار DNS تلقائي':'IPv4')+' host='+new URL(url).hostname);
    return html;
   }catch(error){
@@ -690,35 +699,41 @@ async function syncJordanPublicSources(options={}){
  const requested=Array.isArray(options.includeKeys)&&options.includeKeys.length?options.includeKeys:null;
  // Sources explicitly deferred by operations are excluded from every scheduled/manual run.
  const selected=SOURCES.filter(source=>!source.disabled&&(!requested||requested.includes(source.key)));
- for(let i=0;i<selected.length;i+=4){
-  const batch=await Promise.all(selected.slice(i,i+4).map(async source=>{
-   const sourceStarted=Date.now();
-   let sourceResult;
-   console.log('[jordan-public] بدء '+source.key+' '+source.url);
-   if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error)));}}
-   try{
-    const result=await syncOne(source,{
-     fetchDetails:options.fetchDetails,
-     fetchHtml:options.fetchHtml||(source.key==='modee'?fetchHtmlModee:(url=>fetchHtml(url,{attempts:1,timeoutMs:12000}))),
-     // Detail pages are best-effort. Cap per-source work so one large authority
-     // cannot prevent later authorities from receiving a sync attempt/history row.
-     detailLimit:Number.isInteger(options.detailLimit)?options.detailLimit:8
-    });
-    sourceResult={ok:true,...result};
-    console.log('[jordan-public] انتهاء '+source.key+' OK '+JSON.stringify(result));
-   }catch(e){
-    sourceResult={ok:false,error:(e.message||String(e)).slice(0,240)};
-    console.log('[jordan-public] انتهاء '+source.key+' ERROR '+(e.message||String(e)));
-   }
-   // Persist each authority as soon as its own attempt finishes. A process restart
-   // must not hide successful sources merely because another source in this batch hangs.
-   if(typeof options.onSourceResult==='function'){
-    try{options.onSourceResult(source.key,sourceResult,sourceStarted);}
-    catch(error){console.error('[jordan-public] تعذر حفظ حالة المصدر '+source.key+': '+(error.message||String(error)));}
-   }
-   return [source.key,sourceResult];
-  }));
-  for(const [key,result] of batch)results[key]=result;
+ // Run authorities independently. The old four-at-a-time Promise.all batch could
+ // hold every later authority behind one stalled host, leaving their cards blank.
+ for(const source of selected){
+  const sourceStarted=Date.now();
+  let sourceResult;
+  const sourceController=new AbortController();
+  const sourceDeadlineMs=Number.isFinite(Number(options.sourceTimeoutMs))?Math.min(Math.max(Number(options.sourceTimeoutMs),10000),45000):25000;
+  const sourceTimer=setTimeout(()=>sourceController.abort(Object.assign(new Error('انتهت مهلة المصدر بعد '+sourceDeadlineMs+'ms؛ تم تجاوز المصدر ومتابعة بقية الجهات'),{code:'ETIMEDOUT'})),sourceDeadlineMs);
+  console.log('[jordan-public] بدء '+source.key+' '+source.url);
+  if(typeof options.onSourceStart==='function'){try{options.onSourceStart(source.key,sourceStarted);}catch(error){console.error('[jordan-public] تعذر تسجيل بدء المصدر '+source.key+': '+(error.message||String(error)));}}
+  try{
+   const boundedFetch=options.fetchHtml||(source.key==='modee'
+    ?(url=>fetchHtmlModee(url,{signal:sourceController.signal,timeoutMs:10000}))
+    :(url=>fetchHtml(url,{attempts:1,timeoutMs:10000,signal:sourceController.signal})));
+   const result=await syncOne(source,{
+    fetchDetails:options.fetchDetails,
+    fetchHtml:boundedFetch,
+    detailLimit:Number.isInteger(options.detailLimit)?options.detailLimit:8
+   });
+   sourceResult={ok:true,...result};
+   console.log('[jordan-public] انتهاء '+source.key+' OK '+JSON.stringify(result));
+  }catch(e){
+   sourceResult={ok:false,error:(e.message||String(e)).slice(0,240)};
+   console.log('[jordan-public] انتهاء '+source.key+' ERROR '+(e.message||String(e)));
+  }finally{
+   clearTimeout(sourceTimer);
+  }
+  if(sourceController.signal.aborted&&sourceResult?.ok){
+   sourceResult={ok:false,error:'انتهت مهلة المصدر؛ تم إيقافه ومتابعة بقية الجهات'};
+  }
+  if(typeof options.onSourceResult==='function'){
+   try{options.onSourceResult(source.key,sourceResult,sourceStarted);}
+   catch(error){console.error('[jordan-public] تعذر حفظ حالة المصدر '+source.key+': '+(error.message||String(error)));}
+  }
+  results[source.key]=sourceResult;
  }
  const values=Object.values(results);
  const failed=values.filter(r=>!r.ok).length;
