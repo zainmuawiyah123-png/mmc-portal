@@ -153,13 +153,16 @@ router.get('/contractor/opportunities', (req,res) => {
   if(sector){clauses.push('sector=?');values.push(sector);}
   if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';values.push(like,like,like,like);}
   const where=clauses.join(' AND ');
+  const limit=Math.min(Math.max(parseInt(req.query.limit,10)||200,1),500);
+  const offset=Math.max(parseInt(req.query.offset,10)||0,0);
+  const total=Number(db.prepare(`SELECT COUNT(*) AS n FROM tender_opportunities WHERE ${where}`).get(...values).n)||0;
   const rows=db.prepare(`
     SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
            source_url,application_url,status,language,source_key,imported_at
     FROM tender_opportunities WHERE ${where}
     ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
-    LIMIT 2000
-  `).all(...values);
+    LIMIT ? OFFSET ?
+  `).all(...values,limit,offset);
   const facetRows=(column)=>db.prepare(`
     SELECT ${column} AS key, COUNT(*) AS count
     FROM tender_opportunities
@@ -202,7 +205,7 @@ router.get('/contractor/opportunities', (req,res) => {
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
+  })),count:rows.length,total,limit,offset,hasMore:offset+rows.length<total,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
 });
 
 router.get('/consulting/requests', (req,res) => {
