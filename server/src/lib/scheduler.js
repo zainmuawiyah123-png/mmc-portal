@@ -81,27 +81,34 @@ function runSubscriptionExpiryJob() {
 
 function persistOpportunitySync(source, startedAt, result) {
   try {
+    // Store completed attempts only. Older SQLite databases may still have a
+    // CHECK constraint that rejects "running", and source-start callbacks do
+    // not consistently provide a timestamp. A missing/in-progress row must
+    // never hide the last completed result from the public health endpoint.
+    if (result && result.running) return;
     const { getDB, uid } = require('../db');
-    const db=getDB(), started=Math.floor(startedAt/1000), finishedAt=result.running?started:Math.floor(Date.now()/1000);
-    const status=result.running?'running':(result.skipped?'skipped':result.ok?'success':'failed');
-    const existing=db.prepare("SELECT id FROM opportunity_sync_runs WHERE source_key=? AND started_at=? AND status='running' ORDER BY rowid DESC LIMIT 1").get(source,started);
-    if(existing) {
-      db.prepare(`UPDATE opportunity_sync_runs SET finished_at=?,status=?,received=?,added=?,updated=?,duration_ms=?,error=? WHERE id=?`).run(
-        finishedAt,status,Number(result.received)||0,Number(result.added)||0,Number(result.updated)||0,
-        Math.max(0,Date.now()-startedAt),result.error?String(result.error).slice(0,500):null,existing.id
-      );
-    } else {
-      db.prepare(`INSERT INTO opportunity_sync_runs
-        (id,source_key,started_at,finished_at,status,received,added,updated,duration_ms,error)
-        VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
-        uid('sync_'),source,started,finishedAt,status,
-        Number(result.received)||0,Number(result.added)||0,Number(result.updated)||0,
-        Math.max(0,Date.now()-startedAt),result.error?String(result.error).slice(0,500):null
-      );
-    }
-    db.prepare(`DELETE FROM opportunity_sync_runs WHERE source_key=? AND id NOT IN (SELECT id FROM opportunity_sync_runs WHERE source_key=? ORDER BY COALESCE(finished_at,started_at) DESC LIMIT 1000)`).run(source,source);
-  } catch(err) {
-    console.error('[scheduler] تعذر حفظ سجل مزامنة '+source+':',err.message);
+    const db = getDB();
+    const startedMs = Number.isFinite(Number(startedAt)) && Number(startedAt) > 0
+      ? Number(startedAt) : Date.now();
+    const finishedAt = Math.floor(Date.now() / 1000);
+    const started = Math.floor(startedMs / 1000);
+    const status = result && result.skipped ? 'skipped' : (result && result.ok ? 'success' : 'failed');
+    const received = Number(result && result.received) || 0;
+    const added = Number(result && result.added) || 0;
+    const updated = Number(result && result.updated) || 0;
+    const duration = Math.max(0, Date.now() - startedMs);
+    const error = result && result.error ? String(result.error).slice(0, 500) : null;
+    db.prepare(`INSERT INTO opportunity_sync_runs
+      (id,source_key,started_at,finished_at,status,received,added,updated,duration_ms,error)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
+      uid('sync_'), source, started, finishedAt, status,
+      received, added, updated, duration, error
+    );
+    db.prepare(`DELETE FROM opportunity_sync_runs WHERE source_key=? AND id NOT IN
+      (SELECT id FROM opportunity_sync_runs WHERE source_key=?
+       ORDER BY finished_at DESC, started_at DESC LIMIT 1000)`).run(source, source);
+  } catch (err) {
+    console.error('[scheduler] تعذر حفظ سجل مزامنة ' + source + ':', err.message);
   }
 }
 
