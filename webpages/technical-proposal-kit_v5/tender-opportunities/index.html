@@ -445,7 +445,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    const more=document.getElementById('opp-more');if(more){more.hidden=!data.hasMore;more.textContent=en?'Load more':'عرض المزيد';}
    const listed=opportunities;
    const stat=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
-   stat('opp-stat-count',opportunities.length);
+   stat('opp-stat-count',total);
    stat('opp-stat-open',opportunities.filter(item=>item.status==='open').length);
    stat('opp-stat-jo',opportunities.filter(item=>item.country==='JO').length);
   }catch(e){showOpportunityLoadError(e.status,e.name==='TimeoutError'?'انتهت مهلة تحميل العطاءات. أعد المحاولة.':e.message);}
