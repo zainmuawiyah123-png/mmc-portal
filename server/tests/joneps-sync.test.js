@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, getVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
+const { fetchJonepsPage, parseJonepsRows, isVerifiedJonepsNoticeUrl, isAllowedJonepsSourceUrl, getVerifiedJonepsNoticeUrl, LIST_URL } = require('../src/lib/joneps-sync');
 
 test('JONEPS retries the native fetch transport after a transient network failure', async () => {
   let calls = 0;
@@ -38,7 +38,8 @@ test('JONEPS does not retry permanent HTTP 403 responses', async () => {
 test('JONEPS records without an individual detail URL do not fall back to the list page', () => {
   const html = '<table><tr><td>2026999999-00</td><td><a href="#">Road works</a></td><td>Basaliya Municipality</td><td>Works</td><td>09/12/2026</td><td>17/12/2026</td></tr></table>';
   const [notice] = parseJonepsRows(html);
-  assert.equal(notice.sourceUrl, null);
+  assert.equal(notice.sourceUrl, LIST_URL);
+  assert.equal(isAllowedJonepsSourceUrl(notice.id, notice.sourceUrl), true);
   assert.equal(LIST_URL, 'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do');
 });
 
@@ -166,4 +167,18 @@ test('JONEPS preserves the underlying network error code after all fallback atte
     return true;
   });
   assert.equal(calls, 2);
+});
+
+
+test('JONEPS parses the supplied six-column Arabic sample and uses the official list fallback', () => {
+  const html = '<table><tr><th>رقم العطاء</th><th>اسم العطاء</th><th>الجهة المشترية</th><th>نوع العطاء</th><th>تاريخ النشر</th><th>آخر موعد لتقديم العروض</th></tr><tr><td>2026005249-00</td><td>عطاء تقديم وتوريد وفرش طبقة حصمة (بيس كورس) لشوارع بلدية بني عبيد رقم (2026/20).</td><td>بلدية بني عبيد</td><td>أشغال</td><td>17/12/2026</td><td>30/12/2026</td></tr></table>';
+  const [notice] = parseJonepsRows(html);
+  assert.equal(notice.id, '2026005249-00');
+  assert.equal(notice.title, 'عطاء تقديم وتوريد وفرش طبقة حصمة (بيس كورس) لشوارع بلدية بني عبيد رقم (2026/20).');
+  assert.equal(notice.authority, 'بلدية بني عبيد');
+  assert.equal(notice.sector, 'أشغال');
+  assert.equal(notice.publishedAt, '2026-12-17');
+  assert.equal(notice.closingAt, '2026-12-30');
+  assert.equal(notice.sourceUrl, LIST_URL);
+  assert.equal(isAllowedJonepsSourceUrl(notice.id, notice.sourceUrl), true);
 });
