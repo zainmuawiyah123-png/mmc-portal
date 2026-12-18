@@ -287,7 +287,7 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   if(!append){oppOffset=0;results.textContent=en?'Loading opportunities...':'جارٍ تحميل النتائج...';}
   const p=new URLSearchParams();if(q.value.trim())p.set('q',q.value.trim());if(country.value)p.set('country',country.value);if(status.value)p.set('status',status.value);if(source.value)p.set('source',source.value);p.set('limit',String(oppPageSize));p.set('offset',String(oppOffset));
   try{
-   const res=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin',signal:AbortSignal.timeout(15000)});
+   const res=await fetch('/api/public/contractor/opportunities?'+p.toString(),{credentials:'same-origin',cache:'no-store',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(15000)});
    const data=await res.json().catch(()=>({}));
    if(!res.ok){const error=new Error(data.error?.message||(en?'Could not load notices':'تعذر تحميل الإعلانات'));error.status=res.status;throw error;}
    const allOpportunities=Array.isArray(data.opportunities)?data.opportunities:[];
