@@ -109,7 +109,7 @@ function saveRows(sourceKey, notices) {
   });
   return tx(notices);
 }
-async function getJson(url, { attempts=5, timeoutMs=60000 }={}) {
+async function getJson(url, { attempts=1, timeoutMs=15000 }={}) {
   let lastError;
   const maxAttempts=Math.max(1,attempts);
   for(let attempt=1;attempt<=maxAttempts;attempt++){
