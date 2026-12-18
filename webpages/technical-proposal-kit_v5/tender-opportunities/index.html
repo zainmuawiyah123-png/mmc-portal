@@ -193,7 +193,16 @@ body{background:#f59e0b!important}
 <p class="muted" id="opp-count"></p>
 <button type="button" class="btn" id="opp-more" hidden style="margin:10px auto;display:block">عرض المزيد</button>
 <div id="opp-admin" class="source-admin" hidden style="margin-top:18px">
-<h3>إدارة مصادر العطاءات (للمسؤولين فقط)</h3><button class="btn" id="oa-sync-joneps" type="button">مزامنة عطاءات JONEPS الأردنية</button><button class="btn" id="oa-sync-modee" type="button">مزامنة عطاءات وزارة الاقتصاد الرقمي</button><button class="btn" id="oa-sync-iraq-itp" type="button">مزامنة عطاءات العراق</button><button class="btn" id="oa-sync-egypt-eoneps" type="button">مزامنة عطاءات مصر</button><button class="btn" id="oa-sync-apc" type="button">مزامنة عطاءات البوتاس</button><button class="btn" id="oa-sync-jprc" type="button">مزامنة مصفاة البترول JPRC</button><button class="btn" id="oa-sync-nepco" type="button">مزامنة شركة الكهرباء الوطنية NEPCO</button><button class="btn" id="oa-import-jpmc" type="button">إدخال لقطة الفوسفات JPMC المتحققة</button><button class="btn" id="oa-import-amman" type="button">مزامنة عطاءات أمانة عمّان الآن</button><button class="btn" id="oa-sync-ted" type="button">مزامنة عطاءات TED الآن</button><button class="btn" id="oa-sync-worldbank" type="button">مزامنة إعلانات البنك الدولي الآن</button><button class="btn" id="oa-sync-ungm" type="button">مزامنة إعلانات UNGM</button><button class="btn" id="oa-sync-vendorpanel" type="button">مزامنة عطاءات أستراليا — VendorPanel</button><button class="btn" id="oa-import-ungm" type="button">إدخال إعلان FAO الأردن الموثق — يغلق 7/11</button><span id="oa-sync-message" class="muted"></span><h3>سجل المزامنة</h3><button class="btn" id="oa-sync-history-refresh" type="button">تحديث سجل المصادر</button><div id="oa-sync-history" class="muted">لم يتم تحميل سجل المزامنة بعد.</div><h3>إضافة إعلان يدوياً</h3>
+<h3>إدارة مصادر العطاءات (للمسؤولين فقط)</h3><button class="btn" id="oa-sync-joneps" type="button">مزامنة عطاءات JONEPS الأردنية</button><button class="btn" id="oa-sync-modee" type="button">مزامنة عطاءات وزارة الاقتصاد الرقمي</button><button class="btn" id="oa-sync-iraq-itp" type="button">مزامنة عطاءات العراق</button><button class="btn" id="oa-sync-egypt-eoneps" type="button">مزامنة عطاءات مصر</button><button class="btn" id="oa-sync-apc" type="button">مزامنة عطاءات البوتاس</button><button class="btn" id="oa-sync-jprc" type="button">مزامنة مصفاة البترول JPRC</button><button class="btn" id="oa-sync-nepco" type="button">مزامنة شركة الكهرباء الوطنية NEPCO</button><button class="btn" id="oa-import-jpmc" type="button">إدخال لقطة الفوسفات JPMC المتحققة</button><button class="btn" id="oa-import-amman" type="button">مزامنة عطاءات أمانة عمّان الآن</button><button class="btn" id="oa-sync-ted" type="button">مزامنة عطاءات TED الآن</button><button class="btn" id="oa-sync-worldbank" type="button">مزامنة إعلانات البنك الدولي الآن</button><button class="btn" id="oa-sync-ungm" type="button">مزامنة إعلانات UNGM</button><button class="btn" id="oa-sync-vendorpanel" type="button">مزامنة عطاءات أستراليا — VendorPanel</button><button class="btn" id="oa-import-ungm" type="button">إدخال إعلان FAO الأردن الموثق — يغلق 7/11</button><span id="oa-sync-message" class="muted"></span><h3>سجل المزامنة</h3><button class="btn" id="oa-sync-history-refresh" type="button">تحديث سجل المصادر</button><div id="oa-sync-history" class="muted">لم يتم تحميل سجل المزامنة بعد.</div><h3>مصادر إضافية واستيراد EBRD</h3>
+<button class="btn" id="oa-sync-extra" type="button">فحص ومزامنة المصادر الحكومية الإضافية</button>
+<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0">
+ <p>استيراد إعلان EBRD من رابط ECEPP الرسمي، أو الصق نص الإعلان إذا كانت الصفحة تتطلب JavaScript.</p>
+ <input id="oa-ecepp-url" type="url" placeholder="https://ecepp.ebrd.com/respond/..." style="width:100%;margin:6px 0">
+ <textarea id="oa-ecepp-text" rows="5" placeholder="اختياري: الصق نص الإعلان هنا" style="width:100%;margin:6px 0"></textarea>
+ <button class="btn" id="oa-ecepp-import" type="button">استيراد إعلان EBRD</button>
+ <span id="oa-ecepp-message" class="muted"></span>
+</div>
+<h3>إضافة إعلان يدوياً</h3>
 <p class="muted">أدخل بيانات الإعلان كما وردت في المصدر الأصلي. لا تضع رابطاً غير رسمي للتقديم.</p>
 <div class="grid">
 <input id="oa-source" placeholder="معرّف المصدر مثل JONEPS" value="JONEPS">
@@ -687,6 +696,18 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   }catch(e){box.textContent=e.message;}
  }
  document.getElementById('oa-sync-history-refresh').addEventListener('click',loadSyncHistory);
+ document.getElementById('oa-sync-extra').addEventListener('click',()=>runSourceAction('sync/extra-sources','مزامنة المصادر الحكومية الإضافية'));
+ document.getElementById('oa-ecepp-import').addEventListener('click',async()=>{
+  const msg=document.getElementById('oa-ecepp-message'),url=document.getElementById('oa-ecepp-url').value.trim(),text=document.getElementById('oa-ecepp-text').value;
+  msg.textContent='جارٍ استيراد إعلان EBRD والتحقق من حقوله...';
+  try{
+   const response=await fetch('/api/opportunities/admin/import/ecepp',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,text:text.trim()?text:null})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'فشل استيراد الإعلان');
+   const item=data.results?.[0];if(!item?.ok)throw new Error(item?.error||'تعذر قراءة الإعلان');
+   msg.textContent=(item.action==='added'?'أُضيف الإعلان.':'حُدّث الإعلان.')+' الحالة: '+item.status+'؛ الإغلاق: '+(item.closingAt||'غير محدد — مسودة للمراجعة');
+   load();loadSyncHistory();
+  }catch(error){msg.textContent=error.message||'تعذر استيراد الإعلان';}
+ });
  document.getElementById('oa-save').addEventListener('click',async()=>{
   const msg=document.getElementById('oa-message');msg.textContent='جارٍ الحفظ...';
   const v=id=>document.getElementById(id).value.trim();
