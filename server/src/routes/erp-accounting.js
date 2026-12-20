@@ -41,4 +41,28 @@ router.get('/trial-balance',wrap(async(req,res)=>{const m=ctx(req),db=getDB();se
  LEFT JOIN erp_journals j ON j.id=l.journal_id AND j.status='posted'
  WHERE a.org_id=? AND a.is_active=1 AND (l.id IS NULL OR j.id IS NOT NULL) AND (?='' OR j.currency=?)
  GROUP BY a.id,j.currency ORDER BY a.code,j.currency`).all(m.org_id,currency,currency);res.json({rows});}));
+
+router.get('/ledger/:accountId',wrap(async(req,res)=>{const m=ctx(req),db=getDB(),account=db.prepare('SELECT id,code,name,account_type FROM erp_accounts WHERE id=? AND org_id=?').get(req.params.accountId,m.org_id);if(!account)throw E.notFound('الحساب غير موجود.');const currency=clip(req.query.currency,3).toUpperCase(),from=clip(req.query.from,10),to=clip(req.query.to,10);const rows=db.prepare(`SELECT j.id journal_id,j.journal_number,j.journal_date,j.description journal_description,j.currency,j.status,l.description line_description,l.debit,l.credit,l.project_id,l.partner_id
+ FROM erp_journal_lines l JOIN erp_journals j ON j.id=l.journal_id
+ WHERE l.org_id=? AND l.account_id=? AND j.status='posted' AND (?='' OR j.currency=?) AND (?='' OR j.journal_date>=?) AND (?='' OR j.journal_date<=?)
+ ORDER BY j.journal_date,j.created_at,l.rowid`).all(m.org_id,account.id,currency,currency,from,from,to,to);
+ const totals={debit:0,credit:0};for(const x of rows){totals.debit+=x.debit;totals.credit+=x.credit;}res.json({account,rows,totals,net:totals.debit-totals.credit});}));
+router.get('/cash-documents',wrap(async(req,res)=>{const m=ctx(req),type=clip(req.query.type,10),db=getDB();const docs=db.prepare(`SELECT d.*,p.legal_name partner_name,j.journal_number FROM erp_cash_documents d LEFT JOIN erp_partners p ON p.id=d.partner_id LEFT JOIN erp_journals j ON j.id=d.journal_id WHERE d.org_id=? AND (?='' OR d.document_type=?) ORDER BY d.document_date DESC,d.created_at DESC LIMIT 250`).all(m.org_id,type,type);res.json({documents:docs});}));
+router.post('/cash-documents',wrap(async(req,res)=>{const m=ctx(req,true),b=req.body||{},type=clip(b.type,10),date=clip(b.date,10),currency=clip(b.currency,3).toUpperCase(),description=clip(b.description,500),amount=amt(b.amount,'المبلغ'),cashId=clip(b.cashAccountId,100),counterId=clip(b.counterpartAccountId,100),partnerId=clip(b.partnerId,100)||null,projectId=clip(b.projectId,100)||null,reference=clip(b.reference,100)||null;
+ if(!['receipt','payment'].includes(type)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^[A-Z]{3}$/.test(currency)||!description||!cashId||!counterId||cashId===counterId)throw E.validation('بيانات سند القبض أو الصرف غير مكتملة.');
+ const db=getDB(),account=db.prepare('SELECT id,code FROM erp_accounts WHERE id=? AND org_id=? AND is_active=1').get(cashId,m.org_id),counter=db.prepare('SELECT id,code FROM erp_accounts WHERE id=? AND org_id=? AND is_active=1').get(counterId,m.org_id);
+ if(!account||!counter)throw E.validation('الحساب المحدد غير موجود ضمن دليل حسابات جهتك.');
+ if(partnerId&&!db.prepare('SELECT 1 FROM erp_partners WHERE id=? AND org_id=?').get(partnerId,m.org_id))throw E.validation('الشريك غير تابع لجهتك.');
+ if(projectId&&!db.prepare('SELECT 1 FROM projects WHERE id=? AND org_id=?').get(projectId,m.org_id))throw E.validation('المشروع غير تابع لجهتك.');
+ const id=uid('cash_'),journalId=uid('jrnl_'),number=clip(b.number,60)||((type==='receipt'?'RV-':'PV-')+date.replaceAll('-','')+'-'+id.slice(-6)),journalNumber='JV-'+number;
+ const cashDebit=type==='receipt'?amount:0,cashCredit=type==='payment'?amount:0,otherDebit=type==='payment'?amount:0,otherCredit=type==='receipt'?amount:0;
+ db.transaction(()=>{db.prepare(`INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,reference,currency,status,created_by,posted_by,posted_at) VALUES(?,?,?,?,?,?,?,'posted',?,?,unixepoch())`).run(journalId,m.org_id,journalNumber,date,description,reference,currency,req.user.id,req.user.id);
+ const line=db.prepare('INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,description,debit,credit,project_id,partner_id) VALUES(?,?,?,?,?,?,?,?,?)');
+ line.run(uid('line_'),journalId,m.org_id,cashId,description,cashDebit,cashCredit,projectId,partnerId);line.run(uid('line_'),journalId,m.org_id,counterId,description,otherDebit,otherCredit,projectId,partnerId);
+ db.prepare('INSERT INTO erp_cash_documents(id,org_id,document_number,document_type,document_date,currency,amount,description,reference,partner_id,project_id,cash_account_id,counterpart_account_id,journal_id,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,m.org_id,number,type,date,currency,amount,description,reference,partnerId,projectId,cashId,counterId,journalId,req.user.id);
+ })();
+ audit({action:'erp_cash_document_create',entity:'erp_cash_document',entityId:id,userId:req.user.id,ip:req.ip,detail:{type,number,currency,amount,journalId}});
+ res.status(201).json({document:db.prepare('SELECT * FROM erp_cash_documents WHERE id=? AND org_id=?').get(id,m.org_id)});
+}));
+
 module.exports=router;
