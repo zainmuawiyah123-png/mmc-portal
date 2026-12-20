@@ -21,6 +21,7 @@ main{padding:26px;min-width:0}.top{display:flex;justify-content:space-between;al
 <button data-tab="partners">العملاء والموردون</button>
 <button data-tab="contracts">العقود</button>
 <button data-tab="people">الموظفون والأقسام</button>
+<button data-tab="accounting">المحاسبة</button>
 </nav>
 <div class="side-note">نظام إدارة داخلي موحد.<br>تُعرض البيانات وفق صلاحيات الجهة.</div></aside>
 <main>
@@ -31,11 +32,27 @@ main{padding:26px;min-width:0}.top{display:flex;justify-content:space-between;al
 <section id="projects" class="section"><div class="panel"><div class="panel-head"><h2>سجل المشاريع</h2><span class="muted">المشاريع المرتبطة بطلبات الشراء والعطاءات</span></div><div id="projectsTable" class="loading">جارٍ التحميل…</div></div></section>
 <section id="partners" class="section"><div class="grid2"><div class="panel"><div class="panel-head"><h2>إضافة عميل أو مورد</h2></div><form id="partnerForm"><div class="formgrid"><label>النوع<select name="type" required><option value="customer">عميل</option><option value="supplier">مورد</option><option value="consultant">استشاري</option><option value="subcontractor">مقاول باطن</option><option value="other">أخرى</option></select></label><label>الاسم القانوني<input name="legalName" required maxlength="200"></label><label>الاسم بالإنجليزية<input name="legalNameEn" maxlength="200"></label><label>رقم التسجيل<input name="registrationNumber" maxlength="100"></label><label>الدولة (رمز ISO)<input name="country" maxlength="2" placeholder="JO"></label><label>البريد الإلكتروني<input name="email" type="email"></label><label>الهاتف<input name="phone"></label><label>العملة<input name="currency" maxlength="3" placeholder="JOD"></label></div><button class="btn primary">حفظ السجل</button></form></div><div class="panel"><div class="panel-head"><h2>دليل الشركاء</h2></div><div id="partnersTable" class="loading">جارٍ التحميل…</div></div></div></section>
 <section id="contracts" class="section"><div class="grid2"><div class="panel"><div class="panel-head"><h2>تسجيل عقد</h2></div><form id="contractForm"><div class="formgrid"><label>رقم العقد<input name="contractNumber" required></label><label>عنوان العقد<input name="title" required></label><label>قيمة العقد<input name="contractValue" type="number" min="0" step=".01"></label><label>العملة<input name="currency" maxlength="3" placeholder="JOD"></label><label>تاريخ البدء<input name="startDate" type="date"></label><label>تاريخ الانتهاء<input name="endDate" type="date"></label></div><label>ملاحظات<textarea name="notes" rows="2"></textarea></label><button class="btn primary">حفظ العقد</button></form></div><div class="panel"><div class="panel-head"><h2>سجل العقود</h2></div><div id="contractsTable" class="loading">جارٍ التحميل…</div></div></div></section>
+<section id="accounting" class="section">
+<div class="cards" id="acctStats"><div class="card"><span>الحسابات</span><strong>—</strong></div><div class="card"><span>القيود</span><strong>—</strong></div><div class="card"><span>المسودات</span><strong>—</strong></div><div class="card"><span>سندات القبض والصرف</span><strong>—</strong></div></div>
+<div class="grid2">
+<div class="panel"><div class="panel-head"><h2>دليل الحسابات</h2></div><div id="accountsTable" class="loading">جارٍ التحميل…</div></div>
+<div class="panel"><div class="panel-head"><h2>ميزان المراجعة</h2></div><label>العملة<select id="tbCurrency"><option value="">جميع العملات (كل عملة بسطر مستقل)</option><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select></label><div id="trialBalance" class="loading">جارٍ التحميل…</div></div>
+</div>
+<div class="grid2">
+<div class="panel"><div class="panel-head"><h2>إنشاء سند قبض أو صرف</h2></div><form id="cashForm">
+<div class="formgrid"><label>نوع السند<select name="type"><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></select></label><label>التاريخ<input name="date" type="date" required></label><label>المبلغ<input name="amount" type="number" min=".01" step=".01" required></label><label>العملة<input name="currency" value="JOD" maxlength="3" required></label><label>حساب النقدية / البنك<select name="cashAccountId" id="cashAccount" required></select></label><label>الحساب المقابل<select name="counterpartAccountId" id="counterAccount" required></select></label><label>رقم مرجعي<input name="reference"></label></div>
+<label>البيان<input name="description" required maxlength="500"></label><label>ملاحظة: يرحّل السند مباشرة إلى قيد محاسبي مزدوج ومتوازن.</label><button class="btn primary">حفظ وترحيل السند</button></form></div>
+<div class="panel"><div class="panel-head"><h2>آخر سندات القبض والصرف</h2></div><div id="cashDocs" class="loading">جارٍ التحميل…</div></div>
+</div>
+<div class="grid2">
+<div class="panel"><div class="panel-head"><h2>دفتر الأستاذ العام</h2></div><label>اختر الحساب<select id="ledgerAccount"></select></label><div id="ledgerTable" class="loading">اختر حساباً لعرض حركته.</div></div>
+<div class="panel"><div class="panel-head"><h2>آخر القيود اليومية</h2></div><div id="journalsTable" class="loading">جارٍ التحميل…</div></div>
+</div></section>
 <section id="people" class="section"><div class="grid2"><div class="panel"><div class="panel-head"><h2>إضافة قسم</h2></div><form id="departmentForm"><label>اسم القسم<input name="name" required></label><label>الاسم بالإنجليزية<input name="nameEn"></label><label>رمز القسم<input name="code"></label><button class="btn primary">إضافة القسم</button></form></div><div class="panel"><div class="panel-head"><h2>الأقسام</h2></div><div id="departmentsTable" class="loading">جارٍ التحميل…</div></div></div><div class="panel"><div class="panel-head"><h2>أعضاء الجهة وملفات الموظفين</h2></div><div id="employeesTable" class="loading">جارٍ التحميل…</div></div></section>
 </main></div>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const titles={overview:'لوحة إدارة المنظومة',projects:'إدارة المشاريع',partners:'العملاء والموردون',contracts:'إدارة العقود',people:'الموظفون والأقسام'};
+const titles={overview:'لوحة إدارة المنظومة',projects:'إدارة المشاريع',partners:'العملاء والموردون',contracts:'إدارة العقود',people:'الموظفون والأقسام',accounting:'المحاسبة والمالية'};
 let data={};
 function msg(t,err=false){$('#message').textContent=t||'';$('#message').className='notice '+(err?'error':'ok')}
 async function api(path,opts={}){const r=await fetch(path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});let j={};try{j=await r.json()}catch{}if(r.status===401){location.href='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent('/erp/');throw Error('يرجى تسجيل الدخول.')}if(!r.ok)throw Error(j.error?.message||j.message||'تعذر إكمال الطلب');return j}
@@ -60,5 +77,20 @@ $('#refresh').onclick=load;
 $('#partnerForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/erp/partners',{method:'POST',body:JSON.stringify(formObj(e.target))});e.target.reset();msg('تم حفظ الشريك.');await load()}catch(x){msg(x.message,true)}};
 $('#contractForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/erp/contracts',{method:'POST',body:JSON.stringify(formObj(e.target))});e.target.reset();msg('تم حفظ العقد.');await load()}catch(x){msg(x.message,true)}};
 $('#departmentForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/erp/departments',{method:'POST',body:JSON.stringify(formObj(e.target))});e.target.reset();msg('تمت إضافة القسم.');await load()}catch(x){msg(x.message,true)}};
+async function loadAccounting(){
+ const [ov,ac,tb,docs,journals]=await Promise.all([api('/api/erp/accounting/overview'),api('/api/erp/accounting/accounts'),api('/api/erp/accounting/trial-balance'),api('/api/erp/accounting/cash-documents'),api('/api/erp/accounting/journals')]);
+ const c=ov.counts||{};$('#acctStats').innerHTML=[['الحسابات',c.accounts],['القيود',c.journals],['المسودات',c.drafts],['سندات القبض والصرف',(docs.documents||[]).length]].map(x=>'<div class="card"><span>'+x[0]+'</span><strong>'+Number(x[1]||0).toLocaleString('en-US')+'</strong></div>').join('');
+ const accounts=ac.accounts||[];const opt=accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' — '+a.name)+'</option>').join('');$('#cashAccount').innerHTML=accounts.filter(a=>a.account_type==='asset').map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' — '+a.name)+'</option>').join('');$('#counterAccount').innerHTML=opt;$('#ledgerAccount').innerHTML=opt;
+ $('#accountsTable').innerHTML=table(accounts,[['الرمز',a=>a.code],['الحساب',a=>a.name],['النوع',a=>({asset:'أصول',liability:'التزامات',equity:'حقوق ملكية',revenue:'إيرادات',expense:'مصروفات'}[a.account_type]||a.account_type)]]);
+ const renderTB=rows=>table(rows,[['الرمز',x=>x.code],['الحساب',x=>x.name],['العملة',x=>x.currency],['مدين',x=>x.debit],['دائن',x=>x.credit]]);
+ $('#trialBalance').innerHTML=renderTB(tb.rows||[]);
+ $('#cashDocs').innerHTML=table(docs.documents||[],[['رقم السند',x=>x.document_number],['النوع',x=>x.document_type==='receipt'?'قبض':'صرف'],['التاريخ',x=>x.document_date],['المبلغ',x=>x.amount+' '+x.currency]]);
+ $('#journalsTable').innerHTML=table(journals.journals||[],[['رقم القيد',x=>x.journal_number],['التاريخ',x=>x.journal_date],['البيان',x=>x.description],['الحالة',x=>x.status==='posted'?'مرحل':'مسودة'],['المدين',x=>x.total_debit],['الدائن',x=>x.total_credit]]);
+ const loadLedger=async()=>{const id=$('#ledgerAccount').value;if(!id)return;const v=await api('/api/erp/accounting/ledger/'+encodeURIComponent(id));$('#ledgerTable').innerHTML=table(v.rows||[],[['التاريخ',x=>x.journal_date],['القيد',x=>x.journal_number],['البيان',x=>x.line_description||x.journal_description],['مدين',x=>x.debit],['دائن',x=>x.credit],['العملة',x=>x.currency]]);};$('#ledgerAccount').onchange=()=>loadLedger().catch(e=>msg(e.message,true));if(accounts.length)await loadLedger();
+ $('#tbCurrency').onchange=async()=>{const x=await api('/api/erp/accounting/trial-balance?currency='+encodeURIComponent($('#tbCurrency').value));$('#trialBalance').innerHTML=renderTB(x.rows||[])};$('#tbCurrency').value=''; 
+}
+$('#cashForm').onsubmit=async e=>{e.preventDefault();try{const body=formObj(e.target);await api('/api/erp/accounting/cash-documents',{method:'POST',body:JSON.stringify(body)});e.target.reset();e.target.currency.value='JOD';msg('تم حفظ السند وترحيل القيد المحاسبي.');await loadAccounting()}catch(x){msg(x.message,true)}};
+const oldLoad=load;load=async()=>{await oldLoad();if($('#accounting')){try{await loadAccounting()}catch(e){msg('تعذر تحميل وحدة المحاسبة: '+e.message,true)}}};
+
 load();
 </script></body></html>
