@@ -102,13 +102,13 @@ router.post('/awards', wrap(async (req, res) => {
   if (currency !== submission.financial_currency || value > Number(submission.financial_amount)) throw E.validation('قيمة الترسية وعملتها يجب أن تتوافقا مع العرض المالي الفائز.');
   const id = uid('awd_');
   db().transaction(() => {
+    const projectId = Projects.ensureForTender(db(), tender);
     db().prepare(`INSERT INTO project_awards
-      (id,tender_id,org_id,contractor_user_id,award_reference,contract_reference,currency,awarded_amount,awarded_by,notes)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(id, tender.id, m.org_id, submission.contractor_id,
+      (id,tender_id,org_id,project_id,contractor_user_id,award_reference,contract_reference,currency,awarded_amount,awarded_by,notes)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, tender.id, m.org_id, projectId, submission.contractor_id,
       clip(b.awardReference, 100) || id, clip(b.contractReference, 100) || null,
       currency, value, req.user.id, clip(b.notes, 2000) || null);
-    const awardProjectId = Projects.projectIdOfAward(db(), id);
-    Projects.markAwarded(db(), awardProjectId);
+    Projects.markAwarded(db(), projectId);
     event({ orgId:m.org_id,tenderId:tender.id,awardId:id,userId:req.user.id,role:m.role,action:'award_registered',to:'approved',detail:{submissionId:submission.id,awardedAmount:value},ip:req.ip });
   })();
   require('../lib/mailer').notifyUser(submission.contractor_id, 'تمت ترسية العطاء عليكم / Tender awarded to you', 'تهانينا، تمت ترسية العطاء: ' + tender.name + ' بقيمة ' + value + ' ' + currency + '.\nسيصلكم أمر الشراء لاحقاً.');
