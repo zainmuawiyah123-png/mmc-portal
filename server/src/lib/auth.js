@@ -105,7 +105,8 @@ function hasActivePaidSubscription(userId, audience, now = Math.floor(Date.now()
     SELECT 1 FROM subscriptions s
     JOIN plans p ON p.key = s.plan_key
     WHERE s.user_id=? AND s.status='active' AND p.audience=?
-      AND p.key <> 'free' AND (s.ends_at IS NULL OR s.ends_at > ?)
+      AND p.key <> 'free' AND (p.audience <> 'tenders' OR COALESCE(s.source,'') <> 'trial')
+      AND (s.ends_at IS NULL OR s.ends_at > ?)
     LIMIT 1
   `).get(userId, audience, now);
 }
