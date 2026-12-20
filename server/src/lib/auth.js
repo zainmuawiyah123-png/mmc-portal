@@ -62,7 +62,7 @@ function requireAuth(req, res, next) {
     const payload = verifyToken(token);
     const user = loadUser(payload.sub);
     if (!user) return next(E.unauthorized('الجلسة لم تعد صالحة. سجّل الدخول من جديد.'));
-    if ((user.account_status || 'active') !== 'active') return next(E.forbidden(user.account_status === 'pending' ? 'حسابك قيد مراجعة MMC.' : 'هذا الحساب غير مفعّل.'));
+    if (['rejected','suspended'].includes(user.account_status)) return next(E.forbidden(user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.'));
     req.user = user;
     req.token = token;
     next();
