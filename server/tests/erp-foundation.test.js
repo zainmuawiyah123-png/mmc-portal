@@ -36,6 +36,20 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il','inv','capital','Test item',1,100,100)").run();
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_trade_invoices WHERE org_id=?').get('org').n,1);
 
+ // Payment allocation integrity: partial allocations are allowed, over-allocation and parent edits are rejected.
+ db.prepare("INSERT INTO erp_partners(id,org_id,partner_type,legal_name) VALUES('customer','org','customer','Customer Ltd')").run();
+ db.prepare("INSERT INTO erp_trade_invoices(id,org_id,invoice_number,invoice_type,partner_id,invoice_date,currency,subtotal,status) VALUES('inv-posted','org','SI-POSTED','sales','customer','2026-12-20','JOD',100,'posted')").run();
+ db.prepare("INSERT INTO erp_trade_payments(id,org_id,payment_number,payment_type,partner_id,payment_date,currency,amount,cash_account_id,journal_id) VALUES('pay-1','org','RC-1','receipt','customer','2026-12-20','JOD',60,'cash','j1')").run();
+ db.prepare("INSERT INTO erp_trade_payment_allocations(id,payment_id,invoice_id,amount) VALUES('alloc-1','pay-1','inv-posted',40)").run();
+ assert.equal(db.prepare("SELECT SUM(amount) n FROM erp_trade_payment_allocations WHERE invoice_id='inv-posted'").get().n,40);
+ db.prepare("INSERT INTO erp_trade_payments(id,org_id,payment_number,payment_type,partner_id,payment_date,currency,amount,cash_account_id,journal_id) VALUES('pay-2','org','RC-2','receipt','customer','2026-12-20','JOD',61,'cash','j1')").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_trade_payment_allocations(id,payment_id,invoice_id,amount) VALUES('alloc-over','pay-2','inv-posted',61)").run(),/exceeds invoice or payment balance/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_payment_allocations SET amount=61 WHERE id='alloc-1'").run(),/exceeds invoice or payment balance/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_payments SET amount=30 WHERE id='pay-1'").run(),/existing allocations/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_payments SET currency='USD' WHERE id='pay-1'").run(),/existing allocations/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET subtotal=30 WHERE id='inv-posted'").run(),/existing payment allocations/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET status='draft' WHERE id='inv-posted'").run(),/existing payment allocations/);
+
  // Cross-tenant journal lines must be rejected by the database, not merely by API filters.
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer2','buyer2@erp.test','x','Buyer 2','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org2','Org 2','buyer2')").run();
