@@ -33,6 +33,23 @@ function up(db){
   );
   CREATE INDEX IF NOT EXISTS idx_erp_journal_lines_account ON erp_journal_lines(org_id,account_id,journal_id);
   CREATE INDEX IF NOT EXISTS idx_erp_journal_lines_project ON erp_journal_lines(project_id);
+  CREATE TABLE IF NOT EXISTS erp_cash_documents(
+   id TEXT PRIMARY KEY,org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+   document_number TEXT NOT NULL,document_type TEXT NOT NULL CHECK(document_type IN ('receipt','payment')),
+   document_date TEXT NOT NULL,currency TEXT NOT NULL CHECK(length(currency)=3),
+   amount REAL NOT NULL CHECK(amount>0),description TEXT NOT NULL,reference TEXT,
+   partner_id TEXT REFERENCES erp_partners(id) ON DELETE SET NULL,
+   project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+   cash_account_id TEXT NOT NULL REFERENCES erp_accounts(id) ON DELETE RESTRICT,
+   counterpart_account_id TEXT NOT NULL REFERENCES erp_accounts(id) ON DELETE RESTRICT,
+   journal_id TEXT NOT NULL REFERENCES erp_journals(id) ON DELETE RESTRICT,
+   status TEXT NOT NULL DEFAULT 'posted' CHECK(status IN ('posted','void')),
+   created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+   created_at INTEGER NOT NULL DEFAULT(unixepoch()),
+   UNIQUE(org_id,document_number)
+  );
+  CREATE INDEX IF NOT EXISTS idx_erp_cash_documents_org_date ON erp_cash_documents(org_id,document_type,document_date);
+
  `);
 }
 module.exports={name:'erp_accounting',up};
