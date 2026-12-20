@@ -22,12 +22,13 @@ function subscriberDownloadFailurePage(err, documentUrl, noticeUrl) {
  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تعذر تنزيل الوثيقة</title></head><body><main><h1>تعذر تنزيل الوثيقة عبر MMC</h1><p>'+escapeDownloadHtml(message)+'</p>'+documentLink+noticeLink+'<p>منع المصدر الرسمي جلب الوثيقة آلياً. لم يتم تسجيل التنزيل أو احتساب تجربة مجانية.</p><p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></body></html>';
 }
 function sanitizePublicDetails(value) {
- if(typeof value==='string') return /^https?:\\/\\//i.test(value.trim())?null:value.replace(/https?:\\/\\/[^\\s\"'<>]+/gi,'[رابط محمي]');
+ if(typeof value==='string') return /^https?:[/][/]/i.test(value.trim())?null:value.replace(/https?:[/][/][^\\s"'<>]+/gi,'[رابط محمي]');
  if(Array.isArray(value)) return value.map(sanitizePublicDetails).filter(item=>item!==null);
  if(!value||typeof value!=='object') return value;
  const protectedKeys=/^(?:url|uri|href|link|links|sourceUrl|applicationUrl|submissionUrl|officialNoticeUrl|officialLinks|documents|attachments|publicDocuments|procurementDocuments|downloadUrl)$/i;
  return Object.fromEntries(Object.entries(value).filter(([key])=>!protectedKeys.test(key)).map(([key,item])=>[key,sanitizePublicDetails(item)]).filter(([,item])=>item!==null));
 }
+
 const validUrl = (v) => {
   if (!v) return null;
   let u; try { u = new URL(String(v)); } catch (_) { throw E.badRequest('الرابط غير صالح.'); }
