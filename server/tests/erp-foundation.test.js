@@ -15,9 +15,10 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
  for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations'])assert.ok(names.has(t),t+' exists');
  const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
- assert.deepEqual(applied.map(x=>x.version),[1,2,3,4]);
+ assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5]);
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
+ db.prepare("INSERT INTO org_members(org_id,user_id,role) VALUES('org','buyer','manager')").run();
  db.prepare("INSERT INTO erp_departments(id,org_id,name,code) VALUES('dep','org','Projects','PRJ')").run();
  db.prepare("INSERT INTO erp_employee_profiles(user_id,org_id,employee_number,department_id) VALUES('buyer','org','EMP-1','dep')").run();
  db.prepare("INSERT INTO erp_partners(id,org_id,partner_type,legal_name) VALUES('supplier','org','supplier','Supplier Ltd')").run();
@@ -34,6 +35,14 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO erp_trade_invoices(id,org_id,invoice_number,invoice_type,partner_id,invoice_date,currency,subtotal,status) VALUES('inv','org','SI-1','sales','supplier','2026-12-20','JOD',100,'draft')").run();
  db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il','inv','capital','Test item',1,100,100)").run();
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_trade_invoices WHERE org_id=?').get('org').n,1);
+
+ // Cross-tenant journal lines must be rejected by the database, not merely by API filters.
+ db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer2','buyer2@erp.test','x','Buyer 2','buyer')").run();
+ db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org2','Org 2','buyer2')").run();
+ db.prepare("INSERT INTO org_members(org_id,user_id,role) VALUES('org2','buyer2','manager')").run();
+ db.prepare("INSERT INTO erp_accounts(id,org_id,code,name,account_type) VALUES('cash2','org2','1000','Cash 2','asset')").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('cross-line','j1','org','cash2',25,0)").run(),/same organization/);
+ assert.throws(()=>db.prepare("INSERT INTO erp_employee_profiles(user_id,org_id,employee_number) VALUES('buyer','org2','EMP-X')").run(),/same organization/);
 
 
  db.close();
