@@ -7,7 +7,6 @@ const crypto = require('crypto');
 const config = require('../config');
 const A = require('./auth');
 const { getDB } = require('../db');
-const { ALLOWED_EMAIL } = require('./demo-sso');
 
 const GUEST_COOKIE = 'mmc_public_tender_trial';
 const USED_TRIAL_COOKIE = 'mmc_public_tender_trial_used';
@@ -46,18 +45,6 @@ function requestUser(req) {
   } catch (_) { return null; }
 }
 
-function demoPresenterId() {
-  const demoHash = crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex');
-  return 'demo_presenter_' + demoHash.slice(0, 24);
-}
-
-function isDemoPresenter(user) {
-  // The exact allowlisted email is the stable presenter identity.
-  // requestUser() has already verified the signed session and active account.
-  // Keep the contractor role check; do not rely on a generated database ID.
-  return !!(user && user.role === 'contractor' &&
-    String(user.email || '').trim().toLowerCase() === ALLOWED_EMAIL);
-}
 
 function bindGuestTrialToUser(req, userId) {
   const token = req.cookies && req.cookies[GUEST_COOKIE];
@@ -109,17 +96,12 @@ function activeTenderSubscription(user, now) {
 function hasDirectoryAccess(req) {
   const user = requestUser(req);
   if (user && user.role === 'admin') return true;
-  if (isDemoPresenter(user)) return true;
   return activeTenderSubscription(user, Math.floor(Date.now() / 1000));
 }
 
 function accessContext(req, res) {
   const user = requestUser(req);
   if (user && user.role === 'admin') return { bypass: 'admin', user };
-  // The isolated presenter identity is a demo entitlement, not a paid tender account.
-  // Do not depend on DEMO_MODE here: the presenter may open the public directory
-  // from a production-facing MMC URL after the SSO handoff.
-  if (isDemoPresenter(user)) return { bypass: 'demo-presenter', user };
   const now = Math.floor(Date.now() / 1000);
   if (activeTenderSubscription(user, now)) return { bypass: 'active-tender-subscription', user };
   const identityKey = user ? 'user:' + user.id : guestIdentity(req, res);
