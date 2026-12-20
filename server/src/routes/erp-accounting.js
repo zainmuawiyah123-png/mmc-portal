@@ -22,7 +22,7 @@ router.get('/overview',wrap(async(req,res)=>{const m=ctx(req),db=getDB();seed(db
  SUM(l.debit) debit,SUM(l.credit) credit,COUNT(DISTINCT j.id) journals
  FROM erp_journal_lines l JOIN erp_journals j ON j.id=l.journal_id
  JOIN erp_accounts a ON a.id=l.account_id
- WHERE l.org_id=? AND j.status='posted' GROUP BY a.account_type,l.currency ORDER BY a.account_type,l.currency`).all(m.org_id);
+ WHERE l.org_id=? AND j.status='posted' GROUP BY a.account_type,j.currency ORDER BY a.account_type,l.currency`).all(m.org_id);
  const invoices=db.prepare(`SELECT currency,COUNT(*) count,SUM(gross_amount) gross,SUM(retention_amount) retention
  FROM project_invoices WHERE org_id=? AND status NOT IN ('void','rejected') GROUP BY currency`).all(m.org_id);
  const payments=db.prepare('SELECT currency,SUM(amount) paid FROM project_payments WHERE org_id=? GROUP BY currency').all(m.org_id);
