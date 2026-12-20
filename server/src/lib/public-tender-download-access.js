@@ -100,6 +100,7 @@ function activeTenderSubscription(user, now) {
     JOIN plans p ON p.key=s.plan_key
     WHERE s.user_id=? AND s.status='active'
       AND p.audience='tenders'
+      AND COALESCE(s.source,'') <> 'trial'
       AND (s.ends_at IS NULL OR s.ends_at>?)
     LIMIT 1
   `).get(user.id, now);
