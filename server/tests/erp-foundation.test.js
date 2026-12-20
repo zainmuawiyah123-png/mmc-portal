@@ -13,9 +13,9 @@ const {migrate}=require('../src/migrate');
 test('ERP foundation migrations create departments, employee profiles, partners and contracts',()=>{
  const db=migrate(path.join(tmp,'foundation.db'));
  const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
- for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations'])assert.ok(names.has(t),t+' exists');
+ for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations','erp_warehouses','erp_inventory_items','erp_stock_movements','erp_fixed_assets','erp_asset_depreciation'])assert.ok(names.has(t),t+' exists');
  const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
- assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5,6,7,8]);
+ assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5,6,7,8,9]);
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
  db.prepare("INSERT INTO org_members(org_id,user_id,role) VALUES('org','buyer','manager')").run();
@@ -72,6 +72,15 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,currency,status) VALUES('j2','org','JV-2','2026-12-20','Tenant isolation check','JOD','draft')").run();
  assert.throws(()=>db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('cross-line','j2','org','cash2',25,0)").run(),/same organization/);
  assert.throws(()=>db.prepare("INSERT INTO erp_employee_profiles(user_id,org_id,employee_number) VALUES('buyer','org2','EMP-X')").run(),/same organization/);
+ // Inventory movements and fixed-asset depreciation must never cross organization boundaries.
+ db.prepare("INSERT INTO erp_warehouses(id,org_id,code,name) VALUES('wh1','org','MAIN','Main warehouse')").run();
+ db.prepare("INSERT INTO erp_inventory_items(id,org_id,sku,name) VALUES('item1','org','MAT-1','Cement')").run();
+ db.prepare("INSERT INTO erp_inventory_items(id,org_id,sku,name) VALUES('item2','org2','MAT-2','Steel')").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_stock_movements(id,org_id,warehouse_id,item_id,movement_type,quantity,movement_date) VALUES('sm-cross','org','wh1','item2','receipt',5,'2026-12-20')").run(),/same organization/);
+ db.prepare("INSERT INTO erp_stock_movements(id,org_id,warehouse_id,item_id,movement_type,quantity,movement_date) VALUES('sm1','org','wh1','item1','receipt',5,'2026-12-20')").run();
+ db.prepare("INSERT INTO erp_fixed_assets(id,org_id,asset_code,name,acquisition_date,acquisition_cost,currency,useful_life_months) VALUES('asset1','org','FA-1','Generator','2026-12-20',1000,'JOD',60)").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_asset_depreciation(id,org_id,asset_id,period,amount) VALUES('dep-cross','org2','asset1','2026-12',10)").run(),/same organization/);
+ db.prepare("INSERT INTO erp_asset_depreciation(id,org_id,asset_id,period,amount) VALUES('dep1','org','asset1','2026-12',10)").run();
 
 
  db.close();
