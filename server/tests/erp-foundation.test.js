@@ -13,9 +13,9 @@ const {migrate}=require('../src/migrate');
 test('ERP foundation migrations create departments, employee profiles, partners and contracts',()=>{
  const db=migrate(path.join(tmp,'foundation.db'));
  const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
- for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations','erp_warehouses','erp_inventory_items','erp_stock_movements','erp_fixed_assets','erp_asset_depreciation'])assert.ok(names.has(t),t+' exists');
+ for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations','erp_warehouses','erp_inventory_items','erp_stock_movements','erp_fixed_assets','erp_asset_depreciation','erp_employee_compensation','erp_payroll_runs','erp_payroll_lines'])assert.ok(names.has(t),t+' exists');
  const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
- assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5,6,7,8,9]);
+ assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5,6,7,8,9,10]);
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
  db.prepare("INSERT INTO org_members(org_id,user_id,role) VALUES('org','buyer','manager')").run();
@@ -72,6 +72,17 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,currency,status) VALUES('j2','org','JV-2','2026-12-20','Tenant isolation check','JOD','draft')").run();
  assert.throws(()=>db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('cross-line','j2','org','cash2',25,0)").run(),/same organization/);
  assert.throws(()=>db.prepare("INSERT INTO erp_employee_profiles(user_id,org_id,employee_number) VALUES('buyer','org2','EMP-X')").run(),/same organization/);
+ // Payroll is tenant-scoped, period-unique, and immutable after posting.
+ db.prepare("INSERT INTO erp_employee_compensation(id,org_id,user_id,currency,basic_salary,allowances,deductions,effective_from) VALUES('comp1','org','buyer','JOD',1000,100,50,'2026-12-01')").run();
+ db.prepare("INSERT INTO erp_payroll_runs(id,org_id,period,currency,total_gross,total_deductions,total_net) VALUES('payrun1','org','2026-12','JOD',1100,50,1050)").run();
+ db.prepare("INSERT INTO erp_payroll_lines(id,org_id,run_id,user_id,basic_salary,allowances,deductions,net_salary) VALUES('payline1','org','payrun1','buyer',1000,100,50,1050)").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_payroll_runs(id,org_id,period,currency) VALUES('payrun-duplicate','org','2026-12','JOD')").run(),/UNIQUE constraint failed/);
+ assert.throws(()=>db.prepare("INSERT INTO erp_payroll_lines(id,org_id,run_id,user_id,basic_salary,allowances,deductions,net_salary) VALUES('payline-cross','org2','payrun1','buyer2',100,0,0,100)").run(),/same organization/);
+ db.prepare("UPDATE erp_payroll_runs SET status='posted' WHERE id='payrun1'").run();
+ assert.throws(()=>db.prepare("UPDATE erp_payroll_runs SET total_net=1 WHERE id='payrun1'").run(),/immutable/);
+ assert.throws(()=>db.prepare("DELETE FROM erp_payroll_runs WHERE id='payrun1'").run(),/cannot be deleted/);
+ assert.throws(()=>db.prepare("UPDATE erp_payroll_lines SET net_salary=1 WHERE id='payline1'").run(),/immutable/);
+ assert.throws(()=>db.prepare("DELETE FROM erp_payroll_lines WHERE id='payline1'").run(),/immutable/);
  // Inventory movements and fixed-asset depreciation must never cross organization boundaries.
  db.prepare("INSERT INTO erp_warehouses(id,org_id,code,name) VALUES('wh1','org','MAIN','Main warehouse')").run();
  db.prepare("INSERT INTO erp_inventory_items(id,org_id,sku,name) VALUES('item1','org','MAT-1','Cement')").run();
