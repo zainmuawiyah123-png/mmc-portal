@@ -74,6 +74,9 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  assert.throws(()=>db.prepare("INSERT INTO erp_employee_profiles(user_id,org_id,employee_number) VALUES('buyer','org2','EMP-X')").run(),/same organization/);
  // Payroll is tenant-scoped, period-unique, and immutable after posting.
  db.prepare("INSERT INTO erp_employee_compensation(id,org_id,user_id,currency,basic_salary,allowances,deductions,effective_from) VALUES('comp1','org','buyer','JOD',1000,100,50,'2026-12-01')").run();
+ db.prepare("INSERT INTO erp_employee_compensation(id,org_id,user_id,currency,basic_salary,allowances,deductions,effective_from) VALUES('comp-history','org','buyer','JOD',1200,100,60,'2027-01-01')").run();
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM erp_employee_compensation WHERE org_id='org' AND user_id='buyer'").get().n,2);
+ assert.throws(()=>db.prepare("INSERT INTO erp_employee_compensation(id,org_id,user_id,currency,basic_salary,effective_from) VALUES('comp-duplicate','org','buyer','JOD',1300,'2027-01-01')").run(),/UNIQUE constraint failed/);
  db.prepare("INSERT INTO erp_payroll_runs(id,org_id,period,currency,total_gross,total_deductions,total_net) VALUES('payrun1','org','2026-12','JOD',1100,50,1050)").run();
  db.prepare("INSERT INTO erp_payroll_lines(id,org_id,run_id,user_id,basic_salary,allowances,deductions,net_salary) VALUES('payline1','org','payrun1','buyer',1000,100,50,1050)").run();
  assert.throws(()=>db.prepare("INSERT INTO erp_payroll_runs(id,org_id,period,currency) VALUES('payrun-duplicate','org','2026-12','JOD')").run(),/UNIQUE constraint failed/);
