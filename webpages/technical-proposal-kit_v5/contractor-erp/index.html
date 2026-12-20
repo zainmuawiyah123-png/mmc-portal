@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MMC | ERP المقاول</title>
+<link rel="stylesheet" href="../portal/pt-9f3c7a1e5b2d/assets/portal.css">
+<style>
+:root{--ink:#17324d;--muted:#64748b;--line:#dbe4ee;--paper:#f4f7fb;--blue:#1f527c}
+body{background:var(--paper);color:var(--ink)}.wrap{max-width:1440px;margin:26px auto;padding:0 18px}.head,.panel,.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.eyebrow{color:var(--muted);font-size:12px;font-weight:700}.title{font-size:26px;margin:6px 0}.muted{color:var(--muted)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button{border:1px solid var(--line);background:#fff;padding:11px 16px;border-radius:9px;cursor:pointer;font-weight:700}.tabs button.active{background:var(--blue);color:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric strong{display:block;font-size:26px;margin-top:8px}.panel h2{margin-top:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.fields input,.fields select,.fields textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}.fields textarea{min-height:72px}.action{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:11px 16px;cursor:pointer;font-weight:700}.action.secondary{background:#e8eef5;color:var(--ink)}.status{padding:10px;border-radius:8px;background:#eef4f8;margin:10px 0}.error{background:#fff0ef;color:#9c2f26}.success{background:#edf8f1;color:#17633a}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);background:#f8fafc}.hidden{display:none}.rowactions{display:flex;gap:8px;flex-wrap:wrap}.notice{font-size:13px;color:var(--muted);line-height:1.7}
+</style></head>
+<body>
+<header class="p-top"><div class="brand"><span class="mark">M</span><span>MMC ERP<small>Contractor enterprise workspace</small></span></div><div class="spacer"></div><a class="btn" href="/public-browse/contractor.html">بوابة المقاول</a><a class="btn amber" href="../portal/pt-9f3c7a1e5b2d/login.html">الحساب</a></header>
+<main class="wrap">
+<section class="head"><div><div class="eyebrow">CONTRACTOR ERP · TENANT-ISOLATED</div><h1 class="title">نظام إدارة شركة المقاولات</h1><div id="company" class="muted">جارٍ التحقق من حساب الشركة...</div></div><div class="notice">مساحة مستقلة عن ERP الجهات المشترية. بيانات الموظفين والقيود والرواتب مرتبطة بشركة المقاولات المسجّلة فقط.</div></section>
+<div id="message" class="status">جارٍ تحميل بيانات النظام...</div>
+<section class="grid" id="metrics"></section>
+<nav class="tabs"><button class="active" data-tab="finance">المحاسبة والمالية</button><button data-tab="hr">الموارد البشرية</button></nav>
+<section id="finance">
+<div class="panel"><h2>دليل الحسابات</h2><form id="accountForm" class="fields"><input name="code" placeholder="رمز الحساب" required><input name="name" placeholder="اسم الحساب" required><select name="type"><option value="asset">أصول</option><option value="liability">التزامات</option><option value="equity">حقوق ملكية</option><option value="revenue">إيرادات</option><option value="expense">مصروفات</option></select><button class="action">إضافة حساب</button></form><div id="accounts" class="tablewrap"></div></div>
+<div class="panel"><h2>قيد محاسبي جديد</h2><form id="journalForm"><div class="fields"><input name="date" type="date" required><input name="currency" value="JOD" maxlength="3" required><input name="description" placeholder="شرح القيد" required></div><p class="notice">أدخل سطرين على الأقل، ويجب أن يتساوى مجموع المدين والدائن.</p><div id="journalLines"></div><div class="rowactions"><button type="button" class="action secondary" id="addLine">إضافة سطر</button><button class="action">حفظ القيد كمسودة</button></div></form></div>
+<div class="panel"><h2>القيود اليومية</h2><div id="journals" class="tablewrap"></div></div>
+<div class="panel"><h2>ميزان المراجعة</h2><div id="trialBalance" class="tablewrap"></div></div>
+</section>
+<section id="hr" class="hidden">
+<div class="panel"><h2>الأقسام</h2><form id="departmentForm" class="fields"><input name="name" placeholder="اسم القسم" required><input name="code" placeholder="رمز القسم"><button class="action">إضافة قسم</button></form><div id="departments" class="tablewrap"></div></div>
+<div class="panel"><h2>ملفات الموظفين</h2><form id="employeeForm" class="fields"><input name="fullName" placeholder="اسم الموظف" required><input name="employeeNumber" placeholder="الرقم الوظيفي"><input name="email" type="email" placeholder="البريد الإلكتروني"><input name="phone" placeholder="الهاتف"><select name="departmentId" id="departmentSelect"><option value="">دون قسم</option></select><input name="jobTitle" placeholder="المسمى الوظيفي"><input name="startDate" type="date"><button class="action">إضافة موظف</button></form><div id="employees" class="tablewrap"></div></div>
+<div class="panel"><h2>استحقاقات الرواتب</h2><form id="compForm" class="fields"><select name="employeeId" id="compEmployee" required><option value="">اختر الموظف</option></select><input name="currency" value="JOD" maxlength="3" required><input name="basicSalary" type="number" min="0.01" step=".01" placeholder="الراتب الأساسي" required><input name="allowances" type="number" min="0" step=".01" value="0" placeholder="البدلات"><input name="deductions" type="number" min="0" step=".01" value="0" placeholder="الاستقطاعات"><input name="effectiveFrom" type="date" required><button class="action">حفظ الاستحقاقات</button></form></div>
+<div class="panel"><h2>مسير الرواتب</h2><form id="payrollForm" class="fields"><input name="period" type="month" required><input name="currency" value="JOD" maxlength="3" required><button class="action">إنشاء مسودة الرواتب</button></form><div id="payrollRuns" class="tablewrap"></div></div>
+</section>
+</main>
+<script src="../portal/pt-9f3c7a1e5b2d/assets/api.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=(s,bad=false)=>{$('#message').textContent=s;$('#message').className='status '+(bad?'error':'success')};
+const req=(m,p,b)=>API.request(m,p,b);
+let accounts=[],employees=[],departments=[];
+function table(rows,cols){if(!rows.length)return '<p class="muted">لا توجد بيانات مسجلة.</p>';return '<table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(c[2](r))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function lineRow(){return '<div class="fields journal-line" style="margin:10px 0"><select class="account" required><option value="">الحساب</option>'+accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' · '+a.name)+'</option>').join('')+'</select><input class="debit" type="number" min="0" step=".01" value="0" placeholder="مدين"><input class="credit" type="number" min="0" step=".01" value="0" placeholder="دائن"><input class="lineDesc" placeholder="البيان"></div>'}
+async function load(){
+ const [o,a,j,d,e,r,t]=await Promise.all([req('GET','/contractor-erp/overview'),req('GET','/contractor-erp/accounts'),req('GET','/contractor-erp/journals'),req('GET','/contractor-erp/departments'),req('GET','/contractor-erp/employees'),req('GET','/contractor-erp/payroll/runs'),req('GET','/contractor-erp/trial-balance')]);
+ $('#company').textContent=o.company.name+' · صلاحية: '+o.company.role+' · '+o.company.country;
+ const labels=[['departments','الأقسام'],['employees','الموظفون'],['accounts','الحسابات'],['journals','القيود'],['payrollRuns','مسيرات الرواتب']];
+ $('#metrics').innerHTML=labels.map(x=>'<article class="metric"><span class="muted">'+x[1]+'</span><strong>'+o.counts[x[0]]+'</strong></article>').join('');
+ accounts=a.accounts;employees=e.employees;departments=d.departments;
+ $('#accounts').innerHTML=table(accounts,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['account_type','النوع',x=>x.account_type]]);
+ $('#journals').innerHTML=table(j.journals,[['journal_number','رقم القيد',x=>x.journal_number],['journal_date','التاريخ',x=>x.journal_date],['description','البيان',x=>x.description],['total_debit','المدين',x=>x.total_debit||0],['total_credit','الدائن',x=>x.total_credit||0],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']]);
+ $('#trialBalance').innerHTML=table(t.rows,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['currency','العملة',x=>x.currency],['debit','مدين',x=>x.debit],['credit','دائن',x=>x.credit]]);
+ $('#departments').innerHTML=table(departments,[['code','الرمز',x=>x.code||'—'],['name','القسم',x=>x.name]]);
+ $('#departmentSelect').innerHTML='<option value="">دون قسم</option>'+departments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+ $('#employees').innerHTML=table(employees,[['employee_number','الرقم الوظيفي',x=>x.employee_number||'—'],['full_name','الاسم',x=>x.full_name],['job_title','المسمى',x=>x.job_title||'—'],['status','الحالة',x=>x.status]]);
+ $('#compEmployee').innerHTML='<option value="">اختر الموظف</option>'+employees.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+'</option>').join('');
+ $('#payrollRuns').innerHTML=table(r.runs,[['period','الفترة',x=>x.period],['currency','العملة',x=>x.currency],['employee_count','عدد الموظفين',x=>x.employee_count],['total_net','صافي الرواتب',x=>x.total_net],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']]);
+ $('#journalLines').innerHTML=lineRow()+lineRow();
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));$('#finance').classList.toggle('hidden',b.dataset.tab!=='finance');$('#hr').classList.toggle('hidden',b.dataset.tab!=='hr')}));
+$('#addLine').onclick=()=>$('#journalLines').insertAdjacentHTML('beforeend',lineRow());
+$('#accountForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/accounts',{code:f.get('code'),name:f.get('name'),type:f.get('type')});ev.target.reset();await load();msg('تمت إضافة الحساب.')}catch(e){msg(e.message,true)}};
+$('#journalForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),lines=[...document.querySelectorAll('.journal-line')].map(x=>({accountId:x.querySelector('.account').value,debit:Number(x.querySelector('.debit').value),credit:Number(x.querySelector('.credit').value),description:x.querySelector('.lineDesc').value}));await req('POST','/contractor-erp/journals',{date:f.get('date'),currency:f.get('currency'),description:f.get('description'),lines});await load();msg('حُفظ القيد كمسودة.')}catch(e){msg(e.message,true)}};
+$('#departmentForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/departments',{name:f.get('name'),code:f.get('code')});ev.target.reset();await load();msg('تمت إضافة القسم.')}catch(e){msg(e.message,true)}};
+$('#employeeForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/employees',{fullName:f.get('fullName'),employeeNumber:f.get('employeeNumber'),email:f.get('email'),phone:f.get('phone'),departmentId:f.get('departmentId'),jobTitle:f.get('jobTitle'),startDate:f.get('startDate')});ev.target.reset();await load();msg('تمت إضافة الموظف.')}catch(e){msg(e.message,true)}};
+$('#compForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),id=f.get('employeeId');await req('PUT','/contractor-erp/payroll/employees/'+encodeURIComponent(id)+'/compensation',{currency:f.get('currency'),basicSalary:Number(f.get('basicSalary')),allowances:Number(f.get('allowances')),deductions:Number(f.get('deductions')),effectiveFrom:f.get('effectiveFrom')});msg('تم حفظ استحقاقات الموظف.');}catch(e){msg(e.message,true)}};
+$('#payrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});await load();msg('تم إنشاء مسودة مسير الرواتب.')}catch(e){msg(e.message,true)}};
+API.me().then(()=>load()).catch(e=>{if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)});
+})();
+</script></body></html>
