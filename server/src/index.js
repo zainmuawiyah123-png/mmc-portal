@@ -26,6 +26,7 @@ const verificationRoutes = require('./routes/verification');
 const orgRoutes = require('./routes/org');
 const requestRoutes = require('./routes/requests');
 const projectFinanceRoutes = require('./routes/project-finance');
+const projectsRoutes = require('./routes/projects');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
 const postAwardAttachmentRoutes = require('./routes/post-award-attachments');
 const opportunitiesRoutes = require('./routes/opportunities');
@@ -117,6 +118,7 @@ function createApp() {
   app.use('/api/org', orgRoutes);
   app.use('/api/requests', requestRoutes);
   app.use('/api/project-finance', projectFinanceRoutes);
+  app.use('/api/projects', projectsRoutes);
   app.use('/api/post-award', postAwardFormsRoutes);
   app.use('/api/post-award', postAwardAttachmentRoutes);
   app.use('/api/opportunities', opportunitiesRoutes);
