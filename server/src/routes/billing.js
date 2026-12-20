@@ -89,7 +89,8 @@ router.get('/tenders/status', auth, wrap(async (req, res) => {
     SELECT s.plan_key, s.source, s.ends_at, p.name_ar, p.name_en
     FROM subscriptions s JOIN plans p ON p.key=s.plan_key
     WHERE s.user_id=? AND p.audience='tenders' AND p.key <> 'free'
-      AND s.status='active' AND (s.ends_at IS NULL OR s.ends_at>?)
+      AND s.status='active' AND COALESCE(s.source,'') <> 'trial'
+      AND (s.ends_at IS NULL OR s.ends_at>?)
     ORDER BY s.started_at DESC LIMIT 1
   `).get(req.user.id, now);
   const pending = db.prepare(`
@@ -118,6 +119,7 @@ router.post('/trial', auth, wrap(async (req, res) => {
   const db = getDB();
   const plan = db.prepare('SELECT * FROM plans WHERE key = ?').get(String(req.body?.planKey || ''));
   if (!plan || plan.trial_days <= 0) throw E.validation('هذه الباقة لا تدعم التجربة المجانية.');
+  if (plan.audience === 'tenders') throw E.forbidden('دليل العطاءات لا يتضمن تجربة مجانية؛ يبدأ التفعيل بعد تأكيد دفع الاشتراك فقط.');
   if (plan.audience === 'tenders' && req.user.role === 'buyer') throw E.forbidden('لا يتوفر اشتراك دليل العطاءات لحساب المشتريات الأساسي.');
   if (plan.audience !== 'tenders' && plan.audience !== audienceFor(req.user)) throw E.forbidden('هذه الباقة غير مخصصة لنوع حسابك.');
   const used = db.prepare("SELECT 1 FROM subscriptions s JOIN plans p ON p.key=s.plan_key WHERE s.user_id=? AND s.source='trial' AND p.audience=?").get(req.user.id, plan.audience);
