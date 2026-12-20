@@ -8,7 +8,6 @@ const jwt = require('jsonwebtoken');
 const config = require('../config');
 const { getDB } = require('../db');
 const { E } = require('./errors');
-const { ALLOWED_EMAIL: DEMO_PRESENTER_EMAIL } = require('./demo-sso');
 
 const hashPassword = (plain) => bcrypt.hash(plain, config.BCRYPT_ROUNDS);
 const verifyPassword = (plain, hash) => bcrypt.compare(plain, hash);
@@ -62,7 +61,7 @@ function requireAuth(req, res, next) {
     const payload = verifyToken(token);
     const user = loadUser(payload.sub);
     if (!user) return next(E.unauthorized('الجلسة لم تعد صالحة. سجّل الدخول من جديد.'));
-    if ((user.account_status || 'active') !== 'active') return next(E.forbidden(user.account_status === 'pending' ? 'حسابك قيد مراجعة MMC.' : 'هذا الحساب غير مفعّل.'));
+    if (['rejected','suspended'].includes(user.account_status)) return next(E.forbidden(user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.'));
     req.user = user;
     req.token = token;
     next();
@@ -105,7 +104,8 @@ function hasActivePaidSubscription(userId, audience, now = Math.floor(Date.now()
     SELECT 1 FROM subscriptions s
     JOIN plans p ON p.key = s.plan_key
     WHERE s.user_id=? AND s.status='active' AND p.audience=?
-      AND p.key <> 'free' AND (s.ends_at IS NULL OR s.ends_at > ?)
+      AND p.key <> 'free' AND (p.audience <> 'tenders' OR COALESCE(s.source,'') <> 'trial')
+      AND (s.ends_at IS NULL OR s.ends_at > ?)
     LIMIT 1
   `).get(userId, audience, now);
 }
@@ -137,8 +137,6 @@ function requirePaidAudience(audience) {
     if (audience === 'tenders') {
       // Tender Directory is a separate paid product: contractor workspace
       // plans, invoices, pending reviews and first-tender trial never unlock it.
-      if (req.user.role === 'contractor' &&
-          String(req.user.email || '').trim().toLowerCase() === DEMO_PRESENTER_EMAIL) return next();
       if (hasActivePaidSubscription(req.user.id, 'tenders')) return next();
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لدليل العطاءات قبل عرض العطاءات أو تفاصيلها أو مرفقاتها.'));
     }

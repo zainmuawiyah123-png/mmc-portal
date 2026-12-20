@@ -21,6 +21,14 @@ function subscriberDownloadFailurePage(err, documentUrl, noticeUrl) {
   ? '<p><a href="'+escapeDownloadHtml(noticeUrl)+'" target="_blank" rel="noopener noreferrer">فتح إعلان العطاء لدى TED</a></p>' : '';
  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تعذر تنزيل الوثيقة</title></head><body><main><h1>تعذر تنزيل الوثيقة عبر MMC</h1><p>'+escapeDownloadHtml(message)+'</p>'+documentLink+noticeLink+'<p>منع المصدر الرسمي جلب الوثيقة آلياً. لم يتم تسجيل التنزيل أو احتساب تجربة مجانية.</p><p><a href="/tender-opportunities/">العودة إلى دليل العطاءات</a></p></main></body></html>';
 }
+function sanitizePublicDetails(value) {
+ if(typeof value==='string') return /^https?:[/][/]/i.test(value.trim())?null:value.replace(/https?:[/][/][^\\s"'<>]+/gi,'[رابط محمي]');
+ if(Array.isArray(value)) return value.map(sanitizePublicDetails).filter(item=>item!==null);
+ if(!value||typeof value!=='object') return value;
+ const protectedKeys=/^(?:url|uri|href|link|links|sourceUrl|applicationUrl|submissionUrl|officialNoticeUrl|officialLinks|documents|attachments|publicDocuments|procurementDocuments|downloadUrl)$/i;
+ return Object.fromEntries(Object.entries(value).filter(([key])=>!protectedKeys.test(key)).map(([key,item])=>[key,sanitizePublicDetails(item)]).filter(([,item])=>item!==null));
+}
+
 const validUrl = (v) => {
   if (!v) return null;
   let u; try { u = new URL(String(v)); } catch (_) { throw E.badRequest('الرابط غير صالح.'); }
@@ -42,7 +50,7 @@ function refreshExpiredOpportunities(db=getDB(), now=Date.now()) {
 }
 
 // Authenticated directory: only published records; no account or internal tender fields.
-router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
+router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), wrap(async (req,res) => {
   const db=getDB(); refreshExpiredOpportunities(db);
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const sector=clean(req.query.sector,80), source=clean(req.query.source,80);
@@ -62,7 +70,7 @@ router.get('/', A.requireAuth, A.requireRole('contractor', 'admin'), A.requirePa
 // offices + external notices (JONEPS, Arab Potash, World Bank, UNGM). Requires a signed-in user.
 const ymd = (days=0) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date(Date.now()+days*86400000));
 const MARKET_ROLES = ['contractor','admin'];
-router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res) => {
+router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res) => {
  const db=getDB(); refreshExpiredOpportunities(db);
  const me=req.user.id;
  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(me,'tenders');
@@ -110,7 +118,7 @@ router.get('/feed', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaid
 }));
 
 // Tender details and public document links are served inside MMC to signed-in contractors/admins.
-router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidAudience('tenders'), wrap(async (req,res,next) => {
+router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), wrap(async (req,res,next) => {
  if(req.params.id==='admin') return next();
  const db=getDB();
  const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=? AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?").get(req.params.id, ymd(0));
@@ -132,17 +140,18 @@ router.get('/:id', A.requireAuth, A.requireRole(...MARKET_ROLES), A.requirePaidA
      insertLegacyDoc.run(uid('tdoc_'),row.id,clean(item.title||'Official TED notice PDF',160),url);
    }
  }
+ const hasPaidDirectoryAccess=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
  const documents=db.prepare(`SELECT id,label,availability,document_url,source_key AS document_source_key,storage_key,content_type,file_size,downloaded_at
    FROM tender_opportunity_public_documents WHERE opportunity_id=? ORDER BY created_at,id`).all(row.id)
    .map(doc=>({
      id:doc.id,label:doc.label,availability:doc.availability,
-     downloadUrl:isAllowedPublicDocumentUrl(doc.document_source_key||row.source_key,doc.document_url)
+     downloadUrl:hasPaidDirectoryAccess&&isAllowedPublicDocumentUrl(doc.document_source_key||row.source_key,doc.document_url)
        ? '/api/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
      cached:Boolean(doc.storage_key), downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
    }));
  res.setHeader('Cache-Control','private, max-age=30');
  const includeSourceLinks=req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'tenders');
- res.json({opportunity:shape(row,includeSourceLinks),details,documents});
+ res.json({opportunity:shape(row,includeSourceLinks),details:includeSourceLinks?details:sanitizePublicDetails(details),documents});
 }));
 
 // HEAD is a metadata/entitlement preflight only (same shape as PR #215, so the

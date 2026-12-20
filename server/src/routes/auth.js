@@ -114,7 +114,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   const hash = await A.hashPassword(body.password);
   const tx = db.transaction(() => {
     db.prepare(`INSERT INTO users (id, email, password_hash, name, company, role, country, plan_key, account_status, access_purpose)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', 'pending', ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, body.accessPurpose || null);
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', 'active', ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, body.accessPurpose || null);
     db.prepare(`INSERT INTO subscriptions (id, user_id, plan_key, status, source)
                 VALUES (?, ?, 'free', 'active', ?)`).run(uid('sub_'), id, ['buyer','consultant'].includes(body.role) ? 'system' : 'trial');
   });
@@ -137,7 +137,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
     });
     const reviewUrl = mailer.link('/admin/');
     const adminBody = [
-      'تم استلام طلب تسجيل جديد على منصة MMC ويحتاج إلى مراجعة الإدارة.',
+      'تم تسجيل حساب جديد على منصة MMC. تفعيل الخدمات المدفوعة يتم بعد التحقق من الاشتراك، ويمكن للإدارة إيقاف الحساب عند الحاجة.',
       '',
       'اسم المستخدم: ' + (user.name || '—'),
       'البريد الإلكتروني: ' + user.email,
@@ -145,14 +145,14 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
       'نوع البوابة: ' + (roleLabels[user.role] || user.role || '—'),
       'الدولة: ' + (user.country || 'JO'),
       'تاريخ التسجيل: ' + registeredAt,
-      'الحالة الحالية: قيد المراجعة',
+      'الحالة الحالية: الحساب جاهز لتسجيل الدخول.',
       '',
-      'يرجى تسجيل الدخول إلى لوحة إدارة MMC لمراجعة بيانات الشركة واتخاذ قرار الاعتماد.',
+      'لا توجد موافقة إدارية مسبقة مطلوبة لتفعيل الحساب. أي خدمة مدفوعة لا تُفتح إلا بعد التحقق من دفع اشتراكها؛ ويمكن للإدارة إيقاف الحساب عند وجود مخالفة.',
       reviewUrl ? 'رابط مراجعة الطلبات: ' + reviewUrl : ''
     ].filter(Boolean).join('\\n');
     const notificationId = mailer.notify(
       config.MAIL.adminNotify,
-      'MMC | طلب تسجيل شركة جديد بانتظار المراجعة',
+      'MMC | تسجيل حساب جديد',
       adminBody
     );
     if (!notificationId) {
@@ -168,7 +168,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   res.status(201).json({
     verificationRequired: true, mailSent, email: user.email,
     message: mailSent
-      ? 'أرسلنا رمز التحقق إلى بريدك الإلكتروني. أكّد البريد أولاً، ثم ينتقل الحساب إلى مراجعة MMC.'
+      ? 'أرسلنا رمز التحقق إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول. الخدمات المدفوعة تُفتح بعد التحقق من الاشتراك.'
       : 'تم حفظ طلبك، لكن تعذّر إرسال الرمز حالياً. استخدم إعادة إرسال الرمز بعد قليل.'
   });
 }));
@@ -193,10 +193,10 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Email verification confirms ownership only. It must never approve or activate
-  // a Tender Directory account; every portal requires the explicit MMC review step.
+  // Email verification confirms ownership. Account registration is not an admin-approval gate;
+  // paid services are activated only after the payment provider or verified receipt confirms payment.
   res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
-    message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
+    message: 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
 }));
 
 /* ---------------- POST /api/auth/resend-verification ---------------- */
@@ -233,8 +233,8 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   if (emailVerification && !emailVerification.verified_at) {
     throw E.forbidden('يجب تأكيد البريد الإلكتروني أولاً. أدخل رمز التحقق المرسل إلى بريد العمل.');
   }
-  if ((user.account_status || 'active') !== 'active') {
-    const statusMessage = user.account_status === 'pending' ? 'حسابك قيد مراجعة MMC. ستتمكن من تسجيل الدخول بعد اعتماد بيانات الشركة.' : user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';
+  if (['rejected','suspended'].includes(user.account_status)) {
+    const statusMessage = user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';
     throw E.forbidden(statusMessage);
   }
 
