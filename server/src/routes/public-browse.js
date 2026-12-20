@@ -333,11 +333,8 @@ router.get('/contractor/opportunities/:id', (req,res) => {
     ORDER BY created_at,id
   `).all(row.id).map(doc=>({
     id:doc.id,label:doc.label,availability:doc.availability,
-    downloadUrl:doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(doc.document_source_key||row.source_key,doc.document_url)
+    downloadUrl:directoryAccess&&doc.availability==='public-source-link' && isAllowedPublicDocumentUrl(doc.document_source_key||row.source_key,doc.document_url)
       ? '/api/public/contractor/opportunities/'+encodeURIComponent(row.id)+'/documents/'+encodeURIComponent(doc.id)+'/download' : null,
-    // Never expose the upstream TED PDF URL in the public details response.
-    // All downloads must pass through the entitlement-checked download endpoint;
-    // that endpoint retains the browser redirect fallback when TED blocks relay.
     cached:Boolean(doc.storage_key),downloadedAt:doc.downloaded_at?new Date(doc.downloaded_at*1000).toISOString():null
   }));
   const safePublicDetails = (value) => {
