@@ -69,7 +69,8 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org2','Org 2','buyer2')").run();
  db.prepare("INSERT INTO org_members(org_id,user_id,role) VALUES('org2','buyer2','manager')").run();
  db.prepare("INSERT INTO erp_accounts(id,org_id,code,name,account_type) VALUES('cash2','org2','1000','Cash 2','asset')").run();
- assert.throws(()=>db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('cross-line','j1','org','cash2',25,0)").run(),/same organization/);
+ db.prepare("INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,currency,status) VALUES('j2','org','JV-2','2026-12-20','Tenant isolation check','JOD','draft')").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('cross-line','j2','org','cash2',25,0)").run(),/same organization/);
  assert.throws(()=>db.prepare("INSERT INTO erp_employee_profiles(user_id,org_id,employee_number) VALUES('buyer','org2','EMP-X')").run(),/same organization/);
 
 
