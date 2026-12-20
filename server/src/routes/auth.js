@@ -233,8 +233,8 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   if (emailVerification && !emailVerification.verified_at) {
     throw E.forbidden('يجب تأكيد البريد الإلكتروني أولاً. أدخل رمز التحقق المرسل إلى بريد العمل.');
   }
-  if ((user.account_status || 'active') !== 'active') {
-    const statusMessage = user.account_status === 'pending' ? 'حسابك قيد مراجعة MMC. ستتمكن من تسجيل الدخول بعد اعتماد بيانات الشركة.' : user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';
+  if (['rejected','suspended'].includes(user.account_status)) {
+    const statusMessage = user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';
     throw E.forbidden(statusMessage);
   }
 
