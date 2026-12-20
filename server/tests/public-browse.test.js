@@ -16,7 +16,6 @@ const {createApp}=require('../src/index');
 const {closeDB,getDB}=require('../src/db');
 const {signToken}=require('../src/lib/auth');
 const demoConfig=require('../src/config');
-const {ALLOWED_EMAIL}=require('../src/lib/demo-sso');
 let server,base;
 const originalFetch=global.fetch;
 async function get(url,options={}){const r=await fetch(base+url,{redirect:'manual',...options});const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};}
@@ -489,21 +488,19 @@ test('public tender attachments require paid subscription; admin and preview dem
   db.prepare("DELETE FROM users WHERE id=?").run(subscriberId);
  }
 
- // The allowlisted presenter remains unrestricted even with a legacy stored ID.
- const presenterId='legacy_demo_presenter_for_test';
+ // A preview/demo presenter identity is not a paid entitlement.
+ const presenterId='legacy_demo_presenter_for_test', presenterEmail='demo-presenter@example.test';
  db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status)
-  VALUES(?,?,'x','MMC Demo Presenter','contractor','JO','free','active')`).run(presenterId,ALLOWED_EMAIL);
- const demo=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
-  headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:ALLOWED_EMAIL})}
- });
- assert.equal(demo.status,200,'isolated preview demo presenter is unrestricted');
+  VALUES(?,?,'x','MMC Demo Presenter','contractor','JO','free','active')`).run(presenterId,presenterEmail);
  const previousDemoMode=demoConfig.DEMO_MODE;
- demoConfig.DEMO_MODE=false;
  try {
-  const demoOutsidePreview=await fetch(base+'/api/public/contractor/opportunities/trial-tender-a/documents/doc-trial-tender-a/download',{
-   headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:ALLOWED_EMAIL})}
-  });
-  assert.equal(demoOutsidePreview.status,200,'demo presenter remains exempt when the public directory is opened outside DEMO_MODE');
+  for (const demoMode of [true,false]) {
+   demoConfig.DEMO_MODE=demoMode;
+   const demoDenied=await fetch(base+'/api/public/contractor/opportunities/trial-tender-b/documents/doc-trial-tender-b/download',{
+    headers:{Cookie:'tpkit_session='+signToken({id:presenterId,email:presenterEmail})}
+   });
+   assert.equal(demoDenied.status,402,'a demo/presenter account without a paid Tender Directory subscription must be denied');
+  }
  } finally { demoConfig.DEMO_MODE=previousDemoMode; }
 });
 

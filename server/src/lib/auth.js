@@ -8,7 +8,6 @@ const jwt = require('jsonwebtoken');
 const config = require('../config');
 const { getDB } = require('../db');
 const { E } = require('./errors');
-const { ALLOWED_EMAIL: DEMO_PRESENTER_EMAIL } = require('./demo-sso');
 
 const hashPassword = (plain) => bcrypt.hash(plain, config.BCRYPT_ROUNDS);
 const verifyPassword = (plain, hash) => bcrypt.compare(plain, hash);
@@ -138,8 +137,6 @@ function requirePaidAudience(audience) {
     if (audience === 'tenders') {
       // Tender Directory is a separate paid product: contractor workspace
       // plans, invoices, pending reviews and first-tender trial never unlock it.
-      if (req.user.role === 'contractor' &&
-          String(req.user.email || '').trim().toLowerCase() === DEMO_PRESENTER_EMAIL) return next();
       if (hasActivePaidSubscription(req.user.id, 'tenders')) return next();
       return next(E.forbidden('يلزم اشتراك مدفوع وفعّال لدليل العطاءات قبل عرض العطاءات أو تفاصيلها أو مرفقاتها.'));
     }
