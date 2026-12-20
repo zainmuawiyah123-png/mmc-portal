@@ -137,7 +137,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
     });
     const reviewUrl = mailer.link('/admin/');
     const adminBody = [
-      'تم استلام طلب تسجيل جديد على منصة MMC ويحتاج إلى مراجعة الإدارة.',
+      'تم تسجيل حساب جديد على منصة MMC. تفعيل الخدمات المدفوعة يتم بعد التحقق من الاشتراك، ويمكن للإدارة إيقاف الحساب عند الحاجة.',
       '',
       'اسم المستخدم: ' + (user.name || '—'),
       'البريد الإلكتروني: ' + user.email,
@@ -152,7 +152,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
     ].filter(Boolean).join('\\n');
     const notificationId = mailer.notify(
       config.MAIL.adminNotify,
-      'MMC | طلب تسجيل شركة جديد بانتظار المراجعة',
+      'MMC | تسجيل حساب جديد',
       adminBody
     );
     if (!notificationId) {
@@ -196,7 +196,7 @@ router.post('/verify-email', wrap(async (req, res) => {
   // Email verification confirms ownership only. It must never approve or activate
   // a Tender Directory account; every portal requires the explicit MMC review step.
   res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
-    message: 'تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC.' });
+    message: 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
 }));
 
 /* ---------------- POST /api/auth/resend-verification ---------------- */
