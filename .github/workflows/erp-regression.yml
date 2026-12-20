@@ -4,6 +4,9 @@ on:
     paths:
       - 'server/src/migrations/**'
       - 'server/src/routes/erp*.js'
+      - 'server/src/routes/contractor-erp.js'
+      - 'webpages/technical-proposal-kit_v5/contractor-erp/**'
+      - 'server/tests/contractor-erp-tenant.test.js'
       - 'server/src/lib/projects.js'
       - 'server/src/migrate.js'
       - 'server/tests/erp-foundation.test.js'
@@ -29,3 +32,5 @@ jobs:
       - run: npm ci
       - name: ERP schema and migration tests
         run: npm run test:erp
+      - name: Contractor ERP tenant regression
+        run: node --test tests/contractor-erp-tenant.test.js
