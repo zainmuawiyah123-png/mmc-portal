@@ -14,6 +14,10 @@ body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24
 <div class="metric"><span>قيد المراجعة</span><strong id="mReview">—</strong><small>طلبات تحتاج إجراء</small></div>
 <div class="metric"><span>جاهز للمشتريات</span><strong id="mReady">—</strong><small>طلبات جاهزة للتجهيز</small></div>
 <div class="metric"><span>العطاءات المنشورة</span><strong id="mPublished">—</strong><small>وفق بيانات الطلبات المتاحة</small></div>
+<div class="metric"><span>المشاريع</span><strong id="mProjects">—</strong><small>مشاريع الجهة</small></div>
+<div class="metric"><span>الترسيات</span><strong id="mAwards">—</strong><small>قرارات الترسية المسجلة</small></div>
+<div class="metric"><span>أوامر الشراء</span><strong id="mPOs">—</strong><small>أوامر الجهة</small></div>
+<div class="metric"><span>الفواتير</span><strong id="mInvoices">—</strong><small>فواتير المشاريع</small></div>
 </section>
 <div class="erp-layout"><main>
 <section class="panel"><div class="section-head"><h2>مراكز العمل</h2><span class="muted">الوحدات التشغيلية للجهة المشترية</span></div>
@@ -40,8 +44,12 @@ function say(s,bad){$('msg').textContent=s;$('msg').style.color=bad?'#a33232':'#
 function date(v){if(!v)return '';const d=new Date(typeof v==='number'?v*1000:v);return isNaN(d)?'':d.toLocaleDateString('ar-JO')}
 async function load(){try{
  const me=await API.me();$('userName').textContent=me.user?.name||me.user?.email||'';
- const [org,requests]=await Promise.all([API.request('GET','/org'),API.request('GET','/requests')]);
+ const [org,requests,projects,awards,pos,invoices]=await Promise.all([API.request('GET','/org'),API.request('GET','/requests'),API.request('GET','/projects').catch(()=>({projects:[]})),API.request('GET','/project-finance/awards').catch(()=>({awards:[]})),API.request('GET','/project-finance/purchase-orders').catch(()=>({purchaseOrders:[]})),API.request('GET','/project-finance/invoices').catch(()=>({invoices:[]}))]);
  const rows=Array.isArray(requests.requests)?requests.requests:[], counts=requests.counts||{};
+ $('mProjects').textContent=Array.isArray(projects.projects)?projects.projects.length:'—';
+ $('mAwards').textContent=Array.isArray(awards.awards)?awards.awards.length:'—';
+ $('mPOs').textContent=Array.isArray(pos.purchaseOrders)?pos.purchaseOrders.length:'—';
+ $('mInvoices').textContent=Array.isArray(invoices.invoices)?invoices.invoices.length:'—';
  $('mRequests').textContent=rows.length;
  $('mReview').textContent=Number(counts.in_study||0)+Number(counts.awaiting_approval||0)+Number(counts.submitted||0);
  $('mReady').textContent=Number(counts.ready||0);
