@@ -18,7 +18,7 @@ function seed(db,orgId){
  for(const [code,name,en,type] of rows)ins.run('acct_'+orgId+'_'+code,orgId,code,name,en,type);
 }
 router.get('/overview',wrap(async(req,res)=>{const m=ctx(req),db=getDB();seed(db,m.org_id);
- const balances=db.prepare(`SELECT a.account_type,l.currency,
+ const balances=db.prepare(`SELECT a.account_type,j.currency,
  SUM(l.debit) debit,SUM(l.credit) credit,COUNT(DISTINCT j.id) journals
  FROM erp_journal_lines l JOIN erp_journals j ON j.id=l.journal_id
  JOIN erp_accounts a ON a.id=l.account_id
