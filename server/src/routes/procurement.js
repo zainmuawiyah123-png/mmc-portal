@@ -15,6 +15,8 @@ const A = require('../lib/auth');
 const O = require('../lib/org');
 const { AppError } = require('../lib/errors');
 
+const Projects = require('../lib/projects');
+
 const router = express.Router();
 router.use(A.requireAuth);
 const buyer = A.requireRole('buyer', 'admin');
@@ -163,6 +165,9 @@ function createTender(user, b, opts = {}) {
     const ins = db.prepare('INSERT INTO tender_requirements (id,tender_id,title,description,weight,mandatory,sort_order,title_en,description_en) VALUES (?,?,?,?,?,?,?,?,?)');
     requirements.forEach((r, i) => ins.run(r.id, id, r.title, r.description || null, r.weight, r.mandatory, i, r.titleEn || null, r.descriptionEn || null));
   })();
+  if (!opts.requestId && member) {
+    Projects.ensureForTender(db, db.prepare('SELECT * FROM tenders WHERE id = ?').get(id));
+  }
   return id;
 }
 
