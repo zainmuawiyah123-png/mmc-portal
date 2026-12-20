@@ -6,6 +6,7 @@ test('contractor ERP migration creates isolated company, accounting and HR table
  const db=new Database(':memory:');db.pragma('foreign_keys=ON');
  db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT UNIQUE); INSERT INTO users(id,email) VALUES('u1','u1@test'),('u2','u2@test');");
  require('../src/migrations/011_contractor_erp_tenant').up(db);
+ require('../src/migrations/012_contractor_erp_integrity').up(db);
  const tables=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
  for(const t of ['contractor_companies','contractor_company_members','contractor_erp_departments','contractor_erp_employees','contractor_erp_accounts','contractor_erp_journals','contractor_erp_journal_lines','contractor_payroll_compensation','contractor_payroll_runs','contractor_payroll_lines']) assert.ok(tables.has(t),t);
  db.prepare("INSERT INTO contractor_companies(id,name,created_by) VALUES('c1','Contractor One','u1'),('c2','Contractor Two','u2')").run();
@@ -16,5 +17,9 @@ test('contractor ERP migration creates isolated company, accounting and HR table
  db.prepare("INSERT INTO contractor_erp_journals(id,company_id,journal_number,journal_date,description,currency,created_by) VALUES('j1','c1','J-1','2026-12-20','Opening','JOD','u1')").run();
  assert.throws(()=>db.prepare("INSERT INTO contractor_erp_journal_lines(id,company_id,journal_id,account_id,debit,credit) VALUES('bad','c1','j1','a2',10,0)").run(),/FOREIGN KEY constraint failed/);
  assert.throws(()=>db.prepare("INSERT INTO contractor_erp_employees(id,company_id,full_name,department_id) VALUES('bad','c2','Cross tenant','d1')").run(),/FOREIGN KEY constraint failed/);
+ db.prepare("INSERT INTO contractor_erp_journals(id,company_id,journal_number,journal_date,description,currency,created_by,status) VALUES('jp','c1','JP','2026-12-20','Posted','JOD','u1','posted')").run();
+ assert.throws(()=>db.prepare("UPDATE contractor_erp_journals SET description='x' WHERE id='jp'").run(),/immutable/);
+ db.prepare("INSERT INTO contractor_payroll_runs(id,company_id,period,currency,created_by,status) VALUES('pr','c1','2026-12','JOD','u1','posted')").run();
+ assert.throws(()=>db.prepare("UPDATE contractor_payroll_runs SET total_net=1 WHERE id='pr'").run(),/immutable/);
  db.close();
 });
