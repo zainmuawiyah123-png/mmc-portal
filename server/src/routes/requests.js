@@ -12,6 +12,7 @@ const A = require('../lib/auth');
 const S = require('../lib/storage');
 const O = require('../lib/org');
 const procurement = require('./procurement');
+const Projects = require('../lib/projects');
 const { audit } = require('../lib/audit');
 
 const router = express.Router();
@@ -67,6 +68,7 @@ function canUploadKind(m, u, r, kind) {
 /* ---------- أدوات ---------- */
 function load(m, u, id) {
   const r = getDB().prepare('SELECT * FROM project_requests WHERE id = ?').get(id);
+  Projects.ensureForRequest(getDB(), r);
   if (!r || !canView(m, u, r)) throw E.notFound('الطلب غير موجود.');
   return r;
 }
@@ -284,6 +286,8 @@ router.post('/:id/tender', buyerOnly, wrap(async (req, res) => {
   const tenderId = procurement.createTender(req.user, body, { requestId: r.id });
   const db = getDB();
   db.prepare("UPDATE project_requests SET status = 'published', tender_id = ?, updated_at = unixepoch() WHERE id = ?").run(tenderId, r.id);
+  Projects.ensureForRequest(db, r);
+  Projects.linkTenderToRequest(db, r.id, tenderId);
   event(r, req.user, 'publish', 'ready', 'published', body.reference);
   audit({ action: 'request_publish', entity: 'request', entityId: r.id, userId: req.user.id, ip: req.ip, detail: { tenderId } });
   res.status(201).json({ tenderId, request: shape(db.prepare('SELECT * FROM project_requests WHERE id = ?').get(r.id), m, req.user, true), message: 'تم نشر العطاء وربطه بالطلب.' });
