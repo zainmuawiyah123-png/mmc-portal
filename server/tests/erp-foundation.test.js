@@ -29,8 +29,9 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_contracts WHERE org_id=?').get('org').n,1);
  db.prepare("INSERT INTO erp_accounts(id,org_id,code,name,account_type) VALUES('cash','org','1000','Cash','asset')").run();
  db.prepare("INSERT INTO erp_accounts(id,org_id,code,name,account_type) VALUES('capital','org','3000','Capital','equity')").run();
- db.prepare("INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,currency,status) VALUES('j1','org','JV-1','2026-12-20','Opening entry','JOD','posted')").run();
+ db.prepare("INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,currency,status) VALUES('j1','org','JV-1','2026-12-20','Opening entry','JOD','draft')").run();
  db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('l1','j1','org','cash',100,0),('l2','j1','org','capital',0,100)").run();
+ db.prepare("UPDATE erp_journals SET status='posted' WHERE id='j1'").run();
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_journal_lines WHERE journal_id=?').get('j1').n,2);
  db.prepare("INSERT INTO erp_trade_invoices(id,org_id,invoice_number,invoice_type,partner_id,invoice_date,currency,subtotal,status) VALUES('inv','org','SI-1','sales','supplier','2026-12-20','JOD',100,'draft')").run();
  db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il','inv','capital','Test item',1,100,100)").run();
