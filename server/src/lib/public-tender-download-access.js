@@ -41,7 +41,7 @@ function requestUser(req) {
   try {
     const payload = A.verifyToken(token);
     const user = A.loadUser(payload.sub);
-    if (!user || (user.account_status || 'active') !== 'active') return null;
+    if (!user || ['rejected','suspended'].includes(user.account_status)) return null;
     return user;
   } catch (_) { return null; }
 }
