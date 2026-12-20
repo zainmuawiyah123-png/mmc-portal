@@ -68,8 +68,8 @@ function canUploadKind(m, u, r, kind) {
 /* ---------- أدوات ---------- */
 function load(m, u, id) {
   const r = getDB().prepare('SELECT * FROM project_requests WHERE id = ?').get(id);
-  Projects.ensureForRequest(getDB(), r);
   if (!r || !canView(m, u, r)) throw E.notFound('الطلب غير موجود.');
+  Projects.ensureForRequest(getDB(), r);
   return r;
 }
 function event(r, user, action, from, to, note) {
