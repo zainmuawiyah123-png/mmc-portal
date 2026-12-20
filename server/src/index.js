@@ -184,6 +184,19 @@ function createApp() {
     });
   });
 
+  // Contractor ERP is a separate paid workspace; tender-directory accounts are excluded.
+  app.get(['/contractor-erp', '/contractor-erp/', '/contractor-erp/index.html'], (req, res, next) => {
+    const A = require('./lib/auth');
+    A.requireAuth(req, res, (authErr) => {
+      if (authErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F');
+      if (req.user.role !== 'contractor') return res.status(403).type('text').send('هذه المساحة مخصصة للمقاولين.');
+      A.requirePaidContractorSubscription()(req, res, (paidErr) => {
+        if (paidErr) return next(paidErr);
+        return sendFromWeb('contractor-erp/index.html', res, next);
+      });
+    });
+  });
+
   // Independent consulting-firm portal entry. Keep it separate from the evaluator workspace at /consultant/.
   app.get(['/consulting', '/consulting/', '/consulting/index.html'], (req, res, next) => {
     // Public landing and directory are viewable without an account; all private firm actions
