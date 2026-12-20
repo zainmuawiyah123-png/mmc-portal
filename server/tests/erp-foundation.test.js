@@ -51,14 +51,15 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET subtotal=30 WHERE id='inv-posted'").run(),/existing payment allocations|Posted ERP invoices are immutable/);
  assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET status='draft' WHERE id='inv-posted'").run(),/existing payment allocations|Posted ERP invoices are immutable/);
  // Posted journals, invoices and their detail lines are immutable.
+ db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il-posted','inv-posted','capital','Posted item',1,100,100)").run();
  assert.throws(()=>db.prepare("UPDATE erp_journals SET description='rewritten' WHERE id='j1'").run(),/immutable/);
  assert.throws(()=>db.prepare("DELETE FROM erp_journals WHERE id='j1'").run(),/cannot be deleted/);
  assert.throws(()=>db.prepare("UPDATE erp_journal_lines SET debit=99 WHERE id='l1'").run(),/posted ERP journal/);
  assert.throws(()=>db.prepare("DELETE FROM erp_journal_lines WHERE id='l1'").run(),/posted ERP journal/);
  assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET subtotal=101 WHERE id='inv-posted'").run(),/Posted ERP invoices are immutable/);
- assert.throws(()=>db.prepare("UPDATE erp_trade_invoice_lines SET line_total=99 WHERE id='il'").run(),/posted ERP invoice/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_invoice_lines SET line_total=99 WHERE id='il-posted'").run(),/posted ERP invoice/);
  assert.throws(()=>db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il-new','inv-posted','capital','Late line',1,1,1)").run(),/posted ERP invoice/);
- assert.throws(()=>db.prepare("DELETE FROM erp_trade_invoice_lines WHERE id='il'").run(),/posted ERP invoice/);
+ assert.throws(()=>db.prepare("DELETE FROM erp_trade_invoice_lines WHERE id='il-posted'").run(),/posted ERP invoice/);
  assert.throws(()=>db.prepare("DELETE FROM erp_trade_payments WHERE id='pay-1'").run(),/Allocated ERP payments cannot be deleted/);
 
  // Cross-tenant journal lines must be rejected by the database, not merely by API filters.
