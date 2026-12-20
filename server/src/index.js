@@ -184,6 +184,9 @@ function createApp() {
     });
   });
 
+  // Public contractor ERP preview: browser-local sample data only; never calls the paid ERP API.
+  app.get(['/contractor-erp-demo', '/contractor-erp-demo/'], (req, res, next) => sendFromWeb('contractor-erp-demo/index.html', res, next));
+
   // Contractor ERP is a separate paid workspace; tender-directory accounts are excluded.
   app.get(['/contractor-erp', '/contractor-erp/', '/contractor-erp/index.html'], (req, res, next) => {
     const A = require('./lib/auth');
