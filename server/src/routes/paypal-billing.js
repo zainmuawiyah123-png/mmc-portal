@@ -111,8 +111,6 @@ router.post('/create-subscription', auth, wrap(async (req, res) => {
   if (!webhookConfigured()) throw E.conflict('يجب إكمال إعداد Webhook في PayPal قبل استقبال أي اشتراك.');
   if (req.user.role !== 'contractor') throw E.forbidden('اشتراك دليل العطاءات متاح لحساب المقاول فقط.');
   const db = getDB();
-  const account = db.prepare('SELECT account_status FROM users WHERE id=?').get(req.user.id);
-  if (!account || account.account_status !== 'active') throw E.forbidden('يجب اعتماد حساب المقاول من إدارة MMC قبل بدء الاشتراك.');
   const plan = db.prepare("SELECT key, audience, price_month FROM plans WHERE key='tenders_10'").get();
   if (!plan || plan.audience !== 'tenders' || Number(plan.price_month) !== 10) throw E.conflict('تعذر التحقق من باقة العطاءات الشهرية.');
   await assertMonthlyUsdPlan(config.PAYPAL.planTenders10, 10);
@@ -221,8 +219,6 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
     if (!aiAccount || aiAccount.access_purpose !== 'mmc_ai') throw E.forbidden('هذه الباقة مخصصة للحسابات المسجلة لخدمة MMC AI فقط.');
   }
   const db = getDB();
-  const account = db.prepare('SELECT account_status FROM users WHERE id=?').get(req.user.id);
-  if (!account || account.account_status !== 'active') throw E.forbidden('يجب اعتماد حسابك من إدارة MMC قبل بدء الاشتراك.');
   const plan = db.prepare('SELECT key,audience,price_month FROM plans WHERE key=?').get(planKey);
   const paypalPlanId = config.PAYPAL.plans && config.PAYPAL.plans[mapping.configKey];
   if (!plan || plan.audience !== mapping.audience || !paypalPlanId || Number(plan.price_month) <= 0) {
