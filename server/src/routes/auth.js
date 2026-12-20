@@ -114,7 +114,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   const hash = await A.hashPassword(body.password);
   const tx = db.transaction(() => {
     db.prepare(`INSERT INTO users (id, email, password_hash, name, company, role, country, plan_key, account_status, access_purpose)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', 'pending', ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, body.accessPurpose || null);
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', ?, ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, body.accessPurpose === 'tenders' ? 'active' : 'pending', body.accessPurpose || null);
     db.prepare(`INSERT INTO subscriptions (id, user_id, plan_key, status, source)
                 VALUES (?, ?, 'free', 'active', ?)`).run(uid('sub_'), id, ['buyer','consultant'].includes(body.role) ? 'system' : 'trial');
   });
@@ -145,9 +145,9 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
       'نوع البوابة: ' + (roleLabels[user.role] || user.role || '—'),
       'الدولة: ' + (user.country || 'JO'),
       'تاريخ التسجيل: ' + registeredAt,
-      'الحالة الحالية: قيد المراجعة',
+      body.accessPurpose === 'tenders' ? 'الحالة الحالية: الحساب جاهز لتسجيل الدخول؛ صلاحية العطاءات بعد تأكيد دفع الاشتراك فقط.' : 'الحالة الحالية: قيد المراجعة',
       '',
-      'يرجى تسجيل الدخول إلى لوحة إدارة MMC لمراجعة بيانات الشركة واتخاذ قرار الاعتماد.',
+      body.accessPurpose === 'tenders' ? 'لا تتطلب خدمة دليل العطاءات موافقة إدارية على الحساب؛ يتم منح الوصول تلقائياً بعد التحقق من الدفع.' : 'يرجى تسجيل الدخول إلى لوحة إدارة MMC لمراجعة بيانات الشركة واتخاذ قرار الاعتماد.',
       reviewUrl ? 'رابط مراجعة الطلبات: ' + reviewUrl : ''
     ].filter(Boolean).join('\\n');
     const notificationId = mailer.notify(
