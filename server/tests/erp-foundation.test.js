@@ -15,7 +15,7 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
  for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations'])assert.ok(names.has(t),t+' exists');
  const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
- assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5]);
+ assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5,6]);
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
  db.prepare("INSERT INTO org_members(org_id,user_id,role) VALUES('org','buyer','manager')").run();
