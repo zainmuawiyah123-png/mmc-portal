@@ -158,6 +158,21 @@ function createApp() {
     return sendFromWeb('project-finance/index.html', res, next);
   });
 
+  // MMC ERP management workspace — restricted to authorized buyer organization roles.
+  app.get(['/erp', '/erp/', '/erp/index.html'], (req, res, next) => {
+    const A = require('./lib/auth');
+    A.requireAuth(req, res, (authErr) => {
+      if (authErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Ferp%2F');
+      if (req.user.role !== 'buyer') return res.status(403).type('text').send('هذه المساحة مخصصة للجهات المشترية.');
+      const O = require('./lib/org');
+      const member = O.ensureOrg(req.user);
+      if (!member || !['manager', 'projects', 'procurement', 'finance'].includes(member.role)) {
+        return res.status(403).type('text').send('ليس لديك صلاحية دخول نظام إدارة الجهة.');
+      }
+      return sendFromWeb('erp/index.html', res, next);
+    });
+  });
+
   // Independent consulting-firm portal entry. Keep it separate from the evaluator workspace at /consultant/.
   app.get(['/consulting', '/consulting/', '/consulting/index.html'], (req, res, next) => {
     // Public landing and directory are viewable without an account; all private firm actions
