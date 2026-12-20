@@ -181,6 +181,28 @@ test('authenticated contractors without a current Tender Directory subscription 
  }
 });
 
+test('active trial subscriptions never unlock the paid Tender Directory',async()=>{
+ const db=getDB();
+ const userId='tender-trial-never-paid';
+ const email='tender-trial-never-paid@example.test';
+ db.prepare(`INSERT INTO users(id,email,password_hash,name,role,country,plan_key,account_status,access_purpose)
+  VALUES(?,?,'x','Trial Contractor','contractor','JO','free','active','tenders')`).run(userId,email);
+ db.prepare(`INSERT INTO subscriptions(id,user_id,plan_key,status,source,ends_at)
+  VALUES('tender-trial-never-paid-sub',?,'tenders_10','active','trial',?)`).run(userId,Math.floor(Date.now()/1000)+86400);
+ try {
+  const headers={Cookie:'tpkit_session='+signToken({id:userId,email})};
+  const access=await get('/api/public/contractor/directory-access',{headers});
+  assert.equal(access.status,402,'an active trial is not a paid entitlement');
+  const listing=await get('/api/public/contractor/opportunities',{headers});
+  assert.equal(listing.status,200,'public summaries remain browseable without paid access');
+  const notice=await get('/api/public/contractor/opportunities/does-not-matter/official-source',{headers});
+  assert.equal(notice.status,402,'official source navigation must reject trial access before lookup or redirect');
+ } finally {
+  db.prepare("DELETE FROM subscriptions WHERE id='tender-trial-never-paid-sub'").run();
+  db.prepare('DELETE FROM users WHERE id=?').run(userId);
+ }
+});
+
 test('public directory detail stays open while official notice links require entitlement',async()=>{
  const db=getDB();
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at)
