@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMC ERP | إدارة المنظومة</title>
+<style>
+:root{--ink:#172033;--muted:#687386;--line:#e5eaf1;--bg:#f4f6fa;--nav:#15253d;--accent:#c39a55;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+.layout{min-height:100vh;display:grid;grid-template-columns:250px 1fr}.side{background:var(--nav);color:#fff;padding:24px 16px}.brand{font-size:21px;font-weight:800;letter-spacing:.5px}.brand small{display:block;font-size:11px;color:#b9c4d4;font-weight:400;margin-top:5px}.nav{display:grid;gap:7px;margin-top:35px}.nav button{border:0;text-align:right;background:transparent;color:#d6deea;padding:12px;border-radius:9px;font-size:14px;cursor:pointer}.nav button.active,.nav button:hover{background:#263b59;color:#fff}.side-note{font-size:11px;color:#aab8ca;line-height:1.8;margin-top:38px}
+main{padding:26px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:24px}.eyebrow{color:var(--muted);font-size:12px}.top h1{font-size:25px;margin:6px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}button,.btn{cursor:pointer}.btn{border:1px solid var(--line);background:#fff;padding:9px 13px;border-radius:8px;color:var(--ink);font-size:13px}.btn.primary{background:var(--nav);border-color:var(--nav);color:#fff}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:20px}.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px}.card span{color:var(--muted);font-size:12px}.card strong{display:block;font-size:27px;margin-top:9px}.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:16px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.panel h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:12px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}th,td{text-align:right;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600;background:#fafbfd}.status{display:inline-block;border-radius:20px;background:#eef2f7;padding:4px 8px;font-size:11px}.empty{padding:24px;text-align:center;color:var(--muted);font-size:13px}.section{display:none}.section.active{display:block}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:12px;color:var(--muted);display:grid;gap:6px}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:13px;background:#fff}form{display:grid;gap:11px}.notice{font-size:12px;color:var(--muted);line-height:1.8}.error{color:#a33232}.ok{color:#276749}.loading{color:var(--muted);padding:20px;text-align:center}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.side{padding:14px}.nav{display:flex;overflow:auto;margin-top:15px}.nav button{white-space:nowrap}.side-note{display:none}.cards{grid-template-columns:repeat(2,1fr)}main{padding:16px}.grid2{grid-template-columns:1fr}}
+@media(max-width:520px){.cards{grid-template-columns:1fr 1fr}.top{align-items:flex-start;flex-direction:column}.formgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="side"><div class="brand">MMC <span style="color:var(--accent)">ERP</span><small>Enterprise Management System</small></div>
+<nav class="nav">
+<button class="active" data-tab="overview">نظرة عامة</button>
+<button data-tab="projects">المشاريع</button>
+<button data-tab="partners">العملاء والموردون</button>
+<button data-tab="contracts">العقود</button>
+<button data-tab="people">الموظفون والأقسام</button>
+</nav>
+<div class="side-note">نظام إدارة داخلي موحد.<br>تُعرض البيانات وفق صلاحيات الجهة.</div></aside>
+<main>
+<header class="top"><div><div class="eyebrow">MMC ECOSYSTEM / MANAGEMENT</div><h1 id="pageTitle">لوحة إدارة المنظومة</h1><div class="muted" id="orgName">جارٍ تحميل بيانات الجهة…</div></div><div class="actions"><button class="btn" id="refresh">تحديث البيانات</button><a class="btn" href="/procurement/">المشتريات</a><a class="btn" href="/project-finance/">المالية والمشاريع</a></div></header>
+<div id="message" class="notice" role="status"></div>
+<section id="overview" class="section active"><div class="cards" id="stats"><div class="card"><span>المشاريع</span><strong>—</strong></div><div class="card"><span>الشركاء</span><strong>—</strong></div><div class="card"><span>العقود</span><strong>—</strong></div><div class="card"><span>الموظفون</span><strong>—</strong></div></div>
+<div class="grid2"><div class="panel"><div class="panel-head"><h2>أحدث المشاريع</h2><button class="btn" data-go="projects">عرض الكل</button></div><div id="recentProjects" class="loading">جارٍ التحميل…</div></div><div class="panel"><div class="panel-head"><h2>الوصول السريع</h2></div><div style="display:grid;gap:10px"><button class="btn" data-go="partners">إدارة العملاء والموردين</button><button class="btn" data-go="contracts">سجل العقود</button><button class="btn" data-go="people">الأقسام والموظفون</button></div><p class="notice">المرحلة الحالية توفر أساس الإدارة والسجلات. وحدات الرواتب والمخزون والمحاسبة التفصيلية قيد التطوير ولم تُفعّل بعد.</p></div></div></section>
+<section id="projects" class="section"><div class="panel"><div class="panel-head"><h2>سجل المشاريع</h2><span class="muted">المشاريع المرتبطة بطلبات الشراء والعطاءات</span></div><div id="projectsTable" class="loading">جارٍ التحميل…</div></div></section>
+<section id="partners" class="section"><div class="grid2"><div class="panel"><div class="panel-head"><h2>إضافة عميل أو مورد</h2></div><form id="partnerForm"><div class="formgrid"><label>النوع<select name="type" required><option value="customer">عميل</option><option value="supplier">مورد</option><option value="consultant">استشاري</option><option value="subcontractor">مقاول باطن</option><option value="other">أخرى</option></select></label><label>الاسم القانوني<input name="legalName" required maxlength="200"></label><label>الاسم بالإنجليزية<input name="legalNameEn" maxlength="200"></label><label>رقم التسجيل<input name="registrationNumber" maxlength="100"></label><label>الدولة (رمز ISO)<input name="country" maxlength="2" placeholder="JO"></label><label>البريد الإلكتروني<input name="email" type="email"></label><label>الهاتف<input name="phone"></label><label>العملة<input name="currency" maxlength="3" placeholder="JOD"></label></div><button class="btn primary">حفظ السجل</button></form></div><div class="panel"><div class="panel-head"><h2>دليل الشركاء</h2></div><div id="partnersTable" class="loading">جارٍ التحميل…</div></div></div></section>
+<section id="contracts" class="section"><div class="grid2"><div class="panel"><div class="panel-head"><h2>تسجيل عقد</h2></div><form id="contractForm"><div class="formgrid"><label>رقم العقد<input name="contractNumber" required></label><label>عنوان العقد<input name="title" required></label><label>قيمة العقد<input name="contractValue" type="number" min="0" step=".01"></label><label>العملة<input name="currency" maxlength="3" placeholder="JOD"></label><label>تاريخ البدء<input name="startDate" type="date"></label><label>تاريخ الانتهاء<input name="endDate" type="date"></label></div><label>ملاحظات<textarea name="notes" rows="2"></textarea></label><button class="btn primary">حفظ العقد</button></form></div><div class="panel"><div class="panel-head"><h2>سجل العقود</h2></div><div id="contractsTable" class="loading">جارٍ التحميل…</div></div></div></section>
+<section id="people" class="section"><div class="grid2"><div class="panel"><div class="panel-head"><h2>إضافة قسم</h2></div><form id="departmentForm"><label>اسم القسم<input name="name" required></label><label>الاسم بالإنجليزية<input name="nameEn"></label><label>رمز القسم<input name="code"></label><button class="btn primary">إضافة القسم</button></form></div><div class="panel"><div class="panel-head"><h2>الأقسام</h2></div><div id="departmentsTable" class="loading">جارٍ التحميل…</div></div></div><div class="panel"><div class="panel-head"><h2>أعضاء الجهة وملفات الموظفين</h2></div><div id="employeesTable" class="loading">جارٍ التحميل…</div></div></section>
+</main></div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const titles={overview:'لوحة إدارة المنظومة',projects:'إدارة المشاريع',partners:'العملاء والموردون',contracts:'إدارة العقود',people:'الموظفون والأقسام'};
+let data={};
+function msg(t,err=false){$('#message').textContent=t||'';$('#message').className='notice '+(err?'error':'ok')}
+async function api(path,opts={}){const r=await fetch(path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});let j={};try{j=await r.json()}catch{}if(r.status===401){location.href='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent('/erp/');throw Error('يرجى تسجيل الدخول.')}if(!r.ok)throw Error(j.error?.message||j.message||'تعذر إكمال الطلب');return j}
+function table(rows,cols){if(!rows?.length)return '<div class="empty">لا توجد سجلات حتى الآن.</div>';return '<div class="table-wrap"><table><thead><tr>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(c[1](r))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function esc(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function formObj(f){return Object.fromEntries(new FormData(f).entries())}
+function showTab(tab){$$('.section').forEach(x=>x.classList.toggle('active',x.id===tab));$$('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));$('#pageTitle').textContent=titles[tab]||titles.overview}
+$$('.nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));$$('[data-go]').forEach(b=>b.onclick=()=>showTab(b.dataset.go));
+async function load(){
+ msg('');try{
+ const [ov,pr,pa,co,de,em]=await Promise.all([api('/api/erp/overview'),api('/api/projects'),api('/api/erp/partners'),api('/api/erp/contracts'),api('/api/erp/departments'),api('/api/erp/employees')]);
+ data={ov,pr,pa,co,de,em};$('#orgName').textContent=ov.organization?.name||'الجهة';const c=ov.counts||{};
+ $('#stats').innerHTML=[['المشاريع',c.projects],['العملاء والموردون',c.partners],['العقود',c.contracts],['الموظفون النشطون',c.employees]].map(x=>'<div class="card"><span>'+x[0]+'</span><strong>'+Number(x[1]||0).toLocaleString('en-US')+'</strong></div>').join('');
+ const p=pr.projects||[];$('#recentProjects').innerHTML=table(p.slice(0,6),[['الرمز',x=>x.code],['المشروع',x=>x.name],['الحالة',x=>x.status]]);$('#projectsTable').innerHTML=table(p,[['الرمز',x=>x.code],['المشروع',x=>x.name],['الحالة',x=>x.status],['العملة',x=>x.currency],['الميزانية',x=>x.budget]]);
+ $('#partnersTable').innerHTML=table(pa.partners||[],[['الاسم',x=>x.legal_name],['النوع',x=>({customer:'عميل',supplier:'مورد',consultant:'استشاري',subcontractor:'مقاول باطن'}[x.partner_type]||x.partner_type)],['الدولة',x=>x.country],['الحالة',x=>x.status]]);
+ $('#contractsTable').innerHTML=table(co.contracts||[],[['رقم العقد',x=>x.contract_number],['العنوان',x=>x.title],['المشروع',x=>x.project_name],['القيمة',x=>x.contract_value],['الحالة',x=>x.status]]);
+ $('#departmentsTable').innerHTML=table(de.departments||[],[['القسم',x=>x.name],['الرمز',x=>x.code],['الحالة',x=>x.is_active?'فعال':'موقوف']]);
+ $('#employeesTable').innerHTML=table(em.employees||[],[['الموظف',x=>x.name],['البريد',x=>x.email],['الدور',x=>x.role],['القسم',x=>x.department_name],['المسمى',x=>x.job_title],['الحالة',x=>x.employment_status||'غير محدد']]);
+ }catch(e){msg(e.message,true)}
+}
+$('#refresh').onclick=load;
+$('#partnerForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/erp/partners',{method:'POST',body:JSON.stringify(formObj(e.target))});e.target.reset();msg('تم حفظ الشريك.');await load()}catch(x){msg(x.message,true)}};
+$('#contractForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/erp/contracts',{method:'POST',body:JSON.stringify(formObj(e.target))});e.target.reset();msg('تم حفظ العقد.');await load()}catch(x){msg(x.message,true)}};
+$('#departmentForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/erp/departments',{method:'POST',body:JSON.stringify(formObj(e.target))});e.target.reset();msg('تمت إضافة القسم.');await load()}catch(x){msg(x.message,true)}};
+load();
+</script></body></html>
