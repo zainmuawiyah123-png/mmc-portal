@@ -51,7 +51,9 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET subtotal=30 WHERE id='inv-posted'").run(),/existing payment allocations|Posted ERP invoices are immutable/);
  assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET status='draft' WHERE id='inv-posted'").run(),/existing payment allocations|Posted ERP invoices are immutable/);
  // Posted journals, invoices and their detail lines are immutable.
+ db.prepare("UPDATE erp_trade_invoices SET status='draft' WHERE id='inv-posted'").run();
  db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il-posted','inv-posted','capital','Posted item',1,100,100)").run();
+ db.prepare("UPDATE erp_trade_invoices SET status='posted' WHERE id='inv-posted'").run();
  assert.throws(()=>db.prepare("UPDATE erp_journals SET description='rewritten' WHERE id='j1'").run(),/immutable/);
  assert.throws(()=>db.prepare("DELETE FROM erp_journals WHERE id='j1'").run(),/cannot be deleted/);
  assert.throws(()=>db.prepare("UPDATE erp_journal_lines SET debit=99 WHERE id='l1'").run(),/posted ERP journal/);
