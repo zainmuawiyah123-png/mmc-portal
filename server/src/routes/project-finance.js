@@ -12,6 +12,8 @@ const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
 const O = require('../lib/org');
 
+const Projects = require('../lib/projects');
+
 const router = express.Router();
 router.use(A.requireAuth);
 const db = () => getDB();
@@ -105,6 +107,8 @@ router.post('/awards', wrap(async (req, res) => {
       VALUES (?,?,?,?,?,?,?,?,?,?)`).run(id, tender.id, m.org_id, submission.contractor_id,
       clip(b.awardReference, 100) || id, clip(b.contractReference, 100) || null,
       currency, value, req.user.id, clip(b.notes, 2000) || null);
+    const awardProjectId = Projects.projectIdOfAward(db(), id);
+    Projects.markAwarded(db(), awardProjectId);
     event({ orgId:m.org_id,tenderId:tender.id,awardId:id,userId:req.user.id,role:m.role,action:'award_registered',to:'approved',detail:{submissionId:submission.id,awardedAmount:value},ip:req.ip });
   })();
   require('../lib/mailer').notifyUser(submission.contractor_id, 'تمت ترسية العطاء عليكم / Tender awarded to you', 'تهانينا، تمت ترسية العطاء: ' + tender.name + ' بقيمة ' + value + ' ' + currency + '.\nسيصلكم أمر الشراء لاحقاً.');
