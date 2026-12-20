@@ -33,7 +33,7 @@ function runMigrations(db,opts={}) {
   const done=new Map(db.prepare('SELECT version,checksum,name FROM schema_migrations').all().map(r=>[r.version,r]));
   for(const m of all) {
     const prev=done.get(m.version);
-    if(prev&&prev.checksum!==m.checksum) throw new Error(`Migration ${m.version} was changed after application; add a new migration.`);
+    if(prev&&prev.checksum!==m.checksum) throw new Error(`Migration ${m.version} عُدِّل بعد تطبيقه؛ أضف ترحيلاً جديداً.`);
   }
   const pending=all.filter(m=>!done.has(m.version));
   if(!pending.length) return {applied:[],backup:null};
