@@ -168,7 +168,7 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   res.status(201).json({
     verificationRequired: true, mailSent, email: user.email,
     message: mailSent
-      ? 'أرسلنا رمز التحقق إلى بريدك الإلكتروني. أكّد البريد أولاً، ثم ينتقل الحساب إلى مراجعة MMC.'
+      ? 'أرسلنا رمز التحقق إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول. الخدمات المدفوعة تُفتح بعد التحقق من الاشتراك.'
       : 'تم حفظ طلبك، لكن تعذّر إرسال الرمز حالياً. استخدم إعادة إرسال الرمز بعد قليل.'
   });
 }));
@@ -193,8 +193,8 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Email verification confirms ownership only. It must never approve or activate
-  // a Tender Directory account; every portal requires the explicit MMC review step.
+  // Email verification confirms ownership. Account registration is not an admin-approval gate;
+  // paid services are activated only after the payment provider or verified receipt confirms payment.
   res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
     message: 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
 }));
