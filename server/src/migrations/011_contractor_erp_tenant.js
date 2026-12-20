@@ -30,7 +30,7 @@ function up(db) {
       manager_user_id TEXT,
       is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1)),
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-      UNIQUE(id,company_id),
+      UNIQUE(company_id,id),
       UNIQUE(company_id,name),
       UNIQUE(company_id,code),
       FOREIGN KEY(company_id,manager_user_id) REFERENCES contractor_company_members(company_id,user_id)
@@ -50,7 +50,7 @@ function up(db) {
       status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','on_leave','suspended','ended')),
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
       updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
-      UNIQUE(id,company_id),
+      UNIQUE(company_id,id),
       UNIQUE(company_id,employee_number),
       FOREIGN KEY(company_id,department_id) REFERENCES contractor_erp_departments(company_id,id),
       FOREIGN KEY(company_id,user_id) REFERENCES contractor_company_members(company_id,user_id)
@@ -66,7 +66,7 @@ function up(db) {
       is_system INTEGER NOT NULL DEFAULT 0,
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-      UNIQUE(id,company_id),
+      UNIQUE(company_id,id),
       UNIQUE(company_id,code)
     );
     CREATE TABLE IF NOT EXISTS contractor_erp_journals (
@@ -79,7 +79,7 @@ function up(db) {
       status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','posted')),
       created_by TEXT NOT NULL REFERENCES users(id),
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-      UNIQUE(id,company_id),
+      UNIQUE(company_id,id),
       UNIQUE(company_id,journal_number)
     );
     CREATE TABLE IF NOT EXISTS contractor_erp_journal_lines (
@@ -124,7 +124,7 @@ function up(db) {
       created_by TEXT NOT NULL REFERENCES users(id),
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
       UNIQUE(company_id,period,currency),
-      UNIQUE(id,company_id)
+      UNIQUE(company_id,id)
     );
     CREATE TABLE IF NOT EXISTS contractor_payroll_lines (
       id TEXT PRIMARY KEY,
