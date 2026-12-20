@@ -15,7 +15,7 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
  for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations'])assert.ok(names.has(t),t+' exists');
  const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
- assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5,6,7]);
+ assert.deepEqual(applied.map(x=>x.version),[1,2,3,4,5,6,7,8]);
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
  db.prepare("INSERT INTO org_members(org_id,user_id,role) VALUES('org','buyer','manager')").run();
@@ -49,6 +49,16 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  assert.throws(()=>db.prepare("UPDATE erp_trade_payments SET currency='USD' WHERE id='pay-1'").run(),/existing allocations/);
  assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET subtotal=30 WHERE id='inv-posted'").run(),/existing payment allocations/);
  assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET status='draft' WHERE id='inv-posted'").run(),/existing payment allocations/);
+ // Posted journals, invoices and their detail lines are immutable.
+ assert.throws(()=>db.prepare("UPDATE erp_journals SET description='rewritten' WHERE id='j1'").run(),/immutable/);
+ assert.throws(()=>db.prepare("DELETE FROM erp_journals WHERE id='j1'").run(),/cannot be deleted/);
+ assert.throws(()=>db.prepare("UPDATE erp_journal_lines SET debit=99 WHERE id='l1'").run(),/posted ERP journal/);
+ assert.throws(()=>db.prepare("DELETE FROM erp_journal_lines WHERE id='l1'").run(),/posted ERP journal/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_invoices SET subtotal=101 WHERE id='inv-posted'").run(),/Posted ERP invoices are immutable/);
+ assert.throws(()=>db.prepare("UPDATE erp_trade_invoice_lines SET line_total=99 WHERE id='il'").run(),/posted ERP invoice/);
+ assert.throws(()=>db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il-new','inv-posted','capital','Late line',1,1,1)").run(),/posted ERP invoice/);
+ assert.throws(()=>db.prepare("DELETE FROM erp_trade_invoice_lines WHERE id='il'").run(),/posted ERP invoice/);
+ assert.throws(()=>db.prepare("DELETE FROM erp_trade_payments WHERE id='pay-1'").run(),/Allocated ERP payments cannot be deleted/);
 
  // Cross-tenant journal lines must be rejected by the database, not merely by API filters.
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer2','buyer2@erp.test','x','Buyer 2','buyer')").run();
