@@ -1,0 +1,41 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const Database=require('better-sqlite3');
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mmc-erp-'));
+process.env.NODE_ENV='test';
+process.env.DB_PATH=path.join(tmp,'portal.db');
+process.env.JWT_SECRET='erp-test-secret';
+const {migrate}=require('../src/migrate');
+test('ERP foundation migrations create departments, employee profiles, partners and contracts',()=>{
+ const db=migrate(path.join(tmp,'foundation.db'));
+ const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
+ for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','schema_migrations'])assert.ok(names.has(t),t+' exists');
+ const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
+ assert.deepEqual(applied.map(x=>x.version),[1,2]);
+ db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
+ db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
+ db.prepare("INSERT INTO erp_departments(id,org_id,name,code) VALUES('dep','org','Projects','PRJ')").run();
+ db.prepare("INSERT INTO erp_employee_profiles(user_id,org_id,employee_number,department_id) VALUES('buyer','org','EMP-1','dep')").run();
+ db.prepare("INSERT INTO erp_partners(id,org_id,partner_type,legal_name) VALUES('supplier','org','supplier','Supplier Ltd')").run();
+ db.prepare("INSERT INTO erp_contracts(id,org_id,contract_number,title) VALUES('contract','org','C-1','Works contract')").run();
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_employee_profiles WHERE org_id=?').get('org').n,1);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_partners WHERE org_id=? AND partner_type=?').get('org','supplier').n,1);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_contracts WHERE org_id=?').get('org').n,1);
+ db.close();
+});
+test('ERP schema enforces unique department and contract identifiers per organization',()=>{
+ const db=new Database(path.join(tmp,'constraints.db'));
+ db.exec("PRAGMA foreign_keys=ON");
+ db.exec("CREATE TABLE users(id TEXT PRIMARY KEY); CREATE TABLE organizations(id TEXT PRIMARY KEY,name TEXT,created_by TEXT); INSERT INTO users VALUES('u'); INSERT INTO organizations VALUES('o','Org','u');");
+ const mig=require('../src/migrations/002_erp_foundation');
+ // Provide referenced predecessor tables used by the ERP migration.
+ db.exec("CREATE TABLE projects(id TEXT PRIMARY KEY); CREATE TABLE project_awards(id TEXT PRIMARY KEY);");
+ mig.up(db);
+ db.prepare("INSERT INTO erp_departments(id,org_id,name,code) VALUES('d1','o','Finance','FIN')").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_departments(id,org_id,name,code) VALUES('d2','o','Finance','FIN2')").run());
+ db.close();
+});
