@@ -81,6 +81,11 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO erp_fixed_assets(id,org_id,asset_code,name,acquisition_date,acquisition_cost,currency,useful_life_months) VALUES('asset1','org','FA-1','Generator','2026-12-20',1000,'JOD',60)").run();
  assert.throws(()=>db.prepare("INSERT INTO erp_asset_depreciation(id,org_id,asset_id,period,amount) VALUES('dep-cross','org2','asset1','2026-12',10)").run(),/same organization/);
  db.prepare("INSERT INTO erp_asset_depreciation(id,org_id,asset_id,period,amount) VALUES('dep1','org','asset1','2026-12',10)").run();
+ assert.throws(()=>db.prepare("INSERT INTO erp_asset_depreciation(id,org_id,asset_id,period,amount) VALUES('dep-duplicate','org','asset1','2026-12',10)").run(),/UNIQUE constraint failed/);
+ assert.throws(()=>db.prepare("UPDATE erp_asset_depreciation SET org_id='org2' WHERE id='dep1'").run(),/same organization/);
+ assert.throws(()=>db.prepare("UPDATE erp_asset_depreciation SET asset_id='asset1',org_id='org2' WHERE id='dep1'").run(),/same organization/);
+ assert.throws(()=>db.prepare("INSERT INTO erp_asset_depreciation(id,org_id,asset_id,period,amount) VALUES('dep-zero','org','asset1','2027-01',0)").run(),/CHECK constraint failed/);
+
 
 
  db.close();
