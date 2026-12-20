@@ -164,6 +164,9 @@ function createApp() {
     return sendFromWeb('project-finance/index.html', res, next);
   });
 
+  // Public, isolated interactive demo. Uses browser-local sample data only; no ERP APIs or real records.
+  app.get(['/erp-demo', '/erp-demo/'], (req, res, next) => sendFromWeb('erp-demo/index.html', res, next));
+
   // MMC ERP management workspace — restricted to authorized buyer organization roles.
   app.get(['/erp', '/erp/', '/erp/index.html'], (req, res, next) => {
     const A = require('./lib/auth');
