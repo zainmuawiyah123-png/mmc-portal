@@ -9,7 +9,7 @@ const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 const MANAGE=['manager','projects','procurement','finance'];
-function ctx(req,manage=false){const m=O.ensureOrg(req.user);if(!m)throw E.forbidden();if(manage&&!MANAGE.includes(m.role))throw E.forbidden('لا تملك صلاحية إدارة سجلات ERP.');return m;}
+function ctx(req,manage=false){const m=O.ensureOrg(req.user);if(!m||!MANAGE.includes(m.role))throw E.forbidden('هذه الوحدة متاحة لمدير الجهة ودوائر المشاريع والمشتريات والمالية فقط.');if(manage&&!MANAGE.includes(m.role))throw E.forbidden('لا تملك صلاحية إدارة سجلات ERP.');return m;}
 function amount(v,label){if(v===undefined||v===null||v==='')return null;const n=Number(v);if(!Number.isFinite(n)||n<0)throw E.validation(label+' غير صحيح.');return Math.round(n*100)/100;}
 const PARTNER_TYPES=['customer','supplier','consultant','subcontractor','other'];
 const CONTRACT_STATUSES=['draft','under_review','active','suspended','completed','terminated','expired'];
