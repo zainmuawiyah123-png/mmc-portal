@@ -13,9 +13,9 @@ const {migrate}=require('../src/migrate');
 test('ERP foundation migrations create departments, employee profiles, partners and contracts',()=>{
  const db=migrate(path.join(tmp,'foundation.db'));
  const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
- for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','schema_migrations'])assert.ok(names.has(t),t+' exists');
+ for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations'])assert.ok(names.has(t),t+' exists');
  const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
- assert.deepEqual(applied.map(x=>x.version),[1,2]);
+ assert.deepEqual(applied.map(x=>x.version),[1,2,3]);
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
  db.prepare("INSERT INTO erp_departments(id,org_id,name,code) VALUES('dep','org','Projects','PRJ')").run();
@@ -24,7 +24,14 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO erp_contracts(id,org_id,contract_number,title) VALUES('contract','org','C-1','Works contract')").run();
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_employee_profiles WHERE org_id=?').get('org').n,1);
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_partners WHERE org_id=? AND partner_type=?').get('org','supplier').n,1);
+
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_contracts WHERE org_id=?').get('org').n,1);
+ db.prepare("INSERT INTO erp_accounts(id,org_id,code,name,account_type) VALUES('cash','org','1000','Cash','asset')").run();
+ db.prepare("INSERT INTO erp_accounts(id,org_id,code,name,account_type) VALUES('capital','org','3000','Capital','equity')").run();
+ db.prepare("INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,currency,status) VALUES('j1','org','JV-1','2026-12-20','Opening entry','JOD','posted')").run();
+ db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('l1','j1','org','cash',100,0),('l2','j1','org','capital',0,100)").run();
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_journal_lines WHERE journal_id=?').get('j1').n,2);
+
  db.close();
 });
 test('ERP schema enforces unique department and contract identifiers per organization',()=>{
