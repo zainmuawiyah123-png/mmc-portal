@@ -362,6 +362,29 @@ function start() {
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
   migrate(config.DB_PATH);              // idempotent
 
+  // One-time preview-only test contractor bootstrap. This is hard-bound to the
+  // Render preview service ID; it can never run on production or local installs.
+  // No subscription/trial is created, so Tender Directory downloads stay locked.
+  if (process.env.RENDER_SERVICE_ID === 'srv-dbkcu6on74is73eso1jg') {
+    const email = String(process.env.PREVIEW_TEST_ACCOUNT_EMAIL || '').trim().toLowerCase();
+    const password = String(process.env.PREVIEW_TEST_ACCOUNT_PASSWORD || '');
+    if (email && /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) && password.length >= 12) {
+      const db = require('./db').getDB();
+      const existing = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+      if (!existing) {
+        const id = require('./db').uid('usr_');
+        const passwordHash = require('bcryptjs').hashSync(password, config.BCRYPT_ROUNDS);
+        db.prepare(`INSERT INTO users
+          (id,email,password_hash,name,company,role,country,plan_key,account_status,access_purpose)
+          VALUES (?,?,?,?,?,'contractor','JO','free','active',NULL)`)
+          .run(id, email, passwordHash, 'MMC Preview Test Contractor', 'MMC Test Company');
+        console.log('[preview-test-account] created a free contractor login; no paid access or trial granted.');
+      } else {
+        console.log('[preview-test-account] account already exists; credentials were not changed.');
+      }
+    }
+  }
+
   // GAM is included in the single startup opportunity cycle below. Do not
   // bootstrap it separately here: with scheduled sync disabled that would
   // crawl and persist the same official notices twice on every deploy.
