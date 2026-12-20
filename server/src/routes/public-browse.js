@@ -134,6 +134,7 @@ router.get('/procurement/tenders/:id', (req,res) => {
 });
 
 router.get('/contractor/opportunities', (req,res) => {
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
   const db=getDB();
   const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
   const source=clean(req.query.source,80), sector=clean(req.query.sector,80);
@@ -258,9 +259,9 @@ router.get('/contractor/directory-access', (req,res) => {
 });
 
 router.get('/contractor/opportunities/:id', (req,res) => {
-  // Public summaries remain readable. Official notice and document links
-  // are returned only to admins and active Tender Directory subscribers.
-  const directoryAccess = TrialAccess.hasDirectoryAccess(req);
+  // Directory listings, details and source links share one paid entitlement.
+  if (!TrialAccess.hasDirectoryAccess(req)) return TrialAccess.directorySubscriptionRequiredResponse(res);
+  const directoryAccess = true;
   const db=getDB();
   const row=db.prepare("SELECT * FROM tender_opportunities WHERE id=?").get(req.params.id);
   if(!row) return res.status(404).json({error:{code:'NOT_FOUND',message:'العطاء غير موجود أو غير منشور.'}});
