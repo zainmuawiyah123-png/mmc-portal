@@ -15,7 +15,7 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  const names=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
  for(const t of ['projects','erp_departments','erp_employee_profiles','erp_partners','erp_partner_contacts','erp_contracts','erp_accounts','erp_journals','erp_journal_lines','erp_cash_documents','schema_migrations'])assert.ok(names.has(t),t+' exists');
  const applied=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
- assert.deepEqual(applied.map(x=>x.version),[1,2,3]);
+ assert.deepEqual(applied.map(x=>x.version),[1,2,3,4]);
  db.prepare("INSERT INTO users(id,email,password_hash,name,role) VALUES('buyer','buyer@erp.test','x','Buyer','buyer')").run();
  db.prepare("INSERT INTO organizations(id,name,created_by) VALUES('org','Org','buyer')").run();
  db.prepare("INSERT INTO erp_departments(id,org_id,name,code) VALUES('dep','org','Projects','PRJ')").run();
@@ -31,6 +31,10 @@ test('ERP foundation migrations create departments, employee profiles, partners 
  db.prepare("INSERT INTO erp_journals(id,org_id,journal_number,journal_date,description,currency,status) VALUES('j1','org','JV-1','2026-12-20','Opening entry','JOD','posted')").run();
  db.prepare("INSERT INTO erp_journal_lines(id,journal_id,org_id,account_id,debit,credit) VALUES('l1','j1','org','cash',100,0),('l2','j1','org','capital',0,100)").run();
  assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_journal_lines WHERE journal_id=?').get('j1').n,2);
+ db.prepare("INSERT INTO erp_trade_invoices(id,org_id,invoice_number,invoice_type,partner_id,invoice_date,currency,subtotal,status) VALUES('inv','org','SI-1','sales','supplier','2026-12-20','JOD',100,'draft')").run();
+ db.prepare("INSERT INTO erp_trade_invoice_lines(id,invoice_id,account_id,description,quantity,unit_price,line_total) VALUES('il','inv','capital','Test item',1,100,100)").run();
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM erp_trade_invoices WHERE org_id=?').get('org').n,1);
+
 
  db.close();
 });
