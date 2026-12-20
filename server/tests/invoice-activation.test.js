@@ -118,7 +118,7 @@ test.after(async () => {
   fs.rmSync(TMP, { recursive: true, force: true });
 });
 
-test('manual invoice approval requires account approval and a receipt, then creates exactly one entitlement', async () => {
+test('verified receipt approval activates paid service without a separate account approval, exactly once', async () => {
   await makeAdmin();
   const customer = await register('invoice-customer', 'contractor');
   const invoiceId = await makeInvoice('invoice-customer');
@@ -128,19 +128,13 @@ test('manual invoice approval requires account approval and a receipt, then crea
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'").get(customer.userId).n, 0,
     'creating an invoice and uploading a receipt must not activate the service');
 
-  // Payment receipt alone cannot activate an account that is still awaiting MMC approval.
+  // An account may log in without admin approval; only the verified payment receipt unlocks the paid service.
   db.prepare("UPDATE users SET account_status='pending' WHERE id=?").run(customer.userId);
-  const blockedPending = await call('invoice-admin', 'POST', '/api/billing/admin/invoices/' + invoiceId + '/approve', { body: {} });
-  assert.equal(blockedPending.status, 409);
-  assert.equal(db.prepare('SELECT status FROM invoices WHERE id=?').get(invoiceId).status, 'pending');
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter'").get(customer.userId).n, 0);
-
-  db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(customer.userId);
   const attempts = await Promise.all([1, 2].map(() =>
     call('invoice-admin', 'POST', '/api/billing/admin/invoices/' + invoiceId + '/approve', { body: {} })
   ));
   assert.deepEqual(attempts.map((result) => result.status).sort(), [200, 409],
-    'only one concurrent admin approval may claim the invoice');
+    'only one concurrent payment approval may claim the invoice');
 
   assert.equal(db.prepare('SELECT status FROM invoices WHERE id=?').get(invoiceId).status, 'paid');
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id=? AND plan_key='starter' AND status='active'").get(customer.userId).n, 1);
