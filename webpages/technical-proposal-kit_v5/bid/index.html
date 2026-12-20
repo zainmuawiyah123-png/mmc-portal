@@ -157,6 +157,55 @@ body.is-dashboard-view #external{display:block!important}
     </div>
   </article>
 </div>
+
+<section id="company-accounting" class="p-card" style="scroll-margin-top:18px">
+  <h2><span class="n">05</span> محاسبة الشركة</h2>
+  <p class="mini">مساحة محاسبية مستقلة لشركة المقاولات: دليل الحسابات والقيود اليومية والأرصدة. لا تتصل بدفاتر الجهات المشترية.</p>
+  <div id="contractorAccountingMessage" class="note">يتطلب تسجيل الدخول بحساب مقاول.</div>
+  <div id="contractorAccountingApp" hidden>
+    <div class="kit-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <article class="kit-card"><h3>دليل الحسابات</h3><div id="contractorAccountsList" class="kit-links"></div></article>
+      <article class="kit-card"><h3>ملخص القيود اليومية</h3><div id="contractorJournalsList" class="kit-links"></div></article>
+    </div>
+    <article class="kit-card" style="margin-top:14px">
+      <h3>إضافة قيد يومي متوازن</h3>
+      <div class="offer">
+        <div class="fld"><label for="cJournalDate">التاريخ</label><input id="cJournalDate" type="date"></div>
+        <div class="fld"><label for="cJournalCurrency">العملة</label><select id="cJournalCurrency"><option>JOD</option><option>SAR</option><option>AED</option><option>USD</option></select></div>
+        <div class="fld"><label for="cJournalDescription">وصف القيد</label><input id="cJournalDescription" maxlength="400" placeholder="مثال: إثبات دفعة مشروع"></div>
+        <div class="fld"><label for="cJournalAmount">المبلغ</label><input id="cJournalAmount" type="number" min="0.01" step="0.01"></div>
+        <div class="fld"><label for="cJournalDebit">الحساب المدين</label><select id="cJournalDebit"></select></div>
+        <div class="fld"><label for="cJournalCredit">الحساب الدائن</label><select id="cJournalCredit"></select></div>
+      </div>
+      <button class="btn amber" id="cJournalSave" type="button">حفظ القيد</button>
+      <span id="cJournalFeedback" class="mini" aria-live="polite"></span>
+    </article>
+  </div>
+</section>
+<section id="company-hr" class="p-card" style="scroll-margin-top:18px">
+  <h2><span class="n">06</span> الموارد البشرية والموظفون</h2>
+  <p class="mini">إدارة أقسام الشركة وسجل الموظفين. بيانات الموارد البشرية معزولة عن الجهات المشترية وعن شركات المقاولات الأخرى.</p>
+  <div id="contractorHrMessage" class="note">يتطلب تسجيل الدخول بحساب مقاول.</div>
+  <div id="contractorHrApp" hidden>
+    <div class="kit-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <article class="kit-card"><h3>الأقسام</h3><div id="contractorDepartmentsList" class="kit-links"></div>
+        <div class="fld"><label for="cDepartmentName">اسم القسم</label><input id="cDepartmentName" maxlength="100" placeholder="مثال: التنفيذ"></div>
+        <button class="btn amber sm" id="cDepartmentSave" type="button">إضافة قسم</button>
+      </article>
+      <article class="kit-card"><h3>إضافة موظف</h3>
+        <div class="fld"><label for="cEmployeeName">اسم الموظف</label><input id="cEmployeeName" maxlength="160"></div>
+        <div class="fld"><label for="cEmployeeNumber">الرقم الوظيفي</label><input id="cEmployeeNumber" maxlength="50"></div>
+        <div class="fld"><label for="cEmployeeEmail">البريد الإلكتروني</label><input id="cEmployeeEmail" type="email" maxlength="160"></div>
+        <div class="fld"><label for="cEmployeePhone">الهاتف</label><input id="cEmployeePhone" maxlength="40"></div>
+        <div class="fld"><label for="cEmployeeJob">المسمى الوظيفي</label><input id="cEmployeeJob" maxlength="120"></div>
+        <div class="fld"><label for="cEmployeeDepartment">القسم</label><select id="cEmployeeDepartment"><option value="">بدون قسم</option></select></div>
+        <button class="btn amber sm" id="cEmployeeSave" type="button">حفظ الموظف</button>
+      </article>
+    </div>
+    <article class="kit-card" style="margin-top:14px"><h3>سجل الموظفين</h3><div id="contractorEmployeesList" class="kit-links"></div></article>
+  </div>
+  <p class="mini" style="margin-top:12px">ملاحظة: إعداد الرواتب وكشوف الرواتب سيُفعّل في مرحلة لاحقة بعد استكمال اعتماد بيانات الموظفين والأجور.</p>
+</section>
 </section>
 </main></div><script src="../portal/pt-9f3c7a1e5b2d/assets/api.js"></script><script>
 (function(){var current=null,msg=document.getElementById('msg');function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function note(t,k){msg.innerHTML='<div class="note '+(k||'')+'">'+esc(t)+'</div>'}function load(){API.request('GET','/public/procurement/tenders').then(d=>{document.getElementById('list').innerHTML=d.tenders.map(t=>'<div class="p-card tight"><h3>'+esc(t.reference)+' · '+esc(P(t.name,t.nameEn))+'</h3><p>'+issuer(t)+'</p><p>'+T('الإغلاق: ','Closing: ')+esc(t.closing||T('غير محدد','not set'))+(t.closing?T(' (نهاية اليوم بتوقيت ',' (end of day, ')+(CN[t.country]||T('الجهة','the organization’s time zone'))+')':'')+'</p><span class="badge '+(t.alreadySubmitted?'ready':'new')+'">'+(t.alreadySubmitted?T('تم التقديم','Submitted'):t.expired?T('انتهى الموعد','Closed'):T('مفتوح للتقديم','Open for submission'))+'</span> <button class="btn sm amber open" data-id="'+t.id+'">'+(t.alreadySubmitted?T('عرض التفاصيل','View details'):t.expired?T('عرض فقط','View only'):T('فتح وتقديم','Open & submit'))+'</button></div>').join('')||'<div class="empty">لا توجد عطاءات منشورة حالياً.</div>';document.querySelectorAll('.open').forEach(b=>b.onclick=()=>openTender(b.dataset.id))}).catch(e=>note(e.message,'warn'))}function openTender(id){API.request('GET','/public/procurement/tenders/'+id).then(d=>{current=d.tender;var r=current.requirements.map(x=>'<div class="reqrow"><b>'+esc(P(x.title,x.titleEn))+'</b> <span class="mini">'+T('وزن ','Weight ')+x.weight+'% '+(x.mandatory?T('· إلزامي','· Mandatory'):'')+'</span><p class="mini">'+esc(P(x.description,x.descriptionEn)||'')+'</p><textarea class="ans" data-id="'+x.id+'" placeholder="'+T('اكتب إجابتك الفنية وأرفق مستند الإثبات وفق وثائق العطاء','Write your technical answer and attach proof as required by the tender documents')+'"></textarea></div>').join('');var el=document.getElementById('detail');el.style.display='block';el.innerHTML='<h2><span class="n">02</span> '+esc(P(current.name,current.nameEn))+'</h2>'+((current.notes||current.notesEn)?'<p>'+esc(P(current.notes,current.notesEn))+'</p>':'')+'<div id="tdocs"></div>'+'<div class="locked">'+T('العرض المالي مقفل أمام المقيّم قبل اجتياز الدرجة الفنية. الوزن الفني 60% والمالي 40%، والحد الحالي ','The financial offer stays locked to the evaluator until the technical score is passed. Technical weight 60%, financial 40%; current threshold ')+current.technicalThreshold+T(' من 60.',' of 60.')+'</div><h3>'+T('العرض الفني','Technical offer')+'</h3>'+r+'<div class="offer"><div class="fld"><label>'+T('القيمة المالية','Financial amount')+'</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="'+T('مثال: 125000','e.g. 125000')+'"></div><div class="fld"><label>'+T('العملة','Currency')+'</label><select id="currency"><option>JOD</option><option>SAR</option><option>AED</option><option>AUD</option><option>GBP</option><option>EUR</option><option>KWD</option><option>QAR</option><option>BHD</option><option>OMR</option><option>USD</option></select></div></div><h3>'+T('مرفقات العرض','Bid documents')+'</h3><div class="fld"><label>'+T('ملفات العرض الفني','Technical proposal files')+'</label><input id="technicalFiles" type="file" multiple required></div><div class="fld"><label>'+T('ملفات العرض المالي وجدول الأسعار','Financial offer and priced BOQ')+'</label><input id="financialFiles" type="file" multiple required></div><label class="reqrow"><input id="declaration" type="checkbox"> '+T('أقر بصحة المعلومات والمرفقات وألتزم بشروط العطاء.','I declare the information is accurate and agree to the tender conditions.')+'</label><button class="btn amber lg" id="submit">'+T('إرسال العرض الفني والمالي','Submit technical & financial offer')+'</button>';if(current.expired){document.getElementById('submit').outerHTML='<div class="locked">'+T('انتهى موعد استلام العروض (','The submission deadline has passed (')+esc(current.closing)+T('). لا يمكن التقديم.','). Submission is not possible.')+'</div>'}else{document.getElementById('submit').onclick=submit}document.getElementById('currency').value=current.currency||'JOD';loadDocs()}).catch(e=>note(e.message,'warn'))}function submit(){var answers=[...document.querySelectorAll('.ans')].map(x=>({requirementId:x.dataset.id,answer:x.value}));var tf=document.getElementById('technicalFiles').files,ff=document.getElementById('financialFiles').files;if(!tf.length||!ff.length){note(T('أرفق ملفات العرض الفني والمالي.','Attach both technical and financial files.'),'warn');return}if(!document.getElementById('declaration').checked){note(T('وافق على الإقرار قبل الإرسال.','Accept the declaration before submitting.'),'warn');return}var fd=new FormData();fd.append('answers',JSON.stringify(answers));fd.append('financialAmount',String(Number(document.getElementById('amount').value)));fd.append('financialCurrency',document.getElementById('currency').value);fd.append('declarationAccepted','true');Array.from(tf).forEach(x=>fd.append('technicalFiles',x));Array.from(ff).forEach(x=>fd.append('financialFiles',x));API.request('POST','/procurement/tenders/'+current.id+'/submit',fd).then(d=>{note(d.message+' '+T('رقم الإيصال: ','Receipt: ')+d.receiptReference+' <button class="btn sm amber" id="printReceipt">'+T('طباعة الإيصال','Print receipt')+'</button>','');document.getElementById('detail').style.display='none';var pb=document.getElementById('printReceipt');if(pb)pb.onclick=function(){API.request('GET','/procurement/submissions/'+d.submissionId+'/receipt').then(function(x){var r=x.receipt,w=window.open('','_blank');if(!w){note(T('اسمح بالنوافذ المنبثقة لطباعة الإيصال.','Allow pop-ups to print the receipt.'),'warn');return}var rows=r.documents.map(function(z){return '<tr><td>'+esc(z.doc_class==='technical'?T('فني','Technical'):T('مالي','Financial'))+'</td><td>'+esc(z.original_name)+'</td><td>'+Math.ceil(z.size/1024)+' KB</td></tr>'}).join('');w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>MMC Receipt</title><style>body{font:16px Arial;margin:40px;color:#222}h1{color:#17365d}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #bbb;padding:10px;text-align:right}.ref{font-size:24px;font-weight:bold}</style><h1>MMC — إيصال استلام عرض إلكتروني</h1><p class="ref">'+esc(r.reference)+'</p><p>العطاء: '+esc(r.tenderReference)+' — '+esc(r.tenderName)+'</p><p>رقم التقديم: '+esc(r.submissionId)+'</p><p>وقت الاستلام: '+new Date(r.submittedAt*1000).toLocaleString()+'</p><p>الدرجة الفنية المسجلة عند التقديم: '+Number(r.technicalPoints).toFixed(2)+'</p><table><tr><th>نوع الملف</th><th>اسم الملف</th><th>الحجم</th></tr>'+rows+'</table><p>هذا الإيصال يثبت استلام النظام للتقديم والملفات المذكورة، ولا يعني قبول العرض أو ترسيته.</p><button onclick="window.print()">طباعة / حفظ PDF</button></html>');w.document.close()}).catch(function(e){note(e.message,'warn')})};load()}).catch(e=>{if(e.status===401||e.status===403){msg.innerHTML='<div class="note warn">'+T('لمتابعة تقديم العرض الإلكتروني، يرجى تسجيل الدخول أولاً. مشاهدة العطاءات وتفاصيلها متاحة دون حساب. ','Sign in is required to submit an electronic bid. Browsing tenders and details remains public.')+'<a class="btn sm amber" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fbid%2F">'+T('تسجيل الدخول للمتابعة','Sign in to continue')+'</a></div>';}else note(e.message,'warn')})}function T(a,e){return window.MMC_I18N?MMC_I18N.T(a,e):a};function P(a,e){return (T('ar','en')==='en'&&e)?e:a};var CN=T('ar','en')==='en'?{JO:'Jordan',SA:'Saudi Arabia',AE:'UAE',KW:'Kuwait',QA:'Qatar',BH:'Bahrain',OM:'Oman'}:{JO:'الأردن',SA:'السعودية',AE:'الإمارات',KW:'الكويت',QA:'قطر',BH:'البحرين',OM:'سلطنة عُمان'};function issuer(t){var i=t.issuer||{};var c=CN[t.country]||'';return (i.verified?T('<span class="badge ready">✓ جهة موثّقة</span> ','<span class="badge ready">✓ Verified organization</span> '):T('<span class="badge new">غير موثّقة</span> ','<span class="badge new">Not verified</span> '))+esc(i.name||t.authority||'')+(c?' · '+c:'')}var DK={drawings:['مخططات','Drawings'],specifications:['مواصفات','Specifications'],boq:['جدول كميات','Bill of quantities'],conditions:['شروط العطاء','Tender conditions'],particular_conditions:['الشروط الخاصة (FIDIC)','Particular conditions (FIDIC)']};
@@ -203,7 +252,52 @@ function publicLoad(){
   });
  }
 }
-publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textContent=d.user.name||'';document.querySelector('[data-user-email]').textContent=d.user.email||'';document.getElementById('contractorAccountSession').style.display='inline-block';document.getElementById('contractorLoginLink').style.display='none';document.getElementById('contractorRegisterLink').style.display='none';document.getElementById('logout').style.display='inline-flex';if(d.user.role==='contractor')renderPlan(d);if(!['contractor','admin'].includes(d.user.role))note('هذا المسار مخصص للمقاول.','warn')}).catch(function(){/* remain in public browse mode; never redirect a visitor to sign-in */});document.getElementById('logout').onclick=()=>API.logout().then(()=>location.replace('/')).catch(()=>note('تعذّر إكمال تسجيل الخروج. أعد المحاولة.','warn'));})();</script><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script><script>(function(){var t=document.querySelector('.p-top');if(t&&window.MMC_I18N)MMC_I18N.mountSwitcher(t)})()</script><script>
+publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textContent=d.user.name||'';document.querySelector('[data-user-email]').textContent=d.user.email||'';document.getElementById('contractorAccountSession').style.display='inline-block';document.getElementById('contractorLoginLink').style.display='none';document.getElementById('contractorRegisterLink').style.display='none';document.getElementById('logout').style.display='inline-flex';if(d.user.role==='contractor')renderPlan(d);if(!['contractor','admin'].includes(d.user.role))note('هذا المسار مخصص للمقاول.','warn')}).catch(function(){/* remain in public browse mode; never redirect a visitor to sign-in */});document.getElementById('logout').onclick=()=>API.logout().then(()=>location.replace('/')).catch(()=>note('تعذّر إكمال تسجيل الخروج. أعد المحاولة.','warn'));})();
+</script><script>
+(function(){
+  var root='/contractor-erp', accounts=[], departments=[];
+  function byId(id){return document.getElementById(id)}
+  function escC(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function feedback(id,msg,bad){var el=byId(id);if(el){el.textContent=msg;el.style.color=bad?'#b42318':'#167044'}}
+  function loadAccounting(){
+    return Promise.all([API.request('GET',root+'/accounts'),API.request('GET',root+'/journals')]).then(function(rows){
+      accounts=rows[0].accounts||[];
+      byId('contractorAccountsList').innerHTML=accounts.map(function(a){return '<div class="reqrow"><b>'+escC(a.code)+'</b> · '+escC(a.name)+' <span class="mini">('+escC(a.account_type)+')</span></div>'}).join('')||'<p class="mini">لا توجد حسابات بعد.</p>';
+      ['cJournalDebit','cJournalCredit'].forEach(function(id){byId(id).innerHTML=accounts.map(function(a){return '<option value="'+escC(a.id)+'">'+escC(a.code)+' · '+escC(a.name)+'</option>'}).join('')});
+      byId('contractorJournalsList').innerHTML=(rows[1].journals||[]).map(function(j){return '<div class="reqrow"><b>'+escC(j.journal_number)+'</b><br>'+escC(j.journal_date)+' · '+escC(j.description)+'<br><span class="mini">مدين '+Number(j.total_debit||0).toFixed(2)+' / دائن '+Number(j.total_credit||0).toFixed(2)+' '+escC(j.currency)+'</span></div>'}).join('')||'<p class="mini">لا توجد قيود مسجلة. أضف أول قيد من النموذج.</p>';
+    });
+  }
+  function loadHr(){
+    return Promise.all([API.request('GET',root+'/departments'),API.request('GET',root+'/employees')]).then(function(rows){
+      departments=rows[0].departments||[];
+      byId('contractorDepartmentsList').innerHTML=departments.map(function(d){return '<div class="reqrow">'+escC(d.name)+(d.code?' · '+escC(d.code):'')+'</div>'}).join('')||'<p class="mini">لم تتم إضافة أقسام.</p>';
+      byId('cEmployeeDepartment').innerHTML='<option value="">بدون قسم</option>'+departments.map(function(d){return '<option value="'+escC(d.id)+'">'+escC(d.name)+'</option>'}).join('');
+      byId('contractorEmployeesList').innerHTML=(rows[1].employees||[]).map(function(e){return '<div class="reqrow"><b>'+escC(e.full_name)+'</b>'+(e.job_title?' · '+escC(e.job_title):'')+'<br><span class="mini">'+escC(e.employee_number||'دون رقم وظيفي')+' · '+escC(e.email||'')+' · '+escC(e.phone||'')+'</span></div>'}).join('')||'<p class="mini">لا يوجد موظفون مسجلون بعد.</p>';
+    });
+  }
+  function showError(id,e){feedback(id,(e&&e.message)||'تعذّر تحميل البيانات.',true)}
+  API.me().then(function(d){
+    if(!d.user||d.user.role!=='contractor')return;
+    byId('contractorAccountingMessage').hidden=true;byId('contractorAccountingApp').hidden=false;
+    byId('contractorHrMessage').hidden=true;byId('contractorHrApp').hidden=false;
+    loadAccounting().catch(function(e){byId('contractorAccountingApp').hidden=true;byId('contractorAccountingMessage').hidden=false;showError('contractorAccountingMessage',e)});
+    loadHr().catch(function(e){byId('contractorHrApp').hidden=true;byId('contractorHrMessage').hidden=false;showError('contractorHrMessage',e)});
+  }).catch(function(){});
+  byId('cJournalSave').addEventListener('click',function(){
+    var amount=Number(byId('cJournalAmount').value),date=byId('cJournalDate').value,desc=byId('cJournalDescription').value;
+    if(!date||!desc.trim()||!Number.isFinite(amount)||amount<=0||!byId('cJournalDebit').value||!byId('cJournalCredit').value||byId('cJournalDebit').value===byId('cJournalCredit').value){feedback('cJournalFeedback','أكمل البيانات واختر حسابين مختلفين ومبلغاً موجباً.',true);return}
+    API.request('POST',root+'/journals',{date:date,currency:byId('cJournalCurrency').value,description:desc,lines:[{accountId:byId('cJournalDebit').value,debit:amount,credit:0},{accountId:byId('cJournalCredit').value,debit:0,credit:amount}]}).then(function(){feedback('cJournalFeedback','تم حفظ القيد المتوازن.');byId('cJournalAmount').value='';byId('cJournalDescription').value='';return loadAccounting()}).catch(function(e){feedback('cJournalFeedback',e.message,true)});
+  });
+  byId('cDepartmentSave').addEventListener('click',function(){
+    var name=byId('cDepartmentName').value.trim();if(!name){feedback('contractorHrMessage','اكتب اسم القسم أولاً.',true);return}
+    API.request('POST',root+'/departments',{name:name}).then(function(){byId('cDepartmentName').value='';return loadHr()}).catch(function(e){feedback('contractorHrMessage',e.message,true)});
+  });
+  byId('cEmployeeSave').addEventListener('click',function(){
+    var name=byId('cEmployeeName').value.trim();if(!name){feedback('contractorHrMessage','اسم الموظف مطلوب.',true);return}
+    API.request('POST',root+'/employees',{fullName:name,employeeNumber:byId('cEmployeeNumber').value,email:byId('cEmployeeEmail').value,phone:byId('cEmployeePhone').value,jobTitle:byId('cEmployeeJob').value,departmentId:byId('cEmployeeDepartment').value||null}).then(function(){['cEmployeeName','cEmployeeNumber','cEmployeeEmail','cEmployeePhone','cEmployeeJob'].forEach(function(id){byId(id).value=''});return loadHr()}).catch(function(e){feedback('contractorHrMessage',e.message,true)});
+  });
+})();
+</script><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script><script>(function(){var t=document.querySelector('.p-top');if(t&&window.MMC_I18N)MMC_I18N.mountSwitcher(t)})()</script><script>
 (function(){
   var labels = {
     'العطاءات الدولية':'International Tenders',
