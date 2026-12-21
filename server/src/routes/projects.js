@@ -3,11 +3,12 @@ const express=require('express');
 const {getDB}=require('../db');
 const {E,wrap}=require('../lib/errors');
 const A=require('../lib/auth');
+const D=require('../lib/department-access');
 const O=require('../lib/org');
 const P=require('../lib/projects');
 const {audit}=require('../lib/audit');
 const router=express.Router();
-router.use(A.requireAuth,A.requireRole('buyer'));
+router.use(A.requireAuth,A.requireRole('buyer'),D.requireDepartmentSession('buyer','requesting'));
 const clip=(s,n)=>String(s==null?'':s).trim().slice(0,n);
 const money=v=>{if(v===undefined||v===null||v==='')return null;const n=Number(v);if(!Number.isFinite(n)||n<0)throw E.validation('الميزانية غير صحيحة.');return Math.round(n*100)/100;};
 function member(req){const m=O.ensureOrg(req.user);if(!m)throw E.forbidden();return m;}
