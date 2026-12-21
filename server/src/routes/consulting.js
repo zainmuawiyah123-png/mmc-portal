@@ -522,7 +522,7 @@ function financeContract(req, contractId) {
 function financeDate(value, required=true) {
  const v=clip(value,10);
  if(!v && !required)return null;
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v) || !Number.isFinite(Date.parse(v+'T00:00:00Z')))throw E.validation('أدخل التاريخ بصيغة YYYY-MM-DD.');
+ const m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(v);if(!m||!Number.isFinite(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)throw E.validation('أدخل التاريخ بصيغة YYYY-MM-DD.');
  return v;
 }
 function financeAmount(value) {
@@ -570,8 +570,9 @@ router.post('/finance/invoices',requireDepartmentSession('consultant','finance')
   if(!order||order.status!=='approved')throw E.conflict('يجب اختيار أمر خدمة معتمد مرتبط بالعقد.');
   ceiling=order.amount;
  }
- const invoiced=db.prepare("SELECT COALESCE(SUM(amount),0) total FROM consultant_finance_invoices WHERE firm_id=? AND contract_id=? AND status<>'rejected' AND "+(orderId?"order_id=?":"order_id IS NULL")).get(...(orderId?[firm.id,contract.id,orderId]:[firm.id,contract.id])).total;
- if(invoiced+amount>ceiling+0.000001)throw E.conflict('إجمالي الفواتير يتجاوز قيمة العقد أو أمر الخدمة.');
+ const invoiced=db.prepare("SELECT COALESCE(SUM(amount),0) total FROM consultant_finance_invoices WHERE firm_id=? AND contract_id=? AND status<>'rejected'").get(firm.id,contract.id).total;
+ if(invoiced+amount>contract.agreed_amount+0.000001)throw E.conflict('إجمالي الفواتير يتجاوز قيمة العقد.');
+ if(orderId){const orderInvoiced=db.prepare("SELECT COALESCE(SUM(amount),0) total FROM consultant_finance_invoices WHERE firm_id=? AND contract_id=? AND order_id=? AND status<>'rejected'").get(firm.id,contract.id,orderId).total;if(orderInvoiced+amount>ceiling+0.000001)throw E.conflict('إجمالي فواتير أمر الخدمة يتجاوز قيمته.');}
  const id=uid('cfi_');
  db.prepare("INSERT INTO consultant_finance_invoices(id,firm_id,contract_id,order_id,invoice_number,invoice_date,due_date,currency,amount,status,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,'submitted',?,?)").run(id,firm.id,contract.id,orderId,invoiceNumber,invoiceDate,dueDate,currency,amount,notes,req.user.id);
  marketEvent(req.user.id,'finance_invoice',id,'submitted',{firmId:firm.id,contractId:contract.id,amount,currency});
