@@ -33,6 +33,7 @@ const erpInventoryAssetsRoutes = require('./routes/erp-inventory-assets');
 const erpPayrollRoutes = require('./routes/erp-payroll');
 const erpCurrencyRoutes = require('./routes/erp-currency');
 const contractorErpRoutes = require('./routes/contractor-erp');
+const contractorErpPayrollRoutes = require('./routes/contractor-erp-payroll');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
 const postAwardAttachmentRoutes = require('./routes/post-award-attachments');
 const opportunitiesRoutes = require('./routes/opportunities');
@@ -131,6 +132,7 @@ function createApp() {
   app.use('/api/erp/payroll', erpPayrollRoutes);
    app.use('/api/erp/currency', erpCurrencyRoutes);
   app.use('/api/contractor-erp', contractorErpRoutes);
+   app.use('/api/contractor-erp', contractorErpPayrollRoutes);
   app.use('/api/post-award', postAwardFormsRoutes);
   app.use('/api/post-award', postAwardAttachmentRoutes);
   app.use('/api/opportunities', opportunitiesRoutes);
