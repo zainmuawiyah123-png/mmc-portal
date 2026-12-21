@@ -43,14 +43,13 @@ const departmentLabels={
  hr:['إدارة الموارد البشرية','الموظفون والملفات الوظيفية','♙']
 };
 async function selectBuyerDepartment(key){
- await API.request('POST','/erp-departments/session',{audience:'buyer',department:key});
- const destinations={requesting:'../org/index.html',procurement:'../procurement/index.html',finance:'./accounting.html',hr:'./hr.html'};
- location.href=destinations[key]||'/erp/';
+ const destinations={requesting:'/org/',procurement:'/procurement/',finance:'/project-finance/',hr:'/org/'};
+ location.href=destinations[key]||'/';
 }
 function renderBuyerDepartments(active){
  const host=$('departmentAccess');
  host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>{
-  const allowed=buyerDepartments.some(d=>d.key===key);
+  const allowed=true;
   return '<button class="department-circle '+(active===key?'active':'')+'" data-department="'+key+'" '+(!allowed?'disabled':'')+'><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>'+(active===key?'الدائرة الحالية':allowed?'فتح لوحة التشغيل':'لا توجد صلاحية ممنوحة')+'</small></button>';
  }).join('');
  host.querySelectorAll('[data-department]').forEach(b=>b.addEventListener('click',async()=>{
@@ -93,6 +92,6 @@ async function load(){try{
  say('الدائرة الحالية: '+departmentLabels[key][0]+' · جلسة داخلية مستقلة ومحمية.');
  }catch(e){if(e.status===401){say('يلزم تسجيل الدخول بحساب الجهة المشترية.',true);$('recentRequests').innerHTML='<div class="empty">سجّل الدخول للوصول إلى مساحة الجهة.</div>'}else say('تعذر تحميل الدائرة: '+(e.message||'خطأ غير معروف'),true)}}
 $('departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{const userId=$('departmentEmployee').value,department=$('departmentKey').value,role=$('departmentRole').value;if(!userId)throw new Error('اختر الموظف أولاً.');await API.request('POST','/erp-departments/memberships',{audience:'buyer',department,userId,role});say('تم منح صلاحية الدائرة للموظف.');}catch(e){say(e.message||'تعذر منح الصلاحية',true)}});
-$('refresh').addEventListener('click',load);$('logout').addEventListener('click',()=>{if(window.API&&API.logout)API.logout();else location.href='../portal/pt-9f3c7a1e5b2d/login.html'});load();
+$('refresh').addEventListener('click',load);$('logout').addEventListener('click',()=>{if(window.API&&API.logout)API.logout();else location.href='../portal/pt-9f3c7a1e5b2d/login.html'});renderBuyerDepartments(null);say('وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية.');
 })();
 </script></body></html>
