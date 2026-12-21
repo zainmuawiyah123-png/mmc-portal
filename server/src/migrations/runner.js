@@ -22,9 +22,7 @@ function backupBefore(db,backupDir,version) {
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
   const target=path.join(backupDir,`pre-migration-${String(version).padStart(3,'0')}-${stamp}.db`);
   db.exec(`VACUUM INTO '${target.replace(/'/g,"''")}'`);
-  const old=fs.readdirSync(backupDir).filter(f=>f.startsWith('pre-migration-')).sort();
-  old.slice(0,Math.max(0,old.length-5)).forEach(f=>{try{fs.unlinkSync(path.join(backupDir,f));}catch(_){}});
-  return target;
+  // Keep every pre-migration backup; retention must be managed by an explicit backup policy.\n  return target;
 }
 function runMigrations(db,opts={}) {
   const log=opts.log||(()=>{});
