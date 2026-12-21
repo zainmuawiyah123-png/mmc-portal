@@ -7,7 +7,6 @@ const O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
-router.use(require('../lib/department-access').requireDepartmentSession('buyer','finance'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 const TYPES=['asset','liability','equity','revenue','expense'];
 const ROLES=['manager','finance'];
