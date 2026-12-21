@@ -9,12 +9,12 @@ const config = require('../config');
 const { getDB } = require('../db');
 const { E } = require('./errors');
 const crypto = require('crypto');
-const { ALLOWED_EMAIL } = require('./demo-sso');
-const DEMO_PRESENTER_ID = 'demo_presenter_' + crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex').slice(0, 24);
+const DEMO_PRESENTER_EMAIL = 'samarzaro4@gmail.com';
+const DEMO_PRESENTER_ID = 'demo_presenter_' + crypto.createHash('sha256').update(DEMO_PRESENTER_EMAIL).digest('hex').slice(0, 24);
 
 function isIsolatedDemoPresenter(user) {
   return !!(config.DEMO_MODE && user && user.id === DEMO_PRESENTER_ID &&
-    String(user.email || '').toLowerCase() === ALLOWED_EMAIL && user.access_purpose !== 'tenders');
+    String(user.email || '').toLowerCase() === DEMO_PRESENTER_EMAIL && user.access_purpose !== 'tenders');
 }
 
 const hashPassword = (plain) => bcrypt.hash(plain, config.BCRYPT_ROUNDS);
