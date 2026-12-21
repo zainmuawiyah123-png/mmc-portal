@@ -111,7 +111,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
  }
 
  async function loadMarket(){
-  const [feed,mine,contracts]=await Promise.all([api('/consulting/requests/open'),api('/consulting/proposals/mine'),api('/consulting/contracts')]);
+  const [feed,mine,contracts]=await Promise.all([api('/consulting/requests/open'),api('/consulting/proposals/mine'),hasFirmDepartment('contracts')?api('/consulting/contracts'):Promise.resolve({contracts:[]})]);
   const list=$('#requests');list.replaceChildren();
   if(!feed.requests.length)list.append(node('p','لا توجد طلبات مفتوحة حالياً.','muted'));
   feed.requests.forEach(r=>{
@@ -193,11 +193,11 @@ async function loadFirmTenderProposalsMine(){
    if(d.firm.verificationStatus==='verified'&&d.firm.memberStatus==='active'){
     const financeManage=hasFirmDepartment('finance',true);$('#consultingPOForm').hidden=!financeManage;$('#consultingInvoiceForm').hidden=!financeManage;
     const technicalAccess=hasFirmDepartment('technical'),contractAccess=hasFirmDepartment('contracts'),procurementAccess=hasFirmDepartment('procurement'),financeAccess=hasFirmDepartment('finance'),adminAccess=hasFirmDepartment('admin');
-    $('#market').hidden=!(technicalAccess&&contractAccess);$('#myProposals').hidden=!technicalAccess;$('#myContracts').hidden=!contractAccess;
+    $('#market').hidden=!technicalAccess;$('#myProposals').hidden=!technicalAccess;$('#myContracts').hidden=!contractAccess;
     $('#firmTenderMarket').hidden=!technicalAccess;$('#firmTenderProposalsMine').hidden=!technicalAccess;$('#firmTenders').hidden=!(hasFirmDepartment('technical')||hasFirmDepartment('procurement',true));$('#firmTenderForm').hidden=!hasFirmDepartment('procurement',true);
     $('#firmSubcontracts').hidden=!contractAccess;$('#financeWorkflow').hidden=!financeAccess;$('#firmTeam').hidden=!currentFirmOwner;$('#firmReports').hidden=!adminAccess;
     msg.textContent='تم التحقق من المكتب. تظهر لكل عضو الدوائر التي منحه مالك المكتب صلاحية الدخول إليها فقط.';
-    const jobs=[];if(technicalAccess&&contractAccess)jobs.push(loadMarket());if(technicalAccess||procurementAccess||contractAccess)jobs.push(loadFirmTenders());if(technicalAccess)jobs.push(loadFirmTenderProposalsMine());if(currentFirmOwner)jobs.push(loadFirmOperations());if(financeAccess)jobs.push(loadConsultingFinance());await Promise.all(jobs);
+    const jobs=[];if(technicalAccess)jobs.push(loadMarket());if(technicalAccess||procurementAccess||contractAccess)jobs.push(loadFirmTenders());if(technicalAccess)jobs.push(loadFirmTenderProposalsMine());if(currentFirmOwner)jobs.push(loadFirmOperations());if(financeAccess)jobs.push(loadConsultingFinance());await Promise.all(jobs);
    }
    else msg.textContent=d.firm.verificationStatus==='verified'?'عضوية المكتب موقوفة حالياً. راجع مسؤول المنصة.':'ملف المكتب قيد المراجعة. ستفتح وظائف السوق بعد اعتماد التحقق القانوني.';
   }else{$('#register').hidden=false;msg.textContent='لا يوجد ملف مكتب مرتبط بهذا الحساب. يمكنك تسجيل مكتبك الآن.';}
