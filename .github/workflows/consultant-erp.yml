@@ -6,6 +6,7 @@ on:
       - 'server/src/migrations/**'
       - 'server/src/routes/consulting.js'
       - 'server/tests/consulting.test.js'
+      - 'webpages/technical-proposal-kit_v5/consulting/**'
       - 'server/package-lock.json'
       - '.github/workflows/consultant-erp.yml'
 permissions:
