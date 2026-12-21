@@ -77,7 +77,7 @@ function publicBase(req) {
   return req.protocol + '://' + req.get('host');
 }
 function dbHasConsultingFirmMembership(userId) {
-  return !!getDB().prepare('SELECT 1 FROM consulting_firm_members WHERE user_id=?').get(userId);
+  return !!getDB().prepare("SELECT 1 FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=? AND m.status='active' AND f.verification_status='verified'").get(userId);
 }
 
 function subscriptionIdFromEvent(event) {
