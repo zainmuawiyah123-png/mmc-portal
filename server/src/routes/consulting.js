@@ -531,7 +531,7 @@ function financeAmount(value) {
  return n;
 }
 router.get('/finance/overview',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
- const {firm}=financeContract(req, (getDB().prepare("SELECT id FROM consulting_contracts WHERE firm_id=? ORDER BY created_at DESC LIMIT 1").get(firmFor(req.user.id)?.id||'')||{}).id||'__none__');
+ const firm=requireVerifiedFirm(req);
  const db=getDB();
  const contracts=db.prepare("SELECT id,contract_reference,agreed_amount,currency,status FROM consulting_contracts WHERE firm_id=? AND status IN ('awarded','active','completed') ORDER BY created_at DESC").all(firm.id);
  const orders=db.prepare(`SELECT o.*,c.contract_reference FROM consultant_finance_orders o JOIN consulting_contracts c ON c.id=o.contract_id WHERE o.firm_id=? ORDER BY o.created_at DESC`).all(firm.id);
