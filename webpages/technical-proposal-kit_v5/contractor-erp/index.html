@@ -1,333 +1,81 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MMC | ERP المقاول</title>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMC | ERP المقاول</title>
 <link rel="stylesheet" href="../portal/pt-9f3c7a1e5b2d/assets/portal.css">
 <style>
 :root{--ink:#17324d;--muted:#64748b;--line:#dbe4ee;--paper:#f4f7fb;--blue:#1f527c}
-body{background:var(--paper);color:var(--ink)}.wrap{max-width:1440px;margin:26px auto;padding:0 18px}.head,.panel,.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.eyebrow{color:var(--muted);font-size:12px;font-weight:700}.title{font-size:26px;margin:6px 0}.muted{color:var(--muted)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button{border:1px solid var(--line);background:#fff;padding:11px 16px;border-radius:9px;cursor:pointer;font-weight:700}.tabs button.active{background:var(--blue);color:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric strong{display:block;font-size:26px;margin-top:8px}.panel h2{margin-top:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.fields input,.fields select,.fields textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}.fields textarea{min-height:72px}.action{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:11px 16px;cursor:pointer;font-weight:700}.action.secondary{background:#e8eef5;color:var(--ink)}.status{padding:10px;border-radius:8px;background:#eef4f8;margin:10px 0}.error{background:#fff0ef;color:#9c2f26}.success{background:#edf8f1;color:#17633a}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);background:#f8fafc}.hidden{display:none}.rowactions{display:flex;gap:8px;flex-wrap:wrap}.notice{font-size:13px;color:var(--muted);line-height:1.7}.department-circles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}.department-circle{min-height:165px;border:1px solid var(--line);border-radius:18px;background:#fff;padding:16px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;cursor:pointer;color:var(--ink);font:inherit}.department-circle .ico{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#eef4f8;color:var(--blue);font-size:24px}.department-circle b{font-size:14px}.department-circle small{color:var(--muted);line-height:1.6}.department-circle.active{border:2px solid var(--blue);background:#f7fbff}.department-circle:disabled{opacity:.48;cursor:not-allowed}.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.plan-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff}.plan-card h3{margin:0 0 8px}.plan-price{font-size:21px;font-weight:800;color:var(--blue);margin:8px 0}.plan-card a{display:inline-block;margin-top:10px;padding:9px 13px;border-radius:8px;background:var(--blue);color:#fff;text-decoration:none;font-weight:700}.plan-note{font-size:12px;color:var(--muted);line-height:1.7}@media(max-width:850px){.department-circles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style></head>
+body{background:var(--paper);color:var(--ink)}
+.wrap{max-width:1440px;margin:26px auto;padding:0 20px}
+.top,.intro,.module,.plans{background:#fff;border:1px solid var(--line);border-radius:16px}
+.top{padding:16px 20px;display:flex;align-items:center;gap:12px}
+.mark{width:38px;height:38px;border-radius:11px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:900}
+.brand{font-weight:900}.brand small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+.intro{padding:24px;margin:16px 0}
+.eyebrow{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.04em}
+h1{font-size:28px;margin:8px 0}.muted,.desc{color:var(--muted);line-height:1.8}
+h2{font-size:20px;margin:0 0 14px}
+.modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.module{padding:20px;display:flex;flex-direction:column;min-height:190px;text-decoration:none;color:inherit;transition:.15s}
+.module:hover{border-color:#8aa9c3;transform:translateY(-2px);box-shadow:0 8px 22px #17324d12}
+.ico{width:48px;height:48px;border-radius:13px;background:#edf4f9;color:var(--blue);display:grid;place-items:center;font-size:23px;margin-bottom:13px}
+.module h3{font-size:17px;margin:0 0 7px}.module .desc{font-size:13px;margin:0 0 14px}
+.open{margin-top:auto;color:var(--blue);font-weight:800;font-size:13px}
+.plans{padding:20px;margin:18px 0}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.plan{border:1px solid var(--line);border-radius:12px;padding:16px}
+.plan h3{margin:0 0 8px}.price{font-size:21px;font-weight:900;color:var(--blue);margin:8px 0}
+.plan a{display:inline-block;margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--blue);color:#fff;text-decoration:none;font-weight:800}
+.note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}
+.status{padding:10px 12px;border-radius:9px;background:#eef4f8;color:var(--muted);margin:12px 0}
+@media(max-width:900px){.modules,.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){.wrap{padding:0 12px}.modules,.plan-grid{grid-template-columns:1fr}h1{font-size:23px}}
+</style>
+</head>
 <body>
-<header class="p-top"><div class="brand"><span class="mark">M</span><span>MMC ERP<small>Contractor enterprise workspace</small></span></div><div class="spacer"></div></header>
+<header class="top"><span class="mark">M</span><div class="brand">MMC ERP<small>مساحة شركة المقاولات</small></div></header>
 <main class="wrap">
-<section class="head"><div><div class="eyebrow">CONTRACTOR ERP · TENANT-ISOLATED</div><h1 class="title">نظام إدارة شركة المقاولات</h1><div id="company" class="muted">جارٍ التحقق من حساب الشركة...</div></div><div class="notice">مساحة مستقلة عن ERP الجهات المشترية. بيانات الموظفين والقيود والرواتب مرتبطة بشركة المقاولات المسجّلة فقط.</div></section>
-<div id="message" class="status">جارٍ تحميل بيانات النظام...</div>
-<div id="departmentAccess" class="department-circles" aria-live="polite"></div>
-<section class="panel" id="contractorPlans"><h2>الباقات والاشتراكات</h2><p class="notice">اختر الباقة المناسبة لشركتك. تُعرض الأسعار مباشرة من باقات المقاولين المعتمدة في النظام.</p><div id="contractorPlanList" class="plan-grid"><p class="muted">جارٍ تحميل الباقات…</p></div><p class="plan-note">إدارة الاشتراك والفواتير والدفع عبر CliQ أو PayPal / البطاقة تتم من صفحة الفوترة الآمنة.</p><a class="action" style="display:inline-block;text-decoration:none;margin-top:12px" href="/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor">الاشتراك والفواتير</a></section>
-<section class="panel" id="departmentAdminPanel" style="display:none"><h2>إدارة صلاحيات الموظفين</h2><p class="notice">المدير يمنح الموظف صلاحية الدائرة ودوره الداخلي. لا يحتاج الموظف إلى اشتراك منفصل.</p><form id="departmentGrantForm" class="fields"><select id="departmentEmployee" required><option value="">اختر الموظف</option></select><select id="departmentKey" required><option value="tendering">تجهيز العروض والتسعير</option><option value="accounting_inventory">المحاسبة والمخزون</option><option value="hr">الموارد البشرية</option><option value="projects">إدارة المشاريع</option></select><select id="departmentRole"><option value="operator">موظف تشغيل</option><option value="viewer">مشاهدة فقط</option><option value="department_admin">مسؤول الدائرة</option></select><button class="action">منح الصلاحية</button></form><div id="departmentMembers" class="tablewrap"></div></section>
-<section class="grid" id="metrics"></section>
-<nav class="tabs"><button class="active" data-tab="finance">المحاسبة والمالية</button><button data-tab="hr">الموارد البشرية</button></nav>
-<section id="finance">
-<div class="panel"><h2>دليل الحسابات</h2><form id="accountForm" class="fields"><input name="code" placeholder="رمز الحساب" required><input name="name" placeholder="اسم الحساب" required><select name="type"><option value="asset">أصول</option><option value="liability">التزامات</option><option value="equity">حقوق ملكية</option><option value="revenue">إيرادات</option><option value="expense">مصروفات</option></select><button class="action">إضافة حساب</button></form><div id="accounts" class="tablewrap"></div></div>
-<div class="panel"><h2>قيد محاسبي جديد</h2><form id="journalForm"><div class="fields"><input name="date" type="date" required><input name="currency" value="JOD" maxlength="3" required><input name="description" placeholder="شرح القيد" required></div><p class="notice">أدخل سطرين على الأقل، ويجب أن يتساوى مجموع المدين والدائن.</p><div id="journalLines"></div><div class="rowactions"><button type="button" class="action secondary" id="addLine">إضافة سطر</button><button class="action">حفظ القيد كمسودة</button></div></form></div>
-<div class="panel"><h2>القيود اليومية</h2><div id="journals" class="tablewrap"></div></div>
-<div class="panel"><h2>ميزان المراجعة</h2><div id="trialBalance" class="tablewrap"></div></div>
+<section class="intro">
+<div class="eyebrow">CONTRACTOR ERP · MAIN WORKSPACE</div>
+<h1>نظام إدارة شركة المقاولات</h1>
+<p class="muted">جميع أقسام بوابة المقاول الرئيسية مجمّعة هنا في واجهة واحدة. افتح القسم المطلوب للانتقال إلى وظيفته في المنصة الرئيسية. عرض هذه الصفحة لا يتطلب تسجيل الدخول؛ أما بيانات الشركة والتشغيل فتظل محمية بصلاحياتها.</p>
 </section>
-<section id="hr" class="hidden">
-<div class="panel"><h2>الأقسام</h2><form id="departmentForm" class="fields"><input name="name" placeholder="اسم القسم" required><input name="code" placeholder="رمز القسم"><button class="action">إضافة قسم</button></form><div id="departments" class="tablewrap"></div></div>
-<div class="panel"><h2>ملفات الموظفين</h2><p class="muted">تُسجّل بيانات الموظفين الآن. اعتماد المدير مطلوب قبل إنشاء مسيرات الرواتب.</p><div id="employeeApprovalNotice" class="status"></div><form id="employeeForm" class="fields"><input name="fullName" placeholder="اسم الموظف" required><input name="employeeNumber" placeholder="الرقم الوظيفي"><input name="email" type="email" placeholder="البريد الإلكتروني"><input name="phone" placeholder="الهاتف"><select name="departmentId" id="departmentSelect"><option value="">دون قسم</option></select><input name="jobTitle" placeholder="المسمى الوظيفي"><input name="startDate" type="date"><button class="action">إضافة موظف</button></form><div id="employees" class="tablewrap"></div></div>
-<div class="panel"><h2>استحقاقات الرواتب</h2><form id="compForm" class="fields"><select name="employeeId" id="compEmployee" required><option value="">اختر الموظف</option></select><input name="currency" value="JOD" maxlength="3" required><input name="basicSalary" type="number" min="0.01" step=".01" placeholder="الراتب الأساسي" required><input name="allowances" type="number" min="0" step=".01" value="0" placeholder="البدلات"><input name="deductions" type="number" min="0" step=".01" value="0" placeholder="الاستقطاعات"><input name="effectiveFrom" type="date" required><button class="action">حفظ الاستحقاقات</button></form></div>
-<div class="panel"><h2>مسير الرواتب</h2><form id="payrollForm" class="fields"><input name="period" type="month" required><input name="currency" value="JOD" maxlength="3" required><button class="action">إنشاء مسودة الرواتب</button></form><div id="payrollRuns" class="tablewrap"></div><div id="payrollDetails" class="tablewrap"></div></div><div class="panel"><h2>إعدادات عملات الشركة وأسعار الصرف</h2><form id="currencyForm" class="fields"><select name="baseCurrency" id="baseCurrency"></select><button class="action">حفظ العملة الأساسية</button></form><form id="rateForm" class="fields"><select name="fromCurrency" class="currency-options"></select><select name="toCurrency" class="currency-options"></select><input name="rate" type="number" min="0.00000001" step="any" placeholder="سعر الصرف" required><input name="effectiveDate" type="date" required><button class="action">حفظ سعر الصرف</button></form><div id="exchangeRates" class="tablewrap"></div></div>
+<div class="status" role="status">معاينة ERP عامة — يمكنك استعراض الأقسام أدناه دون تسجيل الدخول.</div>
+<section aria-labelledby="modulesTitle">
+<h2 id="modulesTitle">أقسام بوابة المقاول</h2>
+<div class="modules">
+<a class="module" href="/bid/"><span class="ico">▤</span><h3>لوحة المقاول وتقديم العطاءات</h3><p class="desc">العطاءات المسندة، تجهيز التقديم الإلكتروني، والعرض الفني والمالي ومتطلبات كل عطاء.</p><span class="open">فتح القسم ←</span></a>
+<a class="module" href="/tender-opportunities/"><span class="ico">⌕</span><h3>دليل العطاءات العام</h3><p class="desc">استعراض العطاءات الأردنية والدولية ومصادر العطاءات والوثائق العامة المتاحة.</p><span class="open">فتح القسم ←</span></a>
+<a class="module" href="/bid/#proposal-kit"><span class="ico">▧</span><h3>مركز تجهيز العرض الفني والمالي</h3><p class="desc">خطاب التقديم، المنهجية، البرنامج الزمني، الجودة، السلامة، الموارد، الخبرات، المخاطر، BOQ وحساب الكميات والنماذج.</p><span class="open">فتح القسم ←</span></a>
+<a class="module" href="/bid/#company-accounting"><span class="ico">▦</span><h3>المحاسبة والمالية</h3><p class="desc">دليل الحسابات، القيود اليومية، الأرصدة، العملات وأسعار الصرف والعمليات المالية الخاصة بشركة المقاولات.</p><span class="open">فتح القسم ←</span></a>
+<a class="module" href="/bid/#company-hr"><span class="ico">♙</span><h3>الموارد البشرية والموظفون</h3><p class="desc">الأقسام، ملفات الموظفين، بيانات الاستحقاقات، اعتماد الموظفين ومسيرات الرواتب وكشوفها.</p><span class="open">فتح القسم ←</span></a>
+<a class="module" href="/post-award/"><span class="ico">▣</span><h3>إدارة المشاريع والتنفيذ</h3><p class="desc">مساحة متابعة الأعمال والمشاريع بعد الإحالة، مرتبطة ببوابة المقاول.</p><span class="open">فتح القسم ←</span></a>
+<a class="module" href="/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor"><span class="ico">＄</span><h3>الاشتراك والفواتير</h3><p class="desc">باقات المقاول، الفواتير، إدارة الاشتراك ووسائل الدفع المعتمدة.</p><span class="open">فتح القسم ←</span></a>
+</div>
+</section>
+<section class="plans">
+<h2>باقات المقاولين</h2>
+<p class="muted">الأسعار أدناه تُحمّل من قائمة الباقات المعتمدة في النظام.</p>
+<div id="plans" class="plan-grid"><p class="muted">جارٍ تحميل الباقات…</p></div>
+<p class="note">تصفح الباقات متاح دون تسجيل الدخول. إنشاء الاشتراك والدفع والوصول إلى بيانات الشركة يتطلب الحساب والصلاحيات المعتمدة.</p>
 </section>
 </main>
-<script src="../portal/pt-9f3c7a1e5b2d/assets/api.js"></script>
 <script>
-(function(){
-'use strict';
-const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const msg=(s,bad=false)=>{$('#message').textContent=s;$('#message').className='status '+(bad?'error':'success')};
-const req=(m,p,b)=>API.request(m,p,b);
-let accounts=[],employees=[],departments=[];
-function table(rows,cols){if(!rows.length)return '<p class="muted">لا توجد بيانات مسجلة.</p>';return '<table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(c[2](r))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
-function lineRow(){return '<div class="fields journal-line" style="margin:10px 0"><select class="account" required><option value="">الحساب</option>'+accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' · '+a.name)+'</option>').join('')+'</select><input class="debit" type="number" min="0" step=".01" value="0" placeholder="مدين"><input class="credit" type="number" min="0" step=".01" value="0" placeholder="دائن"><input class="lineDesc" placeholder="البيان"></div>'}
-let accounts=[],employees=[],departments=[],contractorDepartments=[],activeDepartment=null,activeDepartmentRole=null;
-const departmentLabels={
- tendering:['إدارة تجهيز العروض والتسعير','العطاءات والتسعير والتقديم','▤',false],
- accounting_inventory:['إدارة المحاسبة والمخزون','الحسابات والقيود والعملات والمخزون','◫',true],
- hr:['إدارة الموارد البشرية','الموظفون والرواتب والاستحقاقات','♙',true],
- projects:['إدارة المشاريع','إدارة التنفيذ بعد الإحالة','▦',false]
-};
-async function loadContractorPlans(){
- const host=$('#contractorPlanList');
- if(!host)return;
+(async function(){
+ const host=document.getElementById('plans');
  try{
-  const data=await req('GET','/billing/plans?audience=contractor');
-  const plans=data.plans||[];
-  if(!plans.length){host.innerHTML='<p class="muted">لا توجد باقات مقاولين متاحة حالياً.</p>';return;}
+  const response=await fetch('/api/billing/plans?audience=contractor',{headers:{Accept:'application/json'}});
+  if(!response.ok)throw new Error('plans unavailable');
+  const data=await response.json(),plans=data.plans||[];
+  if(!plans.length){host.innerHTML='<p class="muted">لا توجد باقات متاحة حالياً.</p>';return;}
   host.innerHTML=plans.map(p=>{
-   const name=esc(p.nameAr||p.nameEn||p.key);
-   const billing='/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor&plan='+encodeURIComponent(p.key);
-   const submissions=p.maxSubmissions==null?'غير محدود':p.maxSubmissions;
-   const tenders=p.maxTenders==null?'غير محدود':p.maxTenders;
-   return '<article class="plan-card"><h3>'+name+'</h3>'+
-    '<div class="plan-price">$'+esc(p.priceMonth)+' / شهرياً</div>'+
-    '<div class="muted">$'+esc(p.priceYear)+' / سنوياً</div>'+
-    '<p class="plan-note">التقديمات الإلكترونية: '+esc(submissions)+'<br>عطاءات ملفاتي: '+esc(tenders)+'</p>'+
-    '<a href="'+billing+'">اختيار الباقة والاشتراك</a></article>';
+   const name=p.nameAr||p.nameEn||p.key;
+   const url='/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor&plan='+encodeURIComponent(p.key);
+   return '<article class="plan"><h3>'+String(name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</h3><div class="price">$'+p.priceMonth+' / شهرياً</div><div class="muted">$'+p.priceYear+' / سنوياً</div><a href="'+url+'">تفاصيل الباقة والاشتراك</a></article>';
   }).join('');
- }catch(e){
-  host.innerHTML='<p class="muted">تعذر تحميل الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير للاطلاع عليها.</p>';
- }
-}
- const destinations={
-  tendering:'/bid/',
-  accounting_inventory:'/bid/#company-accounting',
-  hr:'/bid/#company-hr',
-  projects:'/post-award/'
- };
- const host=$('#departmentAccess');
- host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>
-  '<a class="department-circle" href="'+destinations[key]+'"><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>فتح الصفحة المقابلة في المنصة الرئيسية</small></a>'
- ).join('');
-}
-async function load(){
- try{
-  // Existing employees discover only their granted departments. A first-time company owner is bootstrapped once.
-  let mine;
-  try{mine=await req('GET','/erp-departments/my-departments');}
-  catch(e){if(e.status!==403)throw e;await req('GET','/contractor-erp/overview');mine=await req('GET','/erp-departments/my-departments');}
-  contractorDepartments=mine.departments||[];
-  try{const directory=await req('GET','/erp-departments/directory');const select=$('#departmentEmployee');select.innerHTML='<option value="">اختر الموظف</option>'+directory.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name||m.email)+' · '+esc(m.role)+'</option>').join('');$('#departmentAdminPanel').style.display='block';}catch(_){}
-  let session=null;try{session=await req('GET','/erp-departments/session')}catch(_){}
-  activeDepartment=session?.department||null;activeDepartmentRole=session?.role||null;
-  renderContractorDepartments();
-  if(!session){
-   $('#company').textContent='اختر دائرة العمل المصرح بها لفتح لوحة التشغيل.';
-   $('#metrics').innerHTML='';$('#finance').classList.add('hidden');$('#hr').classList.add('hidden');
-   document.querySelector('.tabs').classList.add('hidden');
-   msg('تسجيل الدخول إلى الدائرة يتم بصلاحية داخلية يمنحها مدير الشركة.');
-   return;
-  }
-  document.querySelector('.tabs').classList.remove('hidden');
-  const o=await req('GET','/contractor-erp/overview');
-  $('#company').textContent=o.company.name+' · '+o.company.country+' · '+departmentLabels[activeDepartment][0];
-  const financeAllowed=activeDepartment==='accounting_inventory',hrAllowed=activeDepartment==='hr';
-  document.querySelector('[data-tab="finance"]').classList.toggle('hidden',!financeAllowed);
-  document.querySelector('[data-tab="hr"]').classList.toggle('hidden',!hrAllowed);
-  $('#finance').classList.toggle('hidden',!financeAllowed);$('#hr').classList.toggle('hidden',!hrAllowed);
-  document.querySelector('[data-tab="finance"]').classList.toggle('active',financeAllowed);
-  document.querySelector('[data-tab="hr"]').classList.toggle('active',hrAllowed);
-  const labels=financeAllowed?[['accounts','الحسابات'],['journals','القيود']]:[['departments','الأقسام'],['employees','الموظفون'],['payrollRuns','مسيرات الرواتب']];
-  $('#metrics').innerHTML=labels.map(x=>'<article class="metric"><span class="muted">'+x[1]+'</span><strong>'+((o.counts||{})[x[0]]??'—')+'</strong></article>').join('');
-  if(financeAllowed){
-   const [a,j,t,cs,rs]=await Promise.all([req('GET','/contractor-erp/accounts'),req('GET','/contractor-erp/journals'),req('GET','/contractor-erp/trial-balance'),req('GET','/contractor-erp/currency/settings'),req('GET','/contractor-erp/currency/rates')]);
-   accounts=a.accounts;
-   $('#accounts').innerHTML=table(accounts,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['account_type','النوع',x=>x.account_type]]);
-   $('#journals').innerHTML=table(j.journals,[['journal_number','رقم القيد',x=>x.journal_number],['journal_date','التاريخ',x=>x.journal_date],['description','البيان',x=>x.description],['total_debit','المدين',x=>x.total_debit||0],['total_credit','الدائن',x=>x.total_credit||0],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+j.journals.filter(x=>x.status==='draft'&&activeDepartmentRole!=='viewer').map(x=>'<button class="action post-journal" data-id="'+esc(x.id)+'">ترحيل '+esc(x.journal_number)+'</button>').join('')+'</div>';
-   $('#trialBalance').innerHTML=table(t.rows,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['currency','العملة',x=>x.currency],['debit','مدين',x=>x.debit],['credit','دائن',x=>x.credit]]);
-   $('#baseCurrency').innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'" '+(c===cs.settings.base_currency?'selected':'')+'>'+c+'</option>').join('');
-   document.querySelectorAll('.currency-options').forEach(el=>el.innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'">'+c+'</option>').join(''));
-   $('#exchangeRates').innerHTML=table(rs.rates,[['from_currency','من',x=>x.from_currency],['to_currency','إلى',x=>x.to_currency],['rate','السعر',x=>x.rate],['effective_date','تاريخ السريان',x=>x.effective_date]]);
-   document.querySelector('#currencyForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
-   document.querySelector('#rateForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
-   $('#journalLines').innerHTML=lineRow()+lineRow();
-  }
-  if(hrAllowed){
-   const [d,e,r]=await Promise.all([req('GET','/contractor-erp/departments'),req('GET','/contractor-erp/employees'),req('GET','/contractor-erp/payroll/runs')]);
-   departments=d.departments;employees=e.employees;
-   $('#departments').innerHTML=table(departments,[['code','الرمز',x=>x.code||'—'],['name','القسم',x=>x.name]]);
-   $('#departmentSelect').innerHTML='<option value="">دون قسم</option>'+departments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
-   $('#employees').innerHTML=table(employees,[['employee_number','الرقم الوظيفي',x=>x.employee_number||'—'],['full_name','الاسم',x=>x.full_name],['job_title','المسمى',x=>x.job_title||'—'],['status','الحالة',x=>x.status],['payroll_approved_at','اعتماد الرواتب',x=>x.payroll_approved_at?'معتمد':'بانتظار الاعتماد']])+'<div class="rowactions">'+(activeDepartmentRole==='department_admin'?employees.filter(x=>x.status==='active'&&!x.payroll_approved_at).map(x=>'<button type="button" class="action approve-employee" data-id="'+esc(x.id)+'">اعتماد بيانات '+esc(x.full_name)+'</button>').join(''):'')+'</div>';
-    const unapproved=employees.filter(x=>x.status==='active'&&!x.payroll_approved_at).length;
-    $('#employeeApprovalNotice').textContent=unapproved?'هناك '+unapproved+' ملف موظف نشط بانتظار اعتماد المدير. تبقى إعدادات الرواتب متاحة، ويُمنع إنشاء المسير حتى اكتمال الاعتماد.':'تم اعتماد ملفات الموظفين النشطين؛ إعدادات الرواتب جاهزة.';
-    $('#employeeApprovalNotice').className='status '+(unapproved?'error':'success');
-   $('#compEmployee').innerHTML='<option value="">اختر الموظف</option>'+employees.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+'</option>').join('');
-   $('#payrollRuns').innerHTML=table(r.runs,[['period','الفترة',x=>x.period],['currency','عملة المسير',x=>x.currency],['total_net','الصافي',x=>x.total_net],['base_currency','العملة الأساسية',x=>x.base_currency||x.currency],['base_total_net','الصافي بالأساسية',x=>x.base_total_net??x.total_net],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+r.runs.map(x=>'<button class="action secondary payroll-detail" data-id="'+esc(x.id)+'">تفاصيل وكشوف الرواتب</button>'+(x.status==='draft'&&activeDepartmentRole!=='viewer'?'<button class="action post-payroll" data-id="'+esc(x.id)+'">ترحيل المسير</button>':'')).join('')+'</div>';
-   const canManage=activeDepartmentRole==='department_admin'||activeDepartmentRole==='operator';
-   document.querySelector('#departmentForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#employeeForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#compForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#payrollForm button').classList.toggle('hidden',!canManage);document.querySelector('#payrollForm button').disabled=unapproved>0;document.querySelector('#payrollForm button').title=unapproved?'اعتمد ملفات الموظفين أولاً':'';
-  }
-  msg('الدائرة الحالية: '+departmentLabels[activeDepartment][0]+' · بيانات الشركة معزولة وصلاحياتك داخلية.');
- }catch(e){if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)}
-}
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('hidden'))return;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));$('#finance').classList.toggle('hidden',b.dataset.tab!=='finance');$('#hr').classList.toggle('hidden',b.dataset.tab!=='hr')}));
-$('#addLine').onclick=()=>$('#journalLines').insertAdjacentHTML('beforeend',lineRow());
-document.addEventListener('click',async ev=>{const ap=ev.target.closest('.approve-employee');if(ap){try{await req('POST','/contractor-erp/employees/'+encodeURIComponent(ap.dataset.id)+'/payroll-approval',{});msg('تم اعتماد ملف الموظف للرواتب.');await load();}catch(e){msg(e.message,true)}return;}const j=ev.target.closest('.post-journal'),p=ev.target.closest('.post-payroll'),d=ev.target.closest('.payroll-detail');if(!j&&!p&&!d)return;try{if(j){await req('POST','/contractor-erp/journals/'+encodeURIComponent(j.dataset.id)+'/post',{});msg('تم ترحيل القيد.')}else if(p){await req('POST','/contractor-erp/payroll/runs/'+encodeURIComponent(p.dataset.id)+'/post',{});msg('تم ترحيل مسير الرواتب وإنشاء القيد المحاسبي.')}else{const x=await req('GET','/contractor-erp/payroll/runs/'+encodeURIComponent(d.dataset.id));$('#payrollDetails').innerHTML='<h3>تفاصيل مسير '+esc(x.run.period)+' · '+esc(x.run.currency)+'</h3>'+table(x.lines,[['employee_number','الرقم الوظيفي',v=>v.employee_number||'—'],['full_name','الموظف',v=>v.full_name],['basic_salary','الأساسي',v=>v.basic_salary],['allowances','البدلات',v=>v.allowances],['deductions','الاستقطاعات',v=>v.deductions],['net_salary','الصافي',v=>v.net_salary]])+'<div class="rowactions">'+x.lines.map(v=>'<button class="action secondary payslip" data-run="'+esc(x.run.id)+'" data-employee="'+esc(v.employee_id)+'">كشف '+esc(v.full_name)+'</button>').join('')+'</div>';}await load()}catch(e){msg(e.message,true)}}); document.addEventListener('click',async ev=>{const b=ev.target.closest('.payslip');if(!b)return;try{const x=await req('GET','/contractor-erp/payroll/runs/'+encodeURIComponent(b.dataset.run)+'/payslips/'+encodeURIComponent(b.dataset.employee)),p=x.payslip,w=window.open('','_blank');if(!w)throw new Error('اسمح بفتح نافذة الطباعة لكشف الراتب.');w.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف راتب</title><style>body{font-family:Arial;padding:32px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:10px;text-align:right}</style><h2>'+esc(p.company_name)+'</h2><h3>كشف راتب '+esc(x.run.period)+'</h3><p>الموظف: '+esc(p.full_name)+' · الرقم الوظيفي: '+esc(p.employee_number||'—')+'</p><table><tr><th>البيان</th><th>المبلغ ('+esc(x.run.currency)+')</th></tr><tr><td>الراتب الأساسي</td><td>'+esc(p.basic_salary)+'</td></tr><tr><td>البدلات</td><td>'+esc(p.allowances)+'</td></tr><tr><td>الاستقطاعات</td><td>'+esc(p.deductions)+'</td></tr><tr><th>صافي الراتب</th><th>'+esc(p.net_salary)+'</th></tr></table><p>العملة الأساسية: '+esc(x.run.base_currency||x.run.currency)+' · سعر الصرف: '+esc(x.run.fx_rate||1)+' · الصافي بالعملة الأساسية: '+esc(x.run.base_total_net??x.run.total_net)+'</p><script>window.onload=()=>window.print()<\\/script></html>');w.document.close()}catch(e){msg(e.message,true)}}); $('#currencyForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('PATCH','/contractor-erp/currency/settings',{baseCurrency:f.get('baseCurrency')});await load();msg('تم حفظ العملة الأساسية.')}catch(e){msg(e.message,true)}}; $('#rateForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/currency/rates',{fromCurrency:f.get('fromCurrency'),toCurrency:f.get('toCurrency'),rate:Number(f.get('rate')),effectiveDate:f.get('effectiveDate')});await load();msg('تم حفظ سعر الصرف.')}catch(e){msg(e.message,true)}};
-$('#accountForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/accounts',{code:f.get('code'),name:f.get('name'),type:f.get('type')});ev.target.reset();await load();msg('تمت إضافة الحساب.')}catch(e){msg(e.message,true)}};
-$('#journalForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),lines=[...document.querySelectorAll('.journal-line')].map(x=>({accountId:x.querySelector('.account').value,debit:Number(x.querySelector('.debit').value),credit:Number(x.querySelector('.credit').value),description:x.querySelector('.lineDesc').value}));await req('POST','/contractor-erp/journals',{date:f.get('date'),currency:f.get('currency'),description:f.get('description'),lines});await load();msg('حُفظ القيد كمسودة.')}catch(e){msg(e.message,true)}};
-$('#departmentForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/departments',{name:f.get('name'),code:f.get('code')});ev.target.reset();await load();msg('تمت إضافة القسم.')}catch(e){msg(e.message,true)}};
-$('#employeeForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/employees',{fullName:f.get('fullName'),employeeNumber:f.get('employeeNumber'),email:f.get('email'),phone:f.get('phone'),departmentId:f.get('departmentId'),jobTitle:f.get('jobTitle'),startDate:f.get('startDate')});ev.target.reset();await load();msg('تمت إضافة الموظف.')}catch(e){msg(e.message,true)}};
-$('#compForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),id=f.get('employeeId');await req('PUT','/contractor-erp/payroll/employees/'+encodeURIComponent(id)+'/compensation',{currency:f.get('currency'),basicSalary:Number(f.get('basicSalary')),allowances:Number(f.get('allowances')),deductions:Number(f.get('deductions')),effectiveFrom:f.get('effectiveFrom')});msg('تم حفظ استحقاقات الموظف.');}catch(e){msg(e.message,true)}};
-$('#payrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});await load();msg('تم إنشاء مسودة مسير الرواتب.')}catch(e){msg(e.message,true)}};
-$('#departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{await req('POST','/erp-departments/memberships',{audience:'contractor',department:$('#departmentKey').value,userId:$('#departmentEmployee').value,role:$('#departmentRole').value});msg('تم منح صلاحية الدائرة للموظف.');}catch(e){msg(e.message,true)}});
-const currencyPanel=document.querySelector('#currencyForm')?.closest('.panel');if(currencyPanel)$('#finance').appendChild(currencyPanel);
-renderContractorDepartments();loadContractorPlans();msg('اختر دائرة العمل للانتقال إلى صفحتها، أو راجع باقات المقاول واشتراكه من هنا.');
+ }catch(_){host.innerHTML='<p class="muted">تعذر تحميل قائمة الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير.</p>';}
 })();
-</script></body></html>+esc(p.priceMonth)+' / شهرياً</div><div class="muted">
- const destinations={
-  tendering:'/bid/',
-  accounting_inventory:'/bid/#company-accounting',
-  hr:'/bid/#company-hr',
-  projects:'/post-award/'
- };
- const host=$('#departmentAccess');
- host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>
-  '<a class="department-circle" href="'+destinations[key]+'"><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>فتح الصفحة المقابلة في المنصة الرئيسية</small></a>'
- ).join('');
-}
-async function load(){
- try{
-  // Existing employees discover only their granted departments. A first-time company owner is bootstrapped once.
-  let mine;
-  try{mine=await req('GET','/erp-departments/my-departments');}
-  catch(e){if(e.status!==403)throw e;await req('GET','/contractor-erp/overview');mine=await req('GET','/erp-departments/my-departments');}
-  contractorDepartments=mine.departments||[];
-  try{const directory=await req('GET','/erp-departments/directory');const select=$('#departmentEmployee');select.innerHTML='<option value="">اختر الموظف</option>'+directory.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name||m.email)+' · '+esc(m.role)+'</option>').join('');$('#departmentAdminPanel').style.display='block';}catch(_){}
-  let session=null;try{session=await req('GET','/erp-departments/session')}catch(_){}
-  activeDepartment=session?.department||null;activeDepartmentRole=session?.role||null;
-  renderContractorDepartments();
-  if(!session){
-   $('#company').textContent='اختر دائرة العمل المصرح بها لفتح لوحة التشغيل.';
-   $('#metrics').innerHTML='';$('#finance').classList.add('hidden');$('#hr').classList.add('hidden');
-   document.querySelector('.tabs').classList.add('hidden');
-   msg('تسجيل الدخول إلى الدائرة يتم بصلاحية داخلية يمنحها مدير الشركة.');
-   return;
-  }
-  document.querySelector('.tabs').classList.remove('hidden');
-  const o=await req('GET','/contractor-erp/overview');
-  $('#company').textContent=o.company.name+' · '+o.company.country+' · '+departmentLabels[activeDepartment][0];
-  const financeAllowed=activeDepartment==='accounting_inventory',hrAllowed=activeDepartment==='hr';
-  document.querySelector('[data-tab="finance"]').classList.toggle('hidden',!financeAllowed);
-  document.querySelector('[data-tab="hr"]').classList.toggle('hidden',!hrAllowed);
-  $('#finance').classList.toggle('hidden',!financeAllowed);$('#hr').classList.toggle('hidden',!hrAllowed);
-  document.querySelector('[data-tab="finance"]').classList.toggle('active',financeAllowed);
-  document.querySelector('[data-tab="hr"]').classList.toggle('active',hrAllowed);
-  const labels=financeAllowed?[['accounts','الحسابات'],['journals','القيود']]:[['departments','الأقسام'],['employees','الموظفون'],['payrollRuns','مسيرات الرواتب']];
-  $('#metrics').innerHTML=labels.map(x=>'<article class="metric"><span class="muted">'+x[1]+'</span><strong>'+((o.counts||{})[x[0]]??'—')+'</strong></article>').join('');
-  if(financeAllowed){
-   const [a,j,t,cs,rs]=await Promise.all([req('GET','/contractor-erp/accounts'),req('GET','/contractor-erp/journals'),req('GET','/contractor-erp/trial-balance'),req('GET','/contractor-erp/currency/settings'),req('GET','/contractor-erp/currency/rates')]);
-   accounts=a.accounts;
-   $('#accounts').innerHTML=table(accounts,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['account_type','النوع',x=>x.account_type]]);
-   $('#journals').innerHTML=table(j.journals,[['journal_number','رقم القيد',x=>x.journal_number],['journal_date','التاريخ',x=>x.journal_date],['description','البيان',x=>x.description],['total_debit','المدين',x=>x.total_debit||0],['total_credit','الدائن',x=>x.total_credit||0],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+j.journals.filter(x=>x.status==='draft'&&activeDepartmentRole!=='viewer').map(x=>'<button class="action post-journal" data-id="'+esc(x.id)+'">ترحيل '+esc(x.journal_number)+'</button>').join('')+'</div>';
-   $('#trialBalance').innerHTML=table(t.rows,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['currency','العملة',x=>x.currency],['debit','مدين',x=>x.debit],['credit','دائن',x=>x.credit]]);
-   $('#baseCurrency').innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'" '+(c===cs.settings.base_currency?'selected':'')+'>'+c+'</option>').join('');
-   document.querySelectorAll('.currency-options').forEach(el=>el.innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'">'+c+'</option>').join(''));
-   $('#exchangeRates').innerHTML=table(rs.rates,[['from_currency','من',x=>x.from_currency],['to_currency','إلى',x=>x.to_currency],['rate','السعر',x=>x.rate],['effective_date','تاريخ السريان',x=>x.effective_date]]);
-   document.querySelector('#currencyForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
-   document.querySelector('#rateForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
-   $('#journalLines').innerHTML=lineRow()+lineRow();
-  }
-  if(hrAllowed){
-   const [d,e,r]=await Promise.all([req('GET','/contractor-erp/departments'),req('GET','/contractor-erp/employees'),req('GET','/contractor-erp/payroll/runs')]);
-   departments=d.departments;employees=e.employees;
-   $('#departments').innerHTML=table(departments,[['code','الرمز',x=>x.code||'—'],['name','القسم',x=>x.name]]);
-   $('#departmentSelect').innerHTML='<option value="">دون قسم</option>'+departments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
-   $('#employees').innerHTML=table(employees,[['employee_number','الرقم الوظيفي',x=>x.employee_number||'—'],['full_name','الاسم',x=>x.full_name],['job_title','المسمى',x=>x.job_title||'—'],['status','الحالة',x=>x.status],['payroll_approved_at','اعتماد الرواتب',x=>x.payroll_approved_at?'معتمد':'بانتظار الاعتماد']])+'<div class="rowactions">'+(activeDepartmentRole==='department_admin'?employees.filter(x=>x.status==='active'&&!x.payroll_approved_at).map(x=>'<button type="button" class="action approve-employee" data-id="'+esc(x.id)+'">اعتماد بيانات '+esc(x.full_name)+'</button>').join(''):'')+'</div>';
-    const unapproved=employees.filter(x=>x.status==='active'&&!x.payroll_approved_at).length;
-    $('#employeeApprovalNotice').textContent=unapproved?'هناك '+unapproved+' ملف موظف نشط بانتظار اعتماد المدير. تبقى إعدادات الرواتب متاحة، ويُمنع إنشاء المسير حتى اكتمال الاعتماد.':'تم اعتماد ملفات الموظفين النشطين؛ إعدادات الرواتب جاهزة.';
-    $('#employeeApprovalNotice').className='status '+(unapproved?'error':'success');
-   $('#compEmployee').innerHTML='<option value="">اختر الموظف</option>'+employees.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+'</option>').join('');
-   $('#payrollRuns').innerHTML=table(r.runs,[['period','الفترة',x=>x.period],['currency','عملة المسير',x=>x.currency],['total_net','الصافي',x=>x.total_net],['base_currency','العملة الأساسية',x=>x.base_currency||x.currency],['base_total_net','الصافي بالأساسية',x=>x.base_total_net??x.total_net],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+r.runs.map(x=>'<button class="action secondary payroll-detail" data-id="'+esc(x.id)+'">تفاصيل وكشوف الرواتب</button>'+(x.status==='draft'&&activeDepartmentRole!=='viewer'?'<button class="action post-payroll" data-id="'+esc(x.id)+'">ترحيل المسير</button>':'')).join('')+'</div>';
-   const canManage=activeDepartmentRole==='department_admin'||activeDepartmentRole==='operator';
-   document.querySelector('#departmentForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#employeeForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#compForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#payrollForm button').classList.toggle('hidden',!canManage);document.querySelector('#payrollForm button').disabled=unapproved>0;document.querySelector('#payrollForm button').title=unapproved?'اعتمد ملفات الموظفين أولاً':'';
-  }
-  msg('الدائرة الحالية: '+departmentLabels[activeDepartment][0]+' · بيانات الشركة معزولة وصلاحياتك داخلية.');
- }catch(e){if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)}
-}
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('hidden'))return;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));$('#finance').classList.toggle('hidden',b.dataset.tab!=='finance');$('#hr').classList.toggle('hidden',b.dataset.tab!=='hr')}));
-$('#addLine').onclick=()=>$('#journalLines').insertAdjacentHTML('beforeend',lineRow());
-document.addEventListener('click',async ev=>{const ap=ev.target.closest('.approve-employee');if(ap){try{await req('POST','/contractor-erp/employees/'+encodeURIComponent(ap.dataset.id)+'/payroll-approval',{});msg('تم اعتماد ملف الموظف للرواتب.');await load();}catch(e){msg(e.message,true)}return;}const j=ev.target.closest('.post-journal'),p=ev.target.closest('.post-payroll'),d=ev.target.closest('.payroll-detail');if(!j&&!p&&!d)return;try{if(j){await req('POST','/contractor-erp/journals/'+encodeURIComponent(j.dataset.id)+'/post',{});msg('تم ترحيل القيد.')}else if(p){await req('POST','/contractor-erp/payroll/runs/'+encodeURIComponent(p.dataset.id)+'/post',{});msg('تم ترحيل مسير الرواتب وإنشاء القيد المحاسبي.')}else{const x=await req('GET','/contractor-erp/payroll/runs/'+encodeURIComponent(d.dataset.id));$('#payrollDetails').innerHTML='<h3>تفاصيل مسير '+esc(x.run.period)+' · '+esc(x.run.currency)+'</h3>'+table(x.lines,[['employee_number','الرقم الوظيفي',v=>v.employee_number||'—'],['full_name','الموظف',v=>v.full_name],['basic_salary','الأساسي',v=>v.basic_salary],['allowances','البدلات',v=>v.allowances],['deductions','الاستقطاعات',v=>v.deductions],['net_salary','الصافي',v=>v.net_salary]])+'<div class="rowactions">'+x.lines.map(v=>'<button class="action secondary payslip" data-run="'+esc(x.run.id)+'" data-employee="'+esc(v.employee_id)+'">كشف '+esc(v.full_name)+'</button>').join('')+'</div>';}await load()}catch(e){msg(e.message,true)}}); document.addEventListener('click',async ev=>{const b=ev.target.closest('.payslip');if(!b)return;try{const x=await req('GET','/contractor-erp/payroll/runs/'+encodeURIComponent(b.dataset.run)+'/payslips/'+encodeURIComponent(b.dataset.employee)),p=x.payslip,w=window.open('','_blank');if(!w)throw new Error('اسمح بفتح نافذة الطباعة لكشف الراتب.');w.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف راتب</title><style>body{font-family:Arial;padding:32px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:10px;text-align:right}</style><h2>'+esc(p.company_name)+'</h2><h3>كشف راتب '+esc(x.run.period)+'</h3><p>الموظف: '+esc(p.full_name)+' · الرقم الوظيفي: '+esc(p.employee_number||'—')+'</p><table><tr><th>البيان</th><th>المبلغ ('+esc(x.run.currency)+')</th></tr><tr><td>الراتب الأساسي</td><td>'+esc(p.basic_salary)+'</td></tr><tr><td>البدلات</td><td>'+esc(p.allowances)+'</td></tr><tr><td>الاستقطاعات</td><td>'+esc(p.deductions)+'</td></tr><tr><th>صافي الراتب</th><th>'+esc(p.net_salary)+'</th></tr></table><p>العملة الأساسية: '+esc(x.run.base_currency||x.run.currency)+' · سعر الصرف: '+esc(x.run.fx_rate||1)+' · الصافي بالعملة الأساسية: '+esc(x.run.base_total_net??x.run.total_net)+'</p><script>window.onload=()=>window.print()<\\/script></html>');w.document.close()}catch(e){msg(e.message,true)}}); $('#currencyForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('PATCH','/contractor-erp/currency/settings',{baseCurrency:f.get('baseCurrency')});await load();msg('تم حفظ العملة الأساسية.')}catch(e){msg(e.message,true)}}; $('#rateForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/currency/rates',{fromCurrency:f.get('fromCurrency'),toCurrency:f.get('toCurrency'),rate:Number(f.get('rate')),effectiveDate:f.get('effectiveDate')});await load();msg('تم حفظ سعر الصرف.')}catch(e){msg(e.message,true)}};
-$('#accountForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/accounts',{code:f.get('code'),name:f.get('name'),type:f.get('type')});ev.target.reset();await load();msg('تمت إضافة الحساب.')}catch(e){msg(e.message,true)}};
-$('#journalForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),lines=[...document.querySelectorAll('.journal-line')].map(x=>({accountId:x.querySelector('.account').value,debit:Number(x.querySelector('.debit').value),credit:Number(x.querySelector('.credit').value),description:x.querySelector('.lineDesc').value}));await req('POST','/contractor-erp/journals',{date:f.get('date'),currency:f.get('currency'),description:f.get('description'),lines});await load();msg('حُفظ القيد كمسودة.')}catch(e){msg(e.message,true)}};
-$('#departmentForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/departments',{name:f.get('name'),code:f.get('code')});ev.target.reset();await load();msg('تمت إضافة القسم.')}catch(e){msg(e.message,true)}};
-$('#employeeForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/employees',{fullName:f.get('fullName'),employeeNumber:f.get('employeeNumber'),email:f.get('email'),phone:f.get('phone'),departmentId:f.get('departmentId'),jobTitle:f.get('jobTitle'),startDate:f.get('startDate')});ev.target.reset();await load();msg('تمت إضافة الموظف.')}catch(e){msg(e.message,true)}};
-$('#compForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),id=f.get('employeeId');await req('PUT','/contractor-erp/payroll/employees/'+encodeURIComponent(id)+'/compensation',{currency:f.get('currency'),basicSalary:Number(f.get('basicSalary')),allowances:Number(f.get('allowances')),deductions:Number(f.get('deductions')),effectiveFrom:f.get('effectiveFrom')});msg('تم حفظ استحقاقات الموظف.');}catch(e){msg(e.message,true)}};
-$('#payrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});await load();msg('تم إنشاء مسودة مسير الرواتب.')}catch(e){msg(e.message,true)}};
-$('#departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{await req('POST','/erp-departments/memberships',{audience:'contractor',department:$('#departmentKey').value,userId:$('#departmentEmployee').value,role:$('#departmentRole').value});msg('تم منح صلاحية الدائرة للموظف.');}catch(e){msg(e.message,true)}});
-const currencyPanel=document.querySelector('#currencyForm')?.closest('.panel');if(currencyPanel)$('#finance').appendChild(currencyPanel);
-renderContractorDepartments();msg('وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية.');
-})();
-</script></body></html>+esc(p.priceYear)+' / سنوياً</div><p class="plan-note">'+esc(p.descriptionAr||p.descriptionEn||'باقة خدمات المقاول.')+'</p></article>').join('');
- }catch(e){host.innerHTML='<p class="muted">تعذر تحميل الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير للاطلاع عليها.</p>';}
-}
-function renderContractorDepartments(){
- const destinations={
-  tendering:'/bid/',
-  accounting_inventory:'/bid/#company-accounting',
-  hr:'/bid/#company-hr',
-  projects:'/post-award/'
- };
- const host=$('#departmentAccess');
- host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>
-  '<a class="department-circle" href="'+destinations[key]+'"><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>فتح الصفحة المقابلة في المنصة الرئيسية</small></a>'
- ).join('');
-}
-async function load(){
- try{
-  // Existing employees discover only their granted departments. A first-time company owner is bootstrapped once.
-  let mine;
-  try{mine=await req('GET','/erp-departments/my-departments');}
-  catch(e){if(e.status!==403)throw e;await req('GET','/contractor-erp/overview');mine=await req('GET','/erp-departments/my-departments');}
-  contractorDepartments=mine.departments||[];
-  try{const directory=await req('GET','/erp-departments/directory');const select=$('#departmentEmployee');select.innerHTML='<option value="">اختر الموظف</option>'+directory.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name||m.email)+' · '+esc(m.role)+'</option>').join('');$('#departmentAdminPanel').style.display='block';}catch(_){}
-  let session=null;try{session=await req('GET','/erp-departments/session')}catch(_){}
-  activeDepartment=session?.department||null;activeDepartmentRole=session?.role||null;
-  renderContractorDepartments();
-  if(!session){
-   $('#company').textContent='اختر دائرة العمل المصرح بها لفتح لوحة التشغيل.';
-   $('#metrics').innerHTML='';$('#finance').classList.add('hidden');$('#hr').classList.add('hidden');
-   document.querySelector('.tabs').classList.add('hidden');
-   msg('تسجيل الدخول إلى الدائرة يتم بصلاحية داخلية يمنحها مدير الشركة.');
-   return;
-  }
-  document.querySelector('.tabs').classList.remove('hidden');
-  const o=await req('GET','/contractor-erp/overview');
-  $('#company').textContent=o.company.name+' · '+o.company.country+' · '+departmentLabels[activeDepartment][0];
-  const financeAllowed=activeDepartment==='accounting_inventory',hrAllowed=activeDepartment==='hr';
-  document.querySelector('[data-tab="finance"]').classList.toggle('hidden',!financeAllowed);
-  document.querySelector('[data-tab="hr"]').classList.toggle('hidden',!hrAllowed);
-  $('#finance').classList.toggle('hidden',!financeAllowed);$('#hr').classList.toggle('hidden',!hrAllowed);
-  document.querySelector('[data-tab="finance"]').classList.toggle('active',financeAllowed);
-  document.querySelector('[data-tab="hr"]').classList.toggle('active',hrAllowed);
-  const labels=financeAllowed?[['accounts','الحسابات'],['journals','القيود']]:[['departments','الأقسام'],['employees','الموظفون'],['payrollRuns','مسيرات الرواتب']];
-  $('#metrics').innerHTML=labels.map(x=>'<article class="metric"><span class="muted">'+x[1]+'</span><strong>'+((o.counts||{})[x[0]]??'—')+'</strong></article>').join('');
-  if(financeAllowed){
-   const [a,j,t,cs,rs]=await Promise.all([req('GET','/contractor-erp/accounts'),req('GET','/contractor-erp/journals'),req('GET','/contractor-erp/trial-balance'),req('GET','/contractor-erp/currency/settings'),req('GET','/contractor-erp/currency/rates')]);
-   accounts=a.accounts;
-   $('#accounts').innerHTML=table(accounts,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['account_type','النوع',x=>x.account_type]]);
-   $('#journals').innerHTML=table(j.journals,[['journal_number','رقم القيد',x=>x.journal_number],['journal_date','التاريخ',x=>x.journal_date],['description','البيان',x=>x.description],['total_debit','المدين',x=>x.total_debit||0],['total_credit','الدائن',x=>x.total_credit||0],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+j.journals.filter(x=>x.status==='draft'&&activeDepartmentRole!=='viewer').map(x=>'<button class="action post-journal" data-id="'+esc(x.id)+'">ترحيل '+esc(x.journal_number)+'</button>').join('')+'</div>';
-   $('#trialBalance').innerHTML=table(t.rows,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['currency','العملة',x=>x.currency],['debit','مدين',x=>x.debit],['credit','دائن',x=>x.credit]]);
-   $('#baseCurrency').innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'" '+(c===cs.settings.base_currency?'selected':'')+'>'+c+'</option>').join('');
-   document.querySelectorAll('.currency-options').forEach(el=>el.innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'">'+c+'</option>').join(''));
-   $('#exchangeRates').innerHTML=table(rs.rates,[['from_currency','من',x=>x.from_currency],['to_currency','إلى',x=>x.to_currency],['rate','السعر',x=>x.rate],['effective_date','تاريخ السريان',x=>x.effective_date]]);
-   document.querySelector('#currencyForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
-   document.querySelector('#rateForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
-   $('#journalLines').innerHTML=lineRow()+lineRow();
-  }
-  if(hrAllowed){
-   const [d,e,r]=await Promise.all([req('GET','/contractor-erp/departments'),req('GET','/contractor-erp/employees'),req('GET','/contractor-erp/payroll/runs')]);
-   departments=d.departments;employees=e.employees;
-   $('#departments').innerHTML=table(departments,[['code','الرمز',x=>x.code||'—'],['name','القسم',x=>x.name]]);
-   $('#departmentSelect').innerHTML='<option value="">دون قسم</option>'+departments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
-   $('#employees').innerHTML=table(employees,[['employee_number','الرقم الوظيفي',x=>x.employee_number||'—'],['full_name','الاسم',x=>x.full_name],['job_title','المسمى',x=>x.job_title||'—'],['status','الحالة',x=>x.status],['payroll_approved_at','اعتماد الرواتب',x=>x.payroll_approved_at?'معتمد':'بانتظار الاعتماد']])+'<div class="rowactions">'+(activeDepartmentRole==='department_admin'?employees.filter(x=>x.status==='active'&&!x.payroll_approved_at).map(x=>'<button type="button" class="action approve-employee" data-id="'+esc(x.id)+'">اعتماد بيانات '+esc(x.full_name)+'</button>').join(''):'')+'</div>';
-    const unapproved=employees.filter(x=>x.status==='active'&&!x.payroll_approved_at).length;
-    $('#employeeApprovalNotice').textContent=unapproved?'هناك '+unapproved+' ملف موظف نشط بانتظار اعتماد المدير. تبقى إعدادات الرواتب متاحة، ويُمنع إنشاء المسير حتى اكتمال الاعتماد.':'تم اعتماد ملفات الموظفين النشطين؛ إعدادات الرواتب جاهزة.';
-    $('#employeeApprovalNotice').className='status '+(unapproved?'error':'success');
-   $('#compEmployee').innerHTML='<option value="">اختر الموظف</option>'+employees.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+'</option>').join('');
-   $('#payrollRuns').innerHTML=table(r.runs,[['period','الفترة',x=>x.period],['currency','عملة المسير',x=>x.currency],['total_net','الصافي',x=>x.total_net],['base_currency','العملة الأساسية',x=>x.base_currency||x.currency],['base_total_net','الصافي بالأساسية',x=>x.base_total_net??x.total_net],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+r.runs.map(x=>'<button class="action secondary payroll-detail" data-id="'+esc(x.id)+'">تفاصيل وكشوف الرواتب</button>'+(x.status==='draft'&&activeDepartmentRole!=='viewer'?'<button class="action post-payroll" data-id="'+esc(x.id)+'">ترحيل المسير</button>':'')).join('')+'</div>';
-   const canManage=activeDepartmentRole==='department_admin'||activeDepartmentRole==='operator';
-   document.querySelector('#departmentForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#employeeForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#compForm button').classList.toggle('hidden',!canManage);
-   document.querySelector('#payrollForm button').classList.toggle('hidden',!canManage);document.querySelector('#payrollForm button').disabled=unapproved>0;document.querySelector('#payrollForm button').title=unapproved?'اعتمد ملفات الموظفين أولاً':'';
-  }
-  msg('الدائرة الحالية: '+departmentLabels[activeDepartment][0]+' · بيانات الشركة معزولة وصلاحياتك داخلية.');
- }catch(e){if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)}
-}
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('hidden'))return;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));$('#finance').classList.toggle('hidden',b.dataset.tab!=='finance');$('#hr').classList.toggle('hidden',b.dataset.tab!=='hr')}));
-$('#addLine').onclick=()=>$('#journalLines').insertAdjacentHTML('beforeend',lineRow());
-document.addEventListener('click',async ev=>{const ap=ev.target.closest('.approve-employee');if(ap){try{await req('POST','/contractor-erp/employees/'+encodeURIComponent(ap.dataset.id)+'/payroll-approval',{});msg('تم اعتماد ملف الموظف للرواتب.');await load();}catch(e){msg(e.message,true)}return;}const j=ev.target.closest('.post-journal'),p=ev.target.closest('.post-payroll'),d=ev.target.closest('.payroll-detail');if(!j&&!p&&!d)return;try{if(j){await req('POST','/contractor-erp/journals/'+encodeURIComponent(j.dataset.id)+'/post',{});msg('تم ترحيل القيد.')}else if(p){await req('POST','/contractor-erp/payroll/runs/'+encodeURIComponent(p.dataset.id)+'/post',{});msg('تم ترحيل مسير الرواتب وإنشاء القيد المحاسبي.')}else{const x=await req('GET','/contractor-erp/payroll/runs/'+encodeURIComponent(d.dataset.id));$('#payrollDetails').innerHTML='<h3>تفاصيل مسير '+esc(x.run.period)+' · '+esc(x.run.currency)+'</h3>'+table(x.lines,[['employee_number','الرقم الوظيفي',v=>v.employee_number||'—'],['full_name','الموظف',v=>v.full_name],['basic_salary','الأساسي',v=>v.basic_salary],['allowances','البدلات',v=>v.allowances],['deductions','الاستقطاعات',v=>v.deductions],['net_salary','الصافي',v=>v.net_salary]])+'<div class="rowactions">'+x.lines.map(v=>'<button class="action secondary payslip" data-run="'+esc(x.run.id)+'" data-employee="'+esc(v.employee_id)+'">كشف '+esc(v.full_name)+'</button>').join('')+'</div>';}await load()}catch(e){msg(e.message,true)}}); document.addEventListener('click',async ev=>{const b=ev.target.closest('.payslip');if(!b)return;try{const x=await req('GET','/contractor-erp/payroll/runs/'+encodeURIComponent(b.dataset.run)+'/payslips/'+encodeURIComponent(b.dataset.employee)),p=x.payslip,w=window.open('','_blank');if(!w)throw new Error('اسمح بفتح نافذة الطباعة لكشف الراتب.');w.document.write('<html lang="ar" dir="rtl"><meta charset="utf-8"><title>كشف راتب</title><style>body{font-family:Arial;padding:32px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:10px;text-align:right}</style><h2>'+esc(p.company_name)+'</h2><h3>كشف راتب '+esc(x.run.period)+'</h3><p>الموظف: '+esc(p.full_name)+' · الرقم الوظيفي: '+esc(p.employee_number||'—')+'</p><table><tr><th>البيان</th><th>المبلغ ('+esc(x.run.currency)+')</th></tr><tr><td>الراتب الأساسي</td><td>'+esc(p.basic_salary)+'</td></tr><tr><td>البدلات</td><td>'+esc(p.allowances)+'</td></tr><tr><td>الاستقطاعات</td><td>'+esc(p.deductions)+'</td></tr><tr><th>صافي الراتب</th><th>'+esc(p.net_salary)+'</th></tr></table><p>العملة الأساسية: '+esc(x.run.base_currency||x.run.currency)+' · سعر الصرف: '+esc(x.run.fx_rate||1)+' · الصافي بالعملة الأساسية: '+esc(x.run.base_total_net??x.run.total_net)+'</p><script>window.onload=()=>window.print()<\\/script></html>');w.document.close()}catch(e){msg(e.message,true)}}); $('#currencyForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('PATCH','/contractor-erp/currency/settings',{baseCurrency:f.get('baseCurrency')});await load();msg('تم حفظ العملة الأساسية.')}catch(e){msg(e.message,true)}}; $('#rateForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/currency/rates',{fromCurrency:f.get('fromCurrency'),toCurrency:f.get('toCurrency'),rate:Number(f.get('rate')),effectiveDate:f.get('effectiveDate')});await load();msg('تم حفظ سعر الصرف.')}catch(e){msg(e.message,true)}};
-$('#accountForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/accounts',{code:f.get('code'),name:f.get('name'),type:f.get('type')});ev.target.reset();await load();msg('تمت إضافة الحساب.')}catch(e){msg(e.message,true)}};
-$('#journalForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),lines=[...document.querySelectorAll('.journal-line')].map(x=>({accountId:x.querySelector('.account').value,debit:Number(x.querySelector('.debit').value),credit:Number(x.querySelector('.credit').value),description:x.querySelector('.lineDesc').value}));await req('POST','/contractor-erp/journals',{date:f.get('date'),currency:f.get('currency'),description:f.get('description'),lines});await load();msg('حُفظ القيد كمسودة.')}catch(e){msg(e.message,true)}};
-$('#departmentForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/departments',{name:f.get('name'),code:f.get('code')});ev.target.reset();await load();msg('تمت إضافة القسم.')}catch(e){msg(e.message,true)}};
-$('#employeeForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/employees',{fullName:f.get('fullName'),employeeNumber:f.get('employeeNumber'),email:f.get('email'),phone:f.get('phone'),departmentId:f.get('departmentId'),jobTitle:f.get('jobTitle'),startDate:f.get('startDate')});ev.target.reset();await load();msg('تمت إضافة الموظف.')}catch(e){msg(e.message,true)}};
-$('#compForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),id=f.get('employeeId');await req('PUT','/contractor-erp/payroll/employees/'+encodeURIComponent(id)+'/compensation',{currency:f.get('currency'),basicSalary:Number(f.get('basicSalary')),allowances:Number(f.get('allowances')),deductions:Number(f.get('deductions')),effectiveFrom:f.get('effectiveFrom')});msg('تم حفظ استحقاقات الموظف.');}catch(e){msg(e.message,true)}};
-$('#payrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});await load();msg('تم إنشاء مسودة مسير الرواتب.')}catch(e){msg(e.message,true)}};
-$('#departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{await req('POST','/erp-departments/memberships',{audience:'contractor',department:$('#departmentKey').value,userId:$('#departmentEmployee').value,role:$('#departmentRole').value});msg('تم منح صلاحية الدائرة للموظف.');}catch(e){msg(e.message,true)}});
-const currencyPanel=document.querySelector('#currencyForm')?.closest('.panel');if(currencyPanel)$('#finance').appendChild(currencyPanel);
-renderContractorDepartments();msg('وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية.');
-})();
-</script></body></html>
+</script>
+</body>
+</html>
