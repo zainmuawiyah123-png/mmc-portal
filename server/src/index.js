@@ -365,20 +365,16 @@ async function bootstrapGAM() {
 function start() {
   fs.mkdirSync(config.UPLOAD_DIR, { recursive: true });
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
-  const startupDb = migrate(config.DB_PATH); // legacy schema; idempotent
-  try {
-    // Versioned ERP migrations are opt-in per service. Production remains unchanged
-    // unless its own environment explicitly enables this setting.
-    if (process.env.ERP_MIGRATIONS_ENABLED === 'true') {
-      const { runMigrations } = require('./migrations/runner');
-      const result = runMigrations(startupDb, {
-        backupDir: config.DB_PATH === ':memory:' ? null : config.BACKUP_DIR,
-        log: (message) => console.log('[erp-migrate]', message)
-      });
-      console.log('[erp-migrate] completed:', JSON.stringify(result));
-    }
-  } finally {
-    startupDb.close();
+  const startupDb = migrate(config.DB_PATH); // shared DB connection; legacy schema is idempotent
+  // Versioned ERP migrations are opt-in per service. Keep the shared connection open:
+  // getDB() returns this same singleton for every API route after startup.
+  if (process.env.ERP_MIGRATIONS_ENABLED === 'true') {
+    const { runMigrations } = require('./migrations/runner');
+    const result = runMigrations(startupDb, {
+      backupDir: config.DB_PATH === ':memory:' ? null : config.BACKUP_DIR,
+      log: (message) => console.log('[erp-migrate]', message)
+    });
+    console.log('[erp-migrate] completed:', JSON.stringify(result));
   }
 
   // GAM is included in the single startup opportunity cycle below. Do not
