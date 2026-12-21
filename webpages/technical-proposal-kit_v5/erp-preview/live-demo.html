@@ -17,6 +17,21 @@
 <p data-ar="شاهد كيف تتعاون بوابة المالك والمشاريع والمشتريات والمقاول ضمن دورة واحدة مترابطة، مع تعبئة تلقائية للبيانات وظهور أثر كل خطوة في المرحلة التالية." data-en="See the owner, procurement and contractor portals work through one connected lifecycle, with automatic data entry and each action reflected in the next stage.">شاهد كيف تتعاون بوابة المالك والمشاريع والمشتريات والمقاول ضمن دورة واحدة مترابطة، مع تعبئة تلقائية للبيانات وظهور أثر كل خطوة في المرحلة التالية.</p>
 <div class="toolbar"><button class="btn primary" id="play">▶ <span data-ar="ابدأ العرض الحي" data-en="Start live demo">ابدأ العرض الحي</span></button><button class="btn dark" id="pause" disabled>Ⅱ <span data-ar="إيقاف مؤقت" data-en="Pause">إيقاف مؤقت</span></button><button class="btn dark" id="next"> <span data-ar="الخطوة التالية" data-en="Next step">الخطوة التالية</span> ←</button><button class="btn" id="restart">↻ <span data-ar="إعادة العرض" data-en="Restart">إعادة العرض</span></button><button class="btn" id="language">English</button></div></header>
 <main class="main"><div class="notice"><strong data-ar="بيئة تجريبية مستقلة" data-en="Isolated demo environment">بيئة تجريبية مستقلة</strong><span data-ar="كل الأسماء والأرقام افتراضية. لا توجد اتصالات API أو عمليات حفظ أو معاملات حقيقية." data-en="All names and figures are fictional. No API calls, persistence or real transactions occur.">كل الأسماء والأرقام افتراضية. لا توجد اتصالات API أو عمليات حفظ أو معاملات حقيقية.</span></div>
+<section class="portal-directory" aria-label="بوابات النظام">
+<style>
+.portal-directory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:0 0 18px}
+.portal-card{display:block;background:#fff;border:1px solid var(--line);border-radius:13px;padding:17px;color:var(--ink);text-decoration:none;box-shadow:0 3px 15px #19344d08;transition:transform .15s,border-color .15s}
+.portal-card:hover{transform:translateY(-2px);border-color:#9aafc2}
+.portal-card .pc-kicker{font-size:10px;letter-spacing:.7px;color:#66809a;font-weight:800}
+.portal-card h3{font-size:15px;margin:8px 0}
+.portal-card p{font-size:11px;color:var(--muted);line-height:1.7;margin:0 0 12px}
+.portal-card .pc-open{font-size:11px;font-weight:800;color:#244a6a}
+@media(max-width:800px){.portal-directory{grid-template-columns:1fr}}
+</style>
+<a class="portal-card" href="./index.html"><div class="pc-kicker">01 · OWNER & PROJECTS</div><h3>بوابة المالك والمشاريع</h3><p>لوحة المؤسسة، سجل المشاريع، تفاصيل الميزانيات والإنجاز، العقود، المالية، القيود اليومية، الموارد البشرية والمخزون.</p><span class="pc-open">فتح بوابة المالك والمشاريع ←</span></a>
+<a class="portal-card" href="./procurement.html"><div class="pc-kicker">02 · PROCUREMENT</div><h3>بوابة المشتريات</h3><p>طلبات الشراء، إعداد العطاءات، استلام العروض، التقييم الفني والمالي، قرارات الإحالة والعقود وسجل الموردين.</p><span class="pc-open">فتح بوابة المشتريات ←</span></a>
+<a class="portal-card" href="./contractor.html"><div class="pc-kicker">03 · CONTRACTOR</div><h3>بوابة المقاول</h3><p>ملف الشركة، العطاءات، العروض، المشاريع والعقود، المستخلصات، القيود المحاسبية، الموظفون، الرواتب والمخزون والمعدات.</p><span class="pc-open">فتح بوابة المقاول ←</span></a>
+</section>
 <div class="progressbox"><div class="progresshead"><strong id="progressLabel">جاهز لبدء العرض</strong><span id="counter">0 / 10</span></div><div class="track"><div class="fill" id="progress"></div></div></div>
 <div class="layout"><section class="workspace"><div class="workhead"><h2 id="portalTitle">بوابة المالك والمشاريع</h2><span class="portal" id="portalTag">OWNER & PROJECTS</span></div><div class="workbody" id="stageBody" aria-live="polite">
 <h2 class="stage-title" data-ar="عرض دورة تشغيل MMC" data-en="MMC operating lifecycle">عرض دورة تشغيل MMC</h2><p class="stage-desc" data-ar="اضغط «ابدأ العرض الحي» لمشاهدة إدخال البيانات وإنشاء السجلات خطوة بخطوة." data-en="Press Start live demo to watch data entry and record creation, step by step.">اضغط «ابدأ العرض الحي» لمشاهدة إدخال البيانات وإنشاء السجلات خطوة بخطوة.</p>
