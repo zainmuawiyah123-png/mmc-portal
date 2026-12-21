@@ -22,7 +22,9 @@ async function call(key,method,url,{body,headers}={}){
  let payload;if(body!==undefined){h['Content-Type']='application/json';payload=JSON.stringify(body);}
  const r=await fetch(base+url,{method,headers:h,body:payload,redirect:'manual'});
  const cookies=r.headers.getSetCookie?r.headers.getSetCookie():[];
- for(const c of cookies){const first=c.split(';')[0];if(first.startsWith('tpkit_session='))sessions[key]=first;}
+ const jar=new Map((sessions[key]||'').split('; ').filter(Boolean).map(x=>[x.split('=')[0],x]));
+ for(const c of cookies){const first=c.split(';')[0],name=first.split('=')[0];if(['tpkit_session','mmc_department_session'].includes(name))jar.set(name,first);}
+ sessions[key]=[...jar.values()].join('; ');
  const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};
 }
 async function callUpload(key,url,field,fileName,content,kind='technical'){
