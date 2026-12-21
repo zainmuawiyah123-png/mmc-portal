@@ -179,6 +179,8 @@ async function loadFirmTenderProposalsMine(){
  function activateConsultingSection(id,updateHash){
   const target=document.getElementById(id);
   if(!target||!target.matches('section[id]'))return false;
+  const visualPreview=new URLSearchParams(location.search).get('preview')==='1';
+  if(target.hidden&&visualPreview)target.hidden=false;
   if(target.hidden){
     const msg=document.getElementById('message');
     if(msg)msg.textContent='لا تملك صلاحية الدخول إلى هذه الدائرة، أو أن المكتب لم يُعتمد بعد.';
