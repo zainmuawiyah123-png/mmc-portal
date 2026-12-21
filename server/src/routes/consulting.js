@@ -521,7 +521,7 @@ router.get('/firm-tender-proposals/:id/documents/:docId/download',consultantDepa
  res.setHeader('Content-Type',d.mime||'application/octet-stream');res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(d.original_name));res.setHeader('Cache-Control','private, no-store');
  (await store.stream(d.storage_key)).pipe(res);
 }));
-router.get('/firm-tender-proposals/mine',wrap(async(req,res)=>{
+router.get('/firm-tender-proposals/mine',consultantDepartment('tenders'),wrap(async(req,res)=>{
  const firm=requireVerifiedFirm(req);
  const rows=getDB().prepare(`SELECT p.id,p.tender_id,p.technical_summary,p.technical_score,p.status,p.created_at,t.reference,t.title tender_title,t.status tender_status,t.technical_threshold,owner.legal_name owner_firm_name FROM consulting_firm_tender_proposals p JOIN consulting_firm_tenders t ON t.id=p.tender_id JOIN consulting_firms owner ON owner.id=t.firm_id WHERE p.firm_id=? ORDER BY p.created_at DESC`).all(firm.id);
  res.json({proposals:rows});
