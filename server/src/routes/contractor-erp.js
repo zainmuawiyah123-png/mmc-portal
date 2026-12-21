@@ -155,7 +155,7 @@ router.put('/payroll/employees/:id/compensation',wrap(async(req,res)=>{
  audit({action:'contractor_erp_compensation_update',entity:'contractor_erp_employee',entityId:req.params.id,userId:req.user.id,ip:req.ip});res.json({ok:true});
 }));
 router.get('/payroll/runs',wrap(async(req,res)=>{
- const m=companyContext(req,['manager','finance']);
+ const m=companyContext(req,['manager','finance','hr']);
  res.json({runs:getDB().prepare('SELECT r.*,COUNT(l.id) employee_count FROM contractor_payroll_runs r LEFT JOIN contractor_payroll_lines l ON l.run_id=r.id AND l.company_id=r.company_id WHERE r.company_id=? GROUP BY r.id ORDER BY r.period DESC').all(m.company_id)});
 }));
 router.post('/payroll/runs',wrap(async(req,res)=>{
