@@ -40,7 +40,7 @@ router.post('/warehouses',wrap(async(req,res)=>{
  res.status(201).json({warehouse:db.prepare('SELECT * FROM contractor_erp_warehouses WHERE id=? AND company_id=?').get(id,m.company_id)});
 }));
 router.get('/items',wrap(async(req,res)=>{
- const m=inventoryContext(req),rows=getDB().prepare(\`SELECT i.*,COALESCE(SUM(CASE WHEN s.movement_type IN ('opening','receipt','adjustment_in') THEN s.quantity WHEN s.movement_type IN ('issue','adjustment_out') THEN -s.quantity ELSE 0 END),0) stock_quantity FROM contractor_erp_items i LEFT JOIN contractor_erp_stock_movements s ON s.item_id=i.id AND s.company_id=i.company_id WHERE i.company_id=? GROUP BY i.id ORDER BY i.name\`).all(m.company_id);
+ const m=inventoryContext(req),rows=getDB().prepare(`SELECT i.*,COALESCE(SUM(CASE WHEN s.movement_type IN ('opening','receipt','adjustment_in') THEN s.quantity WHEN s.movement_type IN ('issue','adjustment_out') THEN -s.quantity ELSE 0 END),0) stock_quantity FROM contractor_erp_items i LEFT JOIN contractor_erp_stock_movements s ON s.item_id=i.id AND s.company_id=i.company_id WHERE i.company_id=? GROUP BY i.id ORDER BY i.name`).all(m.company_id);
  res.json({items:rows});
 }));
 router.post('/items',wrap(async(req,res)=>{
@@ -52,7 +52,7 @@ router.post('/items',wrap(async(req,res)=>{
  res.status(201).json({item:db.prepare('SELECT * FROM contractor_erp_items WHERE id=? AND company_id=?').get(id,m.company_id)});
 }));
 router.get('/stock-movements',wrap(async(req,res)=>{
- const m=inventoryContext(req),rows=getDB().prepare(\`SELECT s.*,w.name warehouse_name,i.sku,i.name item_name FROM contractor_erp_stock_movements s JOIN contractor_erp_warehouses w ON w.id=s.warehouse_id AND w.company_id=s.company_id JOIN contractor_erp_items i ON i.id=s.item_id AND i.company_id=s.company_id WHERE s.company_id=? ORDER BY s.movement_date DESC,s.created_at DESC LIMIT 500\`).all(m.company_id);
+ const m=inventoryContext(req),rows=getDB().prepare(`SELECT s.*,w.name warehouse_name,i.sku,i.name item_name FROM contractor_erp_stock_movements s JOIN contractor_erp_warehouses w ON w.id=s.warehouse_id AND w.company_id=s.company_id JOIN contractor_erp_items i ON i.id=s.item_id AND i.company_id=s.company_id WHERE s.company_id=? ORDER BY s.movement_date DESC,s.created_at DESC LIMIT 500`).all(m.company_id);
  res.json({movements:rows});
 }));
 router.post('/stock-movements',wrap(async(req,res)=>{
@@ -60,7 +60,7 @@ router.post('/stock-movements',wrap(async(req,res)=>{
  if(!['opening','receipt','issue','adjustment_in','adjustment_out'].includes(type)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw E.validation('نوع الحركة أو تاريخها غير صحيح.');
  if(!db.prepare('SELECT 1 FROM contractor_erp_warehouses WHERE id=? AND company_id=? AND is_active=1').get(warehouse,m.company_id)||!db.prepare('SELECT 1 FROM contractor_erp_items WHERE id=? AND company_id=? AND is_active=1').get(item,m.company_id))throw E.validation('المستودع أو الصنف غير تابع للشركة أو غير نشط.');
  if(['issue','adjustment_out'].includes(type)){
-  const balance=db.prepare(\`SELECT COALESCE(SUM(CASE WHEN movement_type IN ('opening','receipt','adjustment_in') THEN quantity WHEN movement_type IN ('issue','adjustment_out') THEN -quantity ELSE 0 END),0) n FROM contractor_erp_stock_movements WHERE company_id=? AND warehouse_id=? AND item_id=?\`).get(m.company_id,warehouse,item).n;
+  const balance=db.prepare(`SELECT COALESCE(SUM(CASE WHEN movement_type IN ('opening','receipt','adjustment_in') THEN quantity WHEN movement_type IN ('issue','adjustment_out') THEN -quantity ELSE 0 END),0) n FROM contractor_erp_stock_movements WHERE company_id=? AND warehouse_id=? AND item_id=?`).get(m.company_id,warehouse,item).n;
   if(qty>balance)throw E.validation('الكمية المطلوبة تتجاوز الرصيد المتاح.');
  }
  const id=uid('cstock_');
@@ -69,7 +69,7 @@ router.post('/stock-movements',wrap(async(req,res)=>{
  res.status(201).json({movement:db.prepare('SELECT * FROM contractor_erp_stock_movements WHERE id=? AND company_id=?').get(id,m.company_id)});
 }));
 router.get('/assets',wrap(async(req,res)=>{
- const m=inventoryContext(req),rows=getDB().prepare(\`SELECT a.*,COALESCE((SELECT SUM(d.amount) FROM contractor_erp_asset_depreciation d WHERE d.asset_id=a.id AND d.company_id=a.company_id),0) accumulated_depreciation FROM contractor_erp_fixed_assets a WHERE a.company_id=? ORDER BY a.acquisition_date DESC\`).all(m.company_id);
+ const m=inventoryContext(req),rows=getDB().prepare(`SELECT a.*,COALESCE((SELECT SUM(d.amount) FROM contractor_erp_asset_depreciation d WHERE d.asset_id=a.id AND d.company_id=a.company_id),0) accumulated_depreciation FROM contractor_erp_fixed_assets a WHERE a.company_id=? ORDER BY a.acquisition_date DESC`).all(m.company_id);
  res.json({assets:rows});
 }));
 router.post('/assets',wrap(async(req,res)=>{
