@@ -24,6 +24,7 @@
 <button data-view="people"><span>♙</span><i data-ar="الموارد البشرية" data-en="Human Resources">الموارد البشرية</i></button>
 <button data-view="inventory"><span>▣</span><i data-ar="المخزون والأصول" data-en="Inventory & Assets">المخزون والأصول</i></button>
 <button data-view="reports"><span>▥</span><i data-ar="التقارير" data-en="Reports">التقارير</i></button>
+<button data-view="workflow"><span>⇄</span><i data-ar="سيناريو التشغيل الكامل" data-en="End-to-End Workflow">سيناريو التشغيل الكامل</i></button>
 </nav><div class="sidefoot">MMC ECOSYSTEM<br>Secure • Bilingual • Project-Centric<br>DEMO ENVIRONMENT · 2026</div></aside>
 <main>
 <header class="top"><div><div class="eyebrow">MMC ECOSYSTEM / ERP</div><h1 id="pageTitle">لوحة إدارة المؤسسة</h1><div class="sub" id="welcome">نظرة موحدة على المشاريع والعمليات والنتائج المالية.</div></div><div class="tools"><button class="btn" id="lang">English</button><button class="btn" onclick="window.print()">طباعة الملخص</button><button class="btn dark" id="date">20 ديسمبر 2026</button></div></header>
@@ -49,6 +50,36 @@
 <section class="view" id="people"><div class="panel"><div class="phead"><h2>الموارد البشرية والهيكل التنظيمي</h2><span class="muted">HR & Organization</span></div><div class="modules"><div class="module"><div class="mi">♙</div><strong>ملفات الموظفين</strong><small>Employee Records</small></div><div class="module"><div class="mi">▦</div><strong>الأقسام والصلاحيات</strong><small>Departments & Roles</small></div><div class="module"><div class="mi">◫</div><strong>الحضور والإجازات</strong><small>Attendance & Leave</small></div><div class="module"><div class="mi">▤</div><strong>الرواتب</strong><small>Payroll Management</small></div></div></div></section>
 <section class="view" id="inventory"><div class="panel"><div class="phead"><h2>المخزون والأصول الثابتة</h2><span class="muted">Inventory & Fixed Assets</span></div><div class="modules"><div class="module"><div class="mi">▣</div><strong>المستودعات</strong><small>Warehouses</small></div><div class="module"><div class="mi">▤</div><strong>الأصناف وحركات المخزون</strong><small>Items & Movements</small></div><div class="module"><div class="mi">◈</div><strong>الأصول الثابتة</strong><small>Asset Register</small></div><div class="module"><div class="mi">↘</div><strong>الإهلاك</strong><small>Depreciation</small></div></div></div></section>
 <section class="view" id="reports"><div class="panel"><div class="phead"><h2>مركز التقارير</h2><span class="muted">Management Reporting</span></div><div class="modules"><div class="module"><div class="mi">▥</div><strong>تقارير المشاريع</strong><small>Project Performance</small></div><div class="module"><div class="mi">◫</div><strong>القوائم المالية</strong><small>Financial Statements</small></div><div class="module"><div class="mi">▤</div><strong>تقارير المشتريات</strong><small>Procurement Reports</small></div><div class="module"><div class="mi">▦</div><strong>تقارير الموارد البشرية</strong><small>HR Reports</small></div></div></div></section>
+
+<section class="view" id="workflow">
+ <div class="panel">
+  <div class="phead"><div><h2 data-ar="سيناريو تشغيلي مترابط — من طلب الشراء إلى القيد المحاسبي" data-en="Connected operational scenario — from purchase request to accounting entry">سيناريو تشغيلي مترابط — من طلب الشراء إلى القيد المحاسبي</h2><div class="muted" data-ar="بيئة تجريبية معزولة؛ كل إجراء يغيّر بيانات العرض داخل هذه الصفحة فقط." data-en="Isolated demo environment; each action changes sample data on this page only.">بيئة تجريبية معزولة؛ كل إجراء يغيّر بيانات العرض داخل هذه الصفحة فقط.</div></div><span class="pill gold" data-ar="بيانات افتراضية" data-en="SAMPLE DATA">بيانات افتراضية</span></div>
+  <div class="stats" style="margin:12px 0">
+   <div class="card"><div class="cardtop"><span data-ar="رقم السيناريو" data-en="Scenario ID">رقم السيناريو</span></div><div class="value" style="font-size:20px">DEMO-2026-01</div></div>
+   <div class="card"><div class="cardtop"><span data-ar="قيمة الترسية الافتراضية" data-en="Sample Award Value">قيمة الترسية الافتراضية</span></div><div class="value" style="font-size:20px" id="wfAward">42,300 JOD</div></div>
+   <div class="card"><div class="cardtop"><span data-ar="المرحلة الحالية" data-en="Current Stage">المرحلة الحالية</span></div><div class="value" style="font-size:20px" id="wfStage">1 / 9</div></div>
+   <div class="card"><div class="cardtop"><span data-ar="حالة البيانات" data-en="Data Status">حالة البيانات</span></div><div class="value" style="font-size:18px;color:var(--green)" data-ar="تجريبية فقط" data-en="Demo only">تجريبية فقط</div></div>
+  </div>
+  <div class="progresslist" style="margin:18px 0"><div class="proghead"><span data-ar="تقدم دورة العمل" data-en="Workflow Progress">تقدم دورة العمل</span><b id="wfPercent">0%</b></div><div class="track"><div class="fill green" id="wfProgress" style="width:0%"></div></div></div>
+  <div class="modules" id="wfSteps" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0">
+   <div class="module"><div class="mi">1</div><strong data-ar="طلب الشراء" data-en="Purchase Request">طلب الشراء</strong><small data-ar="إنشاء الاحتياج والموازنة" data-en="Create need and budget">إنشاء الاحتياج والموازنة</small></div>
+   <div class="module"><div class="mi">2</div><strong data-ar="طرح العطاء" data-en="Tender Issue">طرح العطاء</strong><small data-ar="دعوة الموردين واستلام العروض" data-en="Invite suppliers and receive bids">دعوة الموردين واستلام العروض</small></div>
+   <div class="module"><div class="mi">3</div><strong data-ar="التقييم الفني" data-en="Technical Evaluation">التقييم الفني</strong><small data-ar="تقييم مستقل قبل كشف السعر" data-en="Independent evaluation before price reveal">تقييم مستقل قبل كشف السعر</small></div>
+   <div class="module"><div class="mi">4</div><strong data-ar="فتح المالي والترسية" data-en="Financial Opening & Award">فتح المالي والترسية</strong><small data-ar="بعد تجاوز الحد الفني فقط" data-en="Only after passing technical threshold">بعد تجاوز الحد الفني فقط</small></div>
+   <div class="module"><div class="mi">5</div><strong data-ar="إنشاء المشروع" data-en="Project Creation">إنشاء المشروع</strong><small data-ar="ميزانية وخطة تنفيذ" data-en="Budget and execution plan">ميزانية وخطة تنفيذ</small></div>
+   <div class="module"><div class="mi">6</div><strong data-ar="المستخلص" data-en="Progress Claim">المستخلص</strong><small data-ar="اعتماد نسبة الإنجاز" data-en="Certify work progress">اعتماد نسبة الإنجاز</small></div>
+   <div class="module"><div class="mi">7</div><strong data-ar="فاتورة المورد" data-en="Supplier Invoice">فاتورة المورد</strong><small data-ar="مطابقة الفاتورة مع المستخلص" data-en="Match invoice to claim">مطابقة الفاتورة مع المستخلص</small></div>
+   <div class="module"><div class="mi">8</div><strong data-ar="القيد المحاسبي" data-en="Accounting Entry">القيد المحاسبي</strong><small data-ar="قيد مدين ودائن متوازن" data-en="Balanced debit and credit">قيد مدين ودائن متوازن</small></div>
+   <div class="module"><div class="mi">9</div><strong data-ar="المخزون والموارد" data-en="Inventory & HR">المخزون والموارد</strong><small data-ar="صرف المواد وتكليف الفريق" data-en="Issue materials and assign team">صرف المواد وتكليف الفريق</small></div>
+  </div>
+  <div class="panel" style="background:#f8fafc;box-shadow:none;margin-top:14px">
+   <div class="phead"><div><h2 id="wfCurrentTitle">طلب الشراء PR-2026-041</h2><div class="muted" id="wfCurrentDesc">إنشاء طلب شراء تجريبي لمشروع صيانة مبنى الإدارة بقيمة تقديرية 45,000 دينار.</div></div><span class="pill blue" id="wfStatus">جاهز للتنفيذ</span></div>
+   <div class="tools"><button class="btn dark" id="wfNext" type="button" data-ar="تنفيذ الخطوة التالية" data-en="Run next step">تنفيذ الخطوة التالية</button><button class="btn" id="wfReset" type="button" data-ar="إعادة ضبط الديمو" data-en="Reset demo">إعادة ضبط الديمو</button></div>
+   <p class="muted" id="wfGuard" style="margin-top:12px" data-ar="حماية التقييم: لن يظهر السعر المالي للمقيّم قبل اجتياز التقييم الفني." data-en="Evaluation safeguard: the financial offer stays hidden until the technical threshold is passed.">حماية التقييم: لن يظهر السعر المالي للمقيّم قبل اجتياز التقييم الفني.</p>
+  </div>
+  <div class="tablewrap" style="margin-top:16px"><table><thead><tr><th data-ar="التاريخ التجريبي" data-en="Demo Date">التاريخ التجريبي</th><th data-ar="الإجراء" data-en="Action">الإجراء</th><th data-ar="المرجع" data-en="Reference">المرجع</th><th data-ar="النتيجة" data-en="Result">النتيجة</th></tr></thead><tbody id="wfLog"><tr><td>21-12-2026</td><td>بدء السيناريو</td><td>DEMO-2026-01</td><td><span class="pill gold">بانتظار التنفيذ</span></td></tr></tbody></table></div>
+ </div>
+</section>
 <div class="footer">MMC ERP PREVIEW · SAMPLE DATA ONLY · NOT CONNECTED TO LIVE COMPANY RECORDS</div>
 </main></div>
 <script>
@@ -56,5 +87,41 @@ let lang='ar';const titles={overview:['لوحة إدارة المؤسسة','Ente
 function setView(id){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===id));document.getElementById('pageTitle').textContent=titles[id][lang==='ar'?0:1];}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.jump)));
 document.getElementById('lang').addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.querySelectorAll('[data-ar][data-en]').forEach(e=>e.textContent=e.dataset[lang]);document.querySelectorAll('nav i').forEach(e=>e.textContent=e.dataset[lang]);document.getElementById('lang').textContent=lang==='ar'?'English':'العربية';document.getElementById('orgLabel').textContent=lang==='ar'?'المؤسسة النشطة':'ACTIVE ORGANIZATION';document.getElementById('orgName').textContent='MMC Construction Group';document.getElementById('navLabel').textContent=lang==='ar'?'مساحة العمل':'WORKSPACE';document.getElementById('demoTitle').textContent=lang==='ar'?'معاينة تجريبية فقط':'DEMO PREVIEW ONLY';document.getElementById('demoText').textContent=lang==='ar'?'كل الأرقام والسجلات المعروضة بيانات افتراضية للعرض — لا يتم الاتصال بقاعدة بيانات أو تنفيذ أي معاملات.':'All figures and records are illustrative sample data. No database is connected and no transactions can be performed.';document.getElementById('welcome').textContent=lang==='ar'?'نظرة موحدة على المشاريع والعمليات والنتائج المالية.':'A unified view of projects, operations and financial performance.';let active=document.querySelector('.view.active')?.id||'overview';document.getElementById('pageTitle').textContent=titles[active][lang==='ar'?0:1];});
+</script>
+
+<script>
+(function(){
+ const steps=[
+  {ar:"طلب الشراء PR-2026-041",en:"Purchase request PR-2026-041",da:"إنشاء طلب شراء تجريبي لمشروع صيانة مبنى الإدارة بقيمة تقديرية 45,000 دينار.",de:"Create a sample purchase request for the administration building maintenance project, budgeted at JOD 45,000.",ref:"PR-2026-041",resultAr:"تم اعتماد الطلب التجريبي وتحديد الموازنة.",resultEn:"Sample request approved and budget assigned."},
+  {ar:"طرح العطاء TND-2026-018",en:"Tender issue TND-2026-018",da:"نشر العطاء التجريبي واستلام عرضين افتراضيين من شركتين.",de:"Publish the sample tender and receive two fictional bids.",ref:"TND-2026-018",resultAr:"تم استلام عرضين افتراضيين وإغلاق الاستلام.",resultEn:"Two fictional bids received; submission closed."},
+  {ar:"التقييم الفني — 52 من 60",en:"Technical evaluation — 52 of 60",da:"تقييم العرضين فنياً. اجتاز العرض الأول الحد الفني 42/60؛ يظل السعر محجوباً قبل هذه النتيجة.",de:"Score both bids technically. Bid 1 passes the 42/60 threshold; prices remain hidden until this result.",ref:"EVAL-TECH-018",resultAr:"اجتاز العرض الأول الحد الفني؛ تم السماح بفتح عرضه المالي.",resultEn:"Bid 1 passed the technical threshold; its financial offer may now be opened."},
+  {ar:"الفتح المالي والترسية",en:"Financial opening and award",da:"بعد اجتياز الفني، يظهر السعر الافتراضي 42,300 دينار وتصدر توصية الترسية.",de:"After technical clearance, reveal the sample price of JOD 42,300 and issue the award recommendation.",ref:"AWD-2026-018",resultAr:"تمت الترسية التجريبية على شركة البناء الأولى بقيمة 42,300 دينار.",resultEn:"Sample award issued to First Construction Co. for JOD 42,300."},
+  {ar:"إنشاء المشروع PRJ-2026-024",en:"Create project PRJ-2026-024",da:"تحويل الترسية إلى مشروع مع ميزانية وخطة تنفيذ ومسؤول مشروع.",de:"Convert the award into a project with a budget, execution plan and project owner.",ref:"PRJ-2026-024",resultAr:"تم إنشاء المشروع وربطه بالعطاء والعقد.",resultEn:"Project created and linked to tender and contract."},
+  {ar:"اعتماد المستخلص IPC-001",en:"Certify progress claim IPC-001",da:"تسجيل إنجاز 25% من الأعمال واعتماد مستخلص تجريبي بقيمة 10,575 دينار.",de:"Record 25% work completion and certify a sample progress claim of JOD 10,575.",ref:"IPC-2026-001",resultAr:"تم اعتماد المستخلص وربطه بالمشروع.",resultEn:"Progress claim certified and linked to project."},
+  {ar:"مطابقة فاتورة المورد INV-001",en:"Match supplier invoice INV-001",da:"مطابقة فاتورة بقيمة 10,575 دينار مع المستخلص المعتمد.",de:"Match a JOD 10,575 supplier invoice against the certified claim.",ref:"INV-2026-001",resultAr:"الفاتورة متطابقة وجاهزة للترحيل التجريبي.",resultEn:"Invoice matched and ready for sample posting."},
+  {ar:"ترحيل القيد JV-001",en:"Post journal JV-001",da:"إنشاء قيد متوازن: مدين تكاليف المشروع 10,575 ودائن الموردين 10,575 دينار.",de:"Create a balanced entry: debit project costs JOD 10,575 and credit accounts payable JOD 10,575.",ref:"JV-2026-001",resultAr:"تم إنشاء قيد متوازن تجريبياً (مدين = دائن).",resultEn:"Balanced sample journal created (debits equal credits)."},
+  {ar:"صرف المواد وتكليف الفريق",en:"Issue materials and assign team",da:"صرف مواد بقيمة 2,100 دينار من المستودع وتكليف فريق المشروع الافتراضي.",de:"Issue JOD 2,100 of sample materials from inventory and assign the fictional project team.",ref:"STK-2026-009 / HR-024",resultAr:"اكتملت الدورة التجريبية وربط المشروع بالمخزون والموارد البشرية.",resultEn:"Demo cycle complete; project linked to inventory and HR."}
+ ];
+ let step=0,logs=[];
+ const $=id=>document.getElementById(id);
+ const lang=()=>document.documentElement.lang==="en"?"en":"ar";
+ function render(){
+  const l=lang(),s=steps[Math.min(step,steps.length-1)];
+  $("wfStage").textContent=Math.min(step+1,9)+" / 9";
+  $("wfPercent").textContent=Math.round(step/steps.length*100)+"%";
+  $("wfProgress").style.width=(step/steps.length*100)+"%";
+  $("wfCurrentTitle").textContent=step===steps.length?(l==="ar"?"اكتملت الدورة التجريبية":"Demo cycle completed"):s[l];
+  $("wfCurrentDesc").textContent=step===steps.length?(l==="ar"?"تم تنفيذ جميع المراحل داخل بيانات العرض المحلية فقط.":"All stages ran within local sample data only."):s["d"+(l==="ar"?"a":"e")];
+  $("wfStatus").textContent=step===steps.length?(l==="ar"?"مكتمل":"Completed"):(l==="ar"?"جاهز للتنفيذ":"Ready to run");
+  $("wfNext").disabled=step===steps.length;
+  $("wfNext").textContent=step===steps.length?(l==="ar"?"اكتمل السيناريو":"Scenario completed"):(l==="ar"?"تنفيذ الخطوة التالية":"Run next step");
+  $("wfGuard").textContent=step<3?(l==="ar"?"حماية التقييم: السعر المالي محجوب حتى اجتياز الحد الفني 42/60.":"Evaluation safeguard: financial price is hidden until the 42/60 technical threshold is passed."):(l==="ar"?"تم تجاوز حاجز التقييم الفني؛ تستمر الدورة على بيانات افتراضية معزولة.":"Technical gate passed; the workflow continues using isolated sample data.");
+  $("wfLog").innerHTML=logs.length?logs.map(x=>"<tr><td>21-12-2026</td><td>"+x.action+"</td><td>"+x.ref+"</td><td><span class='pill'>"+x.result+"</span></td></tr>").join(""):"<tr><td>21-12-2026</td><td>"+(l==="ar"?"بدء السيناريو":"Scenario started")+"</td><td>DEMO-2026-01</td><td><span class='pill gold'>"+(l==="ar"?"بانتظار التنفيذ":"Awaiting execution")+"</span></td></tr>";
+ }
+ $("wfNext").addEventListener("click",function(){if(step>=steps.length)return;const s=steps[step],l=lang();logs.push({action:s[l],ref:s.ref,result:s["result"+(l==="ar"?"Ar":"En")]});step++;render();});
+ $("wfReset").addEventListener("click",function(){step=0;logs=[];render();});
+ $("lang").addEventListener("click",function(){setTimeout(render,0);});
+ render();
+})();
 </script>
 </body></html>
