@@ -7,7 +7,9 @@ const { getDB, uid } = require('../db');
 const A = require('./auth');
 const { E, wrap } = require('./errors');
 
-const COOKIE = 'mmc_department_session';
+const COOKIE_PREFIX = 'mmc_department_session';
+const COOKIE = (audience, department) => `${COOKIE_PREFIX}_${audience}_${department}`;
+const ALL_COOKIES = Object.entries(DEPARTMENTS).flatMap(([audience, keys]) => [...keys].map(department => COOKIE(audience, department)));
 const ISSUER = 'mmc-department-access';
 const DEPARTMENTS = {
   buyer: new Set(['requesting', 'procurement', 'finance', 'hr']),
@@ -88,8 +90,8 @@ function assertActiveAccess(user, audience, department) {
   if (!found.member || found.member.status !== 'active') throw E.forbidden('لم يمنحك مدير الجهة صلاحية دخول هذه الدائرة أو أن صلاحيتك موقوفة.');
   return { tenantId: found.tenantId, memberRole: found.member.member_role };
 }
-function setDepartmentCookie(res, token) {
-  res.cookie(COOKIE, token, {
+function setDepartmentCookie(res, audience, department, token) {
+  res.cookie(COOKIE(audience, department), token, {
     httpOnly: true,
     sameSite: config.CORS_ORIGIN ? 'none' : 'lax',
     secure: config.COOKIE_SECURE || !!config.CORS_ORIGIN,
@@ -97,9 +99,10 @@ function setDepartmentCookie(res, token) {
     path: '/'
   });
 }
-function clearDepartmentCookie(res) {
-  res.clearCookie(COOKIE, { httpOnly: true, sameSite: config.CORS_ORIGIN ? 'none' : 'lax',
-    secure: config.COOKIE_SECURE || !!config.CORS_ORIGIN, path: '/' });
+function clearDepartmentCookie(res, audience, department) {
+  const options = { httpOnly: true, sameSite: config.CORS_ORIGIN ? 'none' : 'lax', secure: config.COOKIE_SECURE || !!config.CORS_ORIGIN, path: '/' };
+  if (audience && department && DEPARTMENTS[audience]?.has(department)) return res.clearCookie(COOKIE(audience, department), options);
+  for (const name of ALL_COOKIES) res.clearCookie(name, options);
 }
 
 function routerFactory() {
@@ -299,12 +302,15 @@ function routerFactory() {
       sub: req.user.id, aud: audience, department,
       tenantId: access.tenantId, memberRole: access.memberRole, scope: 'erp_department'
     }, config.JWT_SECRET, { expiresIn: '4h', issuer: ISSUER });
-    setDepartmentCookie(res, token);
+    setDepartmentCookie(res, audience, department, token);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, audience, department, role: access.memberRole, expiresIn: 14400 });
   }));
   router.get('/session', A.requireAuth, wrap(async (req, res) => {
-    const token = req.cookies && req.cookies[COOKIE];
+    const audience = String(req.query?.audience || '');
+    const department = String(req.query?.department || '');
+    if (!DEPARTMENTS[audience]?.has(department)) throw E.validation('حدد الجهة والدائرة للتحقق من الجلسة.');
+    const token = req.cookies && req.cookies[COOKIE(audience, department)];
     if (!token) throw E.unauthorized('يلزم تسجيل الدخول إلى الدائرة.');
     let payload;
     try { payload = jwt.verify(token, config.JWT_SECRET, { issuer: ISSUER }); }
@@ -317,8 +323,8 @@ function routerFactory() {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, audience: payload.aud, department: payload.department, role: access.memberRole });
   }));
-  router.delete('/session', (_req, res) => {
-    clearDepartmentCookie(res);
+  router.delete('/session', (req, res) => {
+    clearDepartmentCookie(res, req.body?.audience || req.query?.audience, req.body?.department || req.query?.department);
     res.json({ ok: true });
   });
   return router;
@@ -328,7 +334,7 @@ function requireDepartmentSession(audience, department) {
   return (req, res, next) => {
     try {
       if (!req.user) return next(E.unauthorized());
-      const token = req.cookies && req.cookies[COOKIE];
+      const token = req.cookies && req.cookies[COOKIE(audience, department)];
       if (!token) return next(E.unauthorized('يلزم تسجيل الدخول إلى الدائرة.'));
       const payload = jwt.verify(token, config.JWT_SECRET, { issuer: ISSUER });
       if (payload.sub !== req.user.id || payload.scope !== 'erp_department' ||
