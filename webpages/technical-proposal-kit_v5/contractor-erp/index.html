@@ -3,13 +3,14 @@
 <link rel="stylesheet" href="../portal/pt-9f3c7a1e5b2d/assets/portal.css">
 <style>
 :root{--ink:#17324d;--muted:#64748b;--line:#dbe4ee;--paper:#f4f7fb;--blue:#1f527c}
-body{background:var(--paper);color:var(--ink)}.wrap{max-width:1440px;margin:26px auto;padding:0 18px}.head,.panel,.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.eyebrow{color:var(--muted);font-size:12px;font-weight:700}.title{font-size:26px;margin:6px 0}.muted{color:var(--muted)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button{border:1px solid var(--line);background:#fff;padding:11px 16px;border-radius:9px;cursor:pointer;font-weight:700}.tabs button.active{background:var(--blue);color:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric strong{display:block;font-size:26px;margin-top:8px}.panel h2{margin-top:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.fields input,.fields select,.fields textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}.fields textarea{min-height:72px}.action{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:11px 16px;cursor:pointer;font-weight:700}.action.secondary{background:#e8eef5;color:var(--ink)}.status{padding:10px;border-radius:8px;background:#eef4f8;margin:10px 0}.error{background:#fff0ef;color:#9c2f26}.success{background:#edf8f1;color:#17633a}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);background:#f8fafc}.hidden{display:none}.rowactions{display:flex;gap:8px;flex-wrap:wrap}.notice{font-size:13px;color:var(--muted);line-height:1.7}
+body{background:var(--paper);color:var(--ink)}.wrap{max-width:1440px;margin:26px auto;padding:0 18px}.head,.panel,.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}.head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.eyebrow{color:var(--muted);font-size:12px;font-weight:700}.title{font-size:26px;margin:6px 0}.muted{color:var(--muted)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button{border:1px solid var(--line);background:#fff;padding:11px 16px;border-radius:9px;cursor:pointer;font-weight:700}.tabs button.active{background:var(--blue);color:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.metric strong{display:block;font-size:26px;margin-top:8px}.panel h2{margin-top:0}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.fields input,.fields select,.fields textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff}.fields textarea{min-height:72px}.action{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:11px 16px;cursor:pointer;font-weight:700}.action.secondary{background:#e8eef5;color:var(--ink)}.status{padding:10px;border-radius:8px;background:#eef4f8;margin:10px 0}.error{background:#fff0ef;color:#9c2f26}.success{background:#edf8f1;color:#17633a}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);background:#f8fafc}.hidden{display:none}.rowactions{display:flex;gap:8px;flex-wrap:wrap}.notice{font-size:13px;color:var(--muted);line-height:1.7}.department-circles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}.department-circle{min-height:165px;border:1px solid var(--line);border-radius:18px;background:#fff;padding:16px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;cursor:pointer;color:var(--ink);font:inherit}.department-circle .ico{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#eef4f8;color:var(--blue);font-size:24px}.department-circle b{font-size:14px}.department-circle small{color:var(--muted);line-height:1.6}.department-circle.active{border:2px solid var(--blue);background:#f7fbff}.department-circle:disabled{opacity:.48;cursor:not-allowed}@media(max-width:850px){.department-circles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body>
 <header class="p-top"><div class="brand"><span class="mark">M</span><span>MMC ERP<small>Contractor enterprise workspace</small></span></div><div class="spacer"></div><a class="btn" href="/public-browse/contractor.html">بوابة المقاول</a><a class="btn amber" href="../portal/pt-9f3c7a1e5b2d/login.html">الحساب</a></header>
 <main class="wrap">
 <section class="head"><div><div class="eyebrow">CONTRACTOR ERP · TENANT-ISOLATED</div><h1 class="title">نظام إدارة شركة المقاولات</h1><div id="company" class="muted">جارٍ التحقق من حساب الشركة...</div></div><div class="notice">مساحة مستقلة عن ERP الجهات المشترية. بيانات الموظفين والقيود والرواتب مرتبطة بشركة المقاولات المسجّلة فقط.</div></section>
 <div id="message" class="status">جارٍ تحميل بيانات النظام...</div>
+<div id="departmentAccess" class="department-circles" aria-live="polite"></div>
 <section class="grid" id="metrics"></section>
 <nav class="tabs"><button class="active" data-tab="finance">المحاسبة والمالية</button><button data-tab="hr">الموارد البشرية</button></nav>
 <section id="finance">
@@ -35,36 +36,77 @@ const req=(m,p,b)=>API.request(m,p,b);
 let accounts=[],employees=[],departments=[];
 function table(rows,cols){if(!rows.length)return '<p class="muted">لا توجد بيانات مسجلة.</p>';return '<table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(c[2](r))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 function lineRow(){return '<div class="fields journal-line" style="margin:10px 0"><select class="account" required><option value="">الحساب</option>'+accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' · '+a.name)+'</option>').join('')+'</select><input class="debit" type="number" min="0" step=".01" value="0" placeholder="مدين"><input class="credit" type="number" min="0" step=".01" value="0" placeholder="دائن"><input class="lineDesc" placeholder="البيان"></div>'}
+let accounts=[],employees=[],departments=[],contractorDepartments=[],activeDepartment=null,activeDepartmentRole=null;
+const departmentLabels={
+ tendering:['إدارة تجهيز العروض والتسعير','العطاءات والتسعير والتقديم','▤',false],
+ accounting_inventory:['إدارة المحاسبة والمخزون','الحسابات والقيود والعملات والمخزون','◫',true],
+ hr:['إدارة الموارد البشرية','الموظفون والرواتب والاستحقاقات','♙',true],
+ projects:['إدارة المشاريع','إدارة التنفيذ بعد الإحالة','▦',false]
+};
+function renderContractorDepartments(){
+ const host=$('#departmentAccess');
+ host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>{
+  const allowed=contractorDepartments.some(d=>d.key===key),enabled=allowed&&v[3];
+  return '<button class="department-circle '+(activeDepartment===key?'active':'')+'" data-department="'+key+'" '+(!enabled?'disabled':'')+'><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>'+(activeDepartment===key?'الدائرة الحالية':enabled?'فتح لوحة التشغيل':allowed?'قيد ربط وظائف التشغيل':'لا توجد صلاحية ممنوحة')+'</small></button>';
+ }).join('');
+ host.querySelectorAll('[data-department]').forEach(b=>b.addEventListener('click',async()=>{
+  try{await req('POST','/erp-departments/session',{audience:'contractor',department:b.dataset.department});await load()}catch(e){msg(e.message||'تعذر فتح الدائرة',true)}
+ }));
+}
 async function load(){
- const o=await req('GET','/contractor-erp/overview');
- $('#company').textContent=o.company.name+' · صلاحية: '+o.company.role+' · '+o.company.country;
- const role=o.company.role,financeAllowed=['manager','finance'].includes(role),hrAllowed=['manager','hr'].includes(role);
- document.querySelector('[data-tab="finance"]').classList.toggle('hidden',!financeAllowed);
- document.querySelector('[data-tab="hr"]').classList.toggle('hidden',!hrAllowed);
- $('#finance').classList.toggle('hidden',!financeAllowed);$('#hr').classList.toggle('hidden',financeAllowed);
- document.querySelector('[data-tab="finance"]').classList.toggle('active',financeAllowed);
- document.querySelector('[data-tab="hr"]').classList.toggle('active',!financeAllowed&&hrAllowed);
- const labels=[['departments','الأقسام'],['employees','الموظفون'],['accounts','الحسابات'],['journals','القيود'],['payrollRuns','مسيرات الرواتب']];
- $('#metrics').innerHTML=labels.filter(x=>financeAllowed||['departments','employees'].includes(x[0])).map(x=>'<article class="metric"><span class="muted">'+x[1]+'</span><strong>'+((o.counts||{})[x[0]]??'—')+'</strong></article>').join('');
- if(financeAllowed){
-  const [a,j,r,t]=await Promise.all([req('GET','/contractor-erp/accounts'),req('GET','/contractor-erp/journals'),req('GET','/contractor-erp/payroll/runs'),req('GET','/contractor-erp/trial-balance')]);
-  accounts=a.accounts;
-  $('#accounts').innerHTML=table(accounts,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['account_type','النوع',x=>x.account_type]]);
-  $('#journals').innerHTML=table(j.journals,[['journal_number','رقم القيد',x=>x.journal_number],['journal_date','التاريخ',x=>x.journal_date],['description','البيان',x=>x.description],['total_debit','المدين',x=>x.total_debit||0],['total_credit','الدائن',x=>x.total_credit||0],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+j.journals.filter(x=>x.status==='draft').map(x=>'<button class="action post-journal" data-id="'+esc(x.id)+'">ترحيل '+esc(x.journal_number)+'</button>').join('')+'</div>';
-  $('#trialBalance').innerHTML=table(t.rows,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['currency','العملة',x=>x.currency],['debit','مدين',x=>x.debit],['credit','دائن',x=>x.credit]]);
-  $('#payrollRuns').innerHTML=table(r.runs,[['period','الفترة',x=>x.period],['currency','عملة المسير',x=>x.currency],['total_net','الصافي',x=>x.total_net],['base_currency','العملة الأساسية',x=>x.base_currency||x.currency],['base_total_net','الصافي بالأساسية',x=>x.base_total_net??x.total_net],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+r.runs.map(x=>'<button class="action secondary payroll-detail" data-id="'+esc(x.id)+'">تفاصيل وكشوف الرواتب</button>'+(x.status==='draft'?'<button class="action post-payroll" data-id="'+esc(x.id)+'">ترحيل المسير</button>':'')).join('')+'</div>'; const [cs,rs]=await Promise.all([req('GET','/contractor-erp/currency/settings'),req('GET','/contractor-erp/currency/rates')]); $('#baseCurrency').innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'" '+(c===cs.settings.base_currency?'selected':'')+'>'+c+'</option>').join(''); document.querySelectorAll('.currency-options').forEach(el=>el.innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'">'+c+'</option>').join('')); $('#exchangeRates').innerHTML=table(rs.rates,[['from_currency','من',x=>x.from_currency],['to_currency','إلى',x=>x.to_currency],['rate','السعر',x=>x.rate],['effective_date','تاريخ السريان',x=>x.effective_date]]); document.querySelector('#currencyForm button').classList.toggle('hidden',role!=='manager'); document.querySelector('#rateForm button').classList.toggle('hidden',role!=='manager');
-  $('#journalLines').innerHTML=lineRow()+lineRow();
- }
- if(hrAllowed){
-  const [d,e]=await Promise.all([req('GET','/contractor-erp/departments'),req('GET','/contractor-erp/employees')]);
-  departments=d.departments;employees=e.employees;
-  $('#departments').innerHTML=table(departments,[['code','الرمز',x=>x.code||'—'],['name','القسم',x=>x.name]]);
-  $('#departmentSelect').innerHTML='<option value="">دون قسم</option>'+departments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
-  $('#employees').innerHTML=table(employees,[['employee_number','الرقم الوظيفي',x=>x.employee_number||'—'],['full_name','الاسم',x=>x.full_name],['job_title','المسمى',x=>x.job_title||'—'],['status','الحالة',x=>x.status]]);
-  if(role==='manager')$('#compEmployee').innerHTML='<option value="">اختر الموظف</option>'+employees.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+'</option>').join('');
-  document.querySelector('#departmentForm button').classList.toggle('hidden',role==='finance');
-  document.querySelector('#employeeForm button').classList.toggle('hidden',role==='finance');
- }
+ try{
+  const mine=await req('GET','/erp-departments/my-departments');
+  contractorDepartments=mine.departments||[];
+  let session=null;try{session=await req('GET','/erp-departments/session')}catch(_){}
+  activeDepartment=session?.department||null;activeDepartmentRole=session?.role||null;
+  renderContractorDepartments();
+  if(!session){
+   $('#company').textContent='اختر دائرة العمل المصرح بها لفتح لوحة التشغيل.';
+   $('#metrics').innerHTML='';$('#finance').classList.add('hidden');$('#hr').classList.add('hidden');
+   document.querySelector('.tabs').classList.add('hidden');
+   msg('تسجيل الدخول إلى الدائرة يتم بصلاحية داخلية يمنحها مدير الشركة.');
+   return;
+  }
+  document.querySelector('.tabs').classList.remove('hidden');
+  const o=await req('GET','/contractor-erp/overview');
+  $('#company').textContent=o.company.name+' · '+o.company.country+' · '+departmentLabels[activeDepartment][0];
+  const financeAllowed=activeDepartment==='accounting_inventory',hrAllowed=activeDepartment==='hr';
+  document.querySelector('[data-tab="finance"]').classList.toggle('hidden',!financeAllowed);
+  document.querySelector('[data-tab="hr"]').classList.toggle('hidden',!hrAllowed);
+  $('#finance').classList.toggle('hidden',!financeAllowed);$('#hr').classList.toggle('hidden',!hrAllowed);
+  document.querySelector('[data-tab="finance"]').classList.toggle('active',financeAllowed);
+  document.querySelector('[data-tab="hr"]').classList.toggle('active',hrAllowed);
+  const labels=financeAllowed?[['accounts','الحسابات'],['journals','القيود']]:[['departments','الأقسام'],['employees','الموظفون'],['payrollRuns','مسيرات الرواتب']];
+  $('#metrics').innerHTML=labels.map(x=>'<article class="metric"><span class="muted">'+x[1]+'</span><strong>'+((o.counts||{})[x[0]]??'—')+'</strong></article>').join('');
+  if(financeAllowed){
+   const [a,j,t,cs,rs]=await Promise.all([req('GET','/contractor-erp/accounts'),req('GET','/contractor-erp/journals'),req('GET','/contractor-erp/trial-balance'),req('GET','/contractor-erp/currency/settings'),req('GET','/contractor-erp/currency/rates')]);
+   accounts=a.accounts;
+   $('#accounts').innerHTML=table(accounts,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['account_type','النوع',x=>x.account_type]]);
+   $('#journals').innerHTML=table(j.journals,[['journal_number','رقم القيد',x=>x.journal_number],['journal_date','التاريخ',x=>x.journal_date],['description','البيان',x=>x.description],['total_debit','المدين',x=>x.total_debit||0],['total_credit','الدائن',x=>x.total_credit||0],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+j.journals.filter(x=>x.status==='draft'&&activeDepartmentRole!=='viewer').map(x=>'<button class="action post-journal" data-id="'+esc(x.id)+'">ترحيل '+esc(x.journal_number)+'</button>').join('')+'</div>';
+   $('#trialBalance').innerHTML=table(t.rows,[['code','الرمز',x=>x.code],['name','الحساب',x=>x.name],['currency','العملة',x=>x.currency],['debit','مدين',x=>x.debit],['credit','دائن',x=>x.credit]]);
+   $('#baseCurrency').innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'" '+(c===cs.settings.base_currency?'selected':'')+'>'+c+'</option>').join('');
+   document.querySelectorAll('.currency-options').forEach(el=>el.innerHTML=cs.supportedCurrencies.map(c=>'<option value="'+c+'">'+c+'</option>').join(''));
+   $('#exchangeRates').innerHTML=table(rs.rates,[['from_currency','من',x=>x.from_currency],['to_currency','إلى',x=>x.to_currency],['rate','السعر',x=>x.rate],['effective_date','تاريخ السريان',x=>x.effective_date]]);
+   document.querySelector('#currencyForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
+   document.querySelector('#rateForm button').classList.toggle('hidden',activeDepartmentRole==='viewer');
+   $('#journalLines').innerHTML=lineRow()+lineRow();
+  }
+  if(hrAllowed){
+   const [d,e,r]=await Promise.all([req('GET','/contractor-erp/departments'),req('GET','/contractor-erp/employees'),req('GET','/contractor-erp/payroll/runs')]);
+   departments=d.departments;employees=e.employees;
+   $('#departments').innerHTML=table(departments,[['code','الرمز',x=>x.code||'—'],['name','القسم',x=>x.name]]);
+   $('#departmentSelect').innerHTML='<option value="">دون قسم</option>'+departments.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+   $('#employees').innerHTML=table(employees,[['employee_number','الرقم الوظيفي',x=>x.employee_number||'—'],['full_name','الاسم',x=>x.full_name],['job_title','المسمى',x=>x.job_title||'—'],['status','الحالة',x=>x.status]]);
+   $('#compEmployee').innerHTML='<option value="">اختر الموظف</option>'+employees.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+'</option>').join('');
+   $('#payrollRuns').innerHTML=table(r.runs,[['period','الفترة',x=>x.period],['currency','عملة المسير',x=>x.currency],['total_net','الصافي',x=>x.total_net],['base_currency','العملة الأساسية',x=>x.base_currency||x.currency],['base_total_net','الصافي بالأساسية',x=>x.base_total_net??x.total_net],['status','الحالة',x=>x.status==='posted'?'مرحل':'مسودة']])+'<div class="rowactions">'+r.runs.map(x=>'<button class="action secondary payroll-detail" data-id="'+esc(x.id)+'">تفاصيل وكشوف الرواتب</button>'+(x.status==='draft'&&activeDepartmentRole!=='viewer'?'<button class="action post-payroll" data-id="'+esc(x.id)+'">ترحيل المسير</button>':'')).join('')+'</div>';
+   const canManage=activeDepartmentRole==='department_admin'||activeDepartmentRole==='operator';
+   document.querySelector('#departmentForm button').classList.toggle('hidden',!canManage);
+   document.querySelector('#employeeForm button').classList.toggle('hidden',!canManage);
+   document.querySelector('#compForm button').classList.toggle('hidden',!canManage);
+   document.querySelector('#payrollForm button').classList.toggle('hidden',!canManage);
+  }
+  msg('الدائرة الحالية: '+departmentLabels[activeDepartment][0]+' · بيانات الشركة معزولة وصلاحياتك داخلية.');
+ }catch(e){if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)}
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('hidden'))return;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));$('#finance').classList.toggle('hidden',b.dataset.tab!=='finance');$('#hr').classList.toggle('hidden',b.dataset.tab!=='hr')}));
 $('#addLine').onclick=()=>$('#journalLines').insertAdjacentHTML('beforeend',lineRow());
@@ -75,6 +117,7 @@ $('#departmentForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new For
 $('#employeeForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/employees',{fullName:f.get('fullName'),employeeNumber:f.get('employeeNumber'),email:f.get('email'),phone:f.get('phone'),departmentId:f.get('departmentId'),jobTitle:f.get('jobTitle'),startDate:f.get('startDate')});ev.target.reset();await load();msg('تمت إضافة الموظف.')}catch(e){msg(e.message,true)}};
 $('#compForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),id=f.get('employeeId');await req('PUT','/contractor-erp/payroll/employees/'+encodeURIComponent(id)+'/compensation',{currency:f.get('currency'),basicSalary:Number(f.get('basicSalary')),allowances:Number(f.get('allowances')),deductions:Number(f.get('deductions')),effectiveFrom:f.get('effectiveFrom')});msg('تم حفظ استحقاقات الموظف.');}catch(e){msg(e.message,true)}};
 $('#payrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});await load();msg('تم إنشاء مسودة مسير الرواتب.')}catch(e){msg(e.message,true)}};
+const currencyPanel=document.querySelector('#currencyForm')?.closest('.panel');if(currencyPanel)$('#finance').appendChild(currencyPanel);
 API.me().then(()=>load()).catch(e=>{if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)});
 })();
 </script></body></html>
