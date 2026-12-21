@@ -158,6 +158,8 @@ router.get('/payroll/runs',wrap(async(req,res)=>{
 }));
 router.post('/payroll/runs',wrap(async(req,res)=>{
  const m=companyContext(req,['manager','finance']),b=req.body||{},period=clip(b.period,7),currency=clip(b.currency,3).toUpperCase(),db=getDB();
+ if(req.department&&req.department.role!=='department_admin')throw E.forbidden('إنشاء مسودة مسير الرواتب يتطلب اعتماد مدير الدائرة.');
+ if(!req.department&&m.role!=='manager')throw E.forbidden('إنشاء مسير الرواتب متاح لمدير الشركة فقط.');
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)||!/^[A-Z]{3}$/.test(currency))throw E.validation('حدد فترة الرواتب والعملة بشكل صحيح.');
  const lastDay=new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).toISOString().slice(0,10);
  const unapproved=db.prepare("SELECT COUNT(*) n FROM contractor_erp_employees WHERE company_id=? AND status='active' AND payroll_approved_at IS NULL").get(m.company_id).n;
