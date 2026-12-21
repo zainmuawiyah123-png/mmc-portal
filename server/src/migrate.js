@@ -1523,6 +1523,13 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
 
+  // Apply ERP schema changes transactionally after the legacy additive upgrades.
+  const hasData = !!db.prepare('SELECT 1 FROM users LIMIT 1').get();
+  require('./migrations/runner').runMigrations(db, {
+    backupDir: hasData && dbPath !== ':memory:' ? config.BACKUP_DIR : null,
+    log: (message) => { if (process.env.NODE_ENV !== 'test') console.log(message); }
+  });
+
   return db;
 }
 

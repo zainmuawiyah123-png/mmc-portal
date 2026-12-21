@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ERP الجهة المشترية · MMC</title>
+<link rel="stylesheet" href="../portal/pt-9f3c7a1e5b2d/assets/portal.css">
+<style>
+:root{--erp-ink:#14243a;--erp-muted:#718096;--erp-line:#e4eaf1;--erp-bg:#f4f7fb;--erp-accent:#bd8b43}
+body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24px}.erp-top{display:flex;align-items:center;gap:18px;background:#14243a;color:#fff;padding:22px 26px;border-radius:18px}.erp-mark{width:48px;height:48px;border-radius:14px;background:#bd8b43;color:#14243a;display:grid;place-items:center;font-size:24px;font-weight:900}.erp-top h1{margin:0;font-size:23px}.erp-top p{margin:5px 0 0;color:#c5d0df;font-size:13px}.erp-top .spacer{flex:1}.erp-top a,.erp-top button{color:#fff;border:1px solid #52647c;background:#263b59;border-radius:9px;padding:9px 13px;text-decoration:none}.erp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}.metric,.module,.panel{background:#fff;border:1px solid var(--erp-line);border-radius:14px;padding:18px}.metric span{color:var(--erp-muted);font-size:12px}.metric strong{display:block;font-size:28px;margin-top:9px;color:var(--erp-ink)}.metric small{color:var(--erp-muted)}.erp-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.8fr);gap:16px}.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}.section-head h2{font-size:17px;margin:0;color:var(--erp-ink)}.modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.department-circles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:18px 0}.department-circle{min-height:210px;border:1px solid var(--erp-line);border-radius:18px;background:#fff;padding:18px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;cursor:pointer;color:var(--erp-ink);font:inherit}.department-circle .ico{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#f4efe6;color:#8d652b;font-size:25px}.department-circle b{font-size:14px}.department-circle small{color:var(--erp-muted);line-height:1.6}.department-circle.active{border:2px solid #bd8b43;background:#fffaf2}.department-circle:disabled{opacity:.48;cursor:not-allowed}@media(max-width:1050px){.department-circles{grid-template-columns:repeat(2,minmax(0,1fr))}}.module{display:flex;gap:13px;align-items:flex-start;text-decoration:none;color:inherit;transition:.15s}.module:hover{border-color:#bd8b43;transform:translateY(-2px)}.module .ico{width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:#f4efe6;color:#8d652b;display:grid;place-items:center;font-size:20px}.module b{display:block;margin:2px 0 5px;color:var(--erp-ink)}.module small{color:var(--erp-muted);line-height:1.7}.module em{display:block;font-style:normal;color:#9a7136;font-size:11px;margin-top:7px}.feed{display:grid;gap:9px}.feed-item{padding:11px 0;border-bottom:1px solid var(--erp-line);font-size:13px}.feed-item:last-child{border:0}.muted{color:var(--erp-muted);font-size:12px}.quick{display:grid;gap:9px}.quick a{padding:11px 13px;border:1px solid var(--erp-line);border-radius:9px;text-decoration:none;color:var(--erp-ink);font-weight:700;font-size:13px}.quick a:hover{background:#f8fafc}.notice{padding:12px 14px;background:#fff8ec;border:1px solid #f0dfc3;border-radius:10px;color:#765827;font-size:12px;line-height:1.8;margin-top:14px}.statusline{font-size:12px;color:var(--erp-muted);margin:12px 2px}.empty{padding:20px;text-align:center;color:var(--erp-muted);font-size:13px}
+@media(max-width:950px){.erp-grid{grid-template-columns:repeat(2,1fr)}.erp-layout{grid-template-columns:1fr}}@media(max-width:600px){.erp-shell{padding:12px}.erp-top{padding:17px;flex-wrap:wrap}.erp-top .spacer{display:none}.modules{grid-template-columns:1fr}.erp-grid{gap:9px}.metric{padding:13px}.metric strong{font-size:23px}}
+</style><style>
+.module-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.module-group{border:1px solid var(--erp-line);border-radius:12px;padding:16px;background:#fff}
+.module-group h3{font-size:16px;margin:0 0 12px;color:var(--erp-ink)}
+.module-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.module-links a{display:block;padding:10px 12px;border:1px solid var(--erp-line);border-radius:9px;text-decoration:none;color:var(--erp-ink);font-size:13px;font-weight:650;line-height:1.6}
+.module-links a:hover{background:#f4f7fa;border-color:#9aafc4}
+@media(max-width:700px){.module-groups,.module-links{grid-template-columns:1fr}}
+</style></head>
+<body data-page="buyer-erp"><div class="erp-shell">
+<header class="erp-top"><div class="erp-mark">M</div><div><div style="font-size:11px;letter-spacing:1.5px;color:#d4b47e">MMC · BUYER ERP</div><h1>منظومة إدارة المشتريات المؤسسية</h1><p>من تخطيط الاحتياج إلى المنافسة والترسية وإدارة العقود والرقابة</p></div><div class="spacer"></div><span style="font-size:13px;color:#d5deea;border:1px solid #52647c;border-radius:9px;padding:9px 13px">معاينة فقط · دون دخول أو اشتراك</span><button id="languageToggle" type="button" style="color:#fff;border:1px solid #52647c;background:#263b59;border-radius:9px;padding:9px 13px">English</button></header>
+<div id="msg" class="statusline">وضع المعاينة العامة — لا يتم تحميل بيانات أو إنشاء جلسة تشغيل.</div>
+<main>
+<section class="panel"><div class="section-head"><h2>مراكز العمل</h2><span class="muted">الوحدات التشغيلية للجهة المشترية</span></div>
+<div class="module-groups" id="buyerModuleGroups">
+<section class="module-group"><h3 data-ar="إدارة الجهة الطالبة" data-en="Requesting Entity Management">إدارة الجهة الطالبة</h3><div class="module-links">
+<a href="../org/index.html" data-ar="طلبات الجهة وإدارة الطلبات" data-en="Organization Requests & Request Management">طلبات الجهة وإدارة الطلبات</a>
+<a href="../org/index.html" data-ar="إنشاء الاحتياج وطلب الشراء" data-en="Create a Need & Purchase Request">إنشاء الاحتياج وطلب الشراء</a>
+<a href="../org/index.html" data-ar="مسار المراجعة والاعتمادات" data-en="Review & Approval Workflow">مسار المراجعة والاعتمادات</a>
+<a href="../org/index.html" data-ar="وثائق العطاء والسجل" data-en="Tender Documents & History">وثائق العطاء والسجل</a>
+<a href="../org/index.html" data-ar="فريق الجهة والأعضاء" data-en="Entity Team & Members">فريق الجهة والأعضاء</a>
+<a href="../org/index.html" data-ar="دعوة الأعضاء والصلاحيات" data-en="Invite Members & Permissions">دعوة الأعضاء والصلاحيات</a>
+</div></section>
+<section class="module-group"><h3 data-ar="إدارة المشتريات والعطاءات" data-en="Procurement & Tender Management">إدارة المشتريات والعطاءات</h3><div class="module-links">
+<a href="../procurement/index.html" data-ar="لوحة المشتريات" data-en="Procurement Dashboard">لوحة المشتريات</a>
+<a href="../procurement/index.html" data-ar="توثيق الجهة" data-en="Entity Verification">توثيق الجهة</a>
+<a href="../procurement/index.html" data-ar="إنشاء العطاء الإلكتروني" data-en="Create Electronic Tender">إنشاء العطاء الإلكتروني</a>
+<a href="../procurement/index.html" data-ar="العطاءات المنشورة ومتابعتها" data-en="Published Tenders & Tracking">العطاءات المنشورة ومتابعتها</a>
+<a href="../procurement/index.html" data-ar="متطلبات العطاء والوثائق" data-en="Tender Requirements & Documents">متطلبات العطاء والوثائق</a>
+<a href="../procurement/committee.html" data-ar="لجنة التقييم وأعضاؤها" data-en="Evaluation Committee & Members">لجنة التقييم وأعضاؤها</a>
+<a href="../procurement/committee.html" data-ar="مصفوفة التقييم والدرجات" data-en="Evaluation Matrix & Scores">مصفوفة التقييم والدرجات</a>
+</div></section>
+<section class="module-group"><h3 data-ar="الترسيات والعقود والفواتير" data-en="Awards, Contracts & Invoices">الترسيات والعقود والفواتير</h3><div class="module-links">
+<a href="../org/index.html" data-ar="قرارات الترسية" data-en="Award Decisions">قرارات الترسية</a>
+<a href="../org/index.html" data-ar="أوامر الشراء" data-en="Purchase Orders">أوامر الشراء</a>
+<a href="../org/index.html" data-ar="فواتير المشاريع" data-en="Project Invoices">فواتير المشاريع</a>
+<a href="../org/index.html" data-ar="متابعة المشاريع" data-en="Project Tracking">متابعة المشاريع</a>
+</div></section>
+<section class="module-group"><h3 data-ar="المالية والمحاسبة" data-en="Finance & Accounting">المالية والمحاسبة</h3><div class="module-links">
+<a href="./accounting.html" data-ar="دليل الحسابات" data-en="Chart of Accounts">دليل الحسابات</a>
+<a href="./accounting.html" data-ar="القيود المحاسبية واليومية" data-en="Accounting & Journal Entries">القيود المحاسبية واليومية</a>
+<a href="./accounting.html" data-ar="ميزان المراجعة والأرصدة" data-en="Trial Balance & Account Balances">ميزان المراجعة والأرصدة</a>
+<a href="./modules.html" data-ar="المالية والتقارير والذمم" data-en="Finance, Reports & Receivables">المالية والتقارير والذمم</a>
+</div></section>
+<section class="module-group"><h3 data-ar="الموارد البشرية والرواتب" data-en="Human Resources & Payroll">الموارد البشرية والرواتب</h3><div class="module-links">
+<a href="./hr.html" data-ar="الأقسام والإدارات" data-en="Departments">الأقسام والإدارات</a>
+<a href="./hr.html" data-ar="ملفات الموظفين" data-en="Employee Records">ملفات الموظفين</a>
+<a href="./hr.html" data-ar="الاستحقاقات والرواتب" data-en="Compensation & Payroll">الاستحقاقات والرواتب</a>
+<a href="./hr.html" data-ar="مسيرات الرواتب" data-en="Payroll Runs">مسيرات الرواتب</a>
+<a href="./modules.html" data-ar="تقارير الموارد البشرية" data-en="HR Reports">تقارير الموارد البشرية</a>
+</div></section>
+<section class="module-group"><h3 data-ar="المخزون والأصول والتقارير" data-en="Inventory, Assets & Reports">المخزون والأصول والتقارير</h3><div class="module-links">
+<a href="./modules.html" data-ar="المخزون والمستودعات" data-en="Inventory & Warehouses">المخزون والمستودعات</a>
+<a href="./modules.html" data-ar="حركات المخزون" data-en="Inventory Movements">حركات المخزون</a>
+<a href="./modules.html" data-ar="الأصول الثابتة" data-en="Fixed Assets">الأصول الثابتة</a>
+<a href="./modules.html" data-ar="تقارير الذمم وأعمار الديون" data-en="Receivables & Aging Reports">تقارير الذمم وأعمار الديون</a>
+</div></section></div>
+<div class="notice" data-ar="هذه خريطة تنقل للأقسام والصفحات المتاحة. تظل بيانات التشغيل وتسجيل الدخول والصلاحيات محمية في صفحاتها الأصلية." data-en="This is a navigation map of available modules and pages. Operational data, sign-in, and permissions remain protected on their original pages.">هذه خريطة تنقل للأقسام والصفحات المتاحة. تظل بيانات التشغيل وتسجيل الدخول والصلاحيات محمية في صفحاتها الأصلية.</div>
+</section>
+<section class="panel" style="margin-top:16px"><div class="section-head"><h2>ملاحظات المعاينة</h2></div><div class="feed"><div class="feed-item">هذه واجهة مراجعة للتنقل فقط، ولا تعرض سجلات جهة أو بيانات تشغيلية.</div><div class="feed-item">اختر إحدى الدوائر الأربع لفتح الصفحة المقابلة في المنصة الرئيسية.</div><div class="feed-item">تسجيل الدخول والاشتراكات والصلاحيات الفعلية تبقى كما هي في النظام التشغيلي.</div></div></section>
+</main></div>
+<script>
+(function(){
+const $=id=>document.getElementById(id), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function say(s,bad){$('msg').textContent=s;$('msg').style.color=bad?'#a33232':'#718096'}
+function date(v){if(!v)return '';const d=new Date(typeof v==='number'?v*1000:v);return isNaN(d)?'':d.toLocaleDateString('ar-JO')}
+let buyerDepartments=[];
+const departmentLabels={
+ requesting:['إدارة الجهة الطالبة','الاحتياجات وطلبات الشراء','⌂'],
+ procurement:['إدارة المشتريات','العطاءات والموردون وأوامر الشراء','▤'],
+ finance:['الإدارة المالية','المحاسبة والالتزامات والفواتير','◫'],
+ hr:['إدارة الموارد البشرية','الموظفون والملفات الوظيفية','♙']
+};
+async function selectBuyerDepartment(key){
+ const destinations={requesting:'../org/index.html',procurement:'../procurement/index.html',finance:'./accounting.html',hr:'./hr.html'};
+ location.href=destinations[key]||'/';
+}
+function renderBuyerDepartments(active){
+ const host=$('departmentAccess');
+ host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>{
+  const allowed=true;
+  return '<button class="department-circle '+(active===key?'active':'')+'" data-department="'+key+'" '+(!allowed?'disabled':'')+'><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>'+(active===key?'الدائرة الحالية':allowed?'فتح لوحة التشغيل':'لا توجد صلاحية ممنوحة')+'</small></button>';
+ }).join('');
+ host.querySelectorAll('[data-department]').forEach(b=>b.addEventListener('click',async()=>{
+  try{await selectBuyerDepartment(b.dataset.department)}catch(e){say(e.message||'تعذر فتح الدائرة',true)}
+ }));
+}
+say('وضع المعاينة: خريطة الأقسام جاهزة للتنقل. لا يتم تحميل بيانات أو إنشاء جلسات تشغيل.');
+})();
+</script><script>
+(function(){
+const dict={"منظومة إدارة المشتريات المؤسسية":"Enterprise Procurement Management System","Enterprise Procurement Management System":"منظومة إدارة المشتريات المؤسسية","من تخطيط الاحتياج إلى المنافسة والترسية وإدارة العقود والرقابة":"From needs planning to tendering, award, contract management, and oversight","From needs planning to tendering, award, contract management, and oversight":"من تخطيط الاحتياج إلى المنافسة والترسية وإدارة العقود والرقابة","تحديث":"Refresh","Refresh":"تحديث","خروج":"Sign out","Sign out":"خروج","جارٍ تحميل بيانات الجهة وصلاحيات المستخدم...":"Loading organization data and user permissions...","Loading organization data and user permissions...":"جارٍ تحميل بيانات الجهة وصلاحيات المستخدم...","طلبات الشراء":"Purchase Requests","Purchase Requests":"طلبات الشراء","قيد المراجعة":"Under Review","Under Review":"قيد المراجعة","جاهز للمشتريات":"Ready for Procurement","Ready for Procurement":"جاهز للمشتريات","العطاءات المنشورة":"Published Tenders","Published Tenders":"العطاءات المنشورة","المشاريع":"Projects","Projects":"المشاريع","الترسيات":"Awards","Awards":"الترسيات","أوامر الشراء":"Purchase Orders","Purchase Orders":"أوامر الشراء","الفواتير":"Invoices","Invoices":"الفواتير","طلبات الجهة المسجلة":"Organization requests","Organization requests":"طلبات الجهة المسجلة","طلبات تحتاج إجراء":"Requests requiring action","Requests requiring action":"طلبات تحتاج إجراء","طلبات جاهزة للتجهيز":"Requests ready for processing","Requests ready for processing":"طلبات جاهزة للتجهيز","وفق بيانات الطلبات المتاحة":"Based on available request data","Based on available request data":"وفق بيانات الطلبات المتاحة","مشاريع الجهة":"Organization projects","Organization projects":"مشاريع الجهة","قرارات الترسية المسجلة":"Recorded award decisions","Recorded award decisions":"قرارات الترسية المسجلة","أوامر الجهة":"Organization purchase orders","Organization purchase orders":"أوامر الجهة","فواتير المشاريع":"Project invoices","Project invoices":"فواتير المشاريع","مراكز العمل":"Workspaces","Workspaces":"مراكز العمل","الوحدات التشغيلية للجهة المشترية":"Operational units for the buyer organization","Operational units for the buyer organization":"الوحدات التشغيلية للجهة المشترية","تُعرض هنا الوحدات المتاحة فعلياً في النظام. لا يتم احتساب مؤشرات أو إنشاء سجلات تجريبية؛ وأي إجراء تشغيلي يُنفّذ داخل الوحدة المختصة وفق صلاحيات حساب الجهة.":"Only operational units available in the system are shown here. No metrics are fabricated and no demo records are created. Actions are performed in the relevant unit according to the organization account permissions.","Only operational units available in the system are shown here. No metrics are fabricated and no demo records are created. Actions are performed in the relevant unit according to the organization account permissions.":"تُعرض هنا الوحدات المتاحة فعلياً في النظام. لا يتم احتساب مؤشرات أو إنشاء سجلات تجريبية؛ وأي إجراء تشغيلي يُنفّذ داخل الوحدة المختصة وفق صلاحيات حساب الجهة.","صلاحيات موظفي الدوائر":"Department Staff Permissions","Department Staff Permissions":"صلاحيات موظفي الدوائر","إدارة داخلية من مدير الجهة":"Internal administration by the organization administrator","Internal administration by the organization administrator":"إدارة داخلية من مدير الجهة","اختر الموظف":"Select employee","Select employee":"اختر الموظف","إدارة الجهة الطالبة":"Requesting Department","Requesting Department":"إدارة الجهة الطالبة","إدارة المشتريات":"Procurement Department","Procurement Department":"إدارة المشتريات","الإدارة المالية":"Finance Department","Finance Department":"الإدارة المالية","الموارد البشرية":"Human Resources","Human Resources":"الموارد البشرية","موظف تشغيل":"Operator","Operator":"موظف تشغيل","مشاهدة فقط":"View only","View only":"مشاهدة فقط","مسؤول الدائرة":"Department Administrator","Department Administrator":"مسؤول الدائرة","منح الصلاحية":"Grant Permission","Grant Permission":"منح الصلاحية","آخر طلبات الشراء":"Recent Purchase Requests","Recent Purchase Requests":"آخر طلبات الشراء","فتح سجل الطلبات ←":"Open request register →","Open request register →":"فتح سجل الطلبات ←","حوكمة وصلاحيات":"Governance & Permissions","Governance & Permissions":"حوكمة وصلاحيات","فصل أدوار العمل":"Segregation of Duties","Segregation of Duties":"فصل أدوار العمل","الطالب · المشاريع · المشتريات · المالية · مدير الجهة":"Requester · Projects · Procurement · Finance · Organization Admin","Requester · Projects · Procurement · Finance · Organization Admin":"الطالب · المشاريع · المشتريات · المالية · مدير الجهة","سياق بيانات الجهة":"Organization Data Context","Organization Data Context":"سياق بيانات الجهة","تُحمّل السجلات من واجهات النظام المحمية، ولا تُعرض بيانات جهات أخرى.":"Records are loaded through protected system APIs; other organizations’ data is not exposed.","Records are loaded through protected system APIs; other organizations’ data is not exposed.":"تُحمّل السجلات من واجهات النظام المحمية، ولا تُعرض بيانات جهات أخرى.","مسار تدقيق":"Audit Trail","Audit Trail":"مسار تدقيق","تُدار الموافقات والإجراءات داخل وحداتها الأصلية.":"Approvals and actions are managed within their respective modules.","Approvals and actions are managed within their respective modules.":"تُدار الموافقات والإجراءات داخل وحداتها الأصلية.","اختر إحدى الدوائر المصرح بها لفتح لوحة تشغيلها.":"Choose an authorized department to open its workspace.","Choose an authorized department to open its workspace.":"اختر إحدى الدوائر المصرح بها لفتح لوحة تشغيلها.","اختر الدائرة أولاً. لا يتم تحميل بياناتها قبل تفعيل جلسة الدخول الداخلية.":"Choose a department first. Its data is not loaded until its internal session is active.","Choose a department first. Its data is not loaded until its internal session is active.":"اختر الدائرة أولاً. لا يتم تحميل بياناتها قبل تفعيل جلسة الدخول الداخلية.","لا توجد طلبات مسجلة حالياً.":"No requests have been recorded yet.","No requests have been recorded yet.":"لا توجد طلبات مسجلة حالياً.","الترسيات المسجلة: ":"Recorded awards: ","Recorded awards: ":"الترسيات المسجلة: ","أوامر الشراء: ":"Purchase orders: ","Purchase orders: ":"أوامر الشراء: ","الفواتير: ":"Invoices: ","Invoices: ":"الفواتير: ","الحسابات: ":"Accounts: ","Accounts: ":"الحسابات: "," · القيود: ":" · Journal entries: "," · Journal entries: ":" · القيود: ","الموظفون المرتبطون بالجهة: ":"Employees linked to the organization: ","Employees linked to the organization: ":"الموظفون المرتبطون بالجهة: ","تظهر بيانات الموظفين ضمن صلاحية الموارد البشرية فقط.":"Employee data is visible only with Human Resources permission.","Employee data is visible only with Human Resources permission.":"تظهر بيانات الموظفين ضمن صلاحية الموارد البشرية فقط.","الدائرة الحالية: ":"Current department: ","Current department: ":"الدائرة الحالية: "," · جلسة داخلية مستقلة ومحمية.":" · Separate, protected internal session."," · Separate, protected internal session.":" · جلسة داخلية مستقلة ومحمية.","يلزم تسجيل الدخول بحساب الجهة المشترية.":"Sign in with a buyer organization account.","Sign in with a buyer organization account.":"يلزم تسجيل الدخول بحساب الجهة المشترية.","سجّل الدخول للوصول إلى مساحة الجهة.":"Sign in to access the organization workspace.","Sign in to access the organization workspace.":"سجّل الدخول للوصول إلى مساحة الجهة.","تعذر تحميل الدائرة: ":"Could not load department: ","Could not load department: ":"تعذر تحميل الدائرة: ","اختر الموظف أولاً.":"Select an employee first.","Select an employee first.":"اختر الموظف أولاً.","تم منح صلاحية الدائرة للموظف.":"Department permission granted to the employee.","Department permission granted to the employee.":"تم منح صلاحية الدائرة للموظف.","تعذر منح الصلاحية":"Could not grant permission","Could not grant permission":"تعذر منح الصلاحية","وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية.":"Preview mode: select a department to open its page on the main platform.","Preview mode: select a department to open its page on the main platform.":"وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية.","الاحتياجات وطلبات الشراء":"Needs & Purchase Requests","Needs & Purchase Requests":"الاحتياجات وطلبات الشراء","العطاءات والموردون وأوامر الشراء":"Tenders, Suppliers & Purchase Orders","Tenders, Suppliers & Purchase Orders":"العطاءات والموردون وأوامر الشراء","المحاسبة والالتزامات والفواتير":"Accounting, Commitments & Invoices","Accounting, Commitments & Invoices":"المحاسبة والالتزامات والفواتير","الموظفون والملفات الوظيفية":"Employees & Personnel Records","Employees & Personnel Records":"الموظفون والملفات الوظيفية","الدائرة الحالية":"Current department","Current department":"الدائرة الحالية","فتح لوحة التشغيل":"Open workspace","Open workspace":"فتح لوحة التشغيل","لا توجد صلاحية ممنوحة":"No permission granted","No permission granted":"لا توجد صلاحية ممنوحة"};
+let lang=localStorage.getItem('mmc_erp_language')||'ar';
+const button=document.getElementById('languageToggle');
+function translateNode(node){
+ if(node.nodeType===Node.TEXT_NODE){const v=node.nodeValue.trim();if(dict[v])node.nodeValue=node.nodeValue.replace(v,dict[v]);}
+ else if(node.nodeType===Node.ELEMENT_NODE){for(const attr of ['placeholder','title','aria-label']){const v=node.getAttribute(attr);if(v&&dict[v])node.setAttribute(attr,dict[v]);}node.childNodes.forEach(translateNode);}
+}
+function apply(){
+ document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.body.dir=lang==='ar'?'rtl':'ltr';
+ translateNode(document.body);button.textContent=lang==='ar'?'English':'العربية';
+}
+button.addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('mmc_erp_language',lang);apply();});
+new MutationObserver(records=>{for(const r of records)r.addedNodes.forEach(translateNode)}).observe(document.body,{childList:true,subtree:true});
+window.addEventListener('storage',e=>{if(e.key==='mmc_erp_language'){lang=e.newValue||'ar';apply();}});
+apply();
+})();
+</script><script>
+(function(){
+ function syncModules(){const lang=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('#buyerModuleGroups [data-ar][data-en]').forEach(el=>{el.textContent=el.getAttribute('data-'+lang)});document.querySelectorAll('.notice[data-ar][data-en]').forEach(el=>el.textContent=el.getAttribute('data-'+lang));}
+ document.getElementById('languageToggle')?.addEventListener('click',()=>setTimeout(syncModules,0));syncModules();
+})();
+</script></body></html>
