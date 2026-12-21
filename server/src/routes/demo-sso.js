@@ -152,6 +152,7 @@ function presenterDemoIds() {
     presenter: 'demo_presenter_' + h.slice(0, 24),
     buyer: 'demo_procurement_' + h.slice(0, 20),
     consultant: 'demo_consultant_' + h.slice(0, 20),
+    consultantFirm: 'demo_consulting_firm_' + h.slice(0, 16),
     org: 'demo_org_procurement_' + h.slice(0, 16),
     verification: 'demo_verification_procurement_' + h.slice(0, 12)
   };
@@ -246,6 +247,28 @@ function ensureDemoConsultantIdentity() {
       db.prepare("INSERT INTO users(id,email,password_hash,name,company,role,country,plan_key,account_status) VALUES(?,?,?,?,?,'consultant','JO','free','active')")
         .run(ids.consultant, email, '!demo-sso-only:' + crypto.randomBytes(48).toString('hex'),
           'MMC Demo Consultant', 'MMC DEMO — Sample Consulting Office');
+    }
+    const firm = db.prepare('SELECT id FROM consulting_firms WHERE id=?').get(ids.consultantFirm);
+    if (!firm) {
+      const registration = 'MMC-DEMO-CONSULTANT-001';
+      const identityKey = 'JO:' + registration;
+      const existing = db.prepare('SELECT id FROM consulting_firms WHERE identity_key=?').get(identityKey);
+      if (existing && existing.id !== ids.consultantFirm) throw E.conflict('The isolated demo consulting firm conflicts with an existing legal identity.');
+      db.prepare(`INSERT INTO consulting_firms(id,legal_name,country,registration_number,identity_key,contact_email,contact_phone,specializations_json,experience_summary,website,verification_status,verification_note,verified_by,verified_at)
+        VALUES(?,'MMC Demo Consulting Office','JO',?,?,?,'+962790000001','["civil","structural","quantity_surveying"]','Isolated fictional firm used only for the MMC ERP demonstration.','https://mmc-demo.invalid','verified','Synthetic demo fixture; not a legal verification.',?,unixepoch())`)
+        .run(ids.consultantFirm, registration, identityKey, email, ids.consultant);
+      db.prepare("INSERT INTO consulting_firm_members(id,firm_id,user_id,member_role,status) VALUES(?,?,?,'owner','active')")
+        .run(uid('cfm_demo_'), ids.consultantFirm, ids.consultant);
+      db.prepare("INSERT INTO consulting_firm_verification_events(id,firm_id,actor_user_id,action,note) VALUES(?,?,?,'verified','Synthetic demo fixture; not a legal verification.')")
+        .run(uid('cfe_demo_'), ids.consultantFirm, ids.consultant);
+    }
+    const departments = ['projects','design','contracts','hr','finance','tenders'];
+    for (const department of departments) {
+      db.prepare("INSERT OR IGNORE INTO consultant_department_entitlements(firm_id,department_key,status) VALUES(?,?,'active')")
+        .run(ids.consultantFirm, department);
+      db.prepare(`INSERT OR IGNORE INTO consultant_department_members(id,firm_id,department_key,user_id,member_role,status,invited_by)
+        VALUES(?,?,?,?,'department_admin','active',?)`)
+        .run(uid('cdm_demo_'), ids.consultantFirm, department, ids.consultant, ids.consultant);
     }
     return db.prepare('SELECT * FROM users WHERE id=?').get(ids.consultant);
   })();
