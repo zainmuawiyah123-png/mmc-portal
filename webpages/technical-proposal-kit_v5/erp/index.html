@@ -24,7 +24,7 @@ body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24
 <div id="departmentAccess" class="department-circles" aria-live="polite"></div>
 <div class="notice">تُعرض هنا الوحدات المتاحة فعلياً في النظام. لا يتم احتساب مؤشرات أو إنشاء سجلات تجريبية؛ وأي إجراء تشغيلي يُنفّذ داخل الوحدة المختصة وفق صلاحيات حساب الجهة.</div>
 </section>
-<section class="panel" id="departmentAdminPanel" style="margin-top:16px;display:none"><div class="section-head"><h2>صلاحيات موظفي الدوائر</h2><span class="muted">إدارة داخلية من مدير الجهة</span></div><form id="departmentGrantForm" class="quick"><select id="departmentEmployee" required><option value="">اختر الموظف</option></select><select id="departmentKey" required><option value="requesting">إدارة الجهة الطالبة</option><option value="procurement">إدارة المشتريات</option><option value="finance">الإدارة المالية</option><option value="hr">الموارد البشرية</option></select><select id="departmentRole"><option value="operator">موظف تشغيل</option><option value="viewer">مشاهدة فقط</option><option value="department_admin">مسؤول الدائرة</option></select><button class="action" type="submit">منح الصلاحية</button></form><div id="departmentMembers" class="feed" style="margin-top:12px"></div></section><section class="panel" style="margin-top:16px"><div class="section-head"><h2>آخر طلبات الشراء</h2><a href="../org/index.html" class="muted">فتح سجل الطلبات ←</a></div><div id="recentRequests" class="feed"><div class="empty">جارٍ جلب البيانات...</div></div></section>
+<section class="panel" style="margin-top:16px"><div class="section-head"><h2>ملاحظات المعاينة</h2></div><div class="feed"><div class="feed-item">هذه واجهة مراجعة للتنقل فقط، ولا تعرض سجلات جهة أو بيانات تشغيلية.</div><div class="feed-item">اختر إحدى الدوائر الأربع لفتح الصفحة المقابلة في المنصة الرئيسية.</div><div class="feed-item">تسجيل الدخول والاشتراكات والصلاحيات الفعلية تبقى كما هي في النظام التشغيلي.</div></div></section>
 </main>
 <aside>
 
@@ -43,7 +43,7 @@ const departmentLabels={
  hr:['إدارة الموارد البشرية','الموظفون والملفات الوظيفية','♙']
 };
 async function selectBuyerDepartment(key){
- const destinations={requesting:'/org/',procurement:'/procurement/',finance:'/erp/accounting.html',hr:'/erp/hr.html'};
+ const destinations={requesting:'../org/index.html',procurement:'../procurement/index.html',finance:'./accounting.html',hr:'./hr.html'};
  location.href=destinations[key]||'/';
 }
 function renderBuyerDepartments(active){
@@ -56,42 +56,6 @@ function renderBuyerDepartments(active){
   try{await selectBuyerDepartment(b.dataset.department)}catch(e){say(e.message||'تعذر فتح الدائرة',true)}
  }));
 }
-async function load(){try{
- const me=await API.me();$('userName').textContent=me.user?.name||me.user?.email||'';
- const mine=await API.request('GET','/erp-departments/my-departments');
- buyerDepartments=mine.departments||[];
- try{const directory=await API.request('GET','/erp-departments/directory');const select=$('departmentEmployee');select.innerHTML='<option value="">اختر الموظف</option>'+directory.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name||m.email)+' · '+esc(m.role)+'</option>').join('');$('departmentAdminPanel').style.display='block';$('departmentMembers').innerHTML='<div class="muted">اختر موظفاً ودائرة لمنحه صلاحية تشغيل مستقلة. يمكن إلغاء الصلاحية من إدارة العضويات.</div>';}catch(_){}
- let session=null;
- try{session=await API.request('GET','/erp-departments/session')}catch(_){}
- renderBuyerDepartments(session?.department||null);
- if(!session){say('اختر إحدى الدوائر المصرح بها لفتح لوحة تشغيلها.');$('recentRequests').innerHTML='<div class="empty">اختر الدائرة أولاً. لا يتم تحميل بياناتها قبل تفعيل جلسة الدخول الداخلية.</div>';return;}
- const key=session.department;
- if(key==='requesting'){
-  const [requests,projects]=await Promise.all([API.request('GET','/requests'),API.request('GET','/projects')]);
-  const rows=Array.isArray(requests.requests)?requests.requests:[];
-  $('mRequests').textContent=rows.length;$('mReview').textContent=Number(requests.counts?.in_study||0)+Number(requests.counts?.awaiting_approval||0);
-  $('mReady').textContent=Number(requests.counts?.ready||0);$('mPublished').textContent=Number(requests.counts?.published||0);
-  $('mProjects').textContent=Array.isArray(projects.projects)?projects.projects.length:'—';
-  $('mAwards').textContent='—';$('mPOs').textContent='—';$('mInvoices').textContent='—';
-  $('recentRequests').innerHTML=rows.slice(0,6).map(r=>'<div class="feed-item"><b>'+esc(r.title||'طلب بدون عنوان')+'</b><div class="muted">'+esc(r.status||'')+' · '+esc(r.requester||'')+' · '+esc(date(r.updatedAt))+'</div></div>').join('')||'<div class="empty">لا توجد طلبات مسجلة حالياً.</div>';
- }else if(key==='procurement'){
-  const [awards,pos]=await Promise.all([API.request('GET','/project-finance/awards'),API.request('GET','/project-finance/purchase-orders')]);
-  $('mRequests').textContent='—';$('mReview').textContent='—';$('mReady').textContent='—';$('mPublished').textContent='—';$('mProjects').textContent='—';
-  $('mAwards').textContent=awards.awards?.length||0;$('mPOs').textContent=pos.purchaseOrders?.length||0;$('mInvoices').textContent='—';
-  $('recentRequests').innerHTML='<div class="feed-item">الترسيات المسجلة: '+(awards.awards?.length||0)+'</div><div class="feed-item">أوامر الشراء: '+(pos.purchaseOrders?.length||0)+'</div>';
- }else if(key==='finance'){
-  const [invoices,accounting]=await Promise.all([API.request('GET','/project-finance/invoices'),API.request('GET','/erp/accounting/overview')]);
-  $('mRequests').textContent='—';$('mReview').textContent='—';$('mReady').textContent='—';$('mPublished').textContent='—';$('mProjects').textContent='—';$('mAwards').textContent='—';$('mPOs').textContent='—';
-  $('mInvoices').textContent=invoices.invoices?.length||0;
-  $('recentRequests').innerHTML='<div class="feed-item">الفواتير: '+(invoices.invoices?.length||0)+'</div><div class="feed-item">الحسابات: '+(accounting.counts?.accounts??'—')+' · القيود: '+(accounting.counts?.journals??'—')+'</div>';
- }else if(key==='hr'){
-  const employees=await API.request('GET','/erp/employees');
-  $('mRequests').textContent='—';$('mReview').textContent='—';$('mReady').textContent='—';$('mPublished').textContent='—';$('mProjects').textContent='—';$('mAwards').textContent='—';$('mPOs').textContent='—';$('mInvoices').textContent='—';
-  $('recentRequests').innerHTML='<div class="feed-item">الموظفون المرتبطون بالجهة: '+(employees.employees?.length||0)+'</div><div class="muted">تظهر بيانات الموظفين ضمن صلاحية الموارد البشرية فقط.</div>';
- }
- say('الدائرة الحالية: '+departmentLabels[key][0]+' · جلسة داخلية مستقلة ومحمية.');
- }catch(e){if(e.status===401){say('يلزم تسجيل الدخول بحساب الجهة المشترية.',true);$('recentRequests').innerHTML='<div class="empty">سجّل الدخول للوصول إلى مساحة الجهة.</div>'}else say('تعذر تحميل الدائرة: '+(e.message||'خطأ غير معروف'),true)}}
-$('departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{const userId=$('departmentEmployee').value,department=$('departmentKey').value,role=$('departmentRole').value;if(!userId)throw new Error('اختر الموظف أولاً.');await API.request('POST','/erp-departments/memberships',{audience:'buyer',department,userId,role});say('تم منح صلاحية الدائرة للموظف.');}catch(e){say(e.message||'تعذر منح الصلاحية',true)}});
 renderBuyerDepartments(null);say('وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية. لا يتم تحميل بيانات أو إنشاء جلسات تشغيل.');
 })();
 </script><script>
