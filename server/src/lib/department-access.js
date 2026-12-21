@@ -47,12 +47,17 @@ function resolveMembership(user, audience, department) {
 
 function assertActiveAccess(user, audience, department) {
   const found = resolveMembership(user, audience, department);
-  if (!found || !found.member || found.member.status !== 'active') {
-    throw E.forbidden('لم يمنحك مدير الجهة صلاحية دخول هذه الدائرة أو أن صلاحيتك موقوفة.');
+  if (!found) throw E.forbidden('لا تنتمي إلى هذه الجهة أو الشركة.');
+  // The tenant manager administers all internal units; staff need an explicit grant.
+  if (audience === 'buyer' && getDB().prepare("SELECT 1 FROM org_members WHERE org_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id)) {
+    return { tenantId: found.tenantId, memberRole: 'department_admin' };
   }
+  if (audience === 'contractor' && getDB().prepare("SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id)) {
+    return { tenantId: found.tenantId, memberRole: 'department_admin' };
+  }
+  if (!found.member || found.member.status !== 'active') throw E.forbidden('لم يمنحك مدير الجهة صلاحية دخول هذه الدائرة أو أن صلاحيتك موقوفة.');
   return { tenantId: found.tenantId, memberRole: found.member.member_role };
 }
-
 function setDepartmentCookie(res, token) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
@@ -189,6 +194,7 @@ function requireDepartmentSession(audience, department) {
         return next(E.forbidden('جلسة الدائرة لا تسمح بالوصول إلى هذه الوحدة.'));
       }
       const access = assertActiveAccess(req.user, audience, department);
+      if (access.memberRole === 'viewer' && !['GET','HEAD'].includes(req.method)) return next(E.forbidden('صلاحية المشاهدة لا تسمح بالتعديل.'));
       if (access.tenantId !== payload.tenantId || access.memberRole !== payload.memberRole) {
         return next(E.forbidden('تغيّرت صلاحيات عضوية الدائرة. أعد تسجيل الدخول.'));
       }
