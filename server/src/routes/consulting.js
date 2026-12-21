@@ -387,6 +387,58 @@ router.put('/firms/me/members/:id/permissions',wrap(async(req,res)=>{
  marketEvent(req.user.id,'firm_member',member.id,'department_permissions_updated',{departments:permissions.map(p=>p.department)});
  res.json({ok:true,permissions,message:'تم حفظ صلاحيات الدوائر بشكل مستقل.'});
 }));
+// Consulting-office finance is tenant isolated: every query is scoped by firm_id.
+function financeFirm(req){return requireFirmDepartment(req,'finance',true);}
+function money(value){const n=Number(value);if(!Number.isFinite(n)||n<=0||Math.round(n*100)!==n*100)throw E.validation('المبلغ يجب أن يكون موجباً وبحد أقصى منزلتين عشريتين.');return n;}
+function financeDate(value){const s=clip(value,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(s)||!Number.isFinite(Date.parse(s+'T00:00:00Z')))throw E.validation('التاريخ يجب أن يكون بصيغة YYYY-MM-DD.');return s;}
+router.get('/finance/summary',wrap(async(req,res)=>{
+ const firm=financeFirm(req),db=getDB();
+ const invoices=db.prepare(`SELECT currency,SUM(amount) invoiced FROM consulting_firm_invoices WHERE firm_id=? AND status NOT IN ('rejected','cancelled') GROUP BY currency`).all(firm.id);
+ const paid=db.prepare(`SELECT i.currency,SUM(p.amount) paid FROM consulting_firm_payments p JOIN consulting_firm_invoices i ON i.id=p.invoice_id AND i.firm_id=p.firm_id WHERE p.firm_id=? GROUP BY i.currency`).all(firm.id);
+ res.json({purchaseOrders:db.prepare('SELECT COUNT(*) n FROM consulting_firm_purchase_orders WHERE firm_id=?').get(firm.id).n,invoices:db.prepare('SELECT COUNT(*) n FROM consulting_firm_invoices WHERE firm_id=?').get(firm.id).n,payments:db.prepare('SELECT COUNT(*) n FROM consulting_firm_payments WHERE firm_id=?').get(firm.id).n,invoicedByCurrency:invoices,paidByCurrency:paid});
+}));
+router.get('/finance/purchase-orders',wrap(async(req,res)=>{
+ const firm=financeFirm(req),rows=getDB().prepare(`SELECT p.*,c.contract_reference FROM consulting_firm_purchase_orders p LEFT JOIN consulting_contracts c ON c.id=p.contract_id AND c.firm_id=p.firm_id WHERE p.firm_id=? ORDER BY p.created_at DESC`).all(firm.id);res.json({purchaseOrders:rows});
+}));
+router.post('/finance/purchase-orders',wrap(async(req,res)=>{
+ const firm=financeFirm(req),db=getDB(),reference=clip(req.body?.reference,80),description=clip(req.body?.description,2000),currency=clip(req.body?.currency,3).toUpperCase(),amount=money(req.body?.amount),contractId=clip(req.body?.contractId,100)||null;
+ if(reference.length<2||description.length<5||!/^[A-Z]{3}$/.test(currency))throw E.validation('أدخل رقم الأمر والوصف والعملة بصورة صحيحة.');
+ if(contractId&&!db.prepare("SELECT id FROM consulting_contracts WHERE id=? AND firm_id=? AND status IN ('awarded','active')").get(contractId,firm.id))throw E.notFound('العقد غير موجود ضمن عقود المكتب النشطة.');
+ const id=uid('cfpo_');db.prepare("INSERT INTO consulting_firm_purchase_orders(id,firm_id,contract_id,reference,description,currency,amount,status,created_by) VALUES(?,?,?,?,?,?,?,'issued',?)").run(id,firm.id,contractId,reference,description,currency,amount,req.user.id);
+ marketEvent(req.user.id,'firm_purchase_order',id,'issued',{firmId:firm.id,currency,amount});res.status(201).json({purchaseOrder:{id,reference,status:'issued'},message:'تم تسجيل أمر الشراء ضمن سجلات المكتب.'});
+}));
+router.get('/finance/invoices',wrap(async(req,res)=>{
+ const firm=financeFirm(req),rows=getDB().prepare(`SELECT i.*,c.contract_reference,p.reference purchase_order_reference,COALESCE((SELECT SUM(x.amount) FROM consulting_firm_payments x WHERE x.invoice_id=i.id AND x.firm_id=i.firm_id),0) paid_amount FROM consulting_firm_invoices i LEFT JOIN consulting_contracts c ON c.id=i.contract_id AND c.firm_id=i.firm_id LEFT JOIN consulting_firm_purchase_orders p ON p.id=i.purchase_order_id AND p.firm_id=i.firm_id WHERE i.firm_id=? ORDER BY i.created_at DESC`).all(firm.id);res.json({invoices:rows});
+}));
+router.post('/finance/invoices',wrap(async(req,res)=>{
+ const firm=financeFirm(req),db=getDB(),reference=clip(req.body?.reference,80),description=clip(req.body?.description,2000),currency=clip(req.body?.currency,3).toUpperCase(),amount=money(req.body?.amount),contractId=clip(req.body?.contractId,100)||null,poId=clip(req.body?.purchaseOrderId,100)||null,date=financeDate(req.body?.invoiceDate);
+ if(reference.length<2||description.length<5||!/^[A-Z]{3}$/.test(currency))throw E.validation('أدخل رقم الفاتورة والوصف والعملة بصورة صحيحة.');
+ if(contractId&&!db.prepare('SELECT id,currency FROM consulting_contracts WHERE id=? AND firm_id=?').get(contractId,firm.id))throw E.notFound('العقد غير موجود ضمن عقود المكتب.');
+ if(poId){const po=db.prepare("SELECT id,currency,contract_id FROM consulting_firm_purchase_orders WHERE id=? AND firm_id=? AND status='issued'").get(poId,firm.id);if(!po||po.currency!==currency||(contractId&&po.contract_id&&po.contract_id!==contractId))throw E.validation('أمر الشراء غير متاح أو لا تتطابق عملته/علاقته بالعقد.');}
+ const id=uid('cfinv_');db.prepare("INSERT INTO consulting_firm_invoices(id,firm_id,contract_id,purchase_order_id,reference,description,currency,amount,status,invoice_date,submitted_by) VALUES(?,?,?,?,?,?,?,?, 'submitted',?,?)").run(id,firm.id,contractId,poId,reference,description,currency,amount,date,req.user.id);
+ marketEvent(req.user.id,'firm_invoice',id,'submitted',{firmId:firm.id,currency,amount});res.status(201).json({invoice:{id,reference,status:'submitted'},message:'تم تسجيل الفاتورة بحالة مقدمة للمراجعة.'});
+}));
+router.post('/finance/invoices/:id/review',wrap(async(req,res)=>{
+ const firm=financeFirm(req),db=getDB(),status=clip(req.body?.status,20),note=clip(req.body?.note,1000);
+ if(!['under_review','approved','rejected'].includes(status)||note.length<3)throw E.validation('حالة المراجعة أو الملاحظة غير صحيحة.');
+ const invoice=db.prepare('SELECT * FROM consulting_firm_invoices WHERE id=? AND firm_id=?').get(req.params.id,firm.id);if(!invoice)throw E.notFound('الفاتورة غير موجودة.');
+ if(invoice.status!=='submitted'&&invoice.status!=='under_review')throw E.conflict('لا يمكن مراجعة الفاتورة في حالتها الحالية.');
+ db.prepare('UPDATE consulting_firm_invoices SET status=?,reviewed_by=?,review_note=?,updated_at=unixepoch() WHERE id=? AND firm_id=?').run(status,req.user.id,note,invoice.id,firm.id);
+ marketEvent(req.user.id,'firm_invoice',invoice.id,'reviewed',{status});res.json({ok:true,status,message:'تم تحديث حالة مراجعة الفاتورة.'});
+}));
+router.get('/finance/payments',wrap(async(req,res)=>{
+ const firm=financeFirm(req),rows=getDB().prepare(`SELECT p.*,i.reference invoice_reference FROM consulting_firm_payments p JOIN consulting_firm_invoices i ON i.id=p.invoice_id AND i.firm_id=p.firm_id WHERE p.firm_id=? ORDER BY p.payment_date DESC,p.created_at DESC`).all(firm.id);res.json({payments:rows});
+}));
+router.post('/finance/invoices/:id/payments',wrap(async(req,res)=>{
+ const firm=financeFirm(req),db=getDB(),invoice=db.prepare('SELECT * FROM consulting_firm_invoices WHERE id=? AND firm_id=?').get(req.params.id,firm.id);
+ if(!invoice)throw E.notFound('الفاتورة غير موجودة.');
+ if(!['approved','partially_paid'].includes(invoice.status))throw E.conflict('لا يمكن تسجيل دفعة قبل اعتماد الفاتورة.');
+ const reference=clip(req.body?.reference,80),currency=clip(req.body?.currency,3).toUpperCase(),amount=money(req.body?.amount),date=financeDate(req.body?.paymentDate),method=clip(req.body?.method,40),notes=clip(req.body?.notes,1000);
+ if(reference.length<2||currency!==invoice.currency||method.length<2)throw E.validation('رقم الدفعة أو العملة أو طريقة الدفع غير صحيحة.');
+ const paid=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM consulting_firm_payments WHERE firm_id=? AND invoice_id=?').get(firm.id,invoice.id).n;
+ if(paid+amount>invoice.amount+0.000001)throw E.conflict('قيمة الدفعة تتجاوز الرصيد المتبقي للفاتورة.');
+ const id=uid('cfpay_');db.transaction(()=>{db.prepare('INSERT INTO consulting_firm_payments(id,firm_id,invoice_id,reference,currency,amount,payment_date,method,notes,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,firm.id,invoice.id,reference,currency,amount,date,method,notes||null,req.user.id);const next=paid+amount>=invoice.amount-0.000001?'paid':'partially_paid';db.prepare('UPDATE consulting_firm_invoices SET status=?,updated_at=unixepoch() WHERE id=? AND firm_id=?').run(next,invoice.id,firm.id);})();marketEvent(req.user.id,'firm_invoice',invoice.id,'payment_recorded',{paymentId:id,amount,currency});res.status(201).json({payment:{id,reference,amount,currency},invoiceStatus:paid+amount>=invoice.amount-0.000001?'paid':'partially_paid',message:'تم تسجيل الدفعة وتحديث رصيد الفاتورة.'});
+}));
 router.get('/reports/summary',wrap(async(req,res)=>{
  const firm=requireFirmDepartment(req,'admin',true),db=getDB();
  const count=(sql,...args)=>db.prepare(sql).get(...args).n;
