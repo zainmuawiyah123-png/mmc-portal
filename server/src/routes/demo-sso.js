@@ -293,6 +293,15 @@ function ensureDemoConsultantIdentity() {
     db.prepare(`INSERT OR IGNORE INTO consultant_design_deliverables(id,firm_id,contract_id,title,deliverable_type,description,revision,due_date,status,created_by)
       VALUES(?,?,?,'Engineering design calculations','calculation','Fictional sample deliverable: calculation package awaiting technical review.','A','2027-01-08','submitted',?)`)
       .run('demo_design_calculation_' + ids.org.slice(-12),ids.consultantFirm,contractId,ids.consultant);
+    const orderId = 'demo_consultant_order_' + ids.org.slice(-12);
+    const invoiceId = 'demo_consultant_invoice_' + ids.org.slice(-12);
+    const paymentId = 'demo_consultant_payment_' + ids.org.slice(-12);
+    db.prepare("INSERT OR IGNORE INTO consultant_finance_orders(id,firm_id,contract_id,order_number,description,currency,amount,status,created_by,approved_by,approved_at) VALUES(?,?,?,'DEMO-SO-001','Initial design coordination service order','JOD',6500,'approved',?,?,unixepoch())")
+      .run(orderId,ids.consultantFirm,contractId,ids.consultant,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_finance_invoices(id,firm_id,contract_id,order_id,invoice_number,invoice_date,due_date,currency,amount,status,notes,review_note,created_by,reviewed_by,reviewed_at) VALUES(?,?,?,?,'DEMO-INV-001','2026-12-10','2027-01-10','JOD',3200,'partially_paid','Fictional sample progress invoice.','Synthetic demo invoice approval.',?,?,unixepoch())")
+      .run(invoiceId,ids.consultantFirm,contractId,orderId,ids.consultant,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_finance_payments(id,firm_id,invoice_id,payment_reference,payment_date,currency,amount,method,notes,created_by) VALUES(?,?,?,'DEMO-PAY-001','2026-12-18','JOD',1200,'other','Fictional sample payment record; not a real transaction.',?)")
+      .run(paymentId,ids.consultantFirm,invoiceId,ids.consultant);
     db.prepare("INSERT OR IGNORE INTO consultant_hr_records(id,firm_id,user_id,employee_code,job_title,specialty,start_date,created_by) VALUES(?,?,?,'MMC-DEMO-001','Managing Consultant','Civil Engineering','2026-01-01',?)")
       .run('demo_hr_employee_' + ids.org.slice(-12),ids.consultantFirm,ids.consultant,ids.consultant);
     db.prepare("INSERT OR IGNORE INTO consultant_hr_leave_requests(id,firm_id,user_id,leave_type,start_date,end_date,reason,status,review_note,reviewed_by,reviewed_at) VALUES(?,?,?,'annual','2027-02-01','2027-02-03','Fictional sample annual leave request','pending',NULL,NULL,NULL)")
