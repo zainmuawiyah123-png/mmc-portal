@@ -78,6 +78,17 @@ router.post('/employees',wrap(async(req,res)=>{
   audit({action:'contractor_erp_employee_create',entity:'contractor_erp_employee',entityId:id,userId:req.user.id,ip:req.ip});
   res.status(201).json({employee:db.prepare('SELECT * FROM contractor_erp_employees WHERE id=? AND company_id=?').get(id,m.company_id)});
 }));
+router.post('/employees/:id/payroll-approval',wrap(async(req,res)=>{
+ const m=companyContext(req,['manager']),db=getDB();
+ if(req.department&&req.department.role!=='department_admin')throw E.forbidden('اعتماد بيانات الرواتب متاح لمدير الدائرة فقط.');
+ if(!req.department&&m.role!=='manager')throw E.forbidden('اعتماد بيانات الرواتب متاح لمدير الشركة فقط.');
+ const employee=db.prepare('SELECT id,full_name,status FROM contractor_erp_employees WHERE id=? AND company_id=?').get(req.params.id,m.company_id);
+ if(!employee)throw E.notFound('ملف الموظف غير موجود.');
+ if(employee.status!=='active')throw E.validation('لا يمكن اعتماد بيانات موظف غير نشط.');
+ db.prepare('UPDATE contractor_erp_employees SET payroll_approved_at=unixepoch(),payroll_approved_by=?,updated_at=unixepoch() WHERE id=? AND company_id=?').run(req.user.id,employee.id,m.company_id);
+ audit({action:'contractor_employee_payroll_approve',entity:'contractor_erp_employee',entityId:employee.id,userId:req.user.id,ip:req.ip});
+ res.json({ok:true,employee:db.prepare('SELECT id,full_name,payroll_approved_at,payroll_approved_by FROM contractor_erp_employees WHERE id=? AND company_id=?').get(employee.id,m.company_id)});
+}));
 router.get('/accounts',wrap(async(req,res)=>{const m=companyContext(req,['manager','finance']),db=getDB();seedAccounts(db,m.company_id);res.json({accounts:db.prepare('SELECT * FROM contractor_erp_accounts WHERE company_id=? AND is_active=1 ORDER BY code').all(m.company_id)});}));
 router.post('/accounts',wrap(async(req,res)=>{
   const m=companyContext(req,['manager','finance']),b=req.body||{},code=clip(b.code,30),name=clip(b.name,150),type=clip(b.type,20);
@@ -106,7 +117,7 @@ router.patch('/employees/:id',wrap(async(req,res)=>{
  if(!cur)throw E.notFound('ملف الموظف غير موجود.');
  const dept=clip(b.departmentId,100)||null;
  if(dept&&!db.prepare('SELECT 1 FROM contractor_erp_departments WHERE id=? AND company_id=?').get(dept,m.company_id))throw E.validation('القسم لا يتبع للشركة.');
- db.prepare('UPDATE contractor_erp_employees SET employee_number=?,full_name=?,email=?,phone=?,department_id=?,job_title=?,employment_type=?,start_date=?,status=?,updated_at=unixepoch() WHERE id=? AND company_id=?')
+ db.prepare('UPDATE contractor_erp_employees SET employee_number=?,full_name=?,email=?,phone=?,department_id=?,job_title=?,employment_type=?,start_date=?,status=?,payroll_approved_at=NULL,payroll_approved_by=NULL,updated_at=unixepoch() WHERE id=? AND company_id=?')
  .run(clip(b.employeeNumber,50)||null,clip(b.fullName,160)||cur.full_name,clip(b.email,160)||null,clip(b.phone,40)||null,dept,clip(b.jobTitle,120)||null,clip(b.employmentType,30)||'employee',clip(b.startDate,10)||null,['active','on_leave','suspended','ended'].includes(b.status)?b.status:cur.status,req.params.id,m.company_id);
  audit({action:'contractor_erp_employee_update',entity:'contractor_erp_employee',entityId:req.params.id,userId:req.user.id,ip:req.ip});
  res.json({employee:db.prepare('SELECT * FROM contractor_erp_employees WHERE id=? AND company_id=?').get(req.params.id,m.company_id)});
@@ -149,8 +160,10 @@ router.post('/payroll/runs',wrap(async(req,res)=>{
  const m=companyContext(req,['manager','finance']),b=req.body||{},period=clip(b.period,7),currency=clip(b.currency,3).toUpperCase(),db=getDB();
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)||!/^[A-Z]{3}$/.test(currency))throw E.validation('حدد فترة الرواتب والعملة بشكل صحيح.');
  const lastDay=new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).toISOString().slice(0,10);
- const emps=db.prepare("SELECT e.id,c.basic_salary,c.allowances,c.deductions FROM contractor_erp_employees e JOIN contractor_payroll_compensation c ON c.company_id=e.company_id AND c.employee_id=e.id WHERE e.company_id=? AND e.status='active' AND c.is_active=1 AND c.currency=? AND c.effective_from<=? AND c.effective_from=(SELECT MAX(c2.effective_from) FROM contractor_payroll_compensation c2 WHERE c2.company_id=e.company_id AND c2.employee_id=e.id AND c2.currency=? AND c2.is_active=1 AND c2.effective_from<=?)").all(m.company_id,currency,lastDay,currency,lastDay);
- if(!emps.length)throw E.validation('لا يوجد موظفون نشطون لديهم استحقاقات مسجلة لهذه الفترة والعملة.');
+ const unapproved=db.prepare("SELECT COUNT(*) n FROM contractor_erp_employees WHERE company_id=? AND status='active' AND payroll_approved_at IS NULL").get(m.company_id).n;
+ if(unapproved)throw E.conflict('لا يمكن إنشاء المسير قبل اعتماد ملفات جميع الموظفين النشطين. عدد الملفات غير المعتمدة: '+unapproved);
+ const emps=db.prepare("SELECT e.id,c.basic_salary,c.allowances,c.deductions FROM contractor_erp_employees e JOIN contractor_payroll_compensation c ON c.company_id=e.company_id AND c.employee_id=e.id WHERE e.company_id=? AND e.status='active' AND e.payroll_approved_at IS NOT NULL AND c.is_active=1 AND c.currency=? AND c.effective_from<=? AND c.effective_from=(SELECT MAX(c2.effective_from) FROM contractor_payroll_compensation c2 WHERE c2.company_id=e.company_id AND c2.employee_id=e.id AND c2.currency=? AND c2.is_active=1 AND c2.effective_from<=?)").all(m.company_id,currency,lastDay,currency,lastDay);
+ if(!emps.length)throw E.validation('لا يوجد موظفون نشطون معتمدون لديهم استحقاقات مسجلة لهذه الفترة والعملة.');
  const existing=db.prepare('SELECT id FROM contractor_payroll_runs WHERE company_id=? AND period=? AND currency=?').get(m.company_id,period,currency);
  if(existing)throw E.conflict('يوجد مسير لهذه الفترة والعملة بالفعل؛ افتح المسير الموجود بدلاً من إنشاء نسخة مكررة.');
  const settings=db.prepare('SELECT base_currency FROM contractor_currency_settings WHERE company_id=?').get(m.company_id);
@@ -166,7 +179,9 @@ router.post('/payroll/runs',wrap(async(req,res)=>{
  res.status(201).json({run:db.prepare('SELECT * FROM contractor_payroll_runs WHERE id=? AND company_id=?').get(id,m.company_id),lines});
 }));
 router.post('/payroll/runs/:id/post',wrap(async(req,res)=>{
- const m=companyContext(req,['manager','finance']),db=getDB();
+ const m=companyContext(req,['manager']),db=getDB();
+ if(req.department&&req.department.role!=='department_admin')throw E.forbidden('ترحيل مسير الرواتب يتطلب اعتماد مدير الدائرة.');
+ if(!req.department&&m.role!=='manager')throw E.forbidden('ترحيل مسير الرواتب متاح لمدير الشركة فقط.');
  const run=db.prepare("SELECT * FROM contractor_payroll_runs WHERE id=? AND company_id=? AND status='draft'").get(req.params.id,m.company_id);
  if(!run)throw E.notFound('مسير الرواتب غير موجود أو سبق ترحيله.');
  const lines=db.prepare('SELECT * FROM contractor_payroll_lines WHERE run_id=? AND company_id=?').all(run.id,m.company_id);
