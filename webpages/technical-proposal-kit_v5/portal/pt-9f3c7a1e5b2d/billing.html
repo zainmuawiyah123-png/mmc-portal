@@ -31,6 +31,7 @@ var isTenders=audience==='tenders';
 var isConsultant=audience==='consultant';
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function msg(el,value){if(el)el.textContent=value}
+if(audience==='contractor'){$('#back').href='/contractor-erp/';$('#back').textContent='العودة إلى القائمة الرئيسية';}
 if(isTenders){
  document.title='اشتراك دليل العطاءات · MMC';
  $('#portalBrand').textContent='بوابة العطاءات';
