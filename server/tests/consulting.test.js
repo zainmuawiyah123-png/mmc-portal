@@ -165,11 +165,13 @@ test('consultant office tender desk keeps financial bids sealed until technical 
 
 test('consultant office team, reporting and subcontract documents/progress are tenant-scoped',async()=>{
  const team=await register('officeTeamMember','consultant');assert.equal(team.status,201);
+ const hrSession=await call('officeTenderOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'hr'}});assert.equal(hrSession.status,200,JSON.stringify(hrSession.data));
  const added=await call('officeTenderOwner','POST','/api/consulting/firms/me/members',{body:{email:team.data.user.email,role:'staff'}});assert.equal(added.status,201,JSON.stringify(added.data));
  const list=await call('officeTenderOwner','GET','/api/consulting/firms/me/members');assert.equal(list.status,200);assert.ok(list.data.members.some(x=>x.user_id===team.data.user.id&&x.member_role==='staff'));
  const staffTenders=await call('officeTeamMember','GET','/api/consulting/firm-tenders/mine');assert.equal(staffTenders.status,200);
- const staffCannotAdd=await call('officeTeamMember','POST','/api/consulting/firms/me/members',{body:{email:'someone@example.test',role:'staff'}});assert.equal(staffCannotAdd.status,404);
- const staffCannotViewMemberList=await call('officeTeamMember','GET','/api/consulting/firms/me/members');assert.equal(staffCannotViewMemberList.status,403);
+ const staffHrSession=await call('officeTeamMember','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'hr'}});assert.equal(staffHrSession.status,403);
+ const staffCannotAdd=await call('officeTeamMember','POST','/api/consulting/firms/me/members',{body:{email:'someone@example.test',role:'staff'}});assert.equal(staffCannotAdd.status,401);
+ const staffCannotViewMemberList=await call('officeTeamMember','GET','/api/consulting/firms/me/members');assert.equal(staffCannotViewMemberList.status,401);
  const roleUpdate=await call('officeTenderOwner','PATCH','/api/consulting/firms/me/members/'+added.data.member.id,{body:{role:'manager'}});assert.equal(roleUpdate.status,200);assert.equal(roleUpdate.data.role,'manager');
  const report=await call('officeTenderOwner','GET','/api/consulting/reports/summary');assert.equal(report.status,200);assert.ok(report.data.summary.ownSubconsultantTenders>=1);assert.ok(report.data.summary.receivedSubconsultantProposals>=1);
  const ownerList=await call('officeTenderOwner','GET','/api/consulting/firm-subcontracts');assert.equal(ownerList.status,200);assert.equal(ownerList.data.contracts.length,1);const contractId=ownerList.data.contracts[0].id;
