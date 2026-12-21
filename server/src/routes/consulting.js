@@ -5,6 +5,7 @@ const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
 const { audit } = require('../lib/audit');
+const { requireDepartmentSession } = require('../lib/department-access');
 const router = express.Router();
 router.use(A.requireAuth);
 const clip = (v,n) => String(v == null ? '' : v).trim().slice(0,n);
@@ -339,12 +340,12 @@ router.get('/firm-subcontracts',wrap(async(req,res)=>{
 
 
 // Firm team, reporting and subcontract lifecycle. All records are scoped to the authenticated legal firm.
-router.get('/firms/me/members',wrap(async(req,res)=>{
+router.get('/firms/me/members',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
  const firm=requireFirmManager(req);
  const rows=getDB().prepare(`SELECT m.id,m.user_id,m.member_role,m.status,m.created_at,u.name,u.email FROM consulting_firm_members m JOIN users u ON u.id=m.user_id WHERE m.firm_id=? ORDER BY CASE m.member_role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END,m.created_at`).all(firm.id);
  res.json({members:rows});
 }));
-router.post('/firms/me/members',wrap(async(req,res)=>{
+router.post('/firms/me/members',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
  const firm=firmFor(req.user.id);requireOwner(req,firm);
  const email=clip(req.body?.email,254).toLowerCase(),role=clip(req.body?.role,20);
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!['manager','staff'].includes(role))throw E.validation('أدخل بريداً صحيحاً واختر مديراً أو موظفاً.');
@@ -357,7 +358,7 @@ router.post('/firms/me/members',wrap(async(req,res)=>{
  marketEvent(req.user.id,'firm_member',id,'added',{firmId:firm.id,role,email:user.email});
  res.status(201).json({member:{id,userId:user.id,email:user.email,name:user.name,role,status:'active'},message:'تمت إضافة العضو إلى المكتب.'});
 }));
-router.patch('/firms/me/members/:id',wrap(async(req,res)=>{
+router.patch('/firms/me/members/:id',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
  const firm=firmFor(req.user.id);requireOwner(req,firm);
  const member=getDB().prepare('SELECT id,user_id,member_role,status FROM consulting_firm_members WHERE id=? AND firm_id=?').get(req.params.id,firm.id);
  if(!member||member.member_role==='owner')throw E.notFound('عضو المكتب غير موجود أو لا يمكن تعديل مالكه.');
