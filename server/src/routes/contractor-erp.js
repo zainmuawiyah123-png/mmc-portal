@@ -12,6 +12,7 @@ router.use('/employees',D.requireDepartmentSession('contractor','hr'));
 router.use('/accounts',D.requireDepartmentSession('contractor','accounting_inventory'));
 router.use('/journals',D.requireDepartmentSession('contractor','accounting_inventory'));
 router.use('/trial-balance',D.requireDepartmentSession('contractor','accounting_inventory'));
+router.use('/payroll',D.requireDepartmentSession('contractor','hr'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 function companyContext(req,roles=['manager','finance','hr']) {
   const db=getDB();
