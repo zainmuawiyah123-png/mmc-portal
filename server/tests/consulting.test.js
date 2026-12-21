@@ -236,4 +236,10 @@ test('consulting ERP department sessions are firm-isolated and role-scoped',asyn
  const afterRevoke=await call('departmentStaff','GET','/api/erp-departments/session?audience=consultant&department=projects');assert.equal(afterRevoke.status,403);
  const manager=await call('departmentStaff','POST','/api/erp-departments/memberships',{body:{audience:'consultant',department:'finance',userId:staff.data.user.id,role:'operator'}});
  assert.equal(manager.status,403);
+ const financeViewerGrant=await call('departmentOwner','POST','/api/erp-departments/memberships',{body:{audience:'consultant',department:'finance',userId:staff.data.user.id,role:'viewer'}});
+ assert.equal(financeViewerGrant.status,201,JSON.stringify(financeViewerGrant.data));
+ const financeViewerSession=await call('departmentStaff','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'finance'}});
+ assert.equal(financeViewerSession.status,200,JSON.stringify(financeViewerSession.data));assert.equal(financeViewerSession.data.role,'viewer');
+ const financeViewerRead=await call('departmentStaff','GET','/api/consulting/finance/overview');assert.equal(financeViewerRead.status,200,JSON.stringify(financeViewerRead.data));
+ const financeViewerWrite=await call('departmentStaff','POST','/api/consulting/finance/orders',{body:{}});assert.equal(financeViewerWrite.status,403);
 });
