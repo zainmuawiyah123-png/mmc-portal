@@ -9,13 +9,13 @@ const { E, wrap } = require('./errors');
 
 const COOKIE_PREFIX = 'mmc_department_session';
 const COOKIE = (audience, department) => `${COOKIE_PREFIX}_${audience}_${department}`;
-const ALL_COOKIES = Object.entries(DEPARTMENTS).flatMap(([audience, keys]) => [...keys].map(department => COOKIE(audience, department)));
 const ISSUER = 'mmc-department-access';
 const DEPARTMENTS = {
   buyer: new Set(['requesting', 'procurement', 'finance', 'hr']),
   contractor: new Set(['tendering', 'accounting_inventory', 'hr', 'projects']),
   consultant: new Set(['projects', 'design', 'contracts', 'hr', 'finance', 'tenders'])
 };
+const ALL_COOKIES = Object.entries(DEPARTMENTS).flatMap(([audience, keys]) => [...keys].map(department => COOKIE(audience, department)));
 
 function ensureContractorCompany(user) {
   const db = getDB();
