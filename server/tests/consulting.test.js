@@ -182,6 +182,17 @@ test('consultant office tender desk keeps financial bids sealed until technical 
  bids=await call('officeTenderOwner','GET','/api/consulting/firm-tenders/'+tenderId+'/proposals');assert.equal(bids.data.proposals[0].financialOpened,true);assert.equal(bids.data.proposals[0].financial_amount,4200);
  ownerBidDocs=await call('officeTenderOwner','GET','/api/consulting/firm-tender-proposals/'+submitted.data.proposal.id+'/documents');assert.equal(ownerBidDocs.data.documents.length,2);
  const award=await call('officeTenderOwner','POST','/api/consulting/firm-tenders/'+tenderId+'/award',{body:{proposalId:submitted.data.proposal.id,contractReference:'SUB-TEST-1001'}});assert.equal(award.status,201,JSON.stringify(award.data));
+  const designGrant=await grantConsultantDepartment('officeTenderOwner',owner.data.user.id,'design');assert.equal(designGrant.status,201,JSON.stringify(designGrant.data));
+  const designSession=await call('officeTenderOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'design'}});assert.equal(designSession.status,200);
+  const designOverview=await call('officeTenderOwner','GET','/api/consulting/design/overview');assert.equal(designOverview.status,200);assert.ok(designOverview.data.contracts.some(x=>x.id===award.data.contract.id));
+  const designItem=await call('officeTenderOwner','POST','/api/consulting/design/deliverables',{body:{contractId:award.data.contract.id,title:'Structural design package',type:'drawing',description:'Issued structural drawings and coordinated design notes for review.',revision:'A',dueDate:'2099-02-01'}});assert.equal(designItem.status,201,JSON.stringify(designItem.data));
+  const designList=await call('officeTenderOwner','GET','/api/consulting/design/overview');assert.equal(designList.data.deliverables.length,1);
+  const started=await call('officeTenderOwner','PATCH','/api/consulting/design/deliverables/'+designItem.data.deliverable.id+'/status',{body:{status:'in_progress'}});assert.equal(started.status,200);
+  const submittedDesign=await call('officeTenderOwner','PATCH','/api/consulting/design/deliverables/'+designItem.data.deliverable.id+'/status',{body:{status:'submitted'}});assert.equal(submittedDesign.status,200);
+  const approvedDesign=await call('officeTenderOwner','PATCH','/api/consulting/design/deliverables/'+designItem.data.deliverable.id+'/status',{body:{status:'approved',note:'تمت مراجعة المخططات واعتمادها للاختبار.'}});assert.equal(approvedDesign.status,200);
+  const peerDesignDenied=await call('officeTenderPeer','GET','/api/consulting/design/overview');assert.equal(peerDesignDenied.status,401);
+  const invalidDesignTransition=await call('officeTenderOwner','PATCH','/api/consulting/design/deliverables/'+designItem.data.deliverable.id+'/status',{body:{status:'planned'}});assert.equal(invalidDesignTransition.status,409);
+
  await grantConsultantDepartment('officeTenderOwner',owner.data.user.id,'contracts');
  const ownerContractsSession=await call('officeTenderOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'contracts'}});assert.equal(ownerContractsSession.status,200);await grantConsultantDepartment('officeTenderPeer',peer.data.user.id,'contracts');
  const peerContractsSession=await call('officeTenderPeer','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'contracts'}});assert.equal(peerContractsSession.status,200);
