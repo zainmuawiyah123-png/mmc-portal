@@ -180,6 +180,9 @@ function createApp() {
   app.get(['/consulting-erp-demo', '/consulting-erp-demo/', '/consulting-erp-demo/index.html'], (req, res) => {
     return res.redirect(302, '/erp-demo/?audience=consultant');
   });
+  app.get(['/procurement-erp-demo', '/procurement-erp-demo/', '/procurement-erp-demo/index.html'], (req, res) => {
+    return res.redirect(302, '/erp-demo/?audience=buyer');
+  });
 
   // Legacy consultant browse URL now opens the full consulting-office portal, not the read-only market page.
   app.get('/public-browse/consultant.html', (req, res) => res.redirect(302, '/consulting/'));
