@@ -379,7 +379,7 @@ $('#firmForm').addEventListener('submit',async e=>{e.preventDefault();const f=ne
  'رفع الوثائق إلى ملف المراجعة':'Upload Documents for Review',
  'بحث، مثال: استشارات، إشراف، consultancy':'Search, e.g. consulting, supervision, consultancy',
  'تصميم إنشائي، إشراف، طرق، بنية تحتية':'Structural design, supervision, roads, infrastructure',
- 'مراجعة التصاميم\nإعداد التقارير\nالإشراف':'Design reviews\nReport preparation\nSupervision'
+ 'مراجعة التصاميم\nإعداد التقارير\nالإشراف':'Design reviews\nReport preparation\nSupervision',
  'MMC · CONSULTING ERP':'MMC · CONSULTING ERP',
  'مراكز عمل المكتب الاستشاري':'Consulting Office Workspaces',
  'اختر الدائرة لفتح لوحة التشغيل الخاصة بها. تخضع كل دائرة لصلاحيات موظفي المكتب.':'Select a department to open its workspace. Access is controlled by office staff permissions.',
@@ -495,6 +495,20 @@ $('#firmForm').addEventListener('submit',async e=>{e.preventDefault();const f=ne
 });
  Object.assign(dict, {"تسجيل الدخول":"Sign in","تسجيل الدخول ببريد العمل.":"Sign in with your work email.","يتطلب عرض بيانات المكتب وإدارة العروض والوثائق والعقود تسجيل الدخول ببريد العمل.":"Viewing office details and managing proposals, documents and contracts requires signing in with your work email.","تسجيل الدخول / إنشاء حساب":"Sign in / Create Account","تسجيل الدخول لتقديم عرض":"Sign in to submit a proposal","يمكنك تصفح الفرص المنشورة وأقسام بوابة المكاتب الاستشارية. تتطلب إدارة المكتب وتقديم العروض والوثائق والعقود تسجيل الدخول ببريد العمل.":"You can browse published opportunities and consulting office sections. Managing the office, submitting proposals, and accessing documents and contracts requires signing in with your work email.","نطاق العمل: ":"Scope of Work: ","آخر موعد: ":"Closing Date: ","غير محدد":"Not specified","المكتب الناشر: ":"Published by: ","الميزانية: ":"Budget: ","التصميم الهندسي":"Engineering Design","الإشراف الموقعي":"Site Supervision","إدارة المشاريع":"Project Management","حصر الكميات":"Quantity Surveying","الجيوتقنية":"Geotechnical Engineering","الدراسات البيئية":"Environmental Studies","الطرق والنقل":"Roads & Transport","المياه والصرف الصحي":"Water & Wastewater","العمارة":"Architecture","خدمات استشارية أخرى":"Other Consulting Services","تعذر تحميل الفرص":"Unable to load consulting opportunities","تعذر تحميل سوق المكاتب":"Unable to load consulting firms market","جارٍ تحميل بيانات الحساب…":"Loading account data…","وضع المشاهدة العامة":"Public Preview Mode","تم استلام ملف المكتب. لن تتاح خدمات السوق قبل اكتمال التحقق القانوني.":"The office profile has been received. Market services will remain unavailable until legal verification is complete.","هذا الحساب مرتبط مسبقاً بملف مكتب استشاري.":"This account is already linked to a consulting office profile.","الاسم القانوني للمكتب مطلوب.":"The legal office name is required.","الدولة غير مدعومة حالياً.":"This country is not currently supported.","رقم التسجيل القانوني غير صالح.":"The legal registration number is invalid.","البريد الرسمي غير صالح.":"The official email is invalid.","رقم الهاتف الرسمي غير صالح.":"The official phone number is invalid.","بيانات التواصل غير صالحة.":"The contact details are invalid.","تم تحديث الملف التعريفي.":"The office profile has been updated.","تم رفع الوثائق.":"Documents uploaded.","هذه الخدمة مخصصة لحسابات المكاتب الاستشارية.":"This service is for consulting office accounts only.","يجب تسجيل المكتب واستكمال التحقق القانوني قبل دخول سوق الخدمات.":"The office must be registered and legally verified before accessing the consulting services market.","لا توجد عضوية مكتب استشاري فعالة لهذا الحساب.":"This account has no active consulting office membership.",
 'الموارد البشرية والموظفون':'Human Resources & Employees','الإدارة المالية للمكتب الاستشاري':'Consulting Office Finance','سجلات مالية مستقلة للمكتب. تسجيل الدفعات هنا توثيق داخلي وليس تحصيلاً إلكترونياً أو تحصيلاً عبر PayPal أو CliQ.':'Independent financial records for this office. Payments recorded here are internal records, not electronic collection or PayPal/CliQ payments.','أوامر الشراء والخدمات':'Purchase & Service Orders','الفواتير المسجلة':'Recorded Invoices','الدفعات المسجلة':'Recorded Payments','الفواتير والمراجعة':'Invoices & Review','سجل الدفعات':'Payment Register','توثيق الدفعات الداخلية المرتبطة بالفواتير المعتمدة.':'Internal recording of payments linked to approved invoices.','رقم الأمر':'Order Number','العملة':'Currency','القيمة':'Amount','وصف الأمر':'Order Description','حفظ أمر الشراء':'Save Purchase Order','رقم الفاتورة':'Invoice Number','تاريخ الفاتورة':'Invoice Date','وصف الفاتورة':'Invoice Description','تسجيل الفاتورة':'Record Invoice','إدارة الموارد البشرية والموظفين':'Human Resources Management','سجل موظفي المكتب الاستشاري مستقل تماماً عن موظفي الجهات المشترية والمقاولين.':'The consulting office employee register is fully separate from buyer and contractor employees.','إجمالي الموظفين':'Total Employees','على رأس العمل':'Active Employees','في إجازة':'On Leave','غير فعال':'Inactive','إضافة موظف جديد':'Add New Employee','سجل الموظفين':'Employee Register','الرقم الوظيفي':'Employee Number','اسم الموظف':'Employee Name','البريد الوظيفي':'Work Email','الهاتف':'Phone','المسمى الوظيفي':'Job Title','القسم':'Department','نوع التوظيف':'Employment Type','الحالة':'Status','تاريخ المباشرة':'Start Date','ملاحظات':'Notes','حفظ بيانات الموظف':'Save Employee','دوام كامل':'Full Time','دوام جزئي':'Part Time','عقد':'Contract','مؤقت':'Temporary','إجازة':'On Leave','إعداد الرواتب وكشوف الرواتب سيظهران ضمن قسم الموارد البشرية بعد استكمال اعتماد بيانات الموظفين وربط دورة الرواتب. لا يتم عرض وظائف شكلية غير مفعّلة.':'Payroll setup and payslips will appear in HR after employee records are approved and the payroll workflow is connected. Inactive placeholder features are not displayed.','لا يوجد موظفون مسجلون بعد.':'No employees have been registered yet.','إضافة الموظف':'Add Employee','تعديل الحالة والبيانات':'Edit Status & Details','العودة إلى مراكز العمل':'Back to ERP Workspaces','أمر شراء / خدمة':'Purchase / Service Order','حفظ الأمر':'Save Order','المالية للمكتب الاستشاري':'Consulting Office Finance','أوامر الشراء والفواتير والمدفوعات':'Purchase Orders, Invoices & Payments','الوصف':'Description','تم تحديث سجل الموظف.':'Employee record updated.','تمت إضافة الموظف إلى سجل الموارد البشرية للمكتب.':'Employee added to the office HR register.',});
+ Object.assign(dict, {
+  'مراكز عمل المكتب الاستشاري':'Consulting Office Workspaces',
+  'اختر الدائرة لفتح لوحة التشغيل الخاصة بها. تخضع كل دائرة لصلاحيات موظفي المكتب.':'Select a department to open its workspace. Access is controlled by office staff permissions.',
+  'فرص الجهات':'Client Opportunities','الفرص الاستشارية وطلبات الخدمات':'Consulting opportunities and service requests','فتح الدائرة ←':'Open Department →',
+  'عطاءات المكاتب':'Firm Tenders','العطاءات الاستشارية المنشورة بين المكاتب':'Consulting tenders published by firms','متابعة العروض المقدمة إلى المكاتب الأخرى':'Track proposals submitted to other firms',
+  'إدارة العطاءات':'Tender Management','الإصدار والتقييم والترسية':'Issue, evaluate and award tenders',
+  'العقود والمشاريع':'Contracts & Projects','العروض الاستشارية المقدمة ومتابعتها':'Submitted consulting proposals and tracking',
+  'التعاقدات الفرعية':'Subcontracts','إدارة الخدمات والتعاقدات الاستشارية الفرعية':'Manage subconsulting services and contracts',
+  'المحاسبة والمالية':'Accounting & Finance','أوامر الشراء والفواتير وسجل الدفعات':'Purchase orders, invoices and payment records',
+  'الموارد البشرية':'Human Resources','ملفات الموظفين والأقسام والحالة الوظيفية':'Employee records, departments and employment status',
+  'أعضاء المكتب وتوزيع صلاحيات الدوائر':'Office members and department permissions',
+  'تقارير أعمال المكتب ومؤشراته':'Office performance reports and indicators','إدارة باقة المكتب والاشتراك':'Manage office plan and subscription',
+  'العودة إلى مراكز العمل':'Back to ERP Workspaces'
+ });
  function getLang(){try{return localStorage.getItem(KEY)||'ar'}catch(e){return 'ar'}}
  function translateText(t,lang){
    if(!t||t.nodeType!==Node.TEXT_NODE)return;
@@ -543,56 +557,5 @@ $('#firmForm').addEventListener('submit',async e=>{e.preventDefault();const f=ne
  observer.observe(document.body,{childList:true,subtree:true});
 })();
 </script>
-<script>
-(function(){
- var translations={
-  'مراكز عمل المكتب الاستشاري':'Consulting Office Workspaces',
-  'اختر الدائرة لفتح لوحة التشغيل الخاصة بها. تخضع كل دائرة لصلاحيات موظفي المكتب.':'Select a department to open its workspace. Access is controlled by office permissions.',
-  'فرص الجهات':'Client Opportunities','الفرص الاستشارية وطلبات الخدمات':'Consulting opportunities and service requests','فتح الدائرة ←':'Open Department →',
-  'عطاءات المكاتب':'Firm Tenders','العطاءات الاستشارية المنشورة بين المكاتب':'Consulting tenders published by firms',
-  'عروضي للمكاتب':'My Proposals to Firms','متابعة العروض المقدمة إلى المكاتب الأخرى':'Track proposals submitted to other firms',
-  'إدارة العطاءات':'Tender Management','الإصدار والتقييم والترسية':'Issue, evaluate and award tenders',
-  'العقود والمشاريع':'Contracts & Projects','العقود ومتابعة التنفيذ':'Contracts and delivery tracking',
-  'عروضي للجهات':'My Client Proposals','العروض الاستشارية المقدمة ومتابعتها':'Submitted consulting proposals and tracking',
-  'التعاقدات الفرعية':'Subcontracts','إدارة الخدمات والتعاقدات الاستشارية الفرعية':'Manage subconsulting services and contracts',
-  'المحاسبة والمالية':'Accounting & Finance','أوامر الشراء والفواتير وسجل الدفعات':'Purchase orders, invoices and payment records',
-  'الموارد البشرية':'Human Resources','ملفات الموظفين والأقسام والحالة الوظيفية':'Employee records, departments and employment status',
-  'فريق المكتب والصلاحيات':'Office Team & Permissions','أعضاء المكتب وتوزيع صلاحيات الدوائر':'Office members and department permissions',
-  'التقارير':'Reports','تقارير أعمال المكتب ومؤشراته':'Office performance reports and indicators',
-  'الباقات والاشتراك':'Plans & Subscription','إدارة باقة المكتب والاشتراك':'Manage office plan and subscription',
-  'العودة إلى مراكز العمل':'Back to ERP Workspaces',
-  'MMC · CONSULTING ERP':'MMC · CONSULTING ERP'
- };
- function applyLanguage(lang){
-  if(lang!=='ar'&&lang!=='en')return;
-  try{localStorage.setItem('tpkit-portal-lang',lang)}catch(e){}
-  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  document.querySelectorAll('.consult-erp-home-head h2,.consult-erp-home-head p,.consult-erp-card b,.consult-erp-card small,.consult-erp-card .consult-erp-open,.consult-erp-back').forEach(function(el){
-   if(!el.dataset.arText)el.dataset.arText=el.textContent.trim();
-   el.textContent=lang==='ar'?el.dataset.arText:(translations[el.dataset.arText]||el.dataset.arText);
-  });
-  document.querySelectorAll('[data-consult-lang]').forEach(function(btn){var active=btn.dataset.consultLang===lang;btn.classList.toggle('on',active);btn.setAttribute('aria-pressed',String(active));});
- }
- document.addEventListener('click',function(e){
-  var langBtn=e.target.closest('[data-consult-lang]');
-  if(langBtn){e.preventDefault();applyLanguage(langBtn.dataset.consultLang);return;}
-  var card=e.target.closest('.consult-erp-card');
-  if(!card)return;
-  e.preventDefault();
-  var id=card.dataset.erpSection,target=document.getElementById(id),msg=document.getElementById('message');
-  if(!target){if(msg)msg.textContent='This workspace is not available.';return;}
-  if(target.hidden){
-   if(msg){msg.textContent='يرجى تسجيل الدخول بحساب المكتب المعتمد، أو طلب صلاحية لهذه الدائرة من مالك المكتب.';msg.scrollIntoView({behavior:'smooth',block:'center'});}
-   return;
-  }
-  document.querySelectorAll('.consult-layout main.wrap > section[id]').forEach(function(section){section.hidden=section.id!==id;});
-  var home=document.querySelector('.consult-erp-home');if(home)home.hidden=true;
-  if(!target.querySelector(':scope > .consult-erp-back')){
-   var back=document.createElement('button');back.type='button';back.className='btn ghost consult-erp-back';back.textContent='العودة إلى مراكز العمل';back.addEventListener('click',function(){document.querySelectorAll('.consult-layout main.wrap > section[id]').forEach(function(section){section.hidden=section.id!=='dashboard';});if(home)home.hidden=false;history.replaceState(null,'','');});target.insertBefore(back,target.firstChild);
-  }
-  history.replaceState(null,'','#'+id);target.scrollIntoView({behavior:'smooth',block:'start'});
- });
- applyLanguage((function(){try{return localStorage.getItem('tpkit-portal-lang')||'ar'}catch(e){return 'ar'}})());
-})();
-</script>
+
 </body></html>
