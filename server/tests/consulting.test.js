@@ -195,6 +195,7 @@ test('consulting ERP department sessions are firm-isolated and role-scoped',asyn
  const verified=await call('adminUser','PATCH','/api/consulting/admin/firms/'+firmId+'/verification',{body:{status:'verified',note:'Department access test verification'}});
  assert.equal(verified.status,200);
  const staff=await register('departmentStaff','consultant');assert.equal(staff.status,201);
+ const ownerHrSession=await call('departmentOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'hr'}});assert.equal(ownerHrSession.status,200,JSON.stringify(ownerHrSession.data));
  const added=await call('departmentOwner','POST','/api/consulting/firms/me/members',{body:{email:staff.data.user.email,role:'staff'}});assert.equal(added.status,201);
  const mine=await call('departmentOwner','GET','/api/erp-departments/my-departments');assert.equal(mine.status,200);assert.equal(mine.data.audience,'consultant');assert.ok(mine.data.departments.some(x=>x.key==='projects'));
  const grant=await call('departmentOwner','POST','/api/erp-departments/memberships',{body:{audience:'consultant',department:'projects',userId:staff.data.user.id,role:'viewer'}});
