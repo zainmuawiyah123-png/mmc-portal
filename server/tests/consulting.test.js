@@ -179,3 +179,33 @@ test('consultant office team, reporting and subcontract documents/progress are t
  const finish=await call('officeTenderOwner','PATCH','/api/consulting/firm-subcontracts/'+contractId+'/status',{body:{status:'completed',note:'تم استلام التقرير والمخرجات واعتماد اكتمال الخدمة.'}});assert.equal(finish.status,200);
  const closedUpdate=await call('officeTenderPeer','POST','/api/consulting/firm-subcontracts/'+contractId+'/updates',{body:{type:'progress',note:'لا ينبغي قبول هذا التحديث بعد الإغلاق.'}});assert.equal(closedUpdate.status,409);
 });
+
+
+test('consulting ERP department sessions are firm-isolated and role-scoped',async()=>{
+ const owner=await register('departmentOwner','consultant');assert.equal(owner.status,201);
+ const created=await call('departmentOwner','POST','/api/consulting/firms',{body:{legalName:'Department Access Office LLC',country:'JO',registrationNumber:'DEPT-ACCESS-1001',contactEmail:'dept-owner@example.test',contactPhone:'+962790000501'}});
+ assert.equal(created.status,201,JSON.stringify(created.data));const firmId=created.data.firm.id;
+ const db=getDB(),adminId=uid('usr_'),hash=await Auth.hashPassword('AdminPassword123');
+ db.prepare("INSERT INTO users (id,email,password_hash,name,role,country,plan_key) VALUES (?,?,?,?,?,?, 'free')").run(adminId,'consulting-admin@example.test',hash,'Consulting Admin','admin','JO');
+ const adminLogin=await call('departmentAdmin','POST','/api/auth/login',{body:{email:'consulting-admin@example.test',password:'AdminPassword123'}});assert.equal(adminLogin.status,200);
+ const verified=await call('departmentAdmin','PATCH','/api/consulting/admin/firms/'+firmId+'/verification',{body:{status:'verified',note:'Department access test verification'}});
+ assert.equal(verified.status,200);
+ const staff=await register('departmentStaff','consultant');assert.equal(staff.status,201);
+ const added=await call('departmentOwner','POST','/api/consulting/firms/me/members',{body:{email:staff.data.user.email,role:'staff'}});assert.equal(added.status,201);
+ const mine=await call('departmentOwner','GET','/api/erp-departments/my-departments');assert.equal(mine.status,200);assert.equal(mine.data.audience,'consultant');assert.ok(mine.data.departments.some(x=>x.key==='projects'));
+ const grant=await call('departmentOwner','POST','/api/erp-departments/memberships',{body:{audience:'consultant',department:'projects',userId:staff.data.user.id,role:'viewer'}});
+ assert.equal(grant.status,201,JSON.stringify(grant.data));
+ const staffMine=await call('departmentStaff','GET','/api/erp-departments/my-departments');assert.equal(staffMine.status,200);assert.deepEqual(staffMine.data.departments.map(x=>x.key),['projects']);
+ const opened=await call('departmentStaff','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'projects'}});assert.equal(opened.status,200,JSON.stringify(opened.data));
+ assert.equal(opened.data.role,'viewer');
+ const otherFirm=await register('departmentOtherOffice','consultant');assert.equal(otherFirm.status,201);
+ const otherCreated=await call('departmentOtherOffice','POST','/api/consulting/firms',{body:{legalName:'Other Department Office LLC',country:'SA',registrationNumber:'DEPT-ACCESS-2002',contactEmail:'dept-other@example.test',contactPhone:'+966500000502'}});
+ assert.equal(otherCreated.status,201);
+ const otherSession=await call('departmentOtherOffice','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'projects'}});
+ assert.equal(otherSession.status,403);
+ const revoke=await call('departmentOwner','DELETE','/api/erp-departments/memberships',{body:{audience:'consultant',department:'projects',userId:staff.data.user.id}});
+ assert.equal(revoke.status,200);
+ const afterRevoke=await call('departmentStaff','GET','/api/erp-departments/session');assert.equal(afterRevoke.status,403);
+ const manager=await call('departmentStaff','POST','/api/erp-departments/memberships',{body:{audience:'consultant',department:'finance',userId:staff.data.user.id,role:'operator'}});
+ assert.equal(manager.status,403);
+});
