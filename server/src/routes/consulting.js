@@ -17,6 +17,12 @@ function consultantDocumentDepartment(req, res, next) {
   const type = String(req.params.ownerType || '');
   return consultantDepartment(type === 'contract' ? 'contracts' : 'tenders')(req, res, next);
 }
+function consultantDocumentIdDepartment(req, res, next) {
+  if (req.user?.role !== 'consultant') return next();
+  const doc = getDB().prepare('SELECT owner_type FROM consulting_documents WHERE id=?').get(req.params.id);
+  if (!doc) return next();
+  return consultantDepartment(doc.owner_type === 'contract' ? 'contracts' : 'tenders')(req, res, next);
+}
 const router = express.Router();
 router.use(A.requireAuth);
 const clip = (v,n) => String(v == null ? '' : v).trim().slice(0,n);
@@ -246,11 +252,11 @@ router.post('/documents/:ownerType/:ownerId',consultantDocumentDepartment,(req,r
  res.status(201).json({documents:created});
 }));
 
-router.delete('/documents/:id',consultantDepartment('contracts'),wrap(async(req,res)=>{
+router.delete('/documents/:id',consultantDocumentIdDepartment,wrap(async(req,res)=>{
  const d=getDB().prepare('SELECT * FROM consulting_documents WHERE id=?').get(req.params.id);if(!d||!canReadDoc(req.user,d))throw E.notFound('الوثيقة غير موجودة.');if(d.uploaded_by!==req.user.id&&req.user.role!=='admin')throw E.forbidden('حذف الوثيقة متاح لمن رفعها فقط.');getDB().prepare('DELETE FROM consulting_documents WHERE id=?').run(d.id);try{await S.getStorage().delete(d.storage_key);}catch(_){}marketEvent(req.user.id,'document',d.id,'deleted');res.json({ok:true});
 }));
 
-router.get('/documents/:id/download',consultantDepartment('contracts'),wrap(async(req,res)=>{
+router.get('/documents/:id/download',consultantDocumentIdDepartment,wrap(async(req,res)=>{
  const d=getDB().prepare('SELECT * FROM consulting_documents WHERE id=?').get(req.params.id);
  if(!d||!canReadDoc(req.user,d))throw E.notFound('الوثيقة غير موجودة.');
  const store=d.storage_driver==='s3'?require('../lib/storage/s3'):require('../lib/storage/local');
