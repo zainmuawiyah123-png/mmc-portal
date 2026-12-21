@@ -172,7 +172,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
     const row=node('div',undefined,'mine');
     const roleLabel=member.member_role==='department_admin'?'مدير دائرة':member.member_role==='operator'?'مشغل':'مشاهد';
     row.append(node('b',(member.name||member.email)+' · '+roleLabel+' · '+(member.status==='active'?'فعال':'مسحوب')));
-    if(member.status==='active'){const revoke=node('button','سحب الصلاحية','btn sm light');revoke.type='button';revoke.onclick=async()=>{try{await api('/erp-departments/memberships',{method:'DELETE',body:JSON.stringify({audience:'consultant',department,userId:member.user_id})});msg.textContent='تم سحب صلاحية الدائرة.';await refresh();}catch(error){showError(error);}};row.append(revoke);}
+    if(member.status==='active'&&(currentFirmOwner||member.member_role!=='department_admin')){const revoke=node('button','سحب الصلاحية','btn sm light');revoke.type='button';revoke.onclick=async()=>{try{await api('/erp-departments/memberships',{method:'DELETE',body:JSON.stringify({audience:'consultant',department,userId:member.user_id})});msg.textContent='تم سحب صلاحية الدائرة.';await refresh();}catch(error){showError(error);}};row.append(revoke);}
     list.append(row);
    });
   };
