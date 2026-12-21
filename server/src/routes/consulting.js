@@ -25,6 +25,14 @@ function requireFirmDepartment(req,department,manage=true){
  return firm;
 }
 
+function requireAnyFirmDepartment(req,departments){
+ const firm=requireVerifiedFirm(req);
+ if(!Array.isArray(departments)||!departments.length||departments.some(d=>!firmDepartments.includes(d)))throw E.forbidden('قسم غير معروف.');
+ const member=getDB().prepare("SELECT id FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.id,req.user.id);
+ if(member){const marks=departments.map(()=>'?').join(',');const p=getDB().prepare('SELECT 1 FROM consulting_firm_member_permissions WHERE firm_id=? AND member_id=? AND department IN ('+marks+') AND can_view=1 LIMIT 1').get(firm.id,member.id,...departments);if(p)return firm;}
+ throw E.forbidden('لا تملك صلاحية الدخول إلى هذه الدائرة في هذا المكتب.');
+}
+
 router.get('/me', wrap(async (req,res) => {
   requireConsultant(req);
   let firm=firmFor(req.user.id);
@@ -285,7 +293,7 @@ router.get('/firm-tenders/market',wrap(async(req,res)=>{
  res.json({tenders:rows.map(x=>({...x,scope:JSON.parse(x.scope_json||'[]'),scope_json:undefined}))});
 }));
 router.get('/firm-tenders/mine',wrap(async(req,res)=>{
- const firm=requireFirmDepartment(req,'procurement',false);
+ const firm=requireAnyFirmDepartment(req,['procurement','technical']);
  const rows=getDB().prepare(`SELECT t.id,t.reference,t.title,t.discipline,t.country,t.location,t.description,t.currency,t.budget_min,t.budget_max,t.closing_at,t.technical_threshold,t.status,t.created_at,(SELECT COUNT(*) FROM consulting_firm_tender_proposals p WHERE p.tender_id=t.id) proposal_count FROM consulting_firm_tenders t WHERE t.firm_id=? ORDER BY t.created_at DESC`).all(firm.id);
  res.json({tenders:rows});
 }));
@@ -314,7 +322,7 @@ router.post('/firm-tenders/:id/proposals',wrap(async(req,res)=>{
  res.status(201).json({proposal:{id,tenderId:t.id,status:'submitted'},message:'تم إرسال العرض الفني والمالي. يبقى العرض المالي محجوباً عن المكتب الطارح حتى اجتياز التقييم الفني.'});
 }));
 router.get('/firm-tenders/:id/proposals',wrap(async(req,res)=>{
- const {tender}=firmTenderOwner(req,req.params.id,false);
+ const firm=requireAnyFirmDepartment(req,['procurement','technical']);const tender=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=? AND firm_id=?').get(req.params.id,firm.id);if(!tender)throw E.notFound('العطاء الاستشاري غير موجود.');
  const rows=getDB().prepare(`SELECT p.id,p.firm_id,f.legal_name firm_name,f.country firm_country,p.technical_summary,p.methodology,p.team_summary,p.technical_score,p.status,p.created_at,p.financial_amount,p.currency,p.duration_days FROM consulting_firm_tender_proposals p JOIN consulting_firms f ON f.id=p.firm_id WHERE p.tender_id=? ORDER BY p.created_at`).all(tender.id);
  res.json({tender:{id:tender.id,reference:tender.reference,technicalThreshold:tender.technical_threshold},proposals:rows.map(p=>{const qualified=p.technical_score!==null&&p.technical_score>=tender.technical_threshold;return {...p,financial_amount:qualified?p.financial_amount:undefined,currency:qualified?p.currency:undefined,duration_days:qualified?p.duration_days:undefined,financialOpened:qualified};})});
 }));
@@ -478,8 +486,7 @@ router.post('/firm-subcontracts/:id/updates',wrap(async(req,res)=>{
  res.status(201).json({update:{id,type,progressPercent:pct,note},message:'تم تسجيل تحديث التعاقد الفرعي.'});
 }));
 router.patch('/firm-subcontracts/:id/status',wrap(async(req,res)=>{
- const {firm,contract}=subcontractForFirmUser(req,req.params.id),next=clip(req.body?.status,20),note=clip(req.body?.note,1000);
- if(!['owner','manager'].includes(firm.member_role))throw E.forbidden('تغيير حالة التعاقد متاح لمالك المكتب أو مديره فقط.');
+ const {contract}=subcontractForFirmUser(req,req.params.id),firm=requireFirmDepartment(req,'contracts',true),next=clip(req.body?.status,20),note=clip(req.body?.note,1000);
  if(note.length<5)throw E.validation('اكتب ملاحظة توضح تغيير حالة التعاقد.');
  const allowed=(firm.id===contract.selected_firm_id&&contract.status==='awarded'&&next==='active')||(firm.id===contract.owner_firm_id&&contract.status==='active'&&['completed','terminated'].includes(next));
  if(!allowed)throw E.conflict('انتقال الحالة غير مسموح لهذا الطرف أو من الحالة الحالية.');
