@@ -665,4 +665,51 @@ router.patch('/design/deliverables/:id/status',requireDepartmentSession('consult
  res.json({ok:true,status:next,message:'تم تحديث حالة المخرج التصميمي.'});
 }));
 
+
+ 
+// HR department: firm-scoped employee records and leave request approvals.
+router.get('/hr/overview',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB();
+ const employees=db.prepare(`SELECT h.id,h.user_id,h.employee_code,h.job_title,h.specialty,h.start_date,h.employment_status,h.notes,u.name,u.email
+  FROM consultant_hr_records h JOIN users u ON u.id=h.user_id WHERE h.firm_id=? ORDER BY h.created_at DESC`).all(firm.id);
+ const leaves=db.prepare(`SELECT l.id,l.user_id,u.name,u.email,l.leave_type,l.start_date,l.end_date,l.reason,l.status,l.review_note,l.created_at
+  FROM consultant_hr_leave_requests l JOIN users u ON u.id=l.user_id WHERE l.firm_id=? ORDER BY CASE l.status WHEN 'pending' THEN 0 ELSE 1 END,l.created_at DESC`).all(firm.id);
+ const members=db.prepare(`SELECT m.user_id,u.name,u.email,m.member_role FROM consulting_firm_members m JOIN users u ON u.id=m.user_id WHERE m.firm_id=? AND m.status='active' ORDER BY m.created_at`).all(firm.id);
+ res.setHeader('Cache-Control','no-store');res.json({employees,leaves,members,counts:{employees:employees.length,pendingLeaves:leaves.filter(x=>x.status==='pending').length}});
+}));
+router.post('/hr/employees',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB();
+ if(!['owner','manager'].includes(firm.member_role)||req.department.role==='viewer')throw E.forbidden('إضافة ملفات الموظفين متاحة لمالك المكتب أو مديره فقط.');
+ const userId=clip(req.body?.userId,100),code=clip(req.body?.employeeCode,40),title=clip(req.body?.jobTitle,120),specialty=clip(req.body?.specialty,120),start=clip(req.body?.startDate,10)||null,notes=clip(req.body?.notes,1500)||null;
+ if(!userId||code.length<2||title.length<2)throw E.validation('حدد عضواً في المكتب ورقم الموظف والمسمى الوظيفي.');
+ if(!db.prepare("SELECT 1 FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.id,userId))throw E.validation('الموظف يجب أن يكون عضواً فعالاً في المكتب.');
+ if(start&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(start))throw E.validation('تاريخ المباشرة يجب أن يكون بصيغة YYYY-MM-DD.');
+ const id=uid('chr_');
+ db.prepare("INSERT INTO consultant_hr_records(id,firm_id,user_id,employee_code,job_title,specialty,start_date,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)").run(id,firm.id,userId,code,title,specialty||null,start,notes,req.user.id);
+ marketEvent(req.user.id,'hr_employee',id,'created',{firmId:firm.id,userId});
+ res.status(201).json({employee:{id,userId,employeeCode:code,jobTitle:title},message:'تم إنشاء ملف الموظف وربطه بعضوية المكتب.'});
+}));
+router.patch('/hr/employees/:id/status',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),status=clip(req.body?.status,30);
+ if(!['owner','manager'].includes(firm.member_role)||req.department.role==='viewer')throw E.forbidden('تعديل الحالة الوظيفية متاح لمالك المكتب أو مديره فقط.');
+ if(!['active','on_leave','suspended','ended'].includes(status))throw E.validation('الحالة الوظيفية غير صحيحة.');
+ const result=db.prepare("UPDATE consultant_hr_records SET employment_status=?,updated_at=unixepoch() WHERE id=? AND firm_id=?").run(status,req.params.id,firm.id);
+ if(!result.changes)throw E.notFound('ملف الموظف غير موجود.');
+ marketEvent(req.user.id,'hr_employee',req.params.id,'status',{status});res.json({ok:true,status});
+}));
+router.post('/hr/leaves',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),type=clip(req.body?.type,20),start=clip(req.body?.startDate,10),end=clip(req.body?.endDate,10),reason=clip(req.body?.reason,1500);
+ if(!['annual','sick','unpaid','other'].includes(type)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(start)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)||end<start||reason.length<5)throw E.validation('بيانات طلب الإجازة غير مكتملة أو غير صحيحة.');
+ const id=uid('chl_');db.prepare("INSERT INTO consultant_hr_leave_requests(id,firm_id,user_id,leave_type,start_date,end_date,reason) VALUES(?,?,?,?,?,?,?)").run(id,firm.id,req.user.id,type,start,end,reason);
+ marketEvent(req.user.id,'hr_leave',id,'submitted',{firmId:firm.id});res.status(201).json({leave:{id,status:'pending'},message:'تم إرسال طلب الإجازة إلى إدارة المكتب.'});
+}));
+router.patch('/hr/leaves/:id/review',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),status=clip(req.body?.status,20),note=clip(req.body?.note,1200);
+ if(!['owner','manager'].includes(firm.member_role)||req.department.role!=='department_admin')throw E.forbidden('اعتماد طلبات الإجازة متاح لمدير دائرة الموارد البشرية أو مالك المكتب.');
+ if(!['approved','rejected'].includes(status)||note.length<3)throw E.validation('حدد قرار الاعتماد وأضف ملاحظة المراجعة.');
+ const result=db.prepare("UPDATE consultant_hr_leave_requests SET status=?,review_note=?,reviewed_by=?,reviewed_at=unixepoch(),updated_at=unixepoch() WHERE id=? AND firm_id=? AND status='pending'").run(status,note,req.user.id,req.params.id,firm.id);
+ if(!result.changes)throw E.conflict('طلب الإجازة غير موجود أو سبق البت فيه.');
+ marketEvent(req.user.id,'hr_leave',req.params.id,'reviewed',{status,note});res.json({ok:true,status,message:'تم تسجيل قرار طلب الإجازة.'});
+}));
+
 module.exports=router;
