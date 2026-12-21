@@ -644,7 +644,7 @@ router.post('/design/deliverables',requireDepartmentSession('consultant','design
  if(!contract)throw E.notFound('العقد غير موجود ضمن عقود المكتب.');
  if(!['awarded','active'].includes(contract.status))throw E.conflict('لا يمكن إضافة مخرج تصميمي إلى عقد غير نشط.');
  if(title.length<3||description.length<10||!['drawing','calculation','specification','model','report','other'].includes(type))throw E.validation('أدخل عنواناً ووصفاً ونوع مخرج تصميمي صحيحاً.');
- if(dueDate&&!/^\d{4}-\d{2}-\d{2}$/.test(dueDate))throw E.validation('تاريخ التسليم يجب أن يكون بصيغة YYYY-MM-DD.');
+ if(dueDate)financeDate(dueDate);
  const id=uid('cdd_');
  db.prepare("INSERT INTO consultant_design_deliverables(id,firm_id,contract_id,title,deliverable_type,description,revision,due_date,created_by) VALUES(?,?,?,?,?,?,?,?,?)").run(id,firm.id,contract.id,title,type,description,revision,dueDate,req.user.id);
  marketEvent(req.user.id,'design_deliverable',id,'created',{firmId:firm.id,contractId,revision});
@@ -684,7 +684,7 @@ router.post('/hr/employees',requireDepartmentSession('consultant','hr'),wrap(asy
  const userId=clip(req.body?.userId,100),code=clip(req.body?.employeeCode,40),title=clip(req.body?.jobTitle,120),specialty=clip(req.body?.specialty,120),start=clip(req.body?.startDate,10)||null,notes=clip(req.body?.notes,1500)||null;
  if(!userId||code.length<2||title.length<2)throw E.validation('حدد عضواً في المكتب ورقم الموظف والمسمى الوظيفي.');
  if(!db.prepare("SELECT 1 FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.id,userId))throw E.validation('الموظف يجب أن يكون عضواً فعالاً في المكتب.');
- if(start&&!/^\d{4}-\d{2}-\d{2}$/.test(start))throw E.validation('تاريخ المباشرة يجب أن يكون بصيغة YYYY-MM-DD.');
+ if(start)financeDate(start);
  const id=uid('chr_');
  db.prepare("INSERT INTO consultant_hr_records(id,firm_id,user_id,employee_code,job_title,specialty,start_date,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)").run(id,firm.id,userId,code,title,specialty||null,start,notes,req.user.id);
  marketEvent(req.user.id,'hr_employee',id,'created',{firmId:firm.id,userId});
@@ -700,7 +700,8 @@ router.patch('/hr/employees/:id/status',requireDepartmentSession('consultant','h
 }));
 router.post('/hr/leaves',requireDepartmentSession('consultant','hr'),wrap(async(req,res)=>{
  const firm=requireVerifiedFirm(req),db=getDB(),type=clip(req.body?.type,20),start=clip(req.body?.startDate,10),end=clip(req.body?.endDate,10),reason=clip(req.body?.reason,1500);
- if(!['annual','sick','unpaid','other'].includes(type)||!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start||reason.length<5)throw E.validation('بيانات طلب الإجازة غير مكتملة أو غير صحيحة.');
+ if(!['annual','sick','unpaid','other'].includes(type)||reason.length<5)throw E.validation('بيانات طلب الإجازة غير مكتملة أو غير صحيحة.');
+ financeDate(start);financeDate(end);if(end<start)throw E.validation('تاريخ نهاية الإجازة يجب ألا يسبق تاريخ بدايتها.');
  const id=uid('chl_');db.prepare("INSERT INTO consultant_hr_leave_requests(id,firm_id,user_id,leave_type,start_date,end_date,reason) VALUES(?,?,?,?,?,?,?)").run(id,firm.id,req.user.id,type,start,end,reason);
  marketEvent(req.user.id,'hr_leave',id,'submitted',{firmId:firm.id});res.status(201).json({leave:{id,status:'pending'},message:'تم إرسال طلب الإجازة إلى إدارة المكتب.'});
 }));
