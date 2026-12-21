@@ -3,15 +3,18 @@ const express=require('express');
 const {getDB,uid}=require('../db');
 const {E,wrap}=require('../lib/errors');
 const A=require('../lib/auth'),O=require('../lib/org');
+const D=require('../lib/department-access');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
+router.use(D.requireDepartmentSession('buyer','finance'));
 const CURRENCIES=['JOD','SAR','AED','KWD','QAR','BHD','OMR','USD','EUR','GBP','AUD'];
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 function ctx(req,write=false){
  const m=O.ensureOrg(req.user);
- if(!m||!['manager','finance'].includes(m.role))throw E.forbidden('إعدادات العملات متاحة لمدير الجهة والمالية فقط.');
- if(write&&m.role!=='manager')throw E.forbidden('تعديل إعدادات العملات متاح لمدير الجهة فقط.');
+ if(!m||(!req.department&&!['manager','finance'].includes(m.role))||(req.department&&(req.department.audience!=='buyer'||req.department.tenantId!==m.org_id||req.department.key!=='finance')))throw E.forbidden('إعدادات العملات متاحة لموظفي دائرة المالية المخولين فقط.');
+ if(write&&req.department&&req.department.role==='viewer')throw E.forbidden('صلاحية المشاهدة لا تسمح بالتعديل.');
+ if(write&&!req.department&&m.role!=='manager')throw E.forbidden('تعديل إعدادات العملات متاح لمدير الجهة فقط.');
  return m;
 }
 function settings(db,orgId){
