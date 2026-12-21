@@ -27,6 +27,7 @@ const orgRoutes = require('./routes/org');
 const requestRoutes = require('./routes/requests');
 const projectFinanceRoutes = require('./routes/project-finance');
 const { router: erpDepartmentRoutes } = require('./lib/department-access');
+const erpRoutes = require('./routes/erp');
 const contractorErpRoutes = require('./routes/contractor-erp');
 const contractorErpPayrollRoutes = require('./routes/contractor-erp-payroll');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
@@ -122,6 +123,7 @@ function createApp() {
   app.use('/api/project-finance', projectFinanceRoutes);
   // Contractor ERP: tenant-bound routes with independent department sessions.
   app.use('/api/erp-departments', erpDepartmentRoutes);
+  app.use('/api/erp', erpRoutes);
   app.use('/api/contractor-erp', contractorErpRoutes);
   app.use('/api/contractor-erp', contractorErpPayrollRoutes);
   app.use('/api/post-award', postAwardFormsRoutes);
