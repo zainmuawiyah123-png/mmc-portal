@@ -262,6 +262,41 @@ function ensureDemoConsultantIdentity() {
       db.prepare("INSERT INTO consulting_firm_verification_events(id,firm_id,actor_user_id,action,note) VALUES(?,?,?,'verified','Synthetic demo fixture; not a legal verification.')")
         .run(uid('cfe_demo_'), ids.consultantFirm, ids.consultant);
     }
+    // Seed one clearly fictional awarded engagement so design, contracts and finance
+    // screens have a real relational record to operate on in the isolated demo DB.
+    const requester = ensureDemoProcurementIdentity();
+    const requesterEntityId = 'demo_requester_entity_' + ids.org.slice(-12);
+    const requestId = 'demo_consulting_request_' + ids.org.slice(-12);
+    const proposalId = 'demo_consulting_proposal_' + ids.org.slice(-12);
+    const contractId = 'demo_consulting_contract_' + ids.org.slice(-12);
+    const requesterRegistration = 'MMC-DEMO-BUYER-001';
+    const requesterIdentity = 'JO:' + requesterRegistration;
+    db.prepare(`INSERT OR IGNORE INTO consulting_requester_entities(id,legal_name,country,registration_number,identity_key,contact_email,contact_phone,verification_status,verification_note,verified_by,verified_at)
+      VALUES(?,'MMC Demo Infrastructure Authority','JO',?,?,?,'+962790000002','verified','Synthetic demo fixture; not a legal verification.',?,unixepoch())`)
+      .run(requesterEntityId,requesterRegistration,requesterIdentity,'procurement-presenter@mmc-demo.invalid',requester.id);
+    db.prepare("INSERT OR IGNORE INTO consulting_requester_members(id,entity_id,user_id,member_role,status) VALUES(?,?,?,'owner','active')")
+      .run(uid('crm_demo_'),requesterEntityId,requester.id);
+    db.prepare(`INSERT OR IGNORE INTO consulting_service_requests(id,reference,requester_entity_id,created_by,title,discipline,country,location,description,scope_json,currency,budget_min,budget_max,status)
+      VALUES(?,? ,?,?,'Design review for MMC demo administration building','civil','JO','Amman','Fictional demonstration request for coordinated structural drawings, design review and technical reporting.','["Structural drawings","Design calculations","Technical review report"]','JOD',8000,12000,'awarded')`)
+      .run(requestId,'DEMO-CS-0001',requesterEntityId,requester.id);
+    db.prepare(`INSERT OR IGNORE INTO consulting_proposals(id,request_id,firm_id,submitted_by,technical_summary,methodology,team_summary,financial_amount,currency,duration_days,status)
+      VALUES(?,?,?,?,'Coordinated design review and engineering deliverables for the demonstration project.','Discipline review, interdisciplinary coordination and staged technical submission.','Civil lead, structural engineer and technical reviewer.',9500,'JOD',30,'selected')`)
+      .run(proposalId,requestId,ids.consultantFirm,ids.consultant);
+    db.prepare(`INSERT OR IGNORE INTO consulting_contracts(id,request_id,proposal_id,requester_entity_id,firm_id,contract_reference,agreed_amount,currency,start_date,end_date,status,created_by)
+      VALUES(?,?,?,?,?,'DEMO-CON-0001',9500,'JOD','2026-12-01','2027-01-15','active',?)`)
+      .run(contractId,requestId,proposalId,requesterEntityId,ids.consultantFirm,requester.id);
+    db.prepare("INSERT OR IGNORE INTO consulting_contract_updates(id,contract_id,actor_user_id,update_type,progress_percent,note) VALUES(?,?,?,'progress',35,'Fictional demo progress: initial design coordination completed.')")
+      .run('demo_contract_update_' + ids.org.slice(-12),contractId,ids.consultant);
+    db.prepare(`INSERT OR IGNORE INTO consultant_design_deliverables(id,firm_id,contract_id,title,deliverable_type,description,revision,due_date,status,created_by)
+      VALUES(?,?,?,'Structural design package','drawing','Fictional sample deliverable: coordinated structural drawings for review.','A','2027-01-05','in_progress',?)`)
+      .run('demo_design_deliverable_' + ids.org.slice(-12),ids.consultantFirm,contractId,ids.consultant);
+    db.prepare(`INSERT OR IGNORE INTO consultant_design_deliverables(id,firm_id,contract_id,title,deliverable_type,description,revision,due_date,status,created_by)
+      VALUES(?,?,?,'Engineering design calculations','calculation','Fictional sample deliverable: calculation package awaiting technical review.','A','2027-01-08','submitted',?)`)
+      .run('demo_design_calculation_' + ids.org.slice(-12),ids.consultantFirm,contractId,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_hr_records(id,firm_id,user_id,employee_code,job_title,specialty,start_date,created_by) VALUES(?,?,?,'MMC-DEMO-001','Managing Consultant','Civil Engineering','2026-01-01',?)")
+      .run('demo_hr_employee_' + ids.org.slice(-12),ids.consultantFirm,ids.consultant,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_hr_leave_requests(id,firm_id,user_id,leave_type,start_date,end_date,reason,status,review_note,reviewed_by,reviewed_at) VALUES(?,?,?,'annual','2027-02-01','2027-02-03','Fictional sample annual leave request','pending',NULL,NULL,NULL)")
+      .run('demo_hr_leave_' + ids.org.slice(-12),ids.consultantFirm,ids.consultant);
     const departments = ['projects','design','contracts','hr','finance','tenders'];
     for (const department of departments) {
       db.prepare("INSERT OR IGNORE INTO consultant_department_entitlements(firm_id,department_key,status) VALUES(?,?,'active')")
