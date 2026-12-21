@@ -41,7 +41,14 @@ function member(req) {
 }
 function requireOrg(req, roles) {
   const m = member(req);
-  if (!roles.includes(m.role)) throw E.forbidden('ليس لديك صلاحية هذا الإجراء.');
+  if (req.department) {
+    if (req.department.audience !== 'buyer' || req.department.tenantId !== m.org_id) throw E.forbidden('جلسة الدائرة لا تتبع هذه الجهة.');
+    const keyRole = { requesting: 'requester', procurement: 'procurement', finance: 'finance' }[req.department.key];
+    const manager = req.department.role === 'department_admin';
+    if (!manager && (!keyRole || !roles.includes(keyRole))) throw E.forbidden('صلاحية الدائرة لا تسمح بهذه العملية.');
+  } else if (!roles.includes(m.role)) {
+    throw E.forbidden('يلزم الدخول من الدائرة الداخلية المخولة لتنفيذ هذه العملية.');
+  }
   return m;
 }
 function event(data) {
