@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMC ERP | مساحة العمل الموحدة</title>
+<link rel="stylesheet" href="/portal/pt-9f3c7a1e5b2d/assets/portal.css">
+<style>
+:root{color-scheme:light;--navy:#102a43;--blue:#17608a;--ink:#172b4d;--muted:#64748b;--line:#dce5ef;--bg:#f3f6fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif}.app{min-height:100vh;display:grid;grid-template-columns:250px 1fr}.side{background:var(--navy);color:white;padding:24px 16px}.brand{font-weight:900;font-size:21px;padding:4px 10px 22px}.brand small{display:block;color:#a9c3d8;font-size:11px;font-weight:500;margin-top:5px}.nav{display:grid;gap:7px}.nav button{border:0;text-align:right;background:transparent;color:#d8e5ef;padding:12px;border-radius:9px;font:inherit;cursor:pointer}.nav button.active,.nav button:hover{background:#214866;color:white}.sidefoot{margin-top:28px;border-top:1px solid #35556e;padding:16px 10px;color:#a9c3d8;font-size:12px;line-height:1.8}.main{min-width:0;padding:26px 30px 50px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.head h1{margin:0;font-size:25px}.sub{color:var(--muted);font-size:13px;margin-top:5px}.actions{display:flex;gap:8px}.btn{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 13px;border-radius:8px;text-decoration:none;font:inherit;cursor:pointer}.btn.primary{background:var(--blue);color:white;border-color:var(--blue)}.welcome{margin:22px 0;background:linear-gradient(115deg,#102a43,#1c587c);border-radius:15px;padding:25px;color:white}.welcome h2{margin:0 0 7px;font-size:21px}.welcome p{margin:0;color:#d6e5f0;line-height:1.8}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}.stat,.panel,.module{background:white;border:1px solid var(--line);border-radius:12px;padding:17px}.stat span{display:block;color:var(--muted);font-size:13px}.stat strong{display:block;font-size:27px;margin-top:7px}.section-title{font-size:18px;margin:24px 0 12px}.modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.module{cursor:pointer;text-align:right;color:inherit;font:inherit;min-height:125px}.module:hover{border-color:#8db4cc;box-shadow:0 5px 18px #173f6310}.module b{display:block;font-size:16px;margin-bottom:7px}.module small{color:var(--muted);line-height:1.7}.status{padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:white;color:#52657d;line-height:1.8;margin:15px 0}.status.error{border-color:#f0c8c8;background:#fff8f8;color:#9b3030}.status.ok{border-color:#c6e4d2;background:#f5fcf7;color:#23633d}.workspace{display:none}.workspace.active{display:block}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:right;padding:12px;border-bottom:1px solid #edf1f5;font-size:13px}th{background:#f7f9fc;color:#52657d}.muted{color:var(--muted)}.pill{display:inline-block;background:#edf4f8;color:#285b78;padding:4px 8px;border-radius:20px;font-size:11px}.hidden{display:none!important}@media(max-width:950px){.app{grid-template-columns:1fr}.side{padding:12px}.brand{padding-bottom:10px}.nav{grid-template-columns:repeat(3,minmax(0,1fr))}.nav button{text-align:center;font-size:12px}.sidefoot{display:none}.main{padding:18px}.stats{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.modules{grid-template-columns:1fr}.head h1{font-size:21px}}
+</style>
+<style>
+.portal-hub{max-width:1180px;margin:0 auto;padding:34px 22px;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;color:#17324d}
+.portal-hub h1{font-size:30px;margin:0}.portal-hub .lead{color:#64748b;line-height:1.9;margin:8px 0 24px}
+.portal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.portal-card{background:#fff;border:1px solid #dce5ef;border-radius:16px;padding:22px;cursor:pointer;text-align:right;color:inherit;font:inherit;min-height:145px}
+.portal-card:hover,.portal-card[aria-expanded=true]{border-color:#17608a;box-shadow:0 8px 24px #17324d12}
+.portal-card b{display:block;font-size:21px;margin-bottom:8px}.portal-card small{color:#64748b;line-height:1.8}
+.portal-departments{display:none;margin:16px 0 28px;padding:20px;background:#fff;border:1px solid #dce5ef;border-radius:14px}
+.portal-departments.active{display:block}.portal-departments h2{margin:0 0 14px;font-size:21px}
+.department-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.department-link{display:block;padding:14px;border:1px solid #dce5ef;border-radius:10px;text-decoration:none;color:#17324d;background:#f9fbfd}
+.department-link:hover{border-color:#17608a;background:#f1f7fb}.department-link b{display:block;margin-bottom:5px}.department-link small{color:#64748b;line-height:1.6}
+.portal-note{padding:12px 15px;background:#eef5f9;border-radius:10px;color:#37566d;line-height:1.8;margin:14px 0}
+body:not(.legacy-erp) .app{display:none}body.legacy-erp .portal-hub{display:none}
+@media(max-width:800px){.portal-grid{grid-template-columns:1fr}.department-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.department-grid{grid-template-columns:1fr}.portal-hub{padding:20px 12px}}
+</style>
+</head>
+<body>
+<div class="portal-hub" id="portalHub">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1>MMC ERP</h1><div class="lead" style="margin:4px 0">اختر البوابة أولاً، ثم اختر القسم للوصول مباشرة إلى شاشته التشغيلية.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/erp-demo/">دخول الديمو الشامل</a><a class="btn primary" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Ferp%2F">تسجيل الدخول الحقيقي</a></div></header>
+<div class="portal-grid" aria-label="بوابات MMC ERP">
+<button class="portal-card" data-portal="buyer" aria-expanded="false"><b>بوابة المشتريات / الجهة المالكة</b><small>طلبات الشراء، العطاءات، التقييم، الترسية، المشاريع، الموردون والعمليات الإدارية.</small></button>
+<button class="portal-card" data-portal="contractor" aria-expanded="false"><b>بوابة المقاول</b><small>المشاريع، الحسابات، القيود، الموارد البشرية، الرواتب، المخزون والأصول.</small></button>
+<button class="portal-card" data-portal="consultant" aria-expanded="false"><b>بوابة الاستشاري</b><small>فرص الاستشارات، العطاءات، العقود، التصميم، الإشراف، الموارد البشرية والمالية.</small></button>
+</div>
+<section class="portal-departments" id="departments-buyer"><h2>أقسام بوابة المشتريات / الجهة المالكة</h2><div class="department-grid">
+<a class="department-link" href="/procurement/"><b>المشتريات وطلبات الشراء</b><small>إدارة الطلبات وإجراءات الشراء.</small></a>
+<a class="department-link" href="/procurement/"><b>العطاءات والمناقصات</b><small>نشر العطاءات ومتابعة التقديمات.</small></a>
+<a class="department-link" href="/procurement/committee.html"><b>لجنة التقييم</b><small>الفحص الفني والمالي وقرارات اللجنة.</small></a>
+<a class="department-link" href="/project-finance/"><b>الترسية والعقود والمالية</b><small>أوامر الشراء والفواتير والمدفوعات.</small></a>
+<a class="department-link" href="/vendor-registry/"><b>الموردون والشركاء</b><small>سجل الموردين ومقدمي الخدمات.</small></a>
+<a class="department-link" href="/org/"><b>المؤسسة والمشاريع</b><small>ملف الجهة وبيانات المؤسسة.</small></a>
+<a class="department-link" href="/erp/#finance"><b>المحاسبة والمالية</b><small>دليل الحسابات والقيود والترحيل وميزان المراجعة.</small></a>
+<a class="department-link" href="/erp/#hr"><b>الموارد البشرية</b><small>ملفات الموظفين وشؤون الموارد البشرية.</small></a>
+<a class="department-link" href="/erp/#inventory"><b>المخزون والأصول</b><small>الوصول إلى شاشة المخزون والأصول في مساحة ERP.</small></a>
+</div><div class="portal-note">المحاسبة والموارد البشرية جزء من أقسام بوابة الجهة المالكة، وتُفتح شاشاتهما التشغيلية من داخل ERP وفق صلاحيات الحساب.</div></section>
+<section class="portal-departments" id="departments-contractor"><h2>أقسام بوابة المقاول</h2><div class="department-grid">
+<a class="department-link" href="/contractor-erp/workspace.html"><b>لوحة المقاول والمشاريع</b><small>مساحة العمل التشغيلية وإدارة المشاريع.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>المالية والمحاسبة</b><small>دليل الحسابات والقيود والميزان وإعداد العملات.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>الموارد البشرية والموظفون</b><small>ملفات الموظفين والأقسام والصلاحيات.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>الرواتب والاستحقاقات</b><small>الاستحقاقات ومسيرات الرواتب والترحيل.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>المخزون والأصول</b><small>الوصول إلى وحدات الأصول والمخزون ضمن مساحة المقاول.</small></a>
+</div><div class="portal-note">تفتح الأقسام داخل مساحة المقاول التشغيلية نفسها، وتبقى كل العمليات محمية بجلسة المقاول واشتراكه وصلاحياته.</div></section>
+<section class="portal-departments" id="departments-consultant"><h2>أقسام بوابة الاستشاري</h2><div class="department-grid">
+<a class="department-link" href="/consulting/#dashboard"><b>لوحة المكتب الاستشاري</b><small>المؤشرات والملخص التشغيلي للمكتب.</small></a>
+<a class="department-link" href="/consulting/#market"><b>فرص الاستشارات</b><small>فرص الجهات وطلبات الاهتمام.</small></a>
+<a class="department-link" href="/consulting/#firmTenders"><b>عطاءات المكاتب الاستشارية</b><small>إصدار العطاءات ومتابعة عروض المكاتب.</small></a>
+<a class="department-link" href="/consulting/#myContracts"><b>العقود ومتابعة التنفيذ</b><small>العقود والالتزامات والمخرجات.</small></a>
+<a class="department-link" href="/consulting/#designWorkflow"><b>التصميم والمخرجات الفنية</b><small>إدارة التسليمات الفنية والمراجعات.</small></a>
+<a class="department-link" href="/consulting/#hrWorkflow"><b>الموارد البشرية</b><small>الموظفون والإجازات وشؤون الفريق.</small></a>
+<a class="department-link" href="/consulting/#financeWorkflow"><b>المالية والفواتير والمدفوعات</b><small>أوامر الخدمات والفواتير والمدفوعات.</small></a>
+<a class="department-link" href="/consulting/#firmTeam"><b>فريق المكتب والصلاحيات</b><small>الأعضاء والعضويات وصلاحيات الأقسام.</small></a>
+<a class="department-link" href="/consulting/#firmReports"><b>التقارير</b><small>تقارير المكتب ومتابعة الأداء.</small></a>
+</div><div class="portal-note">تفتح الأقسام ضمن بوابة الاستشاري. بعض الوظائف المالية المتقدمة ما زالت بحاجة إلى استكمال API وصلاحياتها قبل اعتبارها دورة محاسبية مكتملة.</div></section>
+</div>
+<div class="app">
+<aside class="side"><div class="brand">MMC · ERP<small>منظومة إدارة موارد المؤسسة</small></div>
+<nav class="nav" aria-label="التنقل الرئيسي">
+<button class="active" data-view="home">الرئيسية</button><button data-view="procurement">المشتريات والعطاءات</button><button data-view="projects">المشاريع والشركاء</button><button data-view="finance">المالية والمحاسبة</button><button data-view="inventory">المخزون والأصول</button><button data-view="hr">الموارد البشرية</button><button data-view="departments">الدوائر والصلاحيات</button>
+</nav><div class="sidefoot">كل دائرة محمية بصلاحيات الخادم وجلسة مستقلة. ظهور الوحدة لا يمنح صلاحية الوصول أو التعديل.</div></aside>
+<main class="main">
+<header class="head"><div><h1 id="pageTitle">لوحة التحكم</h1><div class="sub" id="orgName">MMC ERP · مساحة العمل الموحدة</div></div><div class="actions"><button class="btn" id="langBtn">English</button><a class="btn" href="/erp-demo/">دخول الديمو الشامل</a><a class="btn primary" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Ferp%2F">تسجيل الدخول</a></div></header>
+<section class="welcome"><h2>إدارة أعمال المؤسسة من مساحة واحدة</h2><p>لوحة موحدة للمشاريع والمشتريات والمالية والمخزون والموارد البشرية. تُحمّل البيانات من خدمات ERP الفعلية، وتبقى عمليات كل دائرة خاضعة لصلاحياتها.</p></section>
+<section class="modules" aria-label="بوابات ERP التشغيلية" style="margin:0 0 18px">
+<a class="module" href="/procurement/"><b>بوابة المشتريات التشغيلية</b><small>إدارة طلبات الشراء والعطاءات والتقييم والترسية وأوامر الشراء.</small></a>
+<a class="module" href="/contractor-erp/workspace.html"><b>بوابة المقاول التشغيلية</b><small>مساحة عمل المقاول للمشاريع والموارد والمالية والمستندات وفق الاشتراك والصلاحيات.</small></a>
+<a class="module" href="/consulting/"><b>بوابة الاستشاري التشغيلية</b><small>إدارة المكتب والمشاريع والعطاءات والعروض والعقود والتقارير.</small></a>
+<a class="module" href="/erp-demo/"><b>الديمو الشامل للبوابات الثلاث</b><small>معاينة موحدة لرحلة العمل التجريبية بين المشتريات والمقاول والاستشاري.</small></a>
+</section>
+<div id="globalStatus" class="status">جارٍ الاتصال بخدمات ERP والتحقق من جلسة الدخول…</div>
+<section class="workspace active" id="view-home">
+<div class="stats">
+<div class="stat"><span>المشاريع</span><strong id="kProjects">—</strong></div><div class="stat"><span>الموردون</span><strong id="kSuppliers">—</strong></div><div class="stat"><span>العقود</span><strong id="kContracts">—</strong></div><div class="stat"><span>الموظفون</span><strong id="kEmployees">—</strong></div>
+</div>
+<h2 class="section-title">مراكز العمل</h2><div class="modules">
+<button class="module" data-open="procurement"><b>المشتريات والعطاءات</b><small>العطاءات والتقديمات والتقييم الفني والمالي ومسار الترسية.</small></button>
+<button class="module" data-open="projects"><b>المشاريع والشركاء</b><small>ملف المؤسسة والمشاريع والموردون والعملاء والعقود.</small></button>
+<button class="module" data-open="finance"><b>المالية والمحاسبة</b><small>دليل الحسابات والقيود والميزان والفواتير والمدفوعات.</small></button>
+<button class="module" data-open="inventory"><b>المخزون والأصول</b><small>المستودعات والأصناف وحركات المخزون والأصول الثابتة.</small></button>
+<button class="module" data-open="hr"><b>الموارد البشرية</b><small>ملفات الموظفين والتعويضات ومسيرات الرواتب.</small></button>
+<button class="module" data-open="departments"><b>الدوائر والصلاحيات</b><small>الأقسام النشطة ومسؤوليات الوصول إلى وحدات المؤسسة.</small></button>
+</div></section>
+<section class="workspace" id="view-procurement"><h2 class="section-title">مركز المشتريات والعطاءات</h2><div class="toolbar"><a class="btn primary" href="/procurement/">فتح شاشة المشتريات التشغيلية</a><a class="btn" href="/procurement/committee.html">لجنة التقييم</a><a class="btn" href="/project-finance/">الترسية والفواتير وأوامر الشراء</a></div><div id="procStatus" class="status">تُحمّل بيانات العطاءات عند توفر صلاحية المشتريات.</div><div id="tenderRows"></div></section>
+<section class="workspace" id="view-projects"><h2 class="section-title">المشاريع والشركاء والعقود</h2><div class="toolbar"><button class="btn" type="button" onclick="show(&quot;home&quot;)">العودة إلى لوحة ERP</button></div><div id="projectStatus" class="status">تُحمّل بيانات المؤسسة والشركاء والعقود من API.</div><div id="partnersRows"></div></section>
+<section class="workspace" id="view-finance"><h2 class="section-title">مركز المالية والمحاسبة</h2><div class="toolbar"><button class="btn primary" type="button" onclick="show(&quot;finance&quot;)">تحديث بيانات المالية</button></div><div id="financeStatus" class="status">تُحمّل مؤشرات المحاسبة عند امتلاك جلسة دائرة المالية.</div><div id="financeRows"></div></section>
+<section class="workspace" id="view-inventory"><h2 class="section-title">المخزون والأصول</h2><div class="toolbar"><button class="btn" type="button" onclick="show(&quot;inventory&quot;)">تحديث بيانات المخزون والأصول</button></div><div id="inventoryStatus" class="status">تُحمّل المستودعات والأصناف والأصول عند امتلاك صلاحية المشتريات.</div><div id="inventoryRows"></div></section>
+<section class="workspace" id="view-hr"><h2 class="section-title">الموارد البشرية والرواتب</h2><div class="toolbar"><button class="btn" type="button" onclick="show(&quot;hr&quot;)">تحديث بيانات الموارد البشرية</button></div><div id="hrStatus" class="status">تُحمّل ملفات الموظفين والرواتب عند امتلاك جلسة دائرة الموارد البشرية.</div><div id="hrRows"></div></section>
+<section class="workspace" id="view-departments"><h2 class="section-title">الدوائر وصلاحيات الوصول</h2><div id="deptStatus" class="status">تُحمّل قائمة الدوائر من حساب المؤسسة.</div><div id="deptRows"></div></section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id), esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state={lang:'ar',loaded:new Set()};
+const titles={home:'لوحة التحكم',procurement:'المشتريات والعطاءات',projects:'المشاريع والشركاء',finance:'المالية والمحاسبة',inventory:'المخزون والأصول',hr:'الموارد البشرية',departments:'الدوائر والصلاحيات'};
+function show(view){document.querySelectorAll('.workspace').forEach(x=>x.classList.toggle('active',x.id==='view-'+view));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('pageTitle').textContent=titles[view]||titles.home;if(!state.loaded.has(view))loadView(view);}
+async function api(path){const r=await fetch(path,{credentials:'same-origin',headers:{Accept:'application/json'}});let data={};try{data=await r.json()}catch{}if(!r.ok){const e=new Error(data?.error?.message||('HTTP '+r.status));e.status=r.status;throw e}return data;}
+function table(target,headers,rows){if(!rows?.length){$(target).innerHTML='<div class="status">لا توجد سجلات لعرضها حالياً.</div>';return}$(target).innerHTML='<div class="tablewrap"><table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function fail(id,e){$(id).className='status error';$(id).textContent=e.status===401?'يلزم تسجيل الدخول لعرض بيانات هذه الدائرة.':e.status===403?'حسابك لا يملك صلاحية هذه الدائرة. تم رفض الطلب من الخادم.':'تعذر تحميل البيانات: '+e.message;}
+async function loadView(view){state.loaded.add(view);
+try{
+if(view==='home'){const d=await api('/api/erp/overview');$('orgName').textContent=d.organization?.name||'MMC ERP';$('kProjects').textContent=d.counts?.projects??0;$('kSuppliers').textContent=d.counts?.suppliers??0;$('kContracts').textContent=d.counts?.contracts??0;$('kEmployees').textContent=d.counts?.employees??0;$('globalStatus').className='status ok';$('globalStatus').textContent='تم الاتصال بنجاح. المؤسسة: '+(d.organization?.name||'—')+' · الصلاحية: '+(d.organization?.role||'—');}
+if(view==='projects'){const d=await api('/api/erp/overview');$('projectStatus').textContent='المشاريع: '+(d.counts?.projects??0)+' · الشركاء: '+(d.counts?.partners??0)+' · العقود: '+(d.counts?.contracts??0);const p=await api('/api/erp/partners');table('partnersRows',['الاسم القانوني','النوع','الحالة','الدولة'],(p.partners||[]).map(x=>[x.legal_name,x.partner_type,x.status,x.country]));}
+if(view==='departments'){const d=await api('/api/erp/departments');$('deptStatus').textContent='الدوائر المسجلة: '+(d.departments||[]).length;table('deptRows',['اسم الدائرة','الرمز','المسؤول','الحالة'],(d.departments||[]).map(x=>[x.name,x.code,x.manager_name,x.is_active?'نشطة':'غير نشطة']));}
+if(view==='finance'){const d=await api('/api/erp/accounting/overview');$('financeStatus').textContent='الحسابات: '+(d.counts?.accounts??0)+' · القيود: '+(d.counts?.journals??0)+' · المسودات: '+(d.counts?.drafts??0);table('financeRows',['العملة','عدد الفواتير','إجمالي الفواتير','المدفوعات'],(d.invoices||[]).map(x=>[x.currency,x.count,x.gross,(d.payments||[]).find(p=>p.currency===x.currency)?.paid??0]));}
+if(view==='inventory'){const [w,i,a]=await Promise.all([api('/api/erp/inventory/warehouses'),api('/api/erp/inventory/items'),api('/api/erp/inventory/assets')]);$('inventoryStatus').textContent='المستودعات: '+w.warehouses.length+' · الأصناف: '+i.items.length+' · الأصول: '+a.assets.length;table('inventoryRows',['رمز الصنف','اسم الصنف','الوحدة','الرصيد'],i.items.map(x=>[x.sku,x.name,x.unit,x.stock_quantity]));}
+if(view==='hr'){const [e,r]=await Promise.all([api('/api/erp/payroll/employees'),api('/api/erp/payroll/runs')]);$('hrStatus').textContent='الموظفون: '+e.employees.length+' · مسيرات الرواتب: '+r.runs.length;table('hrRows',['الموظف','البريد','المسمى الوظيفي','الحالة'],e.employees.map(x=>[x.name,x.email,x.job_title,x.employment_status]));}
+if(view==='procurement'){const d=await api('/api/procurement/tenders');const rows=Array.isArray(d)?d:(d.tenders||d.items||[]);$('procStatus').textContent='العطاءات المتاحة ضمن صلاحيات الحساب: '+rows.length;table('tenderRows',['المرجع','العنوان','الجهة','الحالة','تاريخ الإغلاق'],rows.map(x=>[x.reference||x.tender_number||x.id,x.title||x.name,x.entity_name||x.organization_name,x.status,x.closing_date||x.submission_deadline]));}
+}catch(e){const map={home:'globalStatus',projects:'projectStatus',departments:'deptStatus',finance:'financeStatus',inventory:'inventoryStatus',hr:'hrStatus',procurement:'procStatus'};fail(map[view],e);}}
+function openFromLocation(){const key=(location.hash||'').replace(/^#/,'');if(['home','procurement','projects','finance','inventory','hr','departments'].includes(key))show(key);else show('home');}document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.view);history.replaceState(null,'','#'+b.dataset.view)}));document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.open);history.replaceState(null,'','#'+b.dataset.open)}));window.addEventListener('hashchange',openFromLocation);openFromLocation();
+$('langBtn').addEventListener('click',()=>{state.lang=state.lang==='ar'?'en':'ar';document.documentElement.lang=state.lang;document.documentElement.dir=state.lang==='ar'?'rtl':'ltr';$('langBtn').textContent=state.lang==='ar'?'English':'العربية';});
+</script>
+<script>
+(function(){
+const cards=document.querySelectorAll('[data-portal]');
+cards.forEach(card=>card.addEventListener('click',()=>{
+ const key=card.dataset.portal;
+ document.querySelectorAll('.portal-departments').forEach(panel=>panel.classList.toggle('active',panel.id==='departments-'+key));
+ cards.forEach(item=>item.setAttribute('aria-expanded',String(item===card)));
+}));
+if(location.hash && ['#hr','#finance','#inventory','#projects','#procurement','#departments'].includes(location.hash)){
+ document.body.classList.add('legacy-erp');
+}
+})();
+</script>
+</body></html>

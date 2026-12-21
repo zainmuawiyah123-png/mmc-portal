@@ -113,8 +113,9 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   const id = uid('usr_');
   const hash = await A.hashPassword(body.password);
   const tx = db.transaction(() => {
+    const initialStatus = body.accessPurpose === 'tenders' ? 'pending' : 'active';
     db.prepare(`INSERT INTO users (id, email, password_hash, name, company, role, country, plan_key, account_status, access_purpose)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', 'active', ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, body.accessPurpose || null);
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', ?, ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, initialStatus, body.accessPurpose || null);
     db.prepare(`INSERT INTO subscriptions (id, user_id, plan_key, status, source)
                 VALUES (?, ?, 'free', 'active', ?)`).run(uid('sub_'), id, ['buyer','consultant'].includes(body.role) ? 'system' : 'trial');
   });
@@ -193,10 +194,10 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Email verification confirms ownership. Account registration is not an admin-approval gate;
-  // paid services are activated only after the payment provider or verified receipt confirms payment.
+  // Email verification proves mailbox ownership only. Tender Directory accounts also require explicit MMC approval.
+  const needsReview = user.access_purpose === 'tenders' && user.account_status === 'pending';
   res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
-    message: 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
+    message: needsReview ? 'تم تأكيد البريد الإلكتروني. حساب دليل العطاءات بانتظار اعتماد إدارة MMC.' : 'تم تأكيد بريدك الإلكتروني. تُفتح الخدمات المدفوعة بعد التحقق من الاشتراك.' });
 }));
 
 /* ---------------- POST /api/auth/resend-verification ---------------- */
@@ -233,6 +234,7 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   if (emailVerification && !emailVerification.verified_at) {
     throw E.forbidden('يجب تأكيد البريد الإلكتروني أولاً. أدخل رمز التحقق المرسل إلى بريد العمل.');
   }
+  if (user.account_status === 'pending') throw E.forbidden('تم تأكيد البريد الإلكتروني. حسابك بانتظار اعتماد إدارة MMC قبل تسجيل الدخول.');
   if (['rejected','suspended'].includes(user.account_status)) {
     const statusMessage = user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';
     throw E.forbidden(statusMessage);

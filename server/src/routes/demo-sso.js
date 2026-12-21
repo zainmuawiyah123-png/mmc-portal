@@ -86,22 +86,39 @@ router.get('/presenter-enabled', (req, res) => {
   res.json({ enabled: !!(config.DEMO_MODE && config.DEMO_PRESENTER_ACCESS_KEY) });
 });
 
-router.get('/presenter-login', (req, res) => {
-  // The live service must never create demo identities in its production database.
-  // Render preview services also run NODE_ENV=production, so DEMO_MODE plus the
-  // dedicated access key identifies the isolated preview that may serve this page.
+router.get('/presenter-login', wrap(async (req, res) => {
+  // Public one-click demo entry is permitted only on the dedicated isolated
+  // preview host. The real production portal must never mint demo identities.
   const isolatedDemoEnabled = config.DEMO_MODE && !!config.DEMO_PRESENTER_ACCESS_KEY;
-  if (config.IS_PROD && !isolatedDemoEnabled) {
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    return res.redirect(302, 'https://mmc-portal-preview.onrender.com/api/demo-sso/presenter-login');
-  }
-  if (!isolatedDemoEnabled) return res.sendStatus(404);
+  const isolatedPreviewHost = String(req.hostname || '').toLowerCase() === 'mmc-demo-fix-preview.onrender.com';
+  if (!isolatedDemoEnabled || !isolatedPreviewHost) return res.sendStatus(404);
+
+  const db = getDB();
+  const userId = 'demo_presenter_' + crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex').slice(0, 24);
+  const identity = db.transaction(() => {
+    const byEmail = db.prepare('SELECT id,role FROM users WHERE lower(email)=lower(?)').get(ALLOWED_EMAIL);
+    const byId = db.prepare('SELECT id,email,role FROM users WHERE id=?').get(userId);
+    if ((byEmail && byEmail.id !== userId) || (byId && (byId.email.toLowerCase() !== ALLOWED_EMAIL || byId.role === 'admin'))) {
+      throw E.conflict('The presenter identity conflicts with an existing non-demo account.');
+    }
+    if (!byId) {
+      db.prepare(`INSERT INTO users(id,email,password_hash,name,company,role,country,plan_key,account_status)
+        VALUES(?,?,?,?,?,'contractor','JO','free','active')`)
+        .run(userId, ALLOWED_EMAIL, '!demo-sso-only:' + crypto.randomBytes(48).toString('hex'), 'MMC Demo Presenter', 'MMC DEMO');
+    } else {
+      db.prepare("UPDATE users SET account_status='active',name='MMC Demo Presenter',company='MMC DEMO',plan_key='free' WHERE id=?").run(userId);
+    }
+    const hasFreeSubscription = db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND plan_key='free' AND status='active'").get(userId);
+    if (!hasFreeSubscription) db.prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source) VALUES(?,?,'free','active','system')").run(uid('sub_'), userId);
+    db.prepare('UPDATE users SET last_login_at=unixepoch() WHERE id=?').run(userId);
+    return db.prepare('SELECT * FROM users WHERE id=?').get(userId);
+  })();
+
+  A.setSessionCookie(res, A.signToken(identity));
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
-  res.type('html').send(presenterLoginPage());
-});
+  return res.redirect(302, '/api/demo-sso/presenter-workspace');
+}));
 
 router.post('/presenter-login', presenterLoginLimiter, wrap(async (req, res) => {
   if (!config.DEMO_MODE || !config.DEMO_PRESENTER_ACCESS_KEY) throw E.notFound('Not found');
@@ -152,6 +169,7 @@ function presenterDemoIds() {
     presenter: 'demo_presenter_' + h.slice(0, 24),
     buyer: 'demo_procurement_' + h.slice(0, 20),
     consultant: 'demo_consultant_' + h.slice(0, 20),
+    consultantFirm: 'demo_consulting_firm_' + h.slice(0, 16),
     org: 'demo_org_procurement_' + h.slice(0, 16),
     verification: 'demo_verification_procurement_' + h.slice(0, 12)
   };
@@ -227,7 +245,7 @@ router.post('/switch-procurement', A.requireAuth, wrap(async (req, res) => {
   const identity = ensureDemoProcurementIdentity();
   A.setSessionCookie(res, A.signToken(identity));
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, redirect: '/org/' });
+  res.json({ ok: true, redirect: '/procurement/' });
 }));
 
 
@@ -246,6 +264,72 @@ function ensureDemoConsultantIdentity() {
       db.prepare("INSERT INTO users(id,email,password_hash,name,company,role,country,plan_key,account_status) VALUES(?,?,?,?,?,'consultant','JO','free','active')")
         .run(ids.consultant, email, '!demo-sso-only:' + crypto.randomBytes(48).toString('hex'),
           'MMC Demo Consultant', 'MMC DEMO — Sample Consulting Office');
+    }
+    const firm = db.prepare('SELECT id FROM consulting_firms WHERE id=?').get(ids.consultantFirm);
+    if (!firm) {
+      const registration = 'MMC-DEMO-CONSULTANT-001';
+      const identityKey = 'JO:' + registration;
+      const existing = db.prepare('SELECT id FROM consulting_firms WHERE identity_key=?').get(identityKey);
+      if (existing && existing.id !== ids.consultantFirm) throw E.conflict('The isolated demo consulting firm conflicts with an existing legal identity.');
+      db.prepare(`INSERT INTO consulting_firms(id,legal_name,country,registration_number,identity_key,contact_email,contact_phone,specializations_json,experience_summary,website,verification_status,verification_note,verified_by,verified_at)
+        VALUES(?,'MMC Demo Consulting Office','JO',?,?,?,'+962790000001','["civil","structural","quantity_surveying"]','Isolated fictional firm used only for the MMC ERP demonstration.','https://mmc-demo.invalid','verified','Synthetic demo fixture; not a legal verification.',?,unixepoch())`)
+        .run(ids.consultantFirm, registration, identityKey, email, ids.consultant);
+      db.prepare("INSERT INTO consulting_firm_members(id,firm_id,user_id,member_role,status) VALUES(?,?,?,'owner','active')")
+        .run(uid('cfm_demo_'), ids.consultantFirm, ids.consultant);
+      db.prepare("INSERT INTO consulting_firm_verification_events(id,firm_id,actor_user_id,action,note) VALUES(?,?,?,'verified','Synthetic demo fixture; not a legal verification.')")
+        .run(uid('cfe_demo_'), ids.consultantFirm, ids.consultant);
+    }
+    // Seed one clearly fictional awarded engagement so design, contracts and finance
+    // screens have a real relational record to operate on in the isolated demo DB.
+    const requester = ensureDemoProcurementIdentity();
+    const requesterEntityId = 'demo_requester_entity_' + ids.org.slice(-12);
+    const requestId = 'demo_consulting_request_' + ids.org.slice(-12);
+    const proposalId = 'demo_consulting_proposal_' + ids.org.slice(-12);
+    const contractId = 'demo_consulting_contract_' + ids.org.slice(-12);
+    const requesterRegistration = 'MMC-DEMO-BUYER-001';
+    const requesterIdentity = 'JO:' + requesterRegistration;
+    db.prepare(`INSERT OR IGNORE INTO consulting_requester_entities(id,legal_name,country,registration_number,identity_key,contact_email,contact_phone,verification_status,verification_note,verified_by,verified_at)
+      VALUES(?,'MMC Demo Infrastructure Authority','JO',?,?,?,'+962790000002','verified','Synthetic demo fixture; not a legal verification.',?,unixepoch())`)
+      .run(requesterEntityId,requesterRegistration,requesterIdentity,'procurement-presenter@mmc-demo.invalid',requester.id);
+    db.prepare("INSERT OR IGNORE INTO consulting_requester_members(id,entity_id,user_id,member_role,status) VALUES(?,?,?,'owner','active')")
+      .run(uid('crm_demo_'),requesterEntityId,requester.id);
+    db.prepare(`INSERT OR IGNORE INTO consulting_service_requests(id,reference,requester_entity_id,created_by,title,discipline,country,location,description,scope_json,currency,budget_min,budget_max,status)
+      VALUES(?,? ,?,?,'Design review for MMC demo administration building','civil','JO','Amman','Fictional demonstration request for coordinated structural drawings, design review and technical reporting.','["Structural drawings","Design calculations","Technical review report"]','JOD',8000,12000,'awarded')`)
+      .run(requestId,'DEMO-CS-0001',requesterEntityId,requester.id);
+    db.prepare(`INSERT OR IGNORE INTO consulting_proposals(id,request_id,firm_id,submitted_by,technical_summary,methodology,team_summary,financial_amount,currency,duration_days,status)
+      VALUES(?,?,?,?,'Coordinated design review and engineering deliverables for the demonstration project.','Discipline review, interdisciplinary coordination and staged technical submission.','Civil lead, structural engineer and technical reviewer.',9500,'JOD',30,'selected')`)
+      .run(proposalId,requestId,ids.consultantFirm,ids.consultant);
+    db.prepare(`INSERT OR IGNORE INTO consulting_contracts(id,request_id,proposal_id,requester_entity_id,firm_id,contract_reference,agreed_amount,currency,start_date,end_date,status,created_by)
+      VALUES(?,?,?,?,?,'DEMO-CON-0001',9500,'JOD','2026-12-01','2027-01-15','active',?)`)
+      .run(contractId,requestId,proposalId,requesterEntityId,ids.consultantFirm,requester.id);
+    db.prepare("INSERT OR IGNORE INTO consulting_contract_updates(id,contract_id,actor_user_id,update_type,progress_percent,note) VALUES(?,?,?,'progress',35,'Fictional demo progress: initial design coordination completed.')")
+      .run('demo_contract_update_' + ids.org.slice(-12),contractId,ids.consultant);
+    db.prepare(`INSERT OR IGNORE INTO consultant_design_deliverables(id,firm_id,contract_id,title,deliverable_type,description,revision,due_date,status,created_by)
+      VALUES(?,?,?,'Structural design package','drawing','Fictional sample deliverable: coordinated structural drawings for review.','A','2027-01-05','in_progress',?)`)
+      .run('demo_design_deliverable_' + ids.org.slice(-12),ids.consultantFirm,contractId,ids.consultant);
+    db.prepare(`INSERT OR IGNORE INTO consultant_design_deliverables(id,firm_id,contract_id,title,deliverable_type,description,revision,due_date,status,created_by)
+      VALUES(?,?,?,'Engineering design calculations','calculation','Fictional sample deliverable: calculation package awaiting technical review.','A','2027-01-08','submitted',?)`)
+      .run('demo_design_calculation_' + ids.org.slice(-12),ids.consultantFirm,contractId,ids.consultant);
+    const orderId = 'demo_consultant_order_' + ids.org.slice(-12);
+    const invoiceId = 'demo_consultant_invoice_' + ids.org.slice(-12);
+    const paymentId = 'demo_consultant_payment_' + ids.org.slice(-12);
+    db.prepare("INSERT OR IGNORE INTO consultant_finance_orders(id,firm_id,contract_id,order_number,description,currency,amount,status,created_by,approved_by,approved_at) VALUES(?,?,?,'DEMO-SO-001','Initial design coordination service order','JOD',6500,'approved',?,?,unixepoch())")
+      .run(orderId,ids.consultantFirm,contractId,ids.consultant,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_finance_invoices(id,firm_id,contract_id,order_id,invoice_number,invoice_date,due_date,currency,amount,status,notes,review_note,created_by,reviewed_by,reviewed_at) VALUES(?,?,?,?,'DEMO-INV-001','2026-12-10','2027-01-10','JOD',3200,'partially_paid','Fictional sample progress invoice.','Synthetic demo invoice approval.',?,?,unixepoch())")
+      .run(invoiceId,ids.consultantFirm,contractId,orderId,ids.consultant,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_finance_payments(id,firm_id,invoice_id,payment_reference,payment_date,currency,amount,method,notes,created_by) VALUES(?,?,?,'DEMO-PAY-001','2026-12-18','JOD',1200,'other','Fictional sample payment record; not a real transaction.',?)")
+      .run(paymentId,ids.consultantFirm,invoiceId,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_hr_records(id,firm_id,user_id,employee_code,job_title,specialty,start_date,created_by) VALUES(?,?,?,'MMC-DEMO-001','Managing Consultant','Civil Engineering','2026-01-01',?)")
+      .run('demo_hr_employee_' + ids.org.slice(-12),ids.consultantFirm,ids.consultant,ids.consultant);
+    db.prepare("INSERT OR IGNORE INTO consultant_hr_leave_requests(id,firm_id,user_id,leave_type,start_date,end_date,reason,status,review_note,reviewed_by,reviewed_at) VALUES(?,?,?,'annual','2027-02-01','2027-02-03','Fictional sample annual leave request','pending',NULL,NULL,NULL)")
+      .run('demo_hr_leave_' + ids.org.slice(-12),ids.consultantFirm,ids.consultant);
+    const departments = ['projects','design','contracts','hr','finance','tenders'];
+    for (const department of departments) {
+      db.prepare("INSERT OR IGNORE INTO consultant_department_entitlements(firm_id,department_key,status) VALUES(?,?,'active')")
+        .run(ids.consultantFirm, department);
+      db.prepare(`INSERT OR IGNORE INTO consultant_department_members(id,firm_id,department_key,user_id,member_role,status,invited_by)
+        VALUES(?,?,?,?,'department_admin','active',?)`)
+        .run(uid('cdm_demo_'), ids.consultantFirm, department, ids.consultant, ids.consultant);
     }
     return db.prepare('SELECT * FROM users WHERE id=?').get(ids.consultant);
   })();
@@ -270,7 +354,7 @@ router.post('/switch-contractor', A.requireAuth, wrap(async (req, res) => {
   }
   A.setSessionCookie(res, A.signToken(identity));
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, redirect: '/bid/' });
+  res.json({ ok: true, redirect: '/contractor-erp/workspace.html' });
 }));
 
 // This issuer is enabled only on explicitly isolated preview environments.

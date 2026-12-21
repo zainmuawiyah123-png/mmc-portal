@@ -61,7 +61,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
 <a href="#firmTenders">إصدار العطاءات والتقييم والترسية</a>
 <a href="#myProposals">عروضي للجهات</a>
 <a href="#myContracts">العقود ومتابعة التنفيذ</a>
-<a href="#firmSubcontracts">التعاقدات الاستشارية الفرعية</a>
+<a href="#firmSubcontracts">التعاقدات الاستشارية الفرعية</a><a href="#designWorkflow">التصميم والمخرجات الفنية</a><a href="#financeWorkflow">المحاسبة</a><a href="#hrWorkflow">الموارد البشرية وشؤون الموظفين</a>
 <a href="#financeWorkflow">أوامر الشراء والفواتير والمدفوعات</a>
 <a href="/vendor-registry/">سجل الموردين ومقدمي الخدمات</a>
 <a href="#firmTeam">فريق المكتب والصلاحيات</a>
@@ -89,11 +89,14 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
  <section id="firmTenderMarket" class="panel" hidden><h2>سوق العطاءات الاستشارية المنشورة من المكاتب</h2><p class="muted">فرص فرعية تنشرها مكاتب استشارية أخرى لطلب تخصصات استشارية مساندة. لا تظهر هنا عطاءات المقاولات أو التوريد.</p><div id="firmTenderMarketList"></div></section>
 <section id="firmTenderProposalsMine" class="panel" hidden><h2>عروضي المقدمة إلى المكاتب الاستشارية</h2><div id="firmTenderProposalsMineList"></div></section>
 <section id="firmTenders" class="panel" hidden><h2>عطاءاتي الاستشارية وإدارة العروض</h2><p class="muted">يمكن للمكتب نشر طلبات استشارية فرعية، واستقبال عروض المكاتب الأخرى، وتقييمها فنياً ثم فتح المالي للمؤهلين فقط.</p><form id="firmTenderForm"><div class="grid"><label>عنوان العطاء<input name="title" required minlength="5" maxlength="180"></label><label>التخصص<select name="discipline"><option value="engineering_design">التصميم الهندسي</option><option value="site_supervision">الإشراف الموقعي</option><option value="project_management">إدارة المشاريع</option><option value="quantity_surveying">حصر الكميات</option><option value="geotechnical">الجيوتقنية</option><option value="environmental">البيئة</option><option value="transportation">النقل والطرق</option><option value="water_wastewater">المياه والصرف الصحي</option><option value="architecture">العمارة</option><option value="other">خدمات استشارية أخرى</option></select></label><label>الدولة<select name="country"><option value="JO">الأردن</option><option value="SA">السعودية</option><option value="AE">الإمارات</option></select></label><label>الموقع<input name="location" maxlength="160"></label><label>العملة<select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option><option>AUD</option></select></label><label>الميزانية الدنيا<input name="budgetMin" type="number" min="0" step="0.01"></label><label>الميزانية العليا<input name="budgetMax" type="number" min="0" step="0.01"></label><label>تاريخ الإغلاق<input name="closingDate" type="date"></label><label>الحد الفني من 100<input name="technicalThreshold" type="number" min="1" max="100" value="50" required></label></div><label>وصف نطاق الخدمة<textarea name="description" required minlength="30" maxlength="5000"></textarea></label><label>المهام والمخرجات (كل مهمة في سطر)<textarea name="scope" placeholder="مراجعة التصاميم\nإعداد التقارير\nالإشراف"></textarea></label><button class="btn amber" type="submit">نشر العطاء الاستشاري الفرعي</button></form><div id="firmTendersList"></div><div id="firmTenderProposals"></div></section>
-<section id="firmSubcontracts" class="panel" hidden><h2>التعاقدات الاستشارية الفرعية</h2><div id="firmSubcontractsList"></div></section><section id="firmTeam" class="panel" hidden><h2>فريق المكتب وصلاحياته</h2><p class="muted">أضف أعضاء لديهم حسابات استشارية مسجلة، وحدد مديراً أو موظفاً. يظل مالك المكتب وحده مخولاً بإدارة العضويات واعتماد قرارات التحقق.</p><form id="firmMemberForm"><div class="grid"><label>البريد الإلكتروني للعضو<input name="email" type="email" required></label><label>الدور<select name="role"><option value="manager">مدير</option><option value="staff">موظف</option></select></label></div><button class="btn amber" type="submit">إضافة عضو</button></form><div id="firmMembersList"></div></section>
+<section id="firmSubcontracts" class="panel" hidden><h2>التعاقدات الاستشارية الفرعية</h2><div id="firmSubcontractsList"></div></section><section id="hrWorkflow" class="panel" hidden><h2>الموارد البشرية وشؤون الموظفين</h2><p class="muted">ملفات موظفي المكتب وطلبات الإجازات وسير اعتمادها. يقتصر عرض البيانات على المكتب الحالي.</p><form id="consultantHrEmployeeForm" class="panel"><h3>إضافة ملف موظف</h3><div class="grid"><label>عضو المكتب<select name="userId" required></select></label><label>الرقم الوظيفي<input name="employeeCode" required maxlength="40"></label><label>المسمى الوظيفي<input name="jobTitle" required maxlength="120"></label><label>التخصص<input name="specialty" maxlength="120"></label><label>تاريخ المباشرة<input name="startDate" type="date"></label></div><label>ملاحظات<textarea name="notes" maxlength="1500"></textarea></label><button class="btn amber" type="submit">حفظ ملف الموظف</button></form><div id="hrEmployeesList"></div><form id="consultantLeaveForm" class="panel"><h3>طلب إجازة</h3><div class="grid"><label>النوع<select name="type"><option value="annual">سنوية</option><option value="sick">مرضية</option><option value="unpaid">دون راتب</option><option value="other">أخرى</option></select></label><label>من<input name="startDate" type="date" required></label><label>إلى<input name="endDate" type="date" required></label></div><label>السبب<textarea name="reason" required minlength="5" maxlength="1500"></textarea></label><button class="btn amber" type="submit">إرسال طلب الإجازة</button></form><div id="hrLeavesList"></div><div id="hrMessage" class="status"></div></section><section id="designWorkflow" class="panel" hidden><h2>إدارة التصميم والمخرجات الفنية</h2><p class="muted">سجل فعلي للمخططات والحسابات والمواصفات والنماذج والتقارير المرتبطة بعقود المكتب، مع دورة مراجعة واعتماد وإصدارات.</p><form id="consultantDesignForm" class="panel"><div class="grid"><label>العقد<select name="contractId" required></select></label><label>نوع المخرج<select name="type"><option value="drawing">مخطط</option><option value="calculation">حسابات هندسية</option><option value="specification">مواصفات</option><option value="model">نموذج BIM</option><option value="report">تقرير</option><option value="other">أخرى</option></select></label><label>عنوان المخرج<input name="title" required minlength="3" maxlength="180"></label><label>رقم الإصدار<input name="revision" value="A" maxlength="20"></label><label>تاريخ التسليم<input name="dueDate" type="date"></label></div><label>الوصف والنطاق<textarea name="description" required minlength="10" maxlength="3000"></textarea></label><button class="btn amber" type="submit">إنشاء بند مخرج تصميمي</button></form><div id="designMessage" class="status"></div><div id="designDeliverablesList"></div></section><section id="firmTeam" class="panel" hidden><h2>فريق المكتب وصلاحياته</h2><p class="muted">أضف أعضاء لديهم حسابات استشارية مسجلة، وحدد مديراً أو موظفاً. يظل مالك المكتب وحده مخولاً بإدارة العضويات واعتماد قرارات التحقق.</p><form id="firmMemberForm"><div class="grid"><label>البريد الإلكتروني للعضو<input name="email" type="email" required></label><label>الدور<select name="role"><option value="manager">مدير</option><option value="staff">موظف</option></select></label></div><button class="btn amber" type="submit">إضافة عضو</button></form><div id="firmMembersList"></div><div id="departmentPermissions" class="mine" hidden><h3>توزيع صلاحيات الدوائر</h3><p class="muted">إضافة عضو إلى المكتب لا تمنحه دخولاً تشغيلياً. امنح كل عضو الدائرة والدور المناسبين بشكل مستقل.</p><div class="grid"><label>الدائرة<select id="permissionDepartment"><option value="tenders">العطاءات</option><option value="contracts">العقود</option><option value="finance">المالية</option><option value="hr">الموارد البشرية</option><option value="projects">المشاريع</option><option value="design">التصميم</option></select></label><label>عضو المكتب<select id="permissionMember"></select></label><label>الدور داخل الدائرة<select id="permissionRole"></select></label></div><button id="grantDepartmentPermission" type="button" class="btn amber">منح الصلاحية</button><div id="departmentPermissionList"></div></div></section>
 <section id="firmReports" class="panel" hidden><h2>تقارير أداء المكتب</h2><div id="firmReportsGrid" class="statgrid"></div><p class="muted">ملخص تشغيلي لحساب المكتب الحالي فقط، دون كشف بيانات أو عروض المكاتب المنافسة.</p></section><section id="myProposals" class="panel" hidden><h2>عروضي الفنية والمالية</h2><p class="muted">متابعة العروض التي قدمها هذا المكتب فقط، مع إتاحة الوثائق الخاصة به.</p><div id="myProposalsList"></div></section>
  <section id="myContracts" class="panel" hidden><h2>العقود ومتابعة التنفيذ</h2><div id="myContractsList"></div></section>
  <section id="plans" class="panel"><h2>الباقات والاشتراك · Plans & Subscription</h2><p class="muted">الباقات خاصة بالمكتب الاستشاري فقط، ولا تُفرض على الجهات الحكومية أو بوابة المشتريات.</p><div class="plan-grid"><div class="plan-card"><h3>الأساسية · Basic</h3><div class="plan-price">مجانية · Free</div><ul><li>إنشاء ملف المكتب والتحقق القانوني.</li><li>أول عطاء استشاري مجاني مرة واحدة بعد اعتماد المكتب.</li><li>عرض الفرص الاستشارية المنشورة.</li></ul></div><div class="plan-card"><h3>الاحترافية · Professional</h3><div class="plan-price">20 USD / شهر</div><ul><li>نشر وإدارة العطاءات الاستشارية بعد العطاء المجاني.</li><li>إدارة العروض والتقييم والترسيات والتعاقدات الفرعية.</li><li>إدارة الفريق والتقارير وسجل المكتب.</li></ul></div></div><div class="status">ملاحظة تشغيلية: سعر الباقة محدد، لكن بوابة التحصيل والتفعيل الإلكتروني المستقل لم تُفعّل بعد. لن يتم تحصيل أي رسوم قبل تشغيلها واعتمادها.</div></section>
-<section id="financeWorkflow" class="panel"><h2>أوامر الشراء والفواتير والمدفوعات · Financial Workflow</h2><p>هذا القسم مخصص للدورة المالية لعقود الخدمات الاستشارية، ويُربط بصلاحيات المكتب الاستشاري بصورة مستقلة عن صلاحيات الجهة المشترية والمقاول.</p><div class="workflow-steps"><div><b>01 · الترسية والعقد</b><p class="muted">اعتماد العرض الاستشاري المؤهل وتوثيق العقد ونطاق الخدمات.</p></div><div><b>02 · أمر الشراء</b><p class="muted">إصدار أمر خدمة/شراء مرتبط بالعقد الاستشاري.</p></div><div><b>03 · الفواتير والمدفوعات</b><p class="muted">تقديم المستخلصات والفواتير ومراجعتها وتسجيل الدفعات.</p></div></div><div class="status">مسار الدورة المالية للمكتب الاستشاري يحتاج استكمال واجهات API وصلاحيات مستقلة قبل تفعيل المعاملات الفعلية. لن يتم توجيه المكتب إلى صفحة المشتريات ذات صلاحيات الجهة المشترية.</div></section>
+<section id="financeWorkflow" class="panel" hidden><h2>الدورة المالية للمكتب الاستشاري</h2><p class="muted">أوامر خدمة وفواتير ودفعات داخلية مرتبطة بعقود المكتب، ولا تمثل تحصيلاً إلكترونياً.</p><div id="financeMessage" class="status"></div><div class="grid"><form id="consultantOrderForm" class="panel"><h3>أمر خدمة</h3><label>العقد<select name="contractId" required></select></label><label>رقم الأمر<input name="orderNumber" required maxlength="80"></label><label>الوصف<textarea name="description" required maxlength="2000"></textarea></label><label>العملة<input name="currency" readonly></label><label>القيمة<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="btn amber" type="submit">حفظ الأمر</button></form><form id="consultantInvoiceForm" class="panel"><h3>فاتورة</h3><label>العقد<select name="contractId" required></select></label><label>أمر معتمد (اختياري)<select name="orderId"><option value="">بدون أمر</option></select></label><label>رقم الفاتورة<input name="invoiceNumber" required maxlength="80"></label><label>تاريخ الفاتورة<input name="invoiceDate" type="date" required></label><label>الاستحقاق<input name="dueDate" type="date"></label><label>العملة<input name="currency" readonly></label><label>القيمة<input name="amount" type="number" min="0.01" step="0.01" required></label><label>ملاحظات<textarea name="notes"></textarea></label><button class="btn amber" type="submit">تقديم الفاتورة</button></form><form id="consultantPaymentForm" class="panel"><h3>دفعة</h3><label>الفاتورة<select name="invoiceId" required></select></label><label>المرجع<input name="paymentReference" required maxlength="100"></label><label>التاريخ<input name="paymentDate" type="date" required></label><label>العملة<input name="currency" readonly></label><label>القيمة<input name="amount" type="number" min="0.01" step="0.01" required></label><label>طريقة السداد<select name="method"><option value="bank_transfer">تحويل بنكي</option><option value="cash">نقداً</option><option value="cheque">شيك</option><option value="other">أخرى</option></select></label><button class="btn amber" type="submit">تسجيل الدفعة</button></form></div><h3>أوامر الخدمة</h3><div id="consultantOrdersList"></div><h3>الفواتير</h3><div id="consultantInvoicesList"></div><h3>الدفعات</h3><div id="consultantPaymentsList"></div>
+<hr><h3>دفتر الأستاذ العام · General Ledger</h3><p class="muted">قيود مزدوجة مستقلة للمكتب، مع ترحيل وميزان مراجعة. لا توجد دورة رواتب ضمن هذا القسم.</p><div id="consultantLedgerMessage" class="status"></div>
+<div class="grid"><div class="panel"><h4>دليل الحسابات</h4><div id="consultantLedgerAccounts"></div></div><div class="panel"><h4>إنشاء قيد يومية</h4><form id="consultantLedgerJournalForm"><label>رقم القيد<input name="journalNumber" required maxlength="80"></label><label>التاريخ<input name="journalDate" type="date" required></label><label>الوصف<input name="description" required maxlength="1000"></label><label>العملة<select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select></label><div class="grid"><label>حساب المدين<select name="debitAccount" required></select></label><label>حساب الدائن<select name="creditAccount" required></select></label></div><label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="btn amber" type="submit">حفظ القيد كمسودة</button></form></div></div>
+<h4>قيود اليومية</h4><div id="consultantLedgerJournals"></div><h4>ميزان المراجعة (القيود المرحلة فقط)</h4><div id="consultantTrialBalance"></div></section>
 </main></div>
 <script>
 (function(){
@@ -111,6 +114,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
  }
 
  async function loadMarket(){
+  await Promise.all([openDepartment('tenders'),openDepartment('contracts')]);
   const [feed,mine,contracts]=await Promise.all([api('/consulting/requests/open'),api('/consulting/proposals/mine'),api('/consulting/contracts')]);
   const list=$('#requests');list.replaceChildren();
   if(!feed.requests.length)list.append(node('p','لا توجد طلبات مفتوحة حالياً.','muted'));
@@ -153,18 +157,97 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
   }catch(e){box.textContent=e.message;}
  }
  let currentFirmId=null,currentFirmOwner=false,currentFirmManager=false;
+ async function openDepartment(department){return api('/erp-departments/session',{method:'POST',body:JSON.stringify({audience:'consultant',department})});}
+ let canViewFirmReports=false;
+ async function loadDepartmentPermissions(members){
+  const panel=$('#departmentPermissions');panel.hidden=!currentFirmManager;if(panel.hidden)return;
+  const memberSelect=$('#permissionMember');memberSelect.replaceChildren();
+  members.filter(m=>m.status==='active').forEach(m=>{const option=node('option',(m.name||m.email)+' · '+(m.member_role==='owner'?'مالك':m.member_role==='manager'?'مدير':'موظف'));option.value=m.user_id;memberSelect.append(option);});
+  const roleSelect=$('#permissionRole');roleSelect.replaceChildren();
+  (currentFirmOwner?[['department_admin','مدير دائرة'],['operator','مشغل'],['viewer','مشاهد']]:[['operator','مشغل'],['viewer','مشاهد']]).forEach(([value,label])=>{const option=node('option',label);option.value=value;roleSelect.append(option);});
+  const refresh=async()=>{
+   const department=$('#permissionDepartment').value;
+   const data=await api('/erp-departments/memberships?audience=consultant&department='+encodeURIComponent(department));
+   const list=$('#departmentPermissionList');list.replaceChildren();
+   list.append(node('p','حالة الدائرة: '+(data.entitlement?.status||'active'),'muted'));
+   if(!data.members.length)list.append(node('p','لا توجد عضويات ممنوحة في هذه الدائرة.','muted'));
+   data.members.forEach(member=>{
+    const row=node('div',undefined,'mine');
+    const roleLabel=member.member_role==='department_admin'?'مدير دائرة':member.member_role==='operator'?'مشغل':'مشاهد';
+    row.append(node('b',(member.name||member.email)+' · '+roleLabel+' · '+(member.status==='active'?'فعال':'مسحوب')));
+    if(member.status==='active'&&(currentFirmOwner||member.member_role!=='department_admin')){const revoke=node('button','سحب الصلاحية','btn sm light');revoke.type='button';revoke.onclick=async()=>{try{await api('/erp-departments/memberships',{method:'DELETE',body:JSON.stringify({audience:'consultant',department,userId:member.user_id})});msg.textContent='تم سحب صلاحية الدائرة.';await refresh();}catch(error){showError(error);}};row.append(revoke);}
+    list.append(row);
+   });
+  };
+  $('#permissionDepartment').onchange=()=>refresh().catch(showError);
+  $('#grantDepartmentPermission').onclick=async()=>{const userId=memberSelect.value,department=$('#permissionDepartment').value,role=roleSelect.value;if(!userId){msg.textContent='أضف عضواً فعالاً إلى المكتب أولاً.';return;}try{await api('/erp-departments/memberships',{method:'POST',body:JSON.stringify({audience:'consultant',department,userId,role})});msg.textContent='تم منح صلاحية الدائرة بنجاح.';await refresh();}catch(error){showError(error);}};
+  await refresh();
+ }
+
  async function loadFirmOperations(){
-  const [members,reports]=await Promise.all([api('/consulting/firms/me/members'),api('/consulting/reports/summary')]);
+  const members=await api('/consulting/firms/me/members');
+  const reports=canViewFirmReports?await api('/consulting/reports/summary'):null; await loadDepartmentPermissions(members.members);
   const box=$('#firmMembersList');box.replaceChildren();$('#firmMemberForm').hidden=!currentFirmOwner;
   members.members.forEach(m=>{const row=node('div',undefined,'mine');row.append(node('b',(m.name||m.email)+' · '+m.email));row.append(node('p',(m.member_role==='owner'?'مالك':m.member_role==='manager'?'مدير':'موظف')+' · '+(m.status==='active'?'فعال':'موقوف')));if(m.member_role!=='owner'&&currentFirmOwner){const role=node('select');[['manager','مدير'],['staff','موظف']].forEach(([v,l])=>{const o=node('option',l);o.value=v;o.selected=m.member_role===v;role.append(o);});const toggle=node('button',m.status==='active'?'إيقاف العضو':'إعادة تفعيل','btn sm light');toggle.type='button';toggle.onclick=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({status:m.status==='active'?'suspended':'active',role:role.value})});await loadFirmOperations();}catch(e){showError(e);}};role.onchange=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({role:role.value})});await loadFirmOperations();}catch(e){showError(e);}};row.append(role,toggle);}box.append(row);});
-  const grid=$('#firmReportsGrid');grid.replaceChildren();const labels={openMarketRequests:'فرص الجهات المفتوحة',proposalsSubmitted:'عروض المكتب للجهات',awardedClientContracts:'عقود المكتب مع الجهات',ownSubconsultantTenders:'عطاءات المكتب الفرعية',receivedSubconsultantProposals:'عروض مستلمة من مكاتب',subcontractAwardsMade:'ترسيات فرعية صادرة',subcontractAwardsReceived:'ترسيات فرعية للمكتب'};Object.entries(reports.summary).forEach(([k,v])=>{const tile=node('div',undefined,'stat');tile.append(node('span',labels[k]||k));tile.append(node('b',String(v)));grid.append(tile);});
+  const grid=$('#firmReportsGrid');grid.replaceChildren();if(reports){const labels={openMarketRequests:'فرص الجهات المفتوحة',proposalsSubmitted:'عروض المكتب للجهات',awardedClientContracts:'عقود المكتب مع الجهات',ownSubconsultantTenders:'عطاءات المكتب الفرعية',receivedSubconsultantProposals:'عروض مستلمة من مكاتب',subcontractAwardsMade:'ترسيات فرعية صادرة',subcontractAwardsReceived:'ترسيات فرعية للمكتب'};Object.entries(reports.summary).forEach(([k,v])=>{const tile=node('div',undefined,'stat');tile.append(node('span',labels[k]||k));tile.append(node('b',String(v)));grid.append(tile);});}
  }
+ async function loadConsultantFinance(){
+  const section=$('#financeWorkflow');section.hidden=false;const note=$('#financeMessage');
+  try{
+   await api('/erp-departments/session',{method:'POST',body:JSON.stringify({audience:'consultant',department:'finance'})});
+   const d=await api('/consulting/finance/overview'),contracts=d.contracts||[],orders=d.orders||[],invoices=d.invoices||[],payments=d.payments||[];
+   const of=$('#consultantOrderForm'),inf=$('#consultantInvoiceForm'),pf=$('#consultantPaymentForm');
+   [of.elements.contractId,inf.elements.contractId].forEach(sel=>{sel.replaceChildren();contracts.forEach(x=>{const o=node('option',x.contract_reference+' · '+x.agreed_amount+' '+x.currency);o.value=x.id;o.dataset.currency=x.currency;sel.append(o);});});
+   inf.elements.orderId.replaceChildren(node('option','بدون أمر خدمة'));orders.filter(x=>x.status==='approved').forEach(x=>{const o=node('option',x.order_number+' · '+x.amount+' '+x.currency);o.value=x.id;inf.elements.orderId.append(o);});
+   pf.elements.invoiceId.replaceChildren();invoices.filter(x=>['approved','partially_paid'].includes(x.status)).forEach(x=>{const o=node('option',x.invoice_number+' · المتبقي '+Math.max(0,x.amount-x.paid_amount)+' '+x.currency);o.value=x.id;o.dataset.currency=x.currency;pf.elements.invoiceId.append(o);});
+   const sync=(form,sel)=>{form.elements.currency.value=sel.selectedOptions[0]?.dataset.currency||'';};
+   sync(of,of.elements.contractId);sync(inf,inf.elements.contractId);sync(pf,pf.elements.invoiceId);
+   of.elements.contractId.onchange=()=>sync(of,of.elements.contractId);inf.elements.contractId.onchange=()=>sync(inf,inf.elements.contractId);pf.elements.invoiceId.onchange=()=>sync(pf,pf.elements.invoiceId);
+   const ob=$('#consultantOrdersList');ob.replaceChildren();if(!orders.length)ob.append(node('p','لا توجد أوامر خدمة.','muted'));
+   orders.forEach(x=>{const row=node('div',undefined,'mine');row.append(node('b',x.order_number+' · '+x.contract_reference+' · '+x.amount+' '+x.currency+' · '+x.status));row.append(node('p',x.description));if(x.status==='draft'){const b=node('button','اعتماد الأمر','btn sm light');b.type='button';b.onclick=async()=>{try{await api('/consulting/finance/orders/'+x.id+'/status',{method:'PATCH',body:JSON.stringify({status:'approved'})});await loadConsultantFinance();}catch(e){note.textContent=e.message;}};row.append(b);}ob.append(row);});
+   const ib=$('#consultantInvoicesList');ib.replaceChildren();if(!invoices.length)ib.append(node('p','لا توجد فواتير.','muted'));
+   invoices.forEach(x=>{const row=node('div',undefined,'mine');row.append(node('b',x.invoice_number+' · '+x.contract_reference+' · '+x.amount+' '+x.currency+' · '+x.status));row.append(node('p','المدفوع: '+x.paid_amount+' · المتبقي: '+Math.max(0,x.amount-x.paid_amount)));if(x.status==='submitted'){['approved','rejected'].forEach(status=>{const b=node('button',status==='approved'?'اعتماد':'رفض','btn sm light');b.type='button';b.onclick=async()=>{try{await api('/consulting/finance/invoices/'+x.id+'/review',{method:'PATCH',body:JSON.stringify({status,note:status==='rejected'?'يرجى مراجعة بيانات الفاتورة.':'تمت المراجعة المالية.'})});await loadConsultantFinance();}catch(e){note.textContent=e.message;}};row.append(b);});}ib.append(row);});
+   const pb=$('#consultantPaymentsList');pb.replaceChildren();if(!payments.length)pb.append(node('p','لا توجد دفعات.','muted'));payments.forEach(x=>pb.append(node('p',x.payment_date+' · '+x.invoice_number+' · '+x.amount+' '+x.currency+' · '+x.payment_reference,'mine')));
+   note.textContent=d.notice+' · العقود: '+contracts.length;
+   await loadConsultantLedger();
+  }catch(e){note.textContent=e.message;}
+ }
+
+ async function loadConsultantLedger(){
+  const note=$('#consultantLedgerMessage'),accountsBox=$('#consultantLedgerAccounts'),journalsBox=$('#consultantLedgerJournals'),trialBox=$('#consultantTrialBalance');
+  try{
+   const [d,t]=await Promise.all([api('/consulting/finance/ledger/overview'),api('/consulting/finance/ledger/trial-balance')]);
+   const accounts=d.accounts||[];
+   accountsBox.replaceChildren();accounts.forEach(a=>accountsBox.append(node('p',a.code+' · '+a.name+' ('+a.account_type+')','mine')));
+   const form=$('#consultantLedgerJournalForm'),debit=form.elements.debitAccount,credit=form.elements.creditAccount;
+   [debit,credit].forEach(sel=>{sel.replaceChildren();accounts.filter(a=>a.is_active).forEach(a=>{const o=node('option',a.code+' · '+a.name);o.value=a.id;sel.append(o);});});
+   journalsBox.replaceChildren();if(!(d.journals||[]).length)journalsBox.append(node('p','لا توجد قيود يومية بعد.','muted'));
+   (d.journals||[]).forEach(j=>{const row=node('article',undefined,'mine');row.append(node('b',j.journal_number+' · '+j.journal_date+' · '+j.description));row.append(node('p','مدين '+Number(j.debit_total).toFixed(2)+' / دائن '+Number(j.credit_total).toFixed(2)+' '+j.currency+' · '+(j.status==='posted'?'مرحّل':'مسودة')));
+    if(j.status==='draft'){const post=node('button','ترحيل القيد','btn sm amber');post.type='button';post.onclick=async()=>{try{await api('/consulting/finance/ledger/journals/'+j.id+'/post',{method:'POST',body:'{}'});await loadConsultantLedger();}catch(e){note.textContent=e.message;}};row.append(post);}
+    const view=node('button','التفاصيل','btn sm light');view.type='button';view.onclick=async()=>{try{const detail=await api('/consulting/finance/ledger/journals/'+j.id);const lines=detail.lines.map(x=>x.account_code+' '+x.account_name+' · مدين '+x.debit+' · دائن '+x.credit).join(' | ');note.textContent=lines;}catch(e){note.textContent=e.message;}};row.append(view);journalsBox.append(row);
+   });
+   trialBox.replaceChildren();(t.accounts||[]).forEach(a=>trialBox.append(node('p',a.code+' · '+a.name+' · مدين '+Number(a.debit).toFixed(2)+' · دائن '+Number(a.credit).toFixed(2),'mine')));
+   Object.entries(t.totalsByCurrency||{}).forEach(([currency,total])=>trialBox.append(node('b',currency+' · الإجمالي: مدين '+Number(total.debit).toFixed(2)+' / دائن '+Number(total.credit).toFixed(2)+' · '+(Math.abs(total.debit-total.credit)<0.009?'متوازن':'يحتاج مراجعة'))));
+   note.textContent='تم تحميل دليل الحسابات ودفتر اليومية وميزان المراجعة.';
+  }catch(e){note.textContent=e.message;}
+ }
+ $('#consultantLedgerJournalForm').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.currentTarget,note=$('#consultantLedgerMessage'),amount=Number(f.elements.amount.value);
+  try{await api('/consulting/finance/ledger/journals',{method:'POST',body:JSON.stringify({journalNumber:f.elements.journalNumber.value,journalDate:f.elements.journalDate.value,description:f.elements.description.value,currency:f.elements.currency.value,lines:[{accountId:f.elements.debitAccount.value,debit:amount,credit:0},{accountId:f.elements.creditAccount.value,debit:0,credit:amount}]})});f.reset();await loadConsultantLedger();}catch(err){note.textContent=err.message;}
+ });
+
+ ['consultantOrderForm','consultantInvoiceForm','consultantPaymentForm'].forEach(id=>$('#'+id).addEventListener('submit',async e=>{
+  e.preventDefault();const form=e.currentTarget,data=Object.fromEntries(new FormData(form).entries());
+  try{const path=id==='consultantOrderForm'?'/consulting/finance/orders':id==='consultantInvoiceForm'?'/consulting/finance/invoices':'/consulting/finance/payments';const out=await api(path,{method:'POST',body:JSON.stringify(data)});$('#financeMessage').textContent=out.message;form.reset();await loadConsultantFinance();}catch(err){$('#financeMessage').textContent=err.message;}
+ }));
  async function loadFirmTenderProposalsMine(){
+  await openDepartment('tenders');
   const d=await api('/consulting/firm-tender-proposals/mine'),box=$('#firmTenderProposalsMineList');box.replaceChildren();
   if(!d.proposals.length)box.append(node('p','لم تقدم عروضاً لمكاتب أخرى بعد.','muted'));
   d.proposals.forEach(p=>{const card=node('article',undefined,'request');card.append(node('h3',p.reference+' · '+p.tender_title));card.append(node('p',p.owner_firm_name+' · '+p.status+' · '+(p.technical_score==null?'لم يقيّم فنياً':p.technical_score+' / 100')));const docs=node('div',undefined,'mine');const loadDocs=async()=>{const d=await api('/consulting/firm-tender-proposals/'+p.id+'/documents');docs.replaceChildren(node('b','وثائق العرض'));if(!d.documents.length)docs.append(node('p','لا توجد وثائق مرفقة.','muted'));d.documents.forEach(x=>{const a=node('a',x.original_name+' · '+x.document_kind);a.href='/api/consulting/firm-tender-proposals/'+p.id+'/documents/'+x.id+'/download';a.target='_blank';docs.append(a);});};loadDocs().catch(showError);const form=node('form');const kind=node('select');[['technical','عرض فني'],['financial','عرض مالي'],['reference','مراجع'],['other','أخرى']].forEach(([v,l])=>{const o=node('option',l);o.value=v;kind.append(o);});const files=node('input');files.type='file';files.multiple=true;files.required=true;const send=node('button','رفع مرفقات العرض','btn sm light');send.type='submit';form.append(kind,files,send);form.onsubmit=async e=>{e.preventDefault();const data=new FormData();data.append('kind',kind.value);Array.from(files.files).forEach(x=>data.append('files',x));try{const r=await fetch('/api/consulting/firm-tender-proposals/'+p.id+'/documents',{method:'POST',credentials:'same-origin',body:data});const out=await r.json().catch(()=>({}));if(!r.ok)throw Error(out.error?.message||'تعذر رفع الوثائق');await loadDocs();msg.textContent=out.message;}catch(err){showError(err);}};card.append(docs,form);box.append(card);});
  }
  async function loadFirmTenders(){
+  await Promise.all([openDepartment('tenders'),openDepartment('contracts')]);
   const [mine,market,contracts]=await Promise.all([currentFirmManager?api('/consulting/firm-tenders/mine'):Promise.resolve({tenders:[]}),api('/consulting/firm-tenders/market'),api('/consulting/firm-subcontracts')]);
   const ownBox=$('#firmTendersList');ownBox.replaceChildren();
   if(!mine.tenders.length)ownBox.append(node('p','لم ينشر المكتب عطاءات فرعية بعد.','muted'));
@@ -183,9 +266,70 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
    $('#firmStatus').textContent='حالة التحقق: '+({pending:'قيد المراجعة',verified:'موثّق',rejected:'مرفوض',suspended:'موقوف'}[d.firm.verificationStatus]||d.firm.verificationStatus)+(d.firm.verificationNote?' — '+d.firm.verificationNote:'');
    currentFirmId=d.firm.id;currentFirmOwner=d.firm.memberRole==='owner';currentFirmManager=currentFirmOwner||d.firm.memberRole==='manager';
    await loadFirmDocuments();
-   if(d.firm.verificationStatus==='verified'&&d.firm.memberStatus==='active'){$('#market').hidden=false;$('#firmTenderMarket').hidden=false;$('#firmTenderProposalsMine').hidden=false;$('#firmSubcontracts').hidden=false;$('#firmTenders').hidden=!currentFirmManager;$('#firmTeam').hidden=!currentFirmManager;$('#firmReports').hidden=!currentFirmManager;msg.textContent='تم التحقق من المكتب. وظائف السوق والعروض والعقود متاحة، وإدارة العطاءات والفريق والتقارير لمالك المكتب ومديره.';const jobs=[loadMarket(),loadFirmTenders(),loadFirmTenderProposalsMine()];if(currentFirmManager)jobs.push(loadFirmOperations());await Promise.all(jobs);}
+   if(d.firm.verificationStatus==='verified'&&d.firm.memberStatus==='active'){
+    const access=await api('/erp-departments/my-departments');
+    const granted=new Set((access.departments||[]).filter(x=>x.status==='active').map(x=>x.key));
+    const has=(...keys)=>keys.every(key=>granted.has(key));
+    const canTender=has('tenders'),canContracts=has('contracts'),canFinance=has('finance'),canProjects=has('projects'),canDesign=has('design'),canHr=has('hr');
+    canViewFirmReports=canProjects;
+    $('#market').hidden=!(canTender&&canContracts);$('#myProposals').hidden=!(canTender&&canContracts);$('#myContracts').hidden=!(canTender&&canContracts);
+    $('#firmTenderMarket').hidden=!canTender;$('#firmTenderProposalsMine').hidden=!canTender;
+    $('#firmSubcontracts').hidden=!(canTender&&canContracts);$('#firmTenders').hidden=!(currentFirmManager&&canTender&&canContracts);
+    $('#financeWorkflow').hidden=!canFinance;$('#designWorkflow').hidden=!canDesign;$('#hrWorkflow').hidden=!canHr;$('#firmTeam').hidden=!currentFirmManager;$('#firmReports').hidden=!(currentFirmManager&&canProjects);
+    const jobs=[];
+    if(canTender&&canContracts){jobs.push(loadMarket(),loadFirmTenders());}
+    if(canTender)jobs.push(loadFirmTenderProposalsMine());
+    if(canFinance)jobs.push(loadConsultantFinance());
+     if(canDesign)jobs.push(loadConsultantDesign());
+     if(canHr)jobs.push(loadConsultantHr());
+    if(currentFirmManager)jobs.push(loadFirmOperations());
+    msg.textContent=jobs.length?'تم التحقق من المكتب. تعرض فقط الدوائر الممنوحة لهذا الحساب.':'تم التحقق من المكتب، لكن لم تُمنح لهذا الحساب صلاحية دخول أي دائرة بعد.';
+    await Promise.all(jobs);
+   }
    else msg.textContent=d.firm.verificationStatus==='verified'?'عضوية المكتب موقوفة حالياً. راجع مسؤول المنصة.':'ملف المكتب قيد المراجعة. ستفتح وظائف السوق بعد اعتماد التحقق القانوني.';
   }else{$('#register').hidden=false;msg.textContent='لا يوجد ملف مكتب مرتبط بهذا الحساب. يمكنك تسجيل مكتبك الآن.';}
+ }
+
+
+ async function loadConsultantHr(){
+  const note=$('#hrMessage'),employeeForm=$('#consultantHrEmployeeForm'),leaveForm=$('#consultantLeaveForm');
+  const d=await api('/consulting/hr/overview'),members=d.members||[],employees=d.employees||[],leaves=d.leaves||[];
+  const memberSelect=employeeForm.elements.userId;memberSelect.replaceChildren();
+  members.forEach(m=>{const o=node('option',(m.name||m.email)+' · '+m.email);o.value=m.user_id;memberSelect.append(o);});
+  const canManage=currentFirmManager;
+  employeeForm.hidden=!canManage;
+  const empBox=$('#hrEmployeesList');empBox.replaceChildren();
+  if(!employees.length)empBox.append(node('p','لا توجد ملفات موظفين مسجلة بعد.','muted'));
+  employees.forEach(e=>{const row=node('article',undefined,'request');row.append(node('b',e.employee_code+' · '+e.name+' · '+e.job_title));row.append(node('p',(e.specialty||'')+' · '+e.employment_status));if(canManage&&e.employment_status!=='ended'){const select=node('select');[['active','نشط'],['on_leave','إجازة'],['suspended','موقوف'],['ended','منتهي']].forEach(([v,l])=>{const o=node('option',l);o.value=v;select.append(o);});select.value=e.employment_status;const b=node('button','تحديث الحالة','btn sm light');b.type='button';b.onclick=async()=>{try{await api('/consulting/hr/employees/'+e.id+'/status',{method:'PATCH',body:JSON.stringify({status:select.value})});await loadConsultantHr();}catch(err){note.textContent=err.message;}};row.append(select,b);}empBox.append(row);});
+  const leaveBox=$('#hrLeavesList');leaveBox.replaceChildren();
+  if(!leaves.length)leaveBox.append(node('p','لا توجد طلبات إجازة.','muted'));
+  const types={annual:'سنوية',sick:'مرضية',unpaid:'دون راتب',other:'أخرى'};
+  leaves.forEach(x=>{const row=node('article',undefined,'request');row.append(node('b',(x.name||x.email)+' · '+(types[x.leave_type]||x.leave_type)+' · '+x.status));row.append(node('p',x.start_date+' إلى '+x.end_date+' · '+x.reason));if(x.review_note)row.append(node('p','قرار المراجعة: '+x.review_note));if(x.status==='pending'&&currentFirmManager){[['approved','اعتماد'],['rejected','رفض']].forEach(([status,label])=>{const b=node('button',label,'btn sm light');b.type='button';b.onclick=async()=>{const text=window.prompt('أدخل ملاحظة القرار:');if(!text)return;try{await api('/consulting/hr/leaves/'+x.id+'/review',{method:'PATCH',body:JSON.stringify({status,note:text})});await loadConsultantHr();}catch(err){note.textContent=err.message;}};row.append(b);});}leaveBox.append(row);});
+  employeeForm.onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(employeeForm).entries());try{const out=await api('/consulting/hr/employees',{method:'POST',body:JSON.stringify(data)});note.textContent=out.message;employeeForm.reset();await loadConsultantHr();}catch(err){note.textContent=err.message;}};
+  leaveForm.onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(leaveForm).entries());try{const out=await api('/consulting/hr/leaves',{method:'POST',body:JSON.stringify(data)});note.textContent=out.message;leaveForm.reset();await loadConsultantHr();}catch(err){note.textContent=err.message;}};
+ }
+ async function loadConsultantDesign(){
+  const note=$('#designMessage'),form=$('#consultantDesignForm'),list=$('#designDeliverablesList');
+  const d=await api('/consulting/design/overview'),contracts=d.contracts||[],items=d.deliverables||[];
+  const select=form.elements.contractId,previous=select.value;select.replaceChildren();
+  contracts.filter(c=>['awarded','active'].includes(c.status)).forEach(c=>{const o=node('option',c.contract_reference+' · '+c.status);o.value=c.id;select.append(o);});
+  if(previous&&[...select.options].some(o=>o.value===previous))select.value=previous;
+  list.replaceChildren();
+  if(!items.length)list.append(node('p','لا توجد مخرجات تصميمية مسجلة بعد.','muted'));
+  const labels={drawing:'مخطط',calculation:'حسابات',specification:'مواصفات',model:'نموذج BIM',report:'تقرير',other:'أخرى'};
+  const states={planned:'مخطط',in_progress:'قيد الإعداد',submitted:'مقدم للمراجعة',revision_required:'مطلوب تعديل',approved:'معتمد'};
+  items.forEach(item=>{
+   const card=node('article',undefined,'request');
+   card.append(node('h3',item.title+' · '+(labels[item.deliverable_type]||item.deliverable_type)));
+   card.append(node('p',item.contract_reference+' · الإصدار '+item.revision+' · '+(states[item.status]||item.status)));
+   card.append(node('p',item.description));
+   if(item.due_date)card.append(node('p','موعد التسليم: '+item.due_date));
+   if(item.review_note)card.append(node('p','ملاحظة المراجعة: '+item.review_note));
+   const actions={planned:[['in_progress','بدء الإعداد']],in_progress:[['submitted','إرسال للمراجعة']],submitted:[['revision_required','طلب تعديل'],['approved','اعتماد']],revision_required:[['in_progress','بدء التعديل'],['submitted','إعادة التقديم']],approved:[]};
+   (actions[item.status]||[]).forEach(([status,label])=>{const b=node('button',label,'btn sm light');b.type='button';b.onclick=async()=>{const noteText=['revision_required','approved'].includes(status)?window.prompt('أدخل ملاحظة المراجعة أو الاعتماد:'):'';if(['revision_required','approved'].includes(status)&&!noteText)return;try{await api('/consulting/design/deliverables/'+item.id+'/status',{method:'PATCH',body:JSON.stringify({status,note:noteText})});await loadConsultantDesign();}catch(e){note.textContent=e.message;}};card.append(b);});
+   list.append(card);
+  });
+  form.onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form).entries());try{const out=await api('/consulting/design/deliverables',{method:'POST',body:JSON.stringify(data)});note.textContent=out.message;form.reset();await loadConsultantDesign();}catch(error){note.textContent=error.message;}};
  }
  $('#firmMemberForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;try{const out=await api('/consulting/firms/me/members',{method:'POST',body:JSON.stringify({email:form.elements.email.value.trim(),role:form.elements.role.value})});msg.textContent=out.message;form.reset();await loadFirmOperations();}catch(err){showError(err);}});
  $('#firmTenderForm').addEventListener('submit',async e=>{

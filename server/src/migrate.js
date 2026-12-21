@@ -1523,6 +1523,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
 
+
   return db;
 }
 

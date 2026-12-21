@@ -1,0 +1,39 @@
+name: Consultant ERP access regression
+on:
+  push:
+    branches:
+      - 'integration/consultant-department-access'
+  pull_request:
+    paths:
+      - 'server/src/lib/department-access.js'
+      - 'server/src/lib/auth.js'
+      - 'server/src/routes/demo-sso.js'
+      - 'server/tests/demo-sso.test.js'
+      - 'webpages/technical-proposal-kit_v5/erp-demo/**'
+      - 'server/src/migrations/**'
+      - 'server/src/routes/consulting.js'
+      - 'server/tests/consulting.test.js'
+      - 'server/tests/contractor-erp-tenant.test.js'
+      - 'webpages/technical-proposal-kit_v5/consulting/**'
+      - 'server/package-lock.json'
+      - '.github/workflows/consultant-erp.yml'
+permissions:
+  contents: read
+jobs:
+  consultant-erp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: node --test tests/consulting.test.js
+      - run: node --test tests/contractor-erp-tenant.test.js
+      - run: node --test tests/demo-sso.test.js

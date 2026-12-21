@@ -59,7 +59,7 @@ test('UK and general tender feeds run in one serialized cycle', () => {
 
 test('startup does not launch a duplicate tender sync when the scheduler owns the initial cycle', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
-  assert.ok(source.includes('if (!config.OPPORTUNITY_SYNC_ENABLED)'));
+  assert.ok(source.includes('if (!config.OPPORTUNITY_SYNC_ENABLED && config.STARTUP_OPPORTUNITY_SYNC_ENABLED)'));
   assert.ok(source.includes('const general = await scheduler.runOpportunitySyncJob()'));
 });
 

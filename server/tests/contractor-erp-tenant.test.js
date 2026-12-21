@@ -15,9 +15,9 @@ runMigrations(db,{backupDir:null,log:()=>{}});
 
 test('ERP migrations create isolated contractor accounting, HR and payroll schema',()=>{
  const tables=new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name));
- for(const name of ['contractor_companies','contractor_company_members','contractor_erp_departments','contractor_erp_employees','contractor_erp_accounts','contractor_erp_journals','contractor_erp_journal_lines','contractor_payroll_compensation','contractor_payroll_runs','contractor_payroll_lines','contractor_currency_settings','contractor_exchange_rates','contractor_department_entitlements','contractor_department_members'])assert.ok(tables.has(name),name);
+ for(const name of ['contractor_companies','contractor_company_members','contractor_erp_departments','contractor_erp_employees','contractor_erp_accounts','contractor_erp_journals','contractor_erp_journal_lines','contractor_payroll_compensation','contractor_payroll_runs','contractor_payroll_lines','contractor_currency_settings','contractor_exchange_rates','contractor_department_entitlements','contractor_department_members','consultant_design_deliverables','consultant_hr_records','consultant_hr_leave_requests'])assert.ok(tables.has(name),name);
  const versions=db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map(x=>x.version);
- assert.deepEqual(versions,Array.from({length:16},(_,i)=>i+1));
+ assert.deepEqual(versions,Array.from({length:20},(_,i)=>i+1));
 });
 
 test('contractor ERP tenant integrity prevents cross-company references',()=>{
@@ -42,6 +42,6 @@ test('posted contractor journals and payroll runs are immutable',()=>{
 test('ERP migration runner is idempotent and refuses checksum drift',()=>{
  assert.deepEqual(runMigrations(db,{backupDir:null,log:()=>{}}),{applied:[],backup:null});
  const migrations=require('../src/migrations/runner').listMigrations();
- assert.equal(migrations.length,16);
+ assert.equal(migrations.length,20);
 });
 test.after(()=>{try{db.close()}catch(_){};try{fs.rmSync(tmp,{recursive:true,force:true})}catch(_){}});
