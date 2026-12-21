@@ -537,13 +537,13 @@ router.post('/firm-tenders/:id/documents',(req,res,next)=>{try{req.authorizedFir
  res.status(201).json({documents:created,message:'تم إرفاق وثائق العطاء.'});
 }));
 router.get('/firm-tenders/:id/documents',wrap(async(req,res)=>{
- const t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);if(!t)throw E.notFound('العطاء غير موجود.');const firm=requireFirmDepartment(req,t.firm_id===firmFor(req.user.id)?.id?'procurement':'technical',false);
+ const t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);if(!t)throw E.notFound('العطاء غير موجود.');const firm=t.firm_id===firmFor(req.user.id)?.id?requireAnyFirmDepartment(req,['procurement','technical']):requireFirmDepartment(req,'technical',false);
  if(t.status!=='open'&&t.firm_id!==firm.id&&!getDB().prepare('SELECT 1 FROM consulting_firm_tender_proposals WHERE tender_id=? AND firm_id=?').get(t.id,firm.id))throw E.notFound('العطاء غير موجود.');
  const rows=getDB().prepare('SELECT id,document_kind,original_name,mime,size,uploaded_at FROM consulting_firm_tender_documents WHERE tender_id=? ORDER BY uploaded_at DESC').all(t.id);
  res.json({documents:rows});
 }));
 router.get('/firm-tenders/:id/documents/:docId/download',wrap(async(req,res)=>{
- const t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);if(!t)throw E.notFound('العطاء غير موجود.');const firm=requireFirmDepartment(req,t.firm_id===firmFor(req.user.id)?.id?'procurement':'technical',false);
+ const t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);if(!t)throw E.notFound('العطاء غير موجود.');const firm=t.firm_id===firmFor(req.user.id)?.id?requireAnyFirmDepartment(req,['procurement','technical']):requireFirmDepartment(req,'technical',false);
  if(t.status!=='open'&&t.firm_id!==firm.id&&!getDB().prepare('SELECT 1 FROM consulting_firm_tender_proposals WHERE tender_id=? AND firm_id=?').get(t.id,firm.id))throw E.notFound('العطاء غير موجود.');
  const d=getDB().prepare('SELECT * FROM consulting_firm_tender_documents WHERE id=? AND tender_id=?').get(req.params.docId,t.id);
  if(!d)throw E.notFound('وثيقة العطاء غير موجودة.');
