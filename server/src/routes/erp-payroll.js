@@ -6,6 +6,7 @@ const A=require('../lib/auth'),O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
+router.use(require('../lib/department-access').requireDepartmentSession('buyer','hr'));
 function ctx(req){const m=O.ensureOrg(req.user);if(!m||!['manager','finance'].includes(m.role))throw E.forbidden('بيانات الرواتب متاحة لمدير الجهة والمالية فقط.');return m;}
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 const money=(v,k)=>{const n=Number(v);if(!Number.isFinite(n)||n<0||Math.round(n*100)!==n*100)throw E.validation(k+' يجب أن يكون مبلغاً صحيحاً بمنزلتين عشريتين.');return n;};
