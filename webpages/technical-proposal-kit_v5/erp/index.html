@@ -8,8 +8,61 @@
 :root{color-scheme:light;--navy:#102a43;--blue:#17608a;--ink:#172b4d;--muted:#64748b;--line:#dce5ef;--bg:#f3f6fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif}.app{min-height:100vh;display:grid;grid-template-columns:250px 1fr}.side{background:var(--navy);color:white;padding:24px 16px}.brand{font-weight:900;font-size:21px;padding:4px 10px 22px}.brand small{display:block;color:#a9c3d8;font-size:11px;font-weight:500;margin-top:5px}.nav{display:grid;gap:7px}.nav button{border:0;text-align:right;background:transparent;color:#d8e5ef;padding:12px;border-radius:9px;font:inherit;cursor:pointer}.nav button.active,.nav button:hover{background:#214866;color:white}.sidefoot{margin-top:28px;border-top:1px solid #35556e;padding:16px 10px;color:#a9c3d8;font-size:12px;line-height:1.8}.main{min-width:0;padding:26px 30px 50px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.head h1{margin:0;font-size:25px}.sub{color:var(--muted);font-size:13px;margin-top:5px}.actions{display:flex;gap:8px}.btn{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 13px;border-radius:8px;text-decoration:none;font:inherit;cursor:pointer}.btn.primary{background:var(--blue);color:white;border-color:var(--blue)}.welcome{margin:22px 0;background:linear-gradient(115deg,#102a43,#1c587c);border-radius:15px;padding:25px;color:white}.welcome h2{margin:0 0 7px;font-size:21px}.welcome p{margin:0;color:#d6e5f0;line-height:1.8}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}.stat,.panel,.module{background:white;border:1px solid var(--line);border-radius:12px;padding:17px}.stat span{display:block;color:var(--muted);font-size:13px}.stat strong{display:block;font-size:27px;margin-top:7px}.section-title{font-size:18px;margin:24px 0 12px}.modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.module{cursor:pointer;text-align:right;color:inherit;font:inherit;min-height:125px}.module:hover{border-color:#8db4cc;box-shadow:0 5px 18px #173f6310}.module b{display:block;font-size:16px;margin-bottom:7px}.module small{color:var(--muted);line-height:1.7}.status{padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:white;color:#52657d;line-height:1.8;margin:15px 0}.status.error{border-color:#f0c8c8;background:#fff8f8;color:#9b3030}.status.ok{border-color:#c6e4d2;background:#f5fcf7;color:#23633d}.workspace{display:none}.workspace.active{display:block}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:right;padding:12px;border-bottom:1px solid #edf1f5;font-size:13px}th{background:#f7f9fc;color:#52657d}.muted{color:var(--muted)}.pill{display:inline-block;background:#edf4f8;color:#285b78;padding:4px 8px;border-radius:20px;font-size:11px}.hidden{display:none!important}@media(max-width:950px){.app{grid-template-columns:1fr}.side{padding:12px}.brand{padding-bottom:10px}.nav{grid-template-columns:repeat(3,minmax(0,1fr))}.nav button{text-align:center;font-size:12px}.sidefoot{display:none}.main{padding:18px}.stats{grid-template-columns:repeat(2,1fr)}.modules{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.modules{grid-template-columns:1fr}.head h1{font-size:21px}}
 </style>
+<style>
+.portal-hub{max-width:1180px;margin:0 auto;padding:34px 22px;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;color:#17324d}
+.portal-hub h1{font-size:30px;margin:0}.portal-hub .lead{color:#64748b;line-height:1.9;margin:8px 0 24px}
+.portal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.portal-card{background:#fff;border:1px solid #dce5ef;border-radius:16px;padding:22px;cursor:pointer;text-align:right;color:inherit;font:inherit;min-height:145px}
+.portal-card:hover,.portal-card[aria-expanded=true]{border-color:#17608a;box-shadow:0 8px 24px #17324d12}
+.portal-card b{display:block;font-size:21px;margin-bottom:8px}.portal-card small{color:#64748b;line-height:1.8}
+.portal-departments{display:none;margin:16px 0 28px;padding:20px;background:#fff;border:1px solid #dce5ef;border-radius:14px}
+.portal-departments.active{display:block}.portal-departments h2{margin:0 0 14px;font-size:21px}
+.department-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.department-link{display:block;padding:14px;border:1px solid #dce5ef;border-radius:10px;text-decoration:none;color:#17324d;background:#f9fbfd}
+.department-link:hover{border-color:#17608a;background:#f1f7fb}.department-link b{display:block;margin-bottom:5px}.department-link small{color:#64748b;line-height:1.6}
+.portal-note{padding:12px 15px;background:#eef5f9;border-radius:10px;color:#37566d;line-height:1.8;margin:14px 0}
+body:not(.legacy-erp) .app{display:none}
+@media(max-width:800px){.portal-grid{grid-template-columns:1fr}.department-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.department-grid{grid-template-columns:1fr}.portal-hub{padding:20px 12px}}
+</style>
 </head>
 <body>
+<div class="portal-hub" id="portalHub">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h1>MMC ERP</h1><div class="lead" style="margin:4px 0">اختر البوابة أولاً، ثم اختر القسم للوصول مباشرة إلى شاشته التشغيلية.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/erp-demo/">دخول الديمو الشامل</a><a class="btn primary" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Ferp%2F">تسجيل الدخول الحقيقي</a></div></header>
+<div class="portal-grid" aria-label="بوابات MMC ERP">
+<button class="portal-card" data-portal="buyer" aria-expanded="false"><b>بوابة المشتريات / الجهة المالكة</b><small>طلبات الشراء، العطاءات، التقييم، الترسية، المشاريع، الموردون والعمليات الإدارية.</small></button>
+<button class="portal-card" data-portal="contractor" aria-expanded="false"><b>بوابة المقاول</b><small>المشاريع، الحسابات، القيود، الموارد البشرية، الرواتب، المخزون والأصول.</small></button>
+<button class="portal-card" data-portal="consultant" aria-expanded="false"><b>بوابة الاستشاري</b><small>فرص الاستشارات، العطاءات، العقود، التصميم، الإشراف، الموارد البشرية والمالية.</small></button>
+</div>
+<section class="portal-departments" id="departments-buyer"><h2>أقسام بوابة المشتريات / الجهة المالكة</h2><div class="department-grid">
+<a class="department-link" href="/procurement/"><b>المشتريات وطلبات الشراء</b><small>إدارة الطلبات وإجراءات الشراء.</small></a>
+<a class="department-link" href="/procurement/"><b>العطاءات والمناقصات</b><small>نشر العطاءات ومتابعة التقديمات.</small></a>
+<a class="department-link" href="/procurement/committee.html"><b>لجنة التقييم</b><small>الفحص الفني والمالي وقرارات اللجنة.</small></a>
+<a class="department-link" href="/project-finance/"><b>الترسية والعقود والمالية</b><small>أوامر الشراء والفواتير والمدفوعات.</small></a>
+<a class="department-link" href="/vendor-registry/"><b>الموردون والشركاء</b><small>سجل الموردين ومقدمي الخدمات.</small></a>
+<a class="department-link" href="/org/"><b>المؤسسة والمشاريع</b><small>ملف الجهة وبيانات المؤسسة.</small></a>
+<a class="department-link" href="/erp/#hr"><b>الموارد البشرية</b><small>ملفات الموظفين وشؤون الموارد البشرية.</small></a>
+<a class="department-link" href="/erp/#inventory"><b>المخزون والأصول</b><small>الوصول إلى شاشة المخزون والأصول في مساحة ERP.</small></a>
+</div><div class="portal-note">كل قسم يفتح مساره التشغيلي المستقل. صلاحيات الوصول الفعلية يحددها الخادم وحساب المؤسسة.</div></section>
+<section class="portal-departments" id="departments-contractor"><h2>أقسام بوابة المقاول</h2><div class="department-grid">
+<a class="department-link" href="/contractor-erp/workspace.html"><b>لوحة المقاول والمشاريع</b><small>مساحة العمل التشغيلية وإدارة المشاريع.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>المالية والمحاسبة</b><small>دليل الحسابات والقيود والميزان وإعداد العملات.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>الموارد البشرية والموظفون</b><small>ملفات الموظفين والأقسام والصلاحيات.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>الرواتب والاستحقاقات</b><small>الاستحقاقات ومسيرات الرواتب والترحيل.</small></a>
+<a class="department-link" href="/contractor-erp/workspace.html"><b>المخزون والأصول</b><small>الوصول إلى وحدات الأصول والمخزون ضمن مساحة المقاول.</small></a>
+</div><div class="portal-note">تفتح الأقسام داخل مساحة المقاول التشغيلية نفسها، وتبقى كل العمليات محمية بجلسة المقاول واشتراكه وصلاحياته.</div></section>
+<section class="portal-departments" id="departments-consultant"><h2>أقسام بوابة الاستشاري</h2><div class="department-grid">
+<a class="department-link" href="/consulting/#dashboard"><b>لوحة المكتب الاستشاري</b><small>المؤشرات والملخص التشغيلي للمكتب.</small></a>
+<a class="department-link" href="/consulting/#market"><b>فرص الاستشارات</b><small>فرص الجهات وطلبات الاهتمام.</small></a>
+<a class="department-link" href="/consulting/#firmTenders"><b>عطاءات المكاتب الاستشارية</b><small>إصدار العطاءات ومتابعة عروض المكاتب.</small></a>
+<a class="department-link" href="/consulting/#myContracts"><b>العقود ومتابعة التنفيذ</b><small>العقود والالتزامات والمخرجات.</small></a>
+<a class="department-link" href="/consulting/#designWorkflow"><b>التصميم والمخرجات الفنية</b><small>إدارة التسليمات الفنية والمراجعات.</small></a>
+<a class="department-link" href="/consulting/#hrWorkflow"><b>الموارد البشرية</b><small>الموظفون والإجازات وشؤون الفريق.</small></a>
+<a class="department-link" href="/consulting/#financeWorkflow"><b>المالية والفواتير والمدفوعات</b><small>أوامر الخدمات والفواتير والمدفوعات.</small></a>
+<a class="department-link" href="/consulting/#firmTeam"><b>فريق المكتب والصلاحيات</b><small>الأعضاء والعضويات وصلاحيات الأقسام.</small></a>
+<a class="department-link" href="/consulting/#firmReports"><b>التقارير</b><small>تقارير المكتب ومتابعة الأداء.</small></a>
+</div><div class="portal-note">تفتح الأقسام ضمن بوابة الاستشاري. بعض الوظائف المالية المتقدمة ما زالت بحاجة إلى استكمال API وصلاحياتها قبل اعتبارها دورة محاسبية مكتملة.</div></section>
+</div>
 <div class="app">
 <aside class="side"><div class="brand">MMC · ERP<small>منظومة إدارة موارد المؤسسة</small></div>
 <nav class="nav" aria-label="التنقل الرئيسي">
@@ -64,5 +117,18 @@ if(view==='procurement'){const d=await api('/api/procurement/tenders');const row
 }catch(e){const map={home:'globalStatus',projects:'projectStatus',departments:'deptStatus',finance:'financeStatus',inventory:'inventoryStatus',hr:'hrStatus',procurement:'procStatus'};fail(map[view],e);}}
 function openFromLocation(){const key=(location.hash||'').replace(/^#/,'');if(['home','procurement','projects','finance','inventory','hr','departments'].includes(key))show(key);else show('home');}document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.view);history.replaceState(null,'','#'+b.dataset.view)}));document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.open);history.replaceState(null,'','#'+b.dataset.open)}));window.addEventListener('hashchange',openFromLocation);openFromLocation();
 $('langBtn').addEventListener('click',()=>{state.lang=state.lang==='ar'?'en':'ar';document.documentElement.lang=state.lang;document.documentElement.dir=state.lang==='ar'?'rtl':'ltr';$('langBtn').textContent=state.lang==='ar'?'English':'العربية';});
+</script>
+<script>
+(function(){
+const cards=document.querySelectorAll('[data-portal]');
+cards.forEach(card=>card.addEventListener('click',()=>{
+ const key=card.dataset.portal;
+ document.querySelectorAll('.portal-departments').forEach(panel=>panel.classList.toggle('active',panel.id==='departments-'+key));
+ cards.forEach(item=>item.setAttribute('aria-expanded',String(item===card)));
+}));
+if(location.hash && ['#hr','#finance','#inventory','#projects','#procurement','#departments'].includes(location.hash)){
+ document.body.classList.add('legacy-erp');
+}
+})();
 </script>
 </body></html>
