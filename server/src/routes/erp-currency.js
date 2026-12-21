@@ -6,6 +6,7 @@ const A=require('../lib/auth'),O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
+router.use(require('../lib/department-access').requireDepartmentSession('buyer','finance'));
 const CURRENCIES=['JOD','SAR','AED','KWD','QAR','BHD','OMR','USD','EUR','GBP','AUD'];
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 function ctx(req,write=false){
