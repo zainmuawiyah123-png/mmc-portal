@@ -13,6 +13,7 @@ process.env.UPLOAD_DIR=path.join(TMP,'uploads');
 process.env.JWT_SECRET='consulting-test-secret-not-production';
 process.env.BCRYPT_ROUNDS='4';
 const {migrate}=require('../src/migrate');
+const {runMigrations}=require('../src/migrations/runner');
 const {createApp}=require('../src/index');
 const {getDB,closeDB,uid}=require('../src/db');
 const Auth=require('../src/lib/auth');
@@ -36,7 +37,7 @@ async function callUpload(key,url,field,fileName,content,kind='technical'){
 
 const unique=()=>Math.random().toString(36).slice(2,10);
 async function register(key,role){const email=key+'-'+unique()+'@example.test';const created=await call(key,'POST','/api/auth/register',{body:{name:'Consulting Test '+key,email,password:'Password123',company:'Test firm',role,country:'JO'}});if(created.status!==201)return created;const db=getDB();const user=db.prepare('SELECT id FROM users WHERE email=?').get(email);const now=Math.floor(Date.now()/1000);db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);const login=await call(key,'POST','/api/auth/login',{body:{email,password:'Password123'}});return {status:created.status,data:{...created.data,user:login.data.user}};}
-test.before(async()=>{migrate(process.env.DB_PATH);const app=createApp();await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});});
+test.before(async()=>{const db=migrate(process.env.DB_PATH);runMigrations(db,{backupDir:null,log:()=>{}});const app=createApp();await new Promise(resolve=>{server=app.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+server.address().port;resolve();});});});
 test.after(async()=>{await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
 test('consulting migrations are additive and idempotent',()=>{const db=getDB();for(const t of ['consulting_firms','consulting_firm_members','consulting_firm_verification_events','consulting_documents'])assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t));migrate(process.env.DB_PATH).close();});
 test('consultant registration receives free base without an automatic trial',async()=>{const r=await register('firmOwner','consultant');assert.equal(r.status,201);assert.equal(r.data.user.planKey,'free');const sub=getDB().prepare('SELECT source,plan_key FROM subscriptions WHERE user_id=?').get(r.data.user.id);assert.equal(sub.source,'system');assert.equal(sub.plan_key,'free');});
