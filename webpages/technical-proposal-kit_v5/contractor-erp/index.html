@@ -34,7 +34,7 @@ h2{font-size:20px;margin:0 0 14px}
 </style>
 </head>
 <body>
-<header class="top"><span class="mark">M</span><div class="brand">MMC ERP<small>مساحة شركة المقاولات</small></div></header>
+<header class="top"><span class="mark">M</span><div class="brand">MMC ERP<small>مساحة شركة المقاولات</small></div><button id="languageToggle" type="button" style="margin-inline-start:auto;border:1px solid #dbe4ee;background:#fff;border-radius:9px;padding:9px 14px;font-weight:800;cursor:pointer">English</button></header>
 <main class="wrap">
 <section class="intro">
 <div class="eyebrow">CONTRACTOR ERP · MAIN WORKSPACE</div>
@@ -62,19 +62,38 @@ h2{font-size:20px;margin:0 0 14px}
 </section>
 </main>
 <script>
-(async function(){
- const host=document.getElementById('plans');
- try{
-  const response=await fetch('/api/billing/plans?audience=contractor',{headers:{Accept:'application/json'}});
-  if(!response.ok)throw new Error('plans unavailable');
-  const data=await response.json(),plans=data.plans||[];
-  if(!plans.length){host.innerHTML='<p class="muted">لا توجد باقات متاحة حالياً.</p>';return;}
-  host.innerHTML=plans.map(p=>{
-   const name=p.nameAr||p.nameEn||p.key;
-   const url='/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor&plan='+encodeURIComponent(p.key);
-   return '<article class="plan"><h3>'+String(name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</h3><div class="price">$'+p.priceMonth+' / شهرياً</div><div class="muted">$'+p.priceYear+' / سنوياً</div><a href="'+url+'">تفاصيل الباقة والاشتراك</a></article>';
-  }).join('');
- }catch(_){host.innerHTML='<p class="muted">تعذر تحميل قائمة الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير.</p>';}
+(function(){
+const dict={"مساحة شركة المقاولات":"Contractor workspace","Contractor workspace":"مساحة شركة المقاولات","نظام إدارة شركة المقاولات":"Contractor Enterprise Resource Planning","Contractor Enterprise Resource Planning":"نظام إدارة شركة المقاولات","جميع أقسام بوابة المقاول الرئيسية مجمّعة هنا في واجهة واحدة. افتح القسم المطلوب للانتقال إلى وظيفته في المنصة الرئيسية. عرض هذه الصفحة لا يتطلب تسجيل الدخول؛ أما بيانات الشركة والتشغيل فتظل محمية بصلاحياتها.":"All main contractor-portal sections are gathered in one workspace. Open a section to access its function on the main platform. This overview is public; company data and operational functions remain protected by their permissions.","All main contractor-portal sections are gathered in one workspace. Open a section to access its function on the main platform. This overview is public; company data and operational functions remain protected by their permissions.":"جميع أقسام بوابة المقاول الرئيسية مجمّعة هنا في واجهة واحدة. افتح القسم المطلوب للانتقال إلى وظيفته في المنصة الرئيسية. عرض هذه الصفحة لا يتطلب تسجيل الدخول؛ أما بيانات الشركة والتشغيل فتظل محمية بصلاحياتها.","معاينة ERP عامة — يمكنك استعراض الأقسام أدناه دون تسجيل الدخول.":"Public ERP preview — browse the sections below without signing in.","Public ERP preview — browse the sections below without signing in.":"معاينة ERP عامة — يمكنك استعراض الأقسام أدناه دون تسجيل الدخول.","أقسام بوابة المقاول":"Contractor Portal Sections","Contractor Portal Sections":"أقسام بوابة المقاول","لوحة المقاول وتقديم العطاءات":"Contractor Dashboard & Bid Submission","Contractor Dashboard & Bid Submission":"لوحة المقاول وتقديم العطاءات","العطاءات المسندة، تجهيز التقديم الإلكتروني، والعرض الفني والمالي ومتطلبات كل عطاء.":"Assigned tenders, electronic submissions, technical and financial proposals, and tender requirements.","Assigned tenders, electronic submissions, technical and financial proposals, and tender requirements.":"العطاءات المسندة، تجهيز التقديم الإلكتروني، والعرض الفني والمالي ومتطلبات كل عطاء.","دليل العطاءات العام":"Public Tender Directory","Public Tender Directory":"دليل العطاءات العام","استعراض العطاءات الأردنية والدولية ومصادر العطاءات والوثائق العامة المتاحة.":"Browse Jordanian and international tenders, tender sources, and available public documents.","Browse Jordanian and international tenders, tender sources, and available public documents.":"استعراض العطاءات الأردنية والدولية ومصادر العطاءات والوثائق العامة المتاحة.","مركز تجهيز العرض الفني والمالي":"Technical & Financial Proposal Workspace","Technical & Financial Proposal Workspace":"مركز تجهيز العرض الفني والمالي","خطاب التقديم، المنهجية، البرنامج الزمني، الجودة، السلامة، الموارد، الخبرات، المخاطر، BOQ وحساب الكميات والنماذج.":"Cover letter, methodology, schedule, quality, safety, resources, experience, risks, BOQ, quantity takeoff, and forms.","Cover letter, methodology, schedule, quality, safety, resources, experience, risks, BOQ, quantity takeoff, and forms.":"خطاب التقديم، المنهجية، البرنامج الزمني، الجودة، السلامة، الموارد، الخبرات، المخاطر، BOQ وحساب الكميات والنماذج.","المحاسبة والمالية":"Accounting & Finance","Accounting & Finance":"المحاسبة والمالية","دليل الحسابات، القيود اليومية، الأرصدة، العملات وأسعار الصرف والعمليات المالية الخاصة بشركة المقاولات.":"Chart of accounts, journal entries, balances, currencies, exchange rates, and contractor financial operations.","Chart of accounts, journal entries, balances, currencies, exchange rates, and contractor financial operations.":"دليل الحسابات، القيود اليومية، الأرصدة، العملات وأسعار الصرف والعمليات المالية الخاصة بشركة المقاولات.","الموارد البشرية والموظفون":"Human Resources & Employees","Human Resources & Employees":"الموارد البشرية والموظفون","الأقسام، ملفات الموظفين، بيانات الاستحقاقات، اعتماد الموظفين ومسيرات الرواتب وكشوفها.":"Departments, employee records, compensation, employee approvals, payroll runs, and payslips.","Departments, employee records, compensation, employee approvals, payroll runs, and payslips.":"الأقسام، ملفات الموظفين، بيانات الاستحقاقات، اعتماد الموظفين ومسيرات الرواتب وكشوفها.","إدارة المشاريع والتنفيذ":"Project & Execution Management","Project & Execution Management":"إدارة المشاريع والتنفيذ","مساحة متابعة الأعمال والمشاريع بعد الإحالة، مرتبطة ببوابة المقاول.":"Manage projects and execution activities after award, connected to the contractor portal.","Manage projects and execution activities after award, connected to the contractor portal.":"مساحة متابعة الأعمال والمشاريع بعد الإحالة، مرتبطة ببوابة المقاول.","الاشتراك والفواتير":"Subscriptions & Invoices","Subscriptions & Invoices":"الاشتراك والفواتير","باقات المقاول، الفواتير، إدارة الاشتراك ووسائل الدفع المعتمدة.":"Contractor plans, invoices, subscription management, and supported payment methods.","Contractor plans, invoices, subscription management, and supported payment methods.":"باقات المقاول، الفواتير، إدارة الاشتراك ووسائل الدفع المعتمدة.","باقات المقاولين":"Contractor Plans","Contractor Plans":"باقات المقاولين","الأسعار أدناه تُحمّل من قائمة الباقات المعتمدة في النظام.":"Prices below are loaded from the system’s approved plan catalogue.","Prices below are loaded from the system’s approved plan catalogue.":"الأسعار أدناه تُحمّل من قائمة الباقات المعتمدة في النظام.","جارٍ تحميل الباقات…":"Loading plans…","Loading plans…":"جارٍ تحميل الباقات…","تصفح الباقات متاح دون تسجيل الدخول. إنشاء الاشتراك والدفع والوصول إلى بيانات الشركة يتطلب الحساب والصلاحيات المعتمدة.":"You can browse plans without signing in. Subscription creation, payment, and access to company data require an authorized account and permissions.","You can browse plans without signing in. Subscription creation, payment, and access to company data require an authorized account and permissions.":"تصفح الباقات متاح دون تسجيل الدخول. إنشاء الاشتراك والدفع والوصول إلى بيانات الشركة يتطلب الحساب والصلاحيات المعتمدة.","لا توجد باقات متاحة حالياً.":"No plans are currently available.","No plans are currently available.":"لا توجد باقات متاحة حالياً.","تعذر تحميل قائمة الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير.":"Plans could not be loaded. You can open the subscriptions and invoices page.","Plans could not be loaded. You can open the subscriptions and invoices page.":"تعذر تحميل قائمة الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير.","فتح القسم ←":"Open section →","Open section →":"فتح القسم ←","تفاصيل الباقة والاشتراك":"Plan details & subscription","Plan details & subscription":"تفاصيل الباقة والاشتراك","شهرياً":"month","month":"شهرياً","سنوياً":"year","year":"سنوياً"};
+let lang=localStorage.getItem('mmc_erp_language')||'ar';
+const button=document.getElementById('languageToggle');
+async function plans(){
+const host=document.getElementById('plans');
+try{
+const res=await fetch('/api/billing/plans?audience=contractor',{headers:{Accept:'application/json'}});
+if(!res.ok)throw new Error('plans unavailable');
+const data=await res.json(),items=data.plans||[];
+if(!items.length){host.textContent=lang==='ar'?'لا توجد باقات متاحة حالياً.':'No plans are currently available.';return;}
+host.innerHTML=items.map(p=>{
+const name=lang==='en'?(p.nameEn||p.nameAr||p.key):(p.nameAr||p.nameEn||p.key);
+const safe=String(name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const url='/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor&plan='+encodeURIComponent(p.key);
+return '<article class="plan"><h3>'+safe+'</h3><div class="price">
+</body>
+</html>+p.priceMonth+' / '+(lang==='ar'?'شهرياً':'month')+'</div><div class="muted">
+</body>
+</html>+p.priceYear+' / '+(lang==='ar'?'سنوياً':'year')+'</div><a href="'+url+'">'+(lang==='ar'?'تفاصيل الباقة والاشتراك':'Plan details & subscription')+'</a></article>';
+}).join('');
+}catch(e){host.textContent=lang==='ar'?'تعذر تحميل قائمة الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير.':'Plans could not be loaded. You can open the subscriptions and invoices page.';}
+}
+function apply(){
+document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+while((n=walker.nextNode())){const v=n.nodeValue.trim();if(dict[v])n.nodeValue=n.nodeValue.replace(v,dict[v]);}
+button.textContent=lang==='ar'?'English':'العربية';
+plans();
+}
+button.addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';localStorage.setItem('mmc_erp_language',lang);apply();});
+apply();
 })();
 </script>
 </body>
