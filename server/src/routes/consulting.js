@@ -714,4 +714,79 @@ router.patch('/hr/leaves/:id/review',requireDepartmentSession('consultant','hr')
  marketEvent(req.user.id,'hr_leave',req.params.id,'reviewed',{status,note});res.json({ok:true,status,message:'تم تسجيل قرار طلب الإجازة.'});
 }));
 
+
+/* Consultant general ledger: double-entry journals, firm-isolated by verified firm. */
+const consultantDefaultAccounts = [
+ ['1100','النقدية والبنوك','asset'],['1200','الذمم المدينة','asset'],['1500','الأصول الثابتة','asset'],
+ ['2100','الذمم الدائنة','liability'],['2200','مستحقات الموظفين','liability'],['3100','رأس المال','equity'],
+ ['4100','إيرادات الخدمات الاستشارية','revenue'],['4200','إيرادات أخرى','revenue'],
+ ['5100','تكاليف المشاريع والخدمات','expense'],['5200','الرواتب والأجور','expense'],['5300','المصاريف التشغيلية','expense']
+];
+function ensureConsultantAccounts(db,firmId){
+ const insert=db.prepare("INSERT OR IGNORE INTO consultant_gl_accounts(id,firm_id,code,name,account_type) VALUES(?,?,?,?,?)");
+ consultantDefaultAccounts.forEach(([code,name,type])=>insert.run(uid('cga_'),firmId,code,name,type));
+}
+function glDate(value){return financeDate(value);}
+function glMoney(value){const n=Number(value);if(!Number.isFinite(n)||n<0||n>1000000000000)return null;return Math.round(n*100)/100;}
+router.get('/finance/ledger/overview',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB();ensureConsultantAccounts(db,firm.id);
+ const accounts=db.prepare("SELECT id,code,name,account_type,is_active FROM consultant_gl_accounts WHERE firm_id=? ORDER BY code").all(firm.id);
+ const journals=db.prepare("SELECT j.*,COALESCE(SUM(l.debit),0) debit_total,COALESCE(SUM(l.credit),0) credit_total FROM consultant_gl_journals j LEFT JOIN consultant_gl_lines l ON l.journal_id=j.id AND l.firm_id=j.firm_id WHERE j.firm_id=? GROUP BY j.id ORDER BY j.journal_date DESC,j.created_at DESC LIMIT 200").all(firm.id);
+ const totals=db.prepare("SELECT COUNT(*) journals, SUM(CASE WHEN status='posted' THEN 1 ELSE 0 END) posted FROM consultant_gl_journals WHERE firm_id=?").get(firm.id);
+ res.setHeader('Cache-Control','no-store');res.json({accounts,journals,totals,notice:'دفتر الأستاذ مستقل للمكتب الاستشاري؛ لا يتصل بدفاتر المشتريات أو المقاول.'});
+}));
+router.post('/finance/ledger/accounts',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),code=clip(req.body?.code,20),name=clip(req.body?.name,160),type=clip(req.body?.accountType,20);
+ if(!/^[0-9A-Za-z_-]{2,20}$/.test(code)||name.length<2||!['asset','liability','equity','revenue','expense'].includes(type))throw E.validation('أدخل رمز الحساب واسمه وتصنيفه بصورة صحيحة.');
+ const id=uid('cga_');db.prepare("INSERT INTO consultant_gl_accounts(id,firm_id,code,name,account_type) VALUES(?,?,?,?,?)").run(id,firm.id,code,name,type);
+ marketEvent(req.user.id,'consultant_gl_account',id,'created',{firmId:firm.id,code,type});res.status(201).json({id,code,name,account_type:type});
+}));
+router.post('/finance/ledger/journals',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),number=clip(req.body?.journalNumber,80),date=glDate(req.body?.journalDate),description=clip(req.body?.description,1000),currency=clip(req.body?.currency,3).toUpperCase(),lines=Array.isArray(req.body?.lines)?req.body.lines:[];
+ if(!number||description.length<3||!['JOD','USD','SAR','AED'].includes(currency)||lines.length<2||lines.length>100)throw E.validation('بيانات القيد غير مكتملة؛ يلزم سطران على الأقل وعملة صحيحة.');
+ ensureConsultantAccounts(db,firm.id);
+ const prepared=lines.map(x=>({accountId:clip(x.accountId,100),description:clip(x.description,300)||null,debit:glMoney(x.debit),credit:glMoney(x.credit)}));
+ if(prepared.some(x=>!x.accountId||x.debit===null||x.credit===null||((x.debit>0)===(x.credit>0))))throw E.validation('كل سطر يجب أن يحتوي مديناً أو دائناً فقط وبقيمة غير سالبة.');
+ const ids=[...new Set(prepared.map(x=>x.accountId))];
+ const accounts=db.prepare("SELECT id FROM consultant_gl_accounts WHERE firm_id=? AND is_active=1 AND id IN ("+ids.map(()=>'?').join(',')+")").all(firm.id,...ids);
+ if(accounts.length!==ids.length)throw E.validation('يوجد حساب غير نشط أو لا يتبع هذا المكتب.');
+ const debit=prepared.reduce((s,x)=>s+x.debit,0),credit=prepared.reduce((s,x)=>s+x.credit,0);
+ if(Math.abs(debit-credit)>0.009||debit<=0)throw E.validation('القيد غير متوازن؛ يجب أن يتساوى مجموع المدين والدائن.');
+ const id=uid('cgj_');
+ db.transaction(()=>{
+  db.prepare("INSERT INTO consultant_gl_journals(id,firm_id,journal_number,journal_date,description,currency,created_by) VALUES(?,?,?,?,?,?,?)").run(id,firm.id,number,date,description,currency,req.user.id);
+  const ins=db.prepare("INSERT INTO consultant_gl_lines(id,firm_id,journal_id,account_id,line_description,debit,credit) VALUES(?,?,?,?,?,?,?)");
+  prepared.forEach(x=>ins.run(uid('cgl_'),firm.id,id,x.accountId,x.description,x.debit,x.credit));
+ })();
+ marketEvent(req.user.id,'consultant_gl_journal',id,'draft_created',{firmId:firm.id,debit,credit,currency});
+ res.status(201).json({id,status:'draft',debitTotal:debit,creditTotal:credit,message:'تم حفظ القيد كمسودة؛ لم يُرحّل إلى الأستاذ بعد.'});
+}));
+router.get('/finance/ledger/journals/:id',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),journal=db.prepare("SELECT * FROM consultant_gl_journals WHERE id=? AND firm_id=?").get(req.params.id,firm.id);
+ if(!journal)throw E.notFound('القيد غير موجود.');
+ const lines=db.prepare("SELECT l.*,a.code account_code,a.name account_name,a.account_type FROM consultant_gl_lines l JOIN consultant_gl_accounts a ON a.id=l.account_id AND a.firm_id=l.firm_id WHERE l.journal_id=? AND l.firm_id=?").all(journal.id,firm.id);
+ res.json({journal,lines});
+}));
+router.post('/finance/ledger/journals/:id/post',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),journal=db.prepare("SELECT * FROM consultant_gl_journals WHERE id=? AND firm_id=?").get(req.params.id,firm.id);
+ if(!journal)throw E.notFound('القيد غير موجود.');
+ if(journal.status!=='draft')throw E.conflict('القيد مرحّل مسبقاً ولا يمكن ترحيله مرة أخرى.');
+ const sums=db.prepare("SELECT COUNT(*) n,COALESCE(SUM(debit),0) debit,COALESCE(SUM(credit),0) credit FROM consultant_gl_lines WHERE journal_id=? AND firm_id=?").get(journal.id,firm.id);
+ if(sums.n<2||sums.debit<=0||Math.abs(sums.debit-sums.credit)>0.009)throw E.conflict('لا يمكن ترحيل قيد غير متوازن أو غير مكتمل.');
+ db.prepare("UPDATE consultant_gl_journals SET status='posted',posted_by=?,posted_at=unixepoch() WHERE id=? AND firm_id=? AND status='draft'").run(req.user.id,journal.id,firm.id);
+ marketEvent(req.user.id,'consultant_gl_journal',journal.id,'posted',{firmId:firm.id,debit:sums.debit,credit:sums.credit});
+ res.json({ok:true,status:'posted',debitTotal:sums.debit,creditTotal:sums.credit});
+}));
+router.get('/finance/ledger/trial-balance',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB();ensureConsultantAccounts(db,firm.id);
+ const rows=db.prepare(`SELECT a.id,a.code,a.name,a.account_type,
+  COALESCE(SUM(CASE WHEN j.status='posted' THEN l.debit ELSE 0 END),0) debit,
+  COALESCE(SUM(CASE WHEN j.status='posted' THEN l.credit ELSE 0 END),0) credit
+  FROM consultant_gl_accounts a LEFT JOIN consultant_gl_lines l ON l.account_id=a.id AND l.firm_id=a.firm_id
+  LEFT JOIN consultant_gl_journals j ON j.id=l.journal_id AND j.firm_id=l.firm_id
+  WHERE a.firm_id=? GROUP BY a.id ORDER BY a.code`).all(firm.id);
+ const totals=rows.reduce((s,x)=>({debit:s.debit+x.debit,credit:s.credit+x.credit}),{debit:0,credit:0});
+ res.setHeader('Cache-Control','no-store');res.json({accounts:rows,totals,balanced:Math.abs(totals.debit-totals.credit)<0.009});
+}));
+
 module.exports=router;
