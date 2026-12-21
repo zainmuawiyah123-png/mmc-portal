@@ -47,11 +47,26 @@ const departmentLabels={
 };
 async function loadContractorPlans(){
  const host=$('#contractorPlanList');
+ if(!host)return;
  try{
   const data=await req('GET','/billing/plans?audience=contractor');
   const plans=data.plans||[];
   if(!plans.length){host.innerHTML='<p class="muted">لا توجد باقات مقاولين متاحة حالياً.</p>';return;}
-  host.innerHTML=plans.map(p=>'<article class="plan-card"><h3>'+esc(p.nameAr||p.nameEn||p.key)+'</h3><div class="plan-price">
+  host.innerHTML=plans.map(p=>{
+   const name=esc(p.nameAr||p.nameEn||p.key);
+   const billing='/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor&plan='+encodeURIComponent(p.key);
+   const submissions=p.maxSubmissions==null?'غير محدود':p.maxSubmissions;
+   const tenders=p.maxTenders==null?'غير محدود':p.maxTenders;
+   return '<article class="plan-card"><h3>'+name+'</h3>'+
+    '<div class="plan-price">$'+esc(p.priceMonth)+' / شهرياً</div>'+
+    '<div class="muted">$'+esc(p.priceYear)+' / سنوياً</div>'+
+    '<p class="plan-note">التقديمات الإلكترونية: '+esc(submissions)+'<br>عطاءات ملفاتي: '+esc(tenders)+'</p>'+
+    '<a href="'+billing+'">اختيار الباقة والاشتراك</a></article>';
+  }).join('');
+ }catch(e){
+  host.innerHTML='<p class="muted">تعذر تحميل الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير للاطلاع عليها.</p>';
+ }
+}
  const destinations={
   tendering:'/bid/',
   accounting_inventory:'/bid/#company-accounting',
