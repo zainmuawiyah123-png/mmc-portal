@@ -98,7 +98,11 @@ function routerFactory() {
   const router = express.Router();
 
   // Internal department permissions are granted by the organization/company manager.
-  router.get('/my-departments', A.requireAuth, A.requireRole('contractor'), A.requirePaidContractorSubscription(), wrap(async (req, res) => {
+  router.get('/my-departments', A.requireAuth, (req, res, next) => {
+    if (req.user.role === 'contractor') return A.requirePaidContractorSubscription()(req, res, next);
+    if (req.user.role === 'buyer') return next();
+    return next(E.forbidden('هذا الحساب لا يملك مساحة ERP داخلية.'));
+  }, wrap(async (req, res) => {
     const db = getDB();
     if (req.user.role === 'buyer') {
       const tenant = db.prepare('SELECT org_id,role FROM org_members WHERE user_id=?').get(req.user.id);
