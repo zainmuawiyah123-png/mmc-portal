@@ -604,7 +604,22 @@ router.patch('/finance/invoices/:id/review',requireDepartmentSession('consultant
  const invoice=db.prepare("SELECT * FROM consultant_finance_invoices WHERE id=? AND firm_id=?").get(req.params.id,firm.id);
  if(!invoice)throw E.notFound('الفاتورة غير موجودة.');
  if(invoice.status!=='submitted')throw E.conflict('يمكن مراجعة الفاتورة المقدمة فقط.');
- db.prepare("UPDATE consultant_finance_invoices SET status=?,review_note=?,reviewed_by=?,reviewed_at=unixepoch(),updated_at=unixepoch() WHERE id=? AND firm_id=?").run(status,note,req.user.id,invoice.id,firm.id);
+ if(status==='approved'){
+  ensureConsultantAccounts(db,firm.id);
+  const ar=db.prepare("SELECT id FROM consultant_gl_accounts WHERE firm_id=? AND code='1200' AND is_active=1").get(firm.id);
+  const revenue=db.prepare("SELECT id FROM consultant_gl_accounts WHERE firm_id=? AND code='4100' AND is_active=1").get(firm.id);
+  if(!ar||!revenue)throw E.conflict('تعذر تجهيز حسابات الذمم والإيرادات للترحيل.');
+  db.transaction(()=>{
+   db.prepare("UPDATE consultant_finance_invoices SET status=?,review_note=?,reviewed_by=?,reviewed_at=unixepoch(),updated_at=unixepoch() WHERE id=? AND firm_id=? AND status='submitted'").run(status,note,req.user.id,invoice.id,firm.id);
+   const journalId=uid('cgj_'),journalNo='INV-'+invoice.invoice_number;
+   db.prepare("INSERT INTO consultant_gl_journals(id,firm_id,journal_number,journal_date,description,currency,status,created_by,posted_by,posted_at) VALUES(?,?,?,?,?,?,'posted',?,?,unixepoch())").run(journalId,firm.id,journalNo,invoice.invoice_date,'اعتماد فاتورة '+invoice.invoice_number,invoice.currency,req.user.id,req.user.id);
+   const line=db.prepare("INSERT INTO consultant_gl_lines(id,firm_id,journal_id,account_id,line_description,debit,credit) VALUES(?,?,?,?,?,?,?)");
+   line.run(uid('cgl_'),firm.id,journalId,ar.id,'ذمم مدينة - '+invoice.invoice_number,invoice.amount,0);
+   line.run(uid('cgl_'),firm.id,journalId,revenue.id,'إيراد خدمات - '+invoice.invoice_number,0,invoice.amount);
+  })();
+ }else{
+  db.prepare("UPDATE consultant_finance_invoices SET status=?,review_note=?,reviewed_by=?,reviewed_at=unixepoch(),updated_at=unixepoch() WHERE id=? AND firm_id=? AND status='submitted'").run(status,note,req.user.id,invoice.id,firm.id);
+ }
  marketEvent(req.user.id,'finance_invoice',invoice.id,'reviewed',{status,note});
  res.json({ok:true,status,message:status==='approved'?'تم اعتماد الفاتورة.':'تم رفض الفاتورة.'});
 }));
@@ -617,10 +632,19 @@ router.post('/finance/payments',requireDepartmentSession('consultant','finance')
  const paid=db.prepare("SELECT COALESCE(SUM(amount),0) total FROM consultant_finance_payments WHERE invoice_id=? AND firm_id=?").get(invoice.id,firm.id).total;
  if(paid+amount>invoice.amount+0.000001)throw E.conflict('قيمة الدفعة تتجاوز الرصيد المستحق.');
  const id=uid('cfp_');
+ ensureConsultantAccounts(db,firm.id);
+ const cash=db.prepare("SELECT id FROM consultant_gl_accounts WHERE firm_id=? AND code='1100' AND is_active=1").get(firm.id);
+ const ar=db.prepare("SELECT id FROM consultant_gl_accounts WHERE firm_id=? AND code='1200' AND is_active=1").get(firm.id);
+ if(!cash||!ar)throw E.conflict('تعذر تجهيز حسابات النقدية والذمم للترحيل.');
  db.transaction(()=>{
   db.prepare("INSERT INTO consultant_finance_payments(id,firm_id,invoice_id,payment_reference,payment_date,currency,amount,method,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)").run(id,firm.id,invoice.id,paymentReference,paymentDate,currency,amount,method,notes,req.user.id);
   const next=paid+amount>=invoice.amount-0.000001?'paid':'partially_paid';
   db.prepare("UPDATE consultant_finance_invoices SET status=?,updated_at=unixepoch() WHERE id=? AND firm_id=?").run(next,invoice.id,firm.id);
+  const journalId=uid('cgj_'),journalNo='PAY-'+paymentReference;
+  db.prepare("INSERT INTO consultant_gl_journals(id,firm_id,journal_number,journal_date,description,currency,status,created_by,posted_by,posted_at) VALUES(?,?,?,?,?,?,'posted',?,?,unixepoch())").run(journalId,firm.id,journalNo,paymentDate,'تحصيل دفعة '+paymentReference,currency,req.user.id,req.user.id);
+  const line=db.prepare("INSERT INTO consultant_gl_lines(id,firm_id,journal_id,account_id,line_description,debit,credit) VALUES(?,?,?,?,?,?,?)");
+  line.run(uid('cgl_'),firm.id,journalId,cash.id,'نقدية/بنك - '+paymentReference,amount,0);
+  line.run(uid('cgl_'),firm.id,journalId,ar.id,'تسوية ذمم - '+paymentReference,0,amount);
  })();
  marketEvent(req.user.id,'finance_payment',id,'recorded',{invoiceId,amount,currency,method});
  res.status(201).json({ok:true,id,message:'تم تسجيل الدفعة وتحديث رصيد الفاتورة.'});
@@ -779,14 +803,15 @@ router.post('/finance/ledger/journals/:id/post',requireDepartmentSession('consul
 }));
 router.get('/finance/ledger/trial-balance',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
  const firm=requireVerifiedFirm(req),db=getDB();ensureConsultantAccounts(db,firm.id);
- const rows=db.prepare(`SELECT a.id,a.code,a.name,a.account_type,
+ const rows=db.prepare(`SELECT a.id,a.code,a.name,a.account_type,COALESCE(j.currency,'JOD') currency,
   COALESCE(SUM(CASE WHEN j.status='posted' THEN l.debit ELSE 0 END),0) debit,
   COALESCE(SUM(CASE WHEN j.status='posted' THEN l.credit ELSE 0 END),0) credit
   FROM consultant_gl_accounts a LEFT JOIN consultant_gl_lines l ON l.account_id=a.id AND l.firm_id=a.firm_id
   LEFT JOIN consultant_gl_journals j ON j.id=l.journal_id AND j.firm_id=l.firm_id
-  WHERE a.firm_id=? GROUP BY a.id ORDER BY a.code`).all(firm.id);
- const totals=rows.reduce((s,x)=>({debit:s.debit+x.debit,credit:s.credit+x.credit}),{debit:0,credit:0});
- res.setHeader('Cache-Control','no-store');res.json({accounts:rows,totals,balanced:Math.abs(totals.debit-totals.credit)<0.009});
+  WHERE a.firm_id=? GROUP BY a.id,j.currency ORDER BY a.code,currency`).all(firm.id);
+ const totalsByCurrency={};for(const row of rows){const t=totalsByCurrency[row.currency]||(totalsByCurrency[row.currency]={debit:0,credit:0});t.debit+=row.debit;t.credit+=row.credit;}
+ const balanced=Object.values(totalsByCurrency).every(t=>Math.abs(t.debit-t.credit)<0.009);
+ res.setHeader('Cache-Control','no-store');res.json({accounts:rows,totalsByCurrency,balanced});
 }));
 
 module.exports=router;
