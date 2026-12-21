@@ -7,8 +7,8 @@ body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24
 @media(max-width:950px){.erp-grid{grid-template-columns:repeat(2,1fr)}.erp-layout{grid-template-columns:1fr}}@media(max-width:600px){.erp-shell{padding:12px}.erp-top{padding:17px;flex-wrap:wrap}.erp-top .spacer{display:none}.modules{grid-template-columns:1fr}.erp-grid{gap:9px}.metric{padding:13px}.metric strong{font-size:23px}}
 </style></head>
 <body data-page="buyer-erp"><div class="erp-shell">
-<header class="erp-top"><div class="erp-mark">M</div><div><div style="font-size:11px;letter-spacing:1.5px;color:#d4b47e">MMC · BUYER ERP</div><h1>منظومة إدارة المشتريات المؤسسية</h1><p>من تخطيط الاحتياج إلى المنافسة والترسية وإدارة العقود والرقابة</p></div><div class="spacer"></div><span id="userName" style="font-size:13px;color:#d5deea">...</span><button id="refresh">تحديث</button><button id="logout">خروج</button><button id="languageToggle" type="button" style="color:#fff;border:1px solid #52647c;background:#263b59;border-radius:9px;padding:9px 13px">English</button></header>
-<div id="msg" class="statusline">جارٍ تحميل بيانات الجهة وصلاحيات المستخدم...</div>
+<header class="erp-top"><div class="erp-mark">M</div><div><div style="font-size:11px;letter-spacing:1.5px;color:#d4b47e">MMC · BUYER ERP</div><h1>منظومة إدارة المشتريات المؤسسية</h1><p>من تخطيط الاحتياج إلى المنافسة والترسية وإدارة العقود والرقابة</p></div><div class="spacer"></div><span style="font-size:13px;color:#d5deea;border:1px solid #52647c;border-radius:9px;padding:9px 13px">معاينة فقط · دون دخول أو اشتراك</span><button id="languageToggle" type="button" style="color:#fff;border:1px solid #52647c;background:#263b59;border-radius:9px;padding:9px 13px">English</button></header>
+<div id="msg" class="statusline">وضع المعاينة العامة — لا يتم تحميل بيانات أو إنشاء جلسة تشغيل.</div>
 <section class="erp-grid">
 <div class="metric"><span>طلبات الشراء</span><strong id="mRequests">—</strong><small>طلبات الجهة المسجلة</small></div>
 <div class="metric"><span>قيد المراجعة</span><strong id="mReview">—</strong><small>طلبات تحتاج إجراء</small></div>
@@ -30,7 +30,7 @@ body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24
 
 <section class="panel" style="margin-top:16px"><div class="section-head"><h2>حوكمة وصلاحيات</h2></div><div class="feed"><div class="feed-item"><b>فصل أدوار العمل</b><div class="muted">الطالب · المشاريع · المشتريات · المالية · مدير الجهة</div></div><div class="feed-item"><b>سياق بيانات الجهة</b><div class="muted">تُحمّل السجلات من واجهات النظام المحمية، ولا تُعرض بيانات جهات أخرى.</div></div><div class="feed-item"><b>مسار تدقيق</b><div class="muted">تُدار الموافقات والإجراءات داخل وحداتها الأصلية.</div></div></div></section>
 </aside></div></div>
-<script src="../portal/pt-9f3c7a1e5b2d/assets/api.js"></script><script>
+<script>
 (function(){
 const $=id=>document.getElementById(id), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function say(s,bad){$('msg').textContent=s;$('msg').style.color=bad?'#a33232':'#718096'}
@@ -43,7 +43,7 @@ const departmentLabels={
  hr:['إدارة الموارد البشرية','الموظفون والملفات الوظيفية','♙']
 };
 async function selectBuyerDepartment(key){
- const destinations={requesting:'/org/',procurement:'/procurement/',finance:'/project-finance/',hr:'/org/'};
+ const destinations={requesting:'/org/',procurement:'/procurement/',finance:'/erp/accounting.html',hr:'/erp/hr.html'};
  location.href=destinations[key]||'/';
 }
 function renderBuyerDepartments(active){
@@ -92,7 +92,7 @@ async function load(){try{
  say('الدائرة الحالية: '+departmentLabels[key][0]+' · جلسة داخلية مستقلة ومحمية.');
  }catch(e){if(e.status===401){say('يلزم تسجيل الدخول بحساب الجهة المشترية.',true);$('recentRequests').innerHTML='<div class="empty">سجّل الدخول للوصول إلى مساحة الجهة.</div>'}else say('تعذر تحميل الدائرة: '+(e.message||'خطأ غير معروف'),true)}}
 $('departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{const userId=$('departmentEmployee').value,department=$('departmentKey').value,role=$('departmentRole').value;if(!userId)throw new Error('اختر الموظف أولاً.');await API.request('POST','/erp-departments/memberships',{audience:'buyer',department,userId,role});say('تم منح صلاحية الدائرة للموظف.');}catch(e){say(e.message||'تعذر منح الصلاحية',true)}});
-$('refresh').addEventListener('click',load);$('logout').addEventListener('click',()=>{if(window.API&&API.logout)API.logout();else location.href='../portal/pt-9f3c7a1e5b2d/login.html'});renderBuyerDepartments(null);say('وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية.');
+renderBuyerDepartments(null);say('وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية. لا يتم تحميل بيانات أو إنشاء جلسات تشغيل.');
 })();
 </script><script>
 (function(){
