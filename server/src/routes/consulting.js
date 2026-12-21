@@ -554,7 +554,7 @@ function officeBidDocAccess(req,proposalId){
  if(!isBidder&&!isOwner)throw E.notFound('العرض غير موجود.');
  return {firm,proposal:p,isBidder,isOwner,financialOpened:['qualified','selected'].includes(p.status)};
 }
-router.post('/firm-tender-proposals/:id/documents',(req,res,next)=>{try{requireFirmDepartment(req,'procurement',true);const access=officeBidDocAccess(req,req.params.id);if(!access.isBidder)throw E.forbidden('يرفع المكتب مقدم العرض وثائقه فقط.');if(access.proposal.tender_status!=='open')throw E.conflict('لا يمكن تعديل وثائق العرض بعد إغلاق العطاء.');req.authorizedOfficeBidAccess=access;next();}catch(err){next(err);}},upload.array('files',5),wrap(async(req,res)=>{
+router.post('/firm-tender-proposals/:id/documents',(req,res,next)=>{try{const access=officeBidDocAccess(req,req.params.id);requireFirmDepartment(req,access.isBidder?'technical':'procurement',true);if(!access.isBidder)throw E.forbidden('يرفع المكتب مقدم العرض وثائقه فقط.');if(access.proposal.tender_status!=='open')throw E.conflict('لا يمكن تعديل وثائق العرض بعد إغلاق العطاء.');req.authorizedOfficeBidAccess=access;next();}catch(err){next(err);}},upload.array('files',5),wrap(async(req,res)=>{
  const access=req.authorizedOfficeBidAccess,{firm,proposal}=access;
 
  const kind=clip(req.body?.kind,20);if(!officeBidDocKinds.includes(kind))throw E.validation('تصنيف وثيقة العرض غير صحيح.');
@@ -565,13 +565,13 @@ router.post('/firm-tender-proposals/:id/documents',(req,res,next)=>{try{requireF
  res.status(201).json({documents:created,message:'تم رفع وثائق العرض.'});
 }));
 router.get('/firm-tender-proposals/:id/documents',wrap(async(req,res)=>{
- requireFirmDepartment(req,'procurement',false);const access=officeBidDocAccess(req,req.params.id);
+ const access=officeBidDocAccess(req,req.params.id);requireFirmDepartment(req,access.isBidder?'technical':'procurement',false);
  const rows=getDB().prepare('SELECT id,document_kind,original_name,mime,size,uploaded_at FROM consulting_firm_tender_proposal_documents WHERE proposal_id=? ORDER BY uploaded_at DESC').all(access.proposal.id);
  const visible=rows.filter(d=>access.isBidder||d.document_kind!=='financial'||access.financialOpened);
  res.json({documents:visible,financialOpened:access.financialOpened});
 }));
 router.get('/firm-tender-proposals/:id/documents/:docId/download',wrap(async(req,res)=>{
- requireFirmDepartment(req,'procurement',false);const access=officeBidDocAccess(req,req.params.id);
+ const access=officeBidDocAccess(req,req.params.id);requireFirmDepartment(req,access.isBidder?'technical':'procurement',false);
  const d=getDB().prepare('SELECT * FROM consulting_firm_tender_proposal_documents WHERE id=? AND proposal_id=?').get(req.params.docId,access.proposal.id);
  if(!d||(!access.isBidder&&d.document_kind==='financial'&&!access.financialOpened))throw E.notFound('وثيقة العرض غير موجودة.');
  const store=d.storage_driver==='s3'?require('../lib/storage/s3'):require('../lib/storage/local');
