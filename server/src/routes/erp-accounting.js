@@ -3,14 +3,16 @@ const express=require('express');
 const {getDB,uid}=require('../db');
 const {E,wrap}=require('../lib/errors');
 const A=require('../lib/auth');
+const D=require('../lib/department-access');
 const O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
+router.use(D.requireDepartmentSession('buyer','finance'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 const TYPES=['asset','liability','equity','revenue','expense'];
 const ROLES=['manager','finance'];
-function ctx(req,write=false){const m=O.ensureOrg(req.user);if(!m||!ROLES.includes(m.role))throw E.forbidden('وحدة المحاسبة متاحة لمدير الجهة والمالية فقط.');if(write&&!ROLES.includes(m.role))throw E.forbidden();return m;}
+function ctx(req,write=false){const m=O.ensureOrg(req.user);if(!m||(!req.department&&!ROLES.includes(m.role))||(req.department&&(req.department.audience!=='buyer'||req.department.tenantId!==m.org_id||req.department.key!=='finance')))throw E.forbidden('وحدة المحاسبة متاحة لموظفي دائرة المالية المخولين فقط.');if(write&&req.department&&req.department.role==='viewer')throw E.forbidden('صلاحية المشاهدة لا تسمح بالتعديل.');return m;}
 function amt(v,label){const n=Number(v);if(!Number.isFinite(n)||n<=0||Math.round(n*100)!==n*100)throw E.validation(label+' يجب أن يكون رقماً موجباً بمنزلتين عشريتين كحد أقصى.');return Math.round(n*100)/100;}
 function seed(db,orgId){
  const rows=[['1000','النقدية والبنوك','Cash and banks','asset'],['1100','الذمم المدينة','Accounts receivable','asset'],['1200','المخزون','Inventory','asset'],['1500','الأصول الثابتة','Fixed assets','asset'],['1590','مجمع إهلاك الأصول','Accumulated depreciation','asset'],['2000','الذمم الدائنة','Accounts payable','liability'],['2100','المستحقات والاحتجازات','Accruals and retentions','liability'],['3000','رأس المال','Capital','equity'],['4000','إيرادات المشاريع','Project revenue','revenue'],['4100','إيرادات الخدمات','Service revenue','revenue'],['5000','تكلفة المشاريع','Project costs','expense'],['5100','المصاريف التشغيلية','Operating expenses','expense'],['5200','الرواتب والأجور','Salaries and wages','expense'],['5300','مصروف الإهلاك','Depreciation expense','expense']];
