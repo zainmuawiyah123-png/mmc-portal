@@ -626,4 +626,43 @@ router.post('/finance/payments',requireDepartmentSession('consultant','finance')
  res.status(201).json({ok:true,id,message:'تم تسجيل الدفعة وتحديث رصيد الفاتورة.'});
 }));
 
+
+ 
+// Design department: real contract-linked deliverables, revision control and client review.
+router.get('/design/overview',requireDepartmentSession('consultant','design'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB();
+ const contracts=db.prepare("SELECT id,contract_reference,agreed_amount,currency,status FROM consulting_contracts WHERE firm_id=? AND status IN ('awarded','active','completed') ORDER BY created_at DESC").all(firm.id);
+ const deliverables=db.prepare(`SELECT d.*,c.contract_reference FROM consultant_design_deliverables d JOIN consulting_contracts c ON c.id=d.contract_id WHERE d.firm_id=? ORDER BY d.updated_at DESC,d.created_at DESC`).all(firm.id);
+ const counts={total:deliverables.length,planned:0,in_progress:0,submitted:0,revision_required:0,approved:0};
+ for(const d of deliverables) counts[d.status]=(counts[d.status]||0)+1;
+ res.setHeader('Cache-Control','no-store');res.json({contracts,deliverables,counts});
+}));
+router.post('/design/deliverables',requireDepartmentSession('consultant','design'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB();
+ const contractId=clip(req.body?.contractId,100),title=clip(req.body?.title,180),type=clip(req.body?.type,30),description=clip(req.body?.description,3000),revision=clip(req.body?.revision,20)||'A',dueDate=clip(req.body?.dueDate,10)||null;
+ const contract=db.prepare("SELECT id,status FROM consulting_contracts WHERE id=? AND firm_id=?").get(contractId,firm.id);
+ if(!contract)throw E.notFound('العقد غير موجود ضمن عقود المكتب.');
+ if(!['awarded','active'].includes(contract.status))throw E.conflict('لا يمكن إضافة مخرج تصميمي إلى عقد غير نشط.');
+ if(title.length<3||description.length<10||!['drawing','calculation','specification','model','report','other'].includes(type))throw E.validation('أدخل عنواناً ووصفاً ونوع مخرج تصميمي صحيحاً.');
+ if(dueDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate))throw E.validation('تاريخ التسليم يجب أن يكون بصيغة YYYY-MM-DD.');
+ const id=uid('cdd_');
+ db.prepare("INSERT INTO consultant_design_deliverables(id,firm_id,contract_id,title,deliverable_type,description,revision,due_date,created_by) VALUES(?,?,?,?,?,?,?,?,?)").run(id,firm.id,contract.id,title,type,description,revision,dueDate,req.user.id);
+ marketEvent(req.user.id,'design_deliverable',id,'created',{firmId:firm.id,contractId,revision});
+ res.status(201).json({deliverable:{id,contractId,title,type,description,revision,dueDate,status:'planned'},message:'تم إنشاء بند المخرج التصميمي وربطه بالعقد.'});
+}));
+router.patch('/design/deliverables/:id/status',requireDepartmentSession('consultant','design'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),db=getDB(),next=clip(req.body?.status,30),note=clip(req.body?.note,1500)||null;
+ const item=db.prepare("SELECT * FROM consultant_design_deliverables WHERE id=? AND firm_id=?").get(req.params.id,firm.id);
+ if(!item)throw E.notFound('المخرج التصميمي غير موجود.');
+ const allowed={
+  planned:['in_progress'],in_progress:['submitted'],submitted:['revision_required','approved'],
+  revision_required:['in_progress','submitted'],approved:[]
+ };
+ if(!allowed[item.status]?.includes(next))throw E.conflict('انتقال حالة المخرج غير مسموح من الحالة الحالية.');
+ if(['revision_required','approved'].includes(next)&&!note)throw E.validation('أضف ملاحظة المراجعة أو الاعتماد.');
+ db.prepare("UPDATE consultant_design_deliverables SET status=?,reviewed_by=?,review_note=?,updated_at=unixepoch() WHERE id=? AND firm_id=?").run(next,['revision_required','approved'].includes(next)?req.user.id:null,note,item.id,firm.id);
+ marketEvent(req.user.id,'design_deliverable',item.id,'status',{from:item.status,to:next,note});
+ res.json({ok:true,status:next,message:'تم تحديث حالة المخرج التصميمي.'});
+}));
+
 module.exports=router;
