@@ -270,7 +270,7 @@ router.get('/documents/:ownerType/:ownerId',wrap(async(req,res)=>{
 // Independent tender desk for consulting offices: subcontracted consulting disciplines only.
 const consultingDisciplines=['engineering_design','site_supervision','project_management','quantity_surveying','geotechnical','environmental','transportation','water_wastewater','architecture','other'];
 function firmTenderOwner(req,id){
- const firm=requireFirmManager(req);
+ const firm=requireFirmDepartment(req,'procurement',true);
  const tender=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=? AND firm_id=?').get(id,firm.id);
  if(!tender)throw E.notFound('العطاء الاستشاري غير موجود.');
  return {firm,tender};
@@ -286,7 +286,7 @@ router.get('/firm-tenders/mine',wrap(async(req,res)=>{
  res.json({tenders:rows});
 }));
 router.post('/firm-tenders',wrap(async(req,res)=>{requireFirmDepartment(req,'procurement',true);
- const firm=requireFirmManager(req),db=getDB();
+ const firm=requireFirmDepartment(req,'procurement',true),db=getDB();
  const title=clip(req.body?.title,180),discipline=clip(req.body?.discipline,40),country=clip(req.body?.country,2).toUpperCase(),location=clip(req.body?.location,160),description=clip(req.body?.description,5000),currency=clip(req.body?.currency,3).toUpperCase();
  const min=req.body?.budgetMin==null||req.body?.budgetMin===''?null:Number(req.body.budgetMin),max=req.body?.budgetMax==null||req.body?.budgetMax===''?null:Number(req.body.budgetMax);
  const closing=clip(req.body?.closingDate,10),threshold=Number(req.body?.technicalThreshold??50);
@@ -349,7 +349,7 @@ router.get('/firm-subcontracts',wrap(async(req,res)=>{
 
 // Firm team, reporting and subcontract lifecycle. All records are scoped to the authenticated legal firm.
 router.get('/firms/me/members',wrap(async(req,res)=>{
- const firm=requireFirmManager(req);
+ const firm=firmFor(req.user.id);requireOwner(req,firm);
  const rows=getDB().prepare(`SELECT m.id,m.user_id,m.member_role,m.status,m.created_at,u.name,u.email FROM consulting_firm_members m JOIN users u ON u.id=m.user_id WHERE m.firm_id=? ORDER BY CASE m.member_role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END,m.created_at`).all(firm.id).map(m=>({...m,permissions:getDB().prepare('SELECT department,can_view,can_manage FROM consulting_firm_member_permissions WHERE firm_id=? AND member_id=? ORDER BY department').all(firm.id,m.id)}));
  res.json({members:rows,departments:firmDepartments});
 }));
@@ -388,7 +388,7 @@ router.put('/firms/me/members/:id/permissions',wrap(async(req,res)=>{
  res.json({ok:true,permissions,message:'تم حفظ صلاحيات الدوائر بشكل مستقل.'});
 }));
 router.get('/reports/summary',wrap(async(req,res)=>{
- const firm=requireFirmManager(req),db=getDB();
+ const firm=requireFirmDepartment(req,'admin',true),db=getDB();
  const count=(sql,...args)=>db.prepare(sql).get(...args).n;
  res.json({summary:{
   openMarketRequests:count("SELECT COUNT(*) n FROM consulting_service_requests WHERE status='open' AND (closing_at IS NULL OR closing_at>?)",Math.floor(Date.now()/1000)),
@@ -412,7 +412,7 @@ router.get('/firm-subcontracts/:id/updates',wrap(async(req,res)=>{
  res.json({updates:rows});
 }));
 router.post('/firm-subcontracts/:id/updates',wrap(async(req,res)=>{
- const {contract}=subcontractForFirmUser(req,req.params.id);requireFirmManager(req);
+ const {contract}=subcontractForFirmUser(req,req.params.id);requireFirmDepartment(req,'contracts',true);
  if(!['awarded','active'].includes(contract.status))throw E.conflict('لا يمكن تحديث تعاقد مغلق.');
  const type=clip(req.body?.type,20)||'progress',note=clip(req.body?.note,3000),pct=req.body?.progressPercent==null||req.body?.progressPercent===''?null:Number(req.body.progressPercent);
  if(!['progress','milestone','issue'].includes(type)||note.length<5||(pct!==null&&(!Number.isInteger(pct)||pct<0||pct>100)))throw E.validation('نوع التحديث أو نصه أو نسبة الإنجاز غير صحيحة.');
