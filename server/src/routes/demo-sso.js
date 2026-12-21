@@ -86,22 +86,39 @@ router.get('/presenter-enabled', (req, res) => {
   res.json({ enabled: !!(config.DEMO_MODE && config.DEMO_PRESENTER_ACCESS_KEY) });
 });
 
-router.get('/presenter-login', (req, res) => {
-  // The live service must never create demo identities in its production database.
-  // Render preview services also run NODE_ENV=production, so DEMO_MODE plus the
-  // dedicated access key identifies the isolated preview that may serve this page.
+router.get('/presenter-login', wrap(async (req, res) => {
+  // Public one-click demo entry is permitted only on the dedicated isolated
+  // preview host. The real production portal must never mint demo identities.
   const isolatedDemoEnabled = config.DEMO_MODE && !!config.DEMO_PRESENTER_ACCESS_KEY;
-  if (config.IS_PROD && !isolatedDemoEnabled) {
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    return res.redirect(302, 'https://mmc-portal-preview.onrender.com/api/demo-sso/presenter-login');
-  }
-  if (!isolatedDemoEnabled) return res.sendStatus(404);
+  const isolatedPreviewHost = String(req.hostname || '').toLowerCase() === 'mmc-demo-fix-preview.onrender.com';
+  if (!isolatedDemoEnabled || !isolatedPreviewHost) return res.sendStatus(404);
+
+  const db = getDB();
+  const userId = 'demo_presenter_' + crypto.createHash('sha256').update(ALLOWED_EMAIL).digest('hex').slice(0, 24);
+  const identity = db.transaction(() => {
+    const byEmail = db.prepare('SELECT id,role FROM users WHERE lower(email)=lower(?)').get(ALLOWED_EMAIL);
+    const byId = db.prepare('SELECT id,email,role FROM users WHERE id=?').get(userId);
+    if ((byEmail && byEmail.id !== userId) || (byId && (byId.email.toLowerCase() !== ALLOWED_EMAIL || byId.role === 'admin'))) {
+      throw E.conflict('The presenter identity conflicts with an existing non-demo account.');
+    }
+    if (!byId) {
+      db.prepare(`INSERT INTO users(id,email,password_hash,name,company,role,country,plan_key,account_status)
+        VALUES(?,?,?,?,?,'contractor','JO','free','active')`)
+        .run(userId, ALLOWED_EMAIL, '!demo-sso-only:' + crypto.randomBytes(48).toString('hex'), 'MMC Demo Presenter', 'MMC DEMO');
+    } else {
+      db.prepare("UPDATE users SET account_status='active',name='MMC Demo Presenter',company='MMC DEMO',plan_key='free' WHERE id=?").run(userId);
+    }
+    const hasFreeSubscription = db.prepare("SELECT 1 FROM subscriptions WHERE user_id=? AND plan_key='free' AND status='active'").get(userId);
+    if (!hasFreeSubscription) db.prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source) VALUES(?,?,'free','active','system')").run(uid('sub_'), userId);
+    db.prepare('UPDATE users SET last_login_at=unixepoch() WHERE id=?').run(userId);
+    return db.prepare('SELECT * FROM users WHERE id=?').get(userId);
+  })();
+
+  A.setSessionCookie(res, A.signToken(identity));
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
-  res.type('html').send(presenterLoginPage());
-});
+  return res.redirect(302, '/api/demo-sso/presenter-workspace');
+}));
 
 router.post('/presenter-login', presenterLoginLimiter, wrap(async (req, res) => {
   if (!config.DEMO_MODE || !config.DEMO_PRESENTER_ACCESS_KEY) throw E.notFound('Not found');
