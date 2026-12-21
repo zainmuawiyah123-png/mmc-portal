@@ -16,7 +16,7 @@ const Projects = require('../lib/projects');
 const { audit } = require('../lib/audit');
 
 const router = express.Router();
-const buyerOnly = [A.requireAuth, A.requireRole('buyer')];
+const buyerOnly = [A.requireAuth, A.requireRole('buyer'), D.requireDepartmentSession('buyer','requesting')];
 const clip = (s, n) => String(s || '').trim().slice(0, n);
 const SERVICE_TYPES = ['works', 'consultancy', 'supply', 'other'];
 
