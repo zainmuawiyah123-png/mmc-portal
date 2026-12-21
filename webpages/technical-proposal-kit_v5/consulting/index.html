@@ -290,6 +290,32 @@ $('#firmForm').addEventListener('submit',async e=>{e.preventDefault();const f=ne
    box.classList.add('status');
   }
  }
+ const __consultingPublicLoad=publicLoad;
+ publicLoad=async function(){
+  await __consultingPublicLoad();
+  if(new URLSearchParams(location.search).get('preview')!=='1')return;
+  const ids=Array.from(document.querySelectorAll('.consult-erp-card')).map(card=>card.dataset.erpSection);
+  ids.forEach(id=>{
+   const section=document.getElementById(id);
+   if(section)section.hidden=false;
+   const card=document.querySelector('.consult-erp-card[data-erp-section="'+id+'"]');
+   if(card)card.hidden=false;
+   if(section){
+    section.querySelectorAll('.status').forEach(el=>{
+     if((el.textContent||'').includes('يتطلب عرض بيانات المكتب'))el.remove();
+    });
+   }
+  });
+  document.querySelectorAll('.consult-layout main.wrap form input,.consult-layout main.wrap form select,.consult-layout main.wrap form textarea,.consult-layout main.wrap form button').forEach(el=>{el.disabled=true;});
+  document.querySelectorAll('.consult-layout main.wrap button').forEach(el=>{
+   if(!el.classList.contains('consult-erp-back')&&!el.matches('[data-consult-lang]'))el.disabled=true;
+  });
+  const msg=document.getElementById('message');
+  if(msg)msg.textContent='وضع معاينة للأقسام فقط — لا يتطلب تسجيل دخول. البيانات تجريبية/فارغة، وجميع عمليات الحفظ والإرسال معطّلة. تسجيل الدخول مطلوب للتشغيل الفعلي.';
+  const home=document.querySelector('.consult-erp-home');
+  if(home)home.hidden=false;
+  activateConsultingSection('dashboard',false);
+ };
  load().catch(publicLoad);$('#logout').addEventListener('click',async()=>{try{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});}finally{location.href='/portal/pt-9f3c7a1e5b2d/login.html';}});
 })();
 </script>
