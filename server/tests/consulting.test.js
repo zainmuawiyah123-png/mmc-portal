@@ -128,6 +128,15 @@ test('consulting marketplace isolates requester, proposals, award and contract b
   const approvedDesign=await call('firmOwner','PATCH','/api/consulting/design/deliverables/'+designItem.data.deliverable.id+'/status',{body:{status:'approved',note:'تمت مراجعة المخططات واعتمادها للاختبار.'}});assert.equal(approvedDesign.status,200);
   const peerDesignDenied=await call('officeTenderPeer','GET','/api/consulting/design/overview');assert.equal(peerDesignDenied.status,401);
   const invalidDesignTransition=await call('firmOwner','PATCH','/api/consulting/design/deliverables/'+designItem.data.deliverable.id+'/status',{body:{status:'planned'}});assert.equal(invalidDesignTransition.status,409);
+  const hrGrant=await grantConsultantDepartment('firmOwner',getDB().prepare("SELECT id FROM users WHERE email LIKE 'firmOwner-%@example.test'").get().id,'hr');assert.equal(hrGrant.status,201,JSON.stringify(hrGrant.data));
+  const hrSession=await call('firmOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'hr'}});assert.equal(hrSession.status,200);
+  const hrOverview=await call('firmOwner','GET','/api/consulting/hr/overview');assert.equal(hrOverview.status,200);
+  const hrEmployee=await call('firmOwner','POST','/api/consulting/hr/employees',{body:{userId:getDB().prepare("SELECT id FROM users WHERE email LIKE 'firmOwner-%@example.test'").get().id,employeeCode:'HR-OWNER-01',jobTitle:'Managing Consultant',specialty:'Civil Engineering',startDate:'2026-01-01',notes:'HR regression test employee'}});assert.equal(hrEmployee.status,201,JSON.stringify(hrEmployee.data));
+  const hrLeave=await call('firmOwner','POST','/api/consulting/hr/leaves',{body:{type:'annual',startDate:'2099-03-01',endDate:'2099-03-05',reason:'Annual leave regression test request'}});assert.equal(hrLeave.status,201,JSON.stringify(hrLeave.data));
+  const hrReview=await call('firmOwner','PATCH','/api/consulting/hr/leaves/'+hrLeave.data.leave.id+'/review',{body:{status:'approved',note:'Approved by HR administrator in regression test'}});assert.equal(hrReview.status,200,JSON.stringify(hrReview.data));
+  const hrFinal=await call('firmOwner','GET','/api/consulting/hr/overview');assert.equal(hrFinal.data.employees.length,1);assert.equal(hrFinal.data.leaves[0].status,'approved');
+  const peerHrDenied=await call('secondConsultant','GET','/api/consulting/hr/overview');assert.equal(peerHrDenied.status,401);
+
 
  await grantConsultantDepartment('firmOwner',getDB().prepare("SELECT id FROM users WHERE email LIKE 'firmOwner-%@example.test'").get().id,'finance');
  const financeSession=await call('firmOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'finance'}});assert.equal(financeSession.status,200,JSON.stringify(financeSession.data));
