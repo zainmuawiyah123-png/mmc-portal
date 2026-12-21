@@ -45,14 +45,16 @@ const departmentLabels={
  projects:['إدارة المشاريع','إدارة التنفيذ بعد الإحالة','▦',false]
 };
 function renderContractorDepartments(){
+ const destinations={
+  tendering:'/bid/',
+  accounting_inventory:'/bid/#company-accounting',
+  hr:'/bid/#company-hr',
+  projects:'/post-award/'
+ };
  const host=$('#departmentAccess');
- host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>{
-  const allowed=contractorDepartments.some(d=>d.key===key),enabled=allowed&&v[3];
-  return '<button class="department-circle '+(activeDepartment===key?'active':'')+'" data-department="'+key+'" '+(!enabled?'disabled':'')+'><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>'+(activeDepartment===key?'الدائرة الحالية':enabled?'فتح لوحة التشغيل':allowed?'قيد ربط وظائف التشغيل':'لا توجد صلاحية ممنوحة')+'</small></button>';
- }).join('');
- host.querySelectorAll('[data-department]').forEach(b=>b.addEventListener('click',async()=>{
-  try{await req('POST','/erp-departments/session',{audience:'contractor',department:b.dataset.department});await load()}catch(e){msg(e.message||'تعذر فتح الدائرة',true)}
- }));
+ host.innerHTML=Object.entries(departmentLabels).map(([key,v])=>
+  '<a class="department-circle" href="'+destinations[key]+'"><span class="ico">'+v[2]+'</span><b>'+v[0]+'</b><small>'+v[1]+'</small><small>فتح الصفحة المقابلة في المنصة الرئيسية</small></a>'
+ ).join('');
 }
 async function load(){
  try{
@@ -127,6 +129,6 @@ $('#compForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(
 $('#payrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});await load();msg('تم إنشاء مسودة مسير الرواتب.')}catch(e){msg(e.message,true)}};
 $('#departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{await req('POST','/erp-departments/memberships',{audience:'contractor',department:$('#departmentKey').value,userId:$('#departmentEmployee').value,role:$('#departmentRole').value});msg('تم منح صلاحية الدائرة للموظف.');}catch(e){msg(e.message,true)}});
 const currencyPanel=document.querySelector('#currencyForm')?.closest('.panel');if(currencyPanel)$('#finance').appendChild(currencyPanel);
-API.me().then(()=>load()).catch(e=>{if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)});
+renderContractorDepartments();msg('وضع المعاينة: اختر دائرة للانتقال إلى صفحتها في المنصة الرئيسية.');
 })();
 </script></body></html>
