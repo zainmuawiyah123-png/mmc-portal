@@ -17,6 +17,8 @@ on:
       - 'webpages/technical-proposal-kit_v5/tender-opportunities/**'
       - 'server/src/index.js'
       - 'server/tests/**'
+      - 'server/src/migrations/**'
+      - 'server/src/lib/department-access.js'
       - 'server/package.json'
       - 'server/package-lock.json'
       - 'webpages/technical-proposal-kit_v5/procurement/**'
@@ -41,3 +43,6 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm run test:all
+      - name: Consultant ERP department access regression
+        if: always()
+        run: node --test tests/consulting.test.js
