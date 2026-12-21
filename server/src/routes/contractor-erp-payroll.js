@@ -6,6 +6,9 @@ const A=require('../lib/auth');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('contractor'),A.requirePaidContractorSubscription());
+const departmentAccess=require('../lib/department-access');
+router.use('/currency',departmentAccess.requireDepartmentSession('contractor','accounting_inventory'));
+router.use('/payroll',departmentAccess.requireDepartmentSession('contractor','hr'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 const CURRENCIES=['JOD','SAR','AED','KWD','QAR','BHD','OMR','USD','EUR','GBP','AUD'];
 function ctx(req,roles=['manager','finance']){
