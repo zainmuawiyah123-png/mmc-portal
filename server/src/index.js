@@ -28,6 +28,10 @@ const requestRoutes = require('./routes/requests');
 const projectFinanceRoutes = require('./routes/project-finance');
 const { router: erpDepartmentRoutes } = require('./lib/department-access');
 const erpRoutes = require('./routes/erp');
+const erpAccountingRoutes = require('./routes/erp-accounting');
+const erpCurrencyRoutes = require('./routes/erp-currency');
+const erpInventoryAssetsRoutes = require('./routes/erp-inventory-assets');
+const erpPayrollRoutes = require('./routes/erp-payroll');
 const contractorErpRoutes = require('./routes/contractor-erp');
 const contractorErpPayrollRoutes = require('./routes/contractor-erp-payroll');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
@@ -124,6 +128,10 @@ function createApp() {
   // Contractor ERP: tenant-bound routes with independent department sessions.
   app.use('/api/erp-departments', erpDepartmentRoutes);
   app.use('/api/erp', erpRoutes);
+  app.use('/api/erp/accounting', erpAccountingRoutes);
+  app.use('/api/erp/currency', erpCurrencyRoutes);
+  app.use('/api/erp/inventory', erpInventoryAssetsRoutes);
+  app.use('/api/erp/payroll', erpPayrollRoutes);
   app.use('/api/contractor-erp', contractorErpRoutes);
   app.use('/api/contractor-erp', contractorErpPayrollRoutes);
   app.use('/api/post-award', postAwardFormsRoutes);
