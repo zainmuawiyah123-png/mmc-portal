@@ -316,7 +316,7 @@ $('#firmForm').addEventListener('submit',async e=>{e.preventDefault();const f=ne
   if(home)home.hidden=false;
   activateConsultingSection('dashboard',false);
  };
- load().catch(publicLoad);$('#logout').addEventListener('click',async()=>{try{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});}finally{location.href='/portal/pt-9f3c7a1e5b2d/login.html';}});
+ if(new URLSearchParams(location.search).get('preview')==='1')publicLoad();else load().catch(publicLoad);$('#logout').addEventListener('click',async()=>{try{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});}finally{location.href='/portal/pt-9f3c7a1e5b2d/login.html';}});
 })();
 </script>
 <script>
