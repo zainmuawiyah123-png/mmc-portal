@@ -141,7 +141,9 @@ router.post('/journals/:id/post',wrap(async(req,res)=>{
 router.get('/payroll/employees',wrap(async(req,res)=>{
  const m=companyContext(req,['manager','finance','hr']);
  const rows=getDB().prepare("SELECT e.id,e.employee_number,e.full_name,e.email,e.department_id,e.job_title,e.employment_type,e.start_date,e.status,c.currency,c.basic_salary,c.allowances,c.deductions,c.effective_from FROM contractor_erp_employees e LEFT JOIN contractor_payroll_compensation c ON c.company_id=e.company_id AND c.employee_id=e.id AND c.is_active=1 AND c.effective_from=(SELECT MAX(c2.effective_from) FROM contractor_payroll_compensation c2 WHERE c2.company_id=e.company_id AND c2.employee_id=e.id AND c2.is_active=1 AND c2.effective_from<=date('now')) WHERE e.company_id=? ORDER BY e.full_name").all(m.company_id);
- res.json({employees:m.role==='hr'?rows.map(({basic_salary,allowances,deductions,currency,effective_from,...e})=>e):rows});
+ const mayReadCompensation = m.role==='manager' || m.role==='finance' ||
+   (req.department && req.department.key==='hr' && req.department.role==='department_admin');
+ res.json({employees:mayReadCompensation?rows:rows.map(({basic_salary,allowances,deductions,currency,effective_from,...e})=>e)});
 }));
 router.put('/payroll/employees/:id/compensation',wrap(async(req,res)=>{
  const m=companyContext(req,['manager','finance']),b=req.body||{},db=getDB();
