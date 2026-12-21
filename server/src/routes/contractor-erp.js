@@ -46,7 +46,7 @@ function seedAccounts(db,companyId) {
 }
 router.get('/overview',wrap(async(req,res)=>{
   const m=companyContext(req),db=getDB();
-  res.json({company:{id:m.company_id,name:m.company_name,country:m.country,role:m.role},counts:{
+  res.json({company:{id:m.company_id,name:m.company_name,country:m.country,role:m.role,department:req.department?.key||null,departmentRole:req.department?.role||null},counts:{
     departments:db.prepare('SELECT COUNT(*) n FROM contractor_erp_departments WHERE company_id=? AND is_active=1').get(m.company_id).n,
     employees:db.prepare("SELECT COUNT(*) n FROM contractor_erp_employees WHERE company_id=? AND status='active'").get(m.company_id).n,
     accounts:db.prepare('SELECT COUNT(*) n FROM contractor_erp_accounts WHERE company_id=? AND is_active=1').get(m.company_id).n,
