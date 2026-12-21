@@ -6,6 +6,7 @@ on:
       - 'server/src/migrations/**'
       - 'server/src/routes/consulting.js'
       - 'server/tests/consulting.test.js'
+      - 'server/tests/contractor-erp-tenant.test.js'
       - 'webpages/technical-proposal-kit_v5/consulting/**'
       - 'server/package-lock.json'
       - '.github/workflows/consultant-erp.yml'
@@ -27,3 +28,4 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: node --test tests/consulting.test.js
+      - run: node --test tests/contractor-erp-tenant.test.js
