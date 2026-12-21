@@ -47,9 +47,8 @@ function resolveMembership(user, audience, department) {
 
 function assertActiveAccess(user, audience, department) {
   const found = resolveMembership(user, audience, department);
-  const now = Math.floor(Date.now() / 1000);
   if (!found || !found.member || found.member.status !== 'active') {
-    throw E.forbidden('لا توجد عضوية نشطة واشتراك مفعّل لهذه الدائرة.');
+    throw E.forbidden('لم يمنحك مدير الجهة صلاحية دخول هذه الدائرة أو أن صلاحيتك موقوفة.');
   }
   return { tenantId: found.tenantId, memberRole: found.member.member_role };
 }
@@ -90,7 +89,7 @@ function routerFactory() {
         WHERE m.org_id=? AND m.department_key=? ORDER BY m.created_at
       `).all(tenantId, department);
       const entitlement = db.prepare('SELECT status,expires_at FROM buyer_department_entitlements WHERE org_id=? AND department_key=?').get(tenantId, department);
-      res.json({ audience, department, entitlement: entitlement || { status: 'inactive', expires_at: null }, members: rows });
+      res.json({ audience, department, entitlement: entitlement || { status: 'included', expires_at: null }, members: rows });
       return;
     }
     if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
@@ -114,7 +113,6 @@ function routerFactory() {
     if (!DEPARTMENTS[audience] || !DEPARTMENTS[audience].has(department)) throw E.validation('الدائرة غير صحيحة.');
     if (!userId || !['department_admin','operator','viewer'].includes(role)) throw E.validation('المستخدم والدور الداخلي مطلوبان.');
     const db = getDB();
-    const now = Math.floor(Date.now()/1000);
     if (audience === 'buyer') {
       if (req.user.role !== 'buyer') throw E.forbidden();
       const manager = db.prepare("SELECT org_id FROM org_members WHERE user_id=? AND role='manager'").get(req.user.id);
@@ -137,7 +135,7 @@ function routerFactory() {
     const tenantId = manager.company_id;
     if (!db.prepare("SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=?").get(tenantId,userId)) throw E.validation('المستخدم ليس عضواً في شركة المقاولات.');
     db.transaction(()=>{
-      db.prepare("INSERT OR IGNORE INTO contractor_department_entitlements(company_id,department_key,status) VALUES(?,?,'inactive')").run(tenantId,department);
+      db.prepare("INSERT OR IGNORE INTO contractor_department_entitlements(company_id,department_key,status) VALUES(?,?,'active')").run(tenantId,department);
       db.prepare(`INSERT INTO contractor_department_members(company_id,department_key,user_id,member_role,status,invited_by)
         VALUES(?,?,?,?,'active',?) ON CONFLICT(company_id,department_key,user_id)
         DO UPDATE SET member_role=excluded.member_role,status='active',invited_by=excluded.invited_by,activated_at=unixepoch(),updated_at=unixepoch()`)
