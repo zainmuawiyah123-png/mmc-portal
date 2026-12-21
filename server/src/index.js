@@ -168,9 +168,17 @@ function createApp() {
     return sendFromWeb('consulting/index.html', res, next);
   });
 
-  // Public read-only demo for the consulting ERP; all records are fictional and no API writes are exposed.
-  app.get(['/consulting-erp-demo', '/consulting-erp-demo/', '/consulting-erp-demo/index.html'], (req, res, next) => {
-    return sendFromWeb('consulting-erp-demo/index.html', res, next);
+  // Unified public ERP demo: every audience enters through one comprehensive demo hub.
+  app.get(['/erp-demo', '/erp-demo/', '/erp-demo/index.html'], (req, res, next) => {
+    return sendFromWeb('erp-demo/index.html', res, next);
+  });
+
+  // Demo shortcuts remain available, but always open the matching section inside the unified hub.
+  app.get(['/contractor-erp-demo', '/contractor-erp-demo/', '/contractor-erp-demo/index.html'], (req, res) => {
+    return res.redirect(302, '/erp-demo/?audience=contractor');
+  });
+  app.get(['/consulting-erp-demo', '/consulting-erp-demo/', '/consulting-erp-demo/index.html'], (req, res) => {
+    return res.redirect(302, '/erp-demo/?audience=consultant');
   });
 
   // Legacy consultant browse URL now opens the full consulting-office portal, not the read-only market page.
