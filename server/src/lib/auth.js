@@ -61,6 +61,7 @@ function requireAuth(req, res, next) {
     const payload = verifyToken(token);
     const user = loadUser(payload.sub);
     if (!user) return next(E.unauthorized('الجلسة لم تعد صالحة. سجّل الدخول من جديد.'));
+    if (user.account_status === 'pending') return next(E.forbidden('حسابك بانتظار اعتماد إدارة MMC قبل الدخول.'));
     if (['rejected','suspended'].includes(user.account_status)) return next(E.forbidden(user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.'));
     req.user = user;
     req.token = token;
@@ -146,8 +147,9 @@ function requirePaidAudience(audience) {
 
     // A Tender Directory registration shares the contractor database role only
     // for account compatibility; it is not entitled to the contractor workspace.
-    if (audience === 'contractor' && req.user.role === 'contractor' && req.user.access_purpose === 'tenders') {
-      return next(E.forbidden('هذا الحساب مخصص لدليل العطاءات فقط. لا يمنح صلاحية دخول مساحة المقاول أو تجربتها المجانية.'));
+    if (audience === 'contractor' && req.user.role === 'contractor') {
+      const purpose = getDB().prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id)?.access_purpose;
+      if (purpose === 'tenders') return next(E.forbidden('هذا الحساب مخصص لدليل العطاءات فقط. لا يمنح صلاحية دخول مساحة المقاول أو تجربتها المجانية.'));
     }
 
     if (audience === 'contractor' && req.user.role === 'contractor') {
