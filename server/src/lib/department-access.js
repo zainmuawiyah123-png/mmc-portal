@@ -181,6 +181,14 @@ function routerFactory() {
       res.json({ audience, department, entitlement: entitlement || { status: 'included', expires_at: null }, members: rows });
       return;
     }
+    if (audience === 'consultant') {
+      if (req.user.role !== 'consultant') throw E.forbidden();
+      const firm = db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND member_role IN ('owner','manager') AND status='active'").get(req.user.id);
+      if (!firm) throw E.forbidden('إدارة عضويات الدوائر متاحة لمالك المكتب أو مديره فقط.');
+      const rows = db.prepare('SELECT m.user_id,u.name,u.email,m.member_role,m.status,m.created_at FROM consultant_department_members m JOIN users u ON u.id=m.user_id WHERE m.firm_id=? AND m.department_key=? ORDER BY m.created_at').all(firm.firm_id,department);
+      const entitlement = db.prepare('SELECT status FROM consultant_department_entitlements WHERE firm_id=? AND department_key=?').get(firm.firm_id,department);
+      return res.json({audience,department,entitlement:entitlement||{status:'active'},members:rows});
+    }
     if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
     const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
     if (!manager) throw E.forbidden('إدارة عضويات الدوائر متاحة لمسؤول شركة المقاولات فقط.');
@@ -194,14 +202,6 @@ function routerFactory() {
     res.json({ audience, department, entitlement: entitlement || { status: 'included', expires_at: null }, members: rows });
   }));
 
-    if (audience === 'consultant') {
-      if (req.user.role !== 'consultant') throw E.forbidden();
-      const firm = db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND member_role IN ('owner','manager') AND status='active'").get(req.user.id);
-      if (!firm) throw E.forbidden('إدارة عضويات الدوائر متاحة لمالك المكتب أو مديره فقط.');
-      const rows = db.prepare('SELECT m.user_id,u.name,u.email,m.member_role,m.status,m.created_at FROM consultant_department_members m JOIN users u ON u.id=m.user_id WHERE m.firm_id=? AND m.department_key=? ORDER BY m.created_at').all(firm.firm_id,department);
-      const entitlement = db.prepare('SELECT status FROM consultant_department_entitlements WHERE firm_id=? AND department_key=?').get(firm.firm_id,department);
-      return res.json({audience,department,entitlement:entitlement||{status:'active'},members:rows});
-    }
   router.post('/memberships', A.requireAuth, wrap(async (req, res) => {
     const audience = String(req.body?.audience || '');
     const department = String(req.body?.department || '');
@@ -226,6 +226,17 @@ function routerFactory() {
       res.status(201).json({ok:true,audience,department,userId,role,status:'active',entitlement:'included'});
       return;
     }
+    if (audience === 'consultant') {
+      if (req.user.role !== 'consultant') throw E.forbidden();
+      const firm = db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND member_role='owner' AND status='active'").get(req.user.id);
+      if (!firm) throw E.forbidden('منح صلاحيات الدوائر متاح لمالك المكتب فقط.');
+      if (!db.prepare("SELECT 1 FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.firm_id,userId)) throw E.validation('المستخدم ليس عضواً فعالاً في المكتب الاستشاري.');
+      db.transaction(()=>{
+        db.prepare("INSERT OR IGNORE INTO consultant_department_entitlements(firm_id,department_key,status) VALUES(?,?,'active')").run(firm.firm_id,department);
+        db.prepare(`INSERT INTO consultant_department_members(id,firm_id,department_key,user_id,member_role,status,invited_by) VALUES(?,?,?,?,?,'active',?) ON CONFLICT(firm_id,department_key,user_id) DO UPDATE SET member_role=excluded.member_role,status='active',invited_by=excluded.invited_by,activated_at=unixepoch(),updated_at=unixepoch()`).run(uid('cdm_'),firm.firm_id,department,userId,role,req.user.id);
+      })();
+      return res.status(201).json({ok:true,audience,department,userId,role,status:'active',entitlement:'included'});
+    }
     if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
     const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
     if (!manager) throw E.forbidden('إدارة عضويات الدوائر متاحة لمسؤول شركة المقاولات فقط.');
@@ -241,17 +252,6 @@ function routerFactory() {
     res.status(201).json({ok:true,audience,department,userId,role,status:'active',entitlement:'included'});
   }));
 
-    if (audience === 'consultant') {
-      if (req.user.role !== 'consultant') throw E.forbidden();
-      const firm = db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND member_role='owner' AND status='active'").get(req.user.id);
-      if (!firm) throw E.forbidden('منح صلاحيات الدوائر متاح لمالك المكتب فقط.');
-      if (!db.prepare("SELECT 1 FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.firm_id,userId)) throw E.validation('المستخدم ليس عضواً فعالاً في المكتب الاستشاري.');
-      db.transaction(()=>{
-        db.prepare("INSERT OR IGNORE INTO consultant_department_entitlements(firm_id,department_key,status) VALUES(?,?,'active')").run(firm.firm_id,department);
-        db.prepare(`INSERT INTO consultant_department_members(id,firm_id,department_key,user_id,member_role,status,invited_by) VALUES(?,?,?,?,?,'active',?) ON CONFLICT(firm_id,department_key,user_id) DO UPDATE SET member_role=excluded.member_role,status='active',invited_by=excluded.invited_by,activated_at=unixepoch(),updated_at=unixepoch()`).run(uid('cdm_'),firm.firm_id,department,userId,role,req.user.id);
-      })();
-      return res.status(201).json({ok:true,audience,department,userId,role,status:'active',entitlement:'included'});
-    }
   router.delete('/memberships', A.requireAuth, wrap(async (req, res) => {
     const audience = String(req.body?.audience || '');
     const department = String(req.body?.department || '');
@@ -266,13 +266,6 @@ function routerFactory() {
       if (!result.changes) throw E.notFound('عضوية الموظف غير موجودة.');
       return res.json({ok:true,status:'revoked',audience,department,userId});
     }
-    if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
-    const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
-    if (!manager || !db.prepare('SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=?').get(manager.company_id,userId)) throw E.forbidden('لا تملك صلاحية إدارة عضوية هذا الموظف.');
-    const result = db.prepare("UPDATE contractor_department_members SET status='revoked',updated_at=unixepoch() WHERE company_id=? AND department_key=? AND user_id=?").run(manager.company_id,department,userId);
-    if (!result.changes) throw E.notFound('عضوية الموظف غير موجودة.');
-    res.json({ok:true,status:'revoked',audience,department,userId});
-  }));
     if (audience === 'consultant') {
       if (req.user.role !== 'consultant') throw E.forbidden();
       const firm = db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND member_role='owner' AND status='active'").get(req.user.id);
@@ -281,6 +274,13 @@ function routerFactory() {
       if (!result.changes) throw E.notFound('عضوية الموظف غير موجودة.');
       return res.json({ok:true,status:'revoked',audience,department,userId});
     }
+    if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
+    const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
+    if (!manager || !db.prepare('SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=?').get(manager.company_id,userId)) throw E.forbidden('لا تملك صلاحية إدارة عضوية هذا الموظف.');
+    const result = db.prepare("UPDATE contractor_department_members SET status='revoked',updated_at=unixepoch() WHERE company_id=? AND department_key=? AND user_id=?").run(manager.company_id,department,userId);
+    if (!result.changes) throw E.notFound('عضوية الموظف غير موجودة.');
+    res.json({ok:true,status:'revoked',audience,department,userId});
+  }));
   router.post('/session', A.requireAuth, wrap(async (req, res) => {
     const audience = String(req.body?.audience || '');
     const department = String(req.body?.department || '');
