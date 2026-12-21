@@ -522,7 +522,7 @@ function financeContract(req, contractId) {
 function financeDate(value, required=true) {
  const v=clip(value,10);
  if(!v && !required)return null;
- const m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(v);if(!m||!Number.isFinite(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)throw E.validation('أدخل التاريخ بصيغة YYYY-MM-DD.');
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);if(!m||!Number.isFinite(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)throw E.validation('أدخل التاريخ بصيغة YYYY-MM-DD.');
  return v;
 }
 function financeAmount(value) {
