@@ -227,7 +227,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
     const view=node('button','التفاصيل','btn sm light');view.type='button';view.onclick=async()=>{try{const detail=await api('/consulting/finance/ledger/journals/'+j.id);const lines=detail.lines.map(x=>x.account_code+' '+x.account_name+' · مدين '+x.debit+' · دائن '+x.credit).join(' | ');note.textContent=lines;}catch(e){note.textContent=e.message;}};row.append(view);journalsBox.append(row);
    });
    trialBox.replaceChildren();(t.accounts||[]).forEach(a=>trialBox.append(node('p',a.code+' · '+a.name+' · مدين '+Number(a.debit).toFixed(2)+' · دائن '+Number(a.credit).toFixed(2),'mine')));
-   trialBox.append(node('b','الإجمالي: مدين '+Number(t.totals.debit).toFixed(2)+' / دائن '+Number(t.totals.credit).toFixed(2)+' · '+(t.balanced?'متوازن':'يحتاج مراجعة')));
+   Object.entries(t.totalsByCurrency||{}).forEach(([currency,total])=>trialBox.append(node('b',currency+' · الإجمالي: مدين '+Number(total.debit).toFixed(2)+' / دائن '+Number(total.credit).toFixed(2)+' · '+(Math.abs(total.debit-total.credit)<0.009?'متوازن':'يحتاج مراجعة'))));
    note.textContent='تم تحميل دليل الحسابات ودفتر اليومية وميزان المراجعة.';
   }catch(e){note.textContent=e.message;}
  }
