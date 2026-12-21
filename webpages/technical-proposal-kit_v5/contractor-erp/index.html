@@ -55,6 +55,8 @@ function renderContractorDepartments(){
 }
 async function load(){
  try{
+  // Bootstrap the contractor company for its manager before loading the department directory.
+  await req('GET','/contractor-erp/overview');
   const mine=await req('GET','/erp-departments/my-departments');
   contractorDepartments=mine.departments||[];
   let session=null;try{session=await req('GET','/erp-departments/session')}catch(_){}
