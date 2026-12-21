@@ -49,7 +49,7 @@ sub:['مساحة التشغيل الداخلية لشركة المقاولات',
 function t(k){var p=dict[k];return p?p[lang==='ar'?0:1]:k}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function say(msg,bad){$('status').textContent=msg;$('status').className='status'+(bad?' error':' ok')}
-function api(method,path,body){return API.request(method,path,body)}
+function api(method,path,body,opts){return API.request(method,path,body,opts)}
 function fmt(n){return Number(n||0).toLocaleString(lang==='ar'?'ar-JO':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function setLang(next){lang=next;document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';$('languageToggle').textContent=lang==='ar'?'English':'العربية';document.querySelectorAll('[data-i18n]').forEach(function(el){var p=dict[el.dataset.i18n];if(p)el.textContent=p[lang==='ar'?0:1]});try{localStorage.setItem('mmc_erp_language',lang)}catch(e){}}
 function deptName(k){return k==='accounting_inventory'?(lang==='ar'?'المحاسبة والمخزون':'Accounting & Inventory'):k==='hr'?(lang==='ar'?'الموارد البشرية والرواتب':'Human Resources & Payroll'):k==='tendering'?(lang==='ar'?'العطاءات':'Tendering'):(lang==='ar'?'المشاريع':'Projects')}
