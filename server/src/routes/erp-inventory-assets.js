@@ -3,12 +3,14 @@ const express=require('express');
 const {getDB,uid}=require('../db');
 const {E,wrap}=require('../lib/errors');
 const A=require('../lib/auth');
+const D=require('../lib/department-access');
 const O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
+router.use(D.requireDepartmentSession('buyer','procurement'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
-function ctx(req){const m=O.ensureOrg(req.user);if(!m||!['manager','projects','procurement','finance'].includes(m.role))throw E.forbidden('لا تملك صلاحية الوصول إلى المخزون والأصول.');return m;}
+function ctx(req){const m=O.ensureOrg(req.user);if(!m||(!req.department&&!['manager','projects','procurement','finance'].includes(m.role))||(req.department&&(req.department.audience!=='buyer'||req.department.tenantId!==m.org_id||req.department.key!=='procurement')))throw E.forbidden('المخزون والأصول متاحان لموظفي دائرة المشتريات المخولين فقط.');return m;}
 function positive(v,label,allowZero=false){const n=Number(v);if(!Number.isFinite(n)||(allowZero?n<0:n<=0))throw E.validation(label+' غير صحيح.');return Math.round(n*10000)/10000;}
 router.get('/warehouses',wrap(async(req,res)=>{const m=ctx(req);res.json({warehouses:getDB().prepare('SELECT * FROM erp_warehouses WHERE org_id=? ORDER BY name').all(m.org_id)});}));
 router.post('/warehouses',wrap(async(req,res)=>{const m=ctx(req),b=req.body||{},code=clip(b.code,30),name=clip(b.name,120);if(!code||!name)throw E.validation('رمز واسم المستودع مطلوبان.');const db=getDB(),id=uid('wh_');db.prepare('INSERT INTO erp_warehouses(id,org_id,code,name,name_en,address) VALUES(?,?,?,?,?,?)').run(id,m.org_id,code,name,clip(b.nameEn,120)||null,clip(b.address,500)||null);audit({action:'erp_warehouse_create',entity:'erp_warehouse',entityId:id,userId:req.user.id,ip:req.ip});res.status(201).json({warehouse:db.prepare('SELECT * FROM erp_warehouses WHERE id=? AND org_id=?').get(id,m.org_id)});}));
