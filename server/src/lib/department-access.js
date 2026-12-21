@@ -100,6 +100,22 @@ function routerFactory() {
     throw E.forbidden('هذا الحساب لا يملك مساحة ERP داخلية.');
   }));
   // Departments are included in the tenant ERP; no per-department subscription exists.
+  router.get('/directory', A.requireAuth, wrap(async (req, res) => {
+    const db = getDB();
+    if (req.user.role === 'buyer') {
+      const manager = db.prepare("SELECT org_id FROM org_members WHERE user_id=? AND role='manager'").get(req.user.id);
+      if (!manager) throw E.forbidden('دليل الموظفين متاح لمدير الجهة فقط.');
+      const members = db.prepare('SELECT u.id,u.name,u.email,om.role FROM org_members om JOIN users u ON u.id=om.user_id WHERE om.org_id=? ORDER BY om.joined_at').all(manager.org_id);
+      return res.json({audience:'buyer',members});
+    }
+    if (req.user.role === 'contractor' && req.user.access_purpose !== 'tenders') {
+      const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
+      if (!manager) throw E.forbidden('دليل الموظفين متاح لمدير الشركة فقط.');
+      const members = db.prepare('SELECT u.id,u.name,u.email,cm.role FROM contractor_company_members cm JOIN users u ON u.id=cm.user_id WHERE cm.company_id=? ORDER BY cm.created_at').all(manager.company_id);
+      return res.json({audience:'contractor',members});
+    }
+    throw E.forbidden('لا تملك صلاحية عرض دليل موظفي الجهة.');
+  }));
   router.get('/memberships', A.requireAuth, wrap(async (req, res) => {
     const audience = String(req.query?.audience || '');
     const department = String(req.query?.department || '');
