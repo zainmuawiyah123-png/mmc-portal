@@ -18,6 +18,7 @@
     "migrate:cloud": "node scripts/migrate-to-cloud.js",
     "test:mmc-ai": "node --test tests/mmc-ai-ui.test.js tests/mmc-ai-pdf-preflight.test.js tests/mmc-ai-pdf-text-extract.test.js tests/mmc-ai-dxf-takeoff.test.js tests/mmc-ai-pdf-takeoff.test.js tests/mmc-ai-projects.test.js tests/mmc-ai-schedule-engine.test.js tests/mmc-ai-ifc-inspector.test.js tests/mmc-ai-plan-calibration.test.js",
     "test:public": "node --test tests/public-browse.test.js",
+    "test:contractor-erp": "node --test tests/contractor-erp-tenant.test.js",
     "test:jordan-sync": "node --test tests/joneps-sync.test.js tests/jordan-public-sources-sync.test.js"
   },
   "engines": {
