@@ -174,19 +174,10 @@ function createApp() {
   // Public, isolated interactive demo. Uses browser-local sample data only; no ERP APIs or real records.
   app.get(['/erp-demo', '/erp-demo/'], (req, res, next) => sendFromWeb('erp-demo/index.html', res, next));
 
-  // MMC ERP management workspace — restricted to authorized buyer organization roles.
+  // Public ERP navigation preview. This serves only the static department directory;
+  // every destination keeps its own normal access rules and all ERP APIs remain protected.
   app.get(['/erp', '/erp/', '/erp/index.html'], (req, res, next) => {
-    const A = require('./lib/auth');
-    A.requireAuth(req, res, (authErr) => {
-      if (authErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Ferp%2F');
-      if (req.user.role !== 'buyer') return res.status(403).type('text').send('هذه المساحة مخصصة للجهات المشترية.');
-      const O = require('./lib/org');
-      const member = O.ensureOrg(req.user);
-      if (!member || !['manager', 'projects', 'procurement', 'finance'].includes(member.role)) {
-        return res.status(403).type('text').send('ليس لديك صلاحية دخول نظام إدارة الجهة.');
-      }
-      return sendFromWeb('erp/index.html', res, next);
-    });
+    return sendFromWeb('erp/index.html', res, next);
   });
 
   // Public contractor ERP preview: browser-local sample data only; never calls the paid ERP API.
