@@ -102,7 +102,7 @@ function routerFactory() {
       WHERE m.company_id=? AND m.department_key=? ORDER BY m.created_at
     `).all(tenantId, department);
     const entitlement = db.prepare('SELECT status,expires_at FROM contractor_department_entitlements WHERE company_id=? AND department_key=?').get(tenantId, department);
-    res.json({ audience, department, entitlement: entitlement || { status: 'inactive', expires_at: null }, members: rows });
+    res.json({ audience, department, entitlement: entitlement || { status: 'included', expires_at: null }, members: rows });
   }));
 
   router.post('/memberships', A.requireAuth, wrap(async (req, res) => {
