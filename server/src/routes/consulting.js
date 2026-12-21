@@ -390,8 +390,8 @@ router.patch('/firms/me/members/:id',wrap(async(req,res)=>{
 }));
 router.put('/firms/me/members/:id/permissions',wrap(async(req,res)=>{
  const firm=firmFor(req.user.id);requireOwner(req,firm);
- const member=getDB().prepare('SELECT id FROM consulting_firm_members WHERE id=? AND firm_id=? AND status=\'active\'').get(req.params.id,firm.id);
- if(!member)throw E.notFound('عضو المكتب غير موجود أو غير فعال.');
+ const member=getDB().prepare('SELECT id,member_role FROM consulting_firm_members WHERE id=? AND firm_id=? AND status=\'active\'').get(req.params.id,firm.id);
+ if(!member||member.member_role==='owner')throw E.notFound('لا يمكن تعديل صلاحيات مالك المكتب من مصفوفة الموظفين.');
  const permissions=Array.isArray(req.body?.permissions)?req.body.permissions:[];
  if(!permissions.length||permissions.some(p=>!firmDepartments.includes(p.department)||typeof p.canView!=='boolean'||typeof p.canManage!=='boolean'||(p.canManage&&!p.canView)))throw E.validation('حدد صلاحيات صحيحة لكل دائرة؛ صلاحية الإدارة تتطلب السماح بالدخول.');
  const seen=new Set();for(const p of permissions){if(seen.has(p.department))throw E.validation('لا تكرر الدائرة نفسها.');seen.add(p.department);}
