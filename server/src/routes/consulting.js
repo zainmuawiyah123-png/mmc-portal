@@ -464,6 +464,31 @@ router.post('/finance/invoices/:id/payments',wrap(async(req,res)=>{
  if(paid+amount>invoice.amount+0.000001)throw E.conflict('قيمة الدفعة تتجاوز الرصيد المتبقي للفاتورة.');
  const id=uid('cfpay_');db.transaction(()=>{db.prepare('INSERT INTO consulting_firm_payments(id,firm_id,invoice_id,reference,currency,amount,payment_date,method,notes,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,firm.id,invoice.id,reference,currency,amount,date,method,notes||null,req.user.id);const next=paid+amount>=invoice.amount-0.000001?'paid':'partially_paid';db.prepare('UPDATE consulting_firm_invoices SET status=?,updated_at=unixepoch() WHERE id=? AND firm_id=?').run(next,invoice.id,firm.id);})();marketEvent(req.user.id,'firm_invoice',invoice.id,'payment_recorded',{paymentId:id,amount,currency});res.status(201).json({payment:{id,reference,amount,currency},invoiceStatus:paid+amount>=invoice.amount-0.000001?'paid':'partially_paid',message:'تم تسجيل الدفعة وتحديث رصيد الفاتورة.'});
 }));
+// HR records are scoped to the consulting firm and require explicit HR department access.
+router.get('/hr/employees',wrap(async(req,res)=>{
+ const firm=requireFirmDepartment(req,'hr',false);
+ const employees=getDB().prepare('SELECT id,employee_number,full_name,work_email,phone,job_title,department_name,employment_type,status,start_date,notes,created_at,updated_at FROM consulting_firm_employees WHERE firm_id=? ORDER BY full_name,employee_number').all(firm.id);
+ res.json({employees});
+}));
+router.post('/hr/employees',wrap(async(req,res)=>{
+ const firm=requireFirmDepartment(req,'hr',true),db=getDB();
+ const employeeNumber=clip(req.body?.employeeNumber,60),fullName=clip(req.body?.fullName,180),email=clip(req.body?.workEmail,254).toLowerCase(),phone=clip(req.body?.phone,40),jobTitle=clip(req.body?.jobTitle,120),department=clip(req.body?.department,100),employmentType=clip(req.body?.employmentType,20)||'full_time',status=clip(req.body?.status,20)||'active',startDate=req.body?.startDate?financeDate(req.body.startDate):null,notes=clip(req.body?.notes,2000);
+ if(employeeNumber.length<1||fullName.length<3||jobTitle.length<2||department.length<2||!['full_time','part_time','contract','temporary'].includes(employmentType)||!['active','on_leave','inactive'].includes(status)||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw E.validation('أكمل رقم الموظف والاسم والمسمى والقسم ونوع التوظيف بصورة صحيحة.');
+ const id=uid('cfemp_');
+ db.prepare('INSERT INTO consulting_firm_employees(id,firm_id,employee_number,full_name,work_email,phone,job_title,department_name,employment_type,status,start_date,notes,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,firm.id,employeeNumber,fullName,email||null,phone||null,jobTitle,department,employmentType,status,startDate,notes||null,req.user.id,req.user.id);
+ marketEvent(req.user.id,'firm_employee',id,'created',{firmId:firm.id,department});
+ res.status(201).json({employee:{id,employeeNumber,fullName,workEmail:email||null,jobTitle,department,employmentType,status,startDate},message:'تمت إضافة الموظف إلى سجل الموارد البشرية للمكتب.'});
+}));
+router.patch('/hr/employees/:id',wrap(async(req,res)=>{
+ const firm=requireFirmDepartment(req,'hr',true),db=getDB(),employee=db.prepare('SELECT * FROM consulting_firm_employees WHERE id=? AND firm_id=?').get(req.params.id,firm.id);
+ if(!employee)throw E.notFound('سجل الموظف غير موجود.');
+ const value=(key,old,max)=>req.body?.[key]===undefined?old:clip(req.body[key],max);
+ const employeeNumber=value('employeeNumber',employee.employee_number,60),fullName=value('fullName',employee.full_name,180),email=value('workEmail',employee.work_email||'',254).toLowerCase(),phone=value('phone',employee.phone||'',40),jobTitle=value('jobTitle',employee.job_title,120),department=value('department',employee.department_name,100),employmentType=value('employmentType',employee.employment_type,20),status=value('status',employee.status,20),startDate=req.body?.startDate===undefined?employee.start_date:(req.body.startDate?financeDate(req.body.startDate):null),notes=value('notes',employee.notes||'',2000);
+ if(employeeNumber.length<1||fullName.length<3||jobTitle.length<2||department.length<2||!['full_time','part_time','contract','temporary'].includes(employmentType)||!['active','on_leave','inactive'].includes(status)||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw E.validation('بيانات الموظف غير صحيحة.');
+ db.prepare('UPDATE consulting_firm_employees SET employee_number=?,full_name=?,work_email=?,phone=?,job_title=?,department_name=?,employment_type=?,status=?,start_date=?,notes=?,updated_by=?,updated_at=unixepoch() WHERE id=? AND firm_id=?').run(employeeNumber,fullName,email||null,phone||null,jobTitle,department,employmentType,status,startDate,notes||null,req.user.id,employee.id,firm.id);
+ marketEvent(req.user.id,'firm_employee',employee.id,'updated',{firmId:firm.id,status,department});
+ res.json({ok:true,message:'تم تحديث سجل الموظف.'});
+}));
 router.get('/reports/summary',wrap(async(req,res)=>{
  const firm=requireFirmDepartment(req,'admin',true),db=getDB();
  const count=(sql,...args)=>db.prepare(sql).get(...args).n;
