@@ -111,7 +111,7 @@ function routerFactory() {
     if (req.user.role === 'contractor' && req.user.access_purpose !== 'tenders') {
       const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
       if (!manager) throw E.forbidden('دليل الموظفين متاح لمدير الشركة فقط.');
-      const members = db.prepare('SELECT u.id,u.name,u.email,cm.role FROM contractor_company_members cm JOIN users u ON u.id=cm.user_id WHERE cm.company_id=? ORDER BY cm.created_at').all(manager.company_id);
+      const members = db.prepare('SELECT u.id,u.name,u.email,cm.role FROM contractor_company_members cm JOIN users u ON u.id=cm.user_id WHERE cm.company_id=? ORDER BY cm.joined_at').all(manager.company_id);
       return res.json({audience:'contractor',members});
     }
     throw E.forbidden('لا تملك صلاحية عرض دليل موظفي الجهة.');
