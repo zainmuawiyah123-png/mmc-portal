@@ -5,9 +5,8 @@
  *
  * Additive only: preserves existing users, memberships, subscriptions and ERP records.
  * No legacy role is automatically promoted into a department membership.
- * Department entitlements are compatibility records for the included ERP modules,
- * not separately billed products. Runtime access is granted by an active department
- * membership assigned by the tenant manager; this migration does not alter legacy routes.
+ * Runtime access must require BOTH an active department entitlement and an active
+ * department membership; this migration intentionally does not alter legacy routes.
  */
 function up(db) {
   db.exec(`
