@@ -49,12 +49,15 @@ function assertActiveAccess(user, audience, department) {
   const found = resolveMembership(user, audience, department);
   if (!found) throw E.forbidden('لا تنتمي إلى هذه الجهة أو الشركة.');
   // The tenant manager administers all internal units; staff need an explicit grant.
-  if (audience === 'buyer' && getDB().prepare("SELECT 1 FROM org_members WHERE org_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id)) {
+  const isBuyerManager = audience === 'buyer' && !!getDB().prepare("SELECT 1 FROM org_members WHERE org_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id);
+  const isContractorManager = audience === 'contractor' && !!getDB().prepare("SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id);
+  if (isBuyerManager || isContractorManager) {
     return { tenantId: found.tenantId, memberRole: 'department_admin' };
   }
   if (audience === 'contractor' && getDB().prepare("SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id)) {
     return { tenantId: found.tenantId, memberRole: 'department_admin' };
   }
+  if (!found.entitlement || found.entitlement.status !== 'active' || (found.entitlement.expires_at && found.entitlement.expires_at <= Math.floor(Date.now()/1000))) throw E.forbidden('هذه الدائرة غير مفعّلة ضمن مساحة الجهة. راجع مدير الجهة.');
   if (!found.member || found.member.status !== 'active') throw E.forbidden('لم يمنحك مدير الجهة صلاحية دخول هذه الدائرة أو أن صلاحيتك موقوفة.');
   return { tenantId: found.tenantId, memberRole: found.member.member_role };
 }
