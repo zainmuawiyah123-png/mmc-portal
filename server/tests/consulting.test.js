@@ -84,6 +84,8 @@ test('consulting marketplace isolates requester, proposals, award and contract b
  const firmId=secondFirm.data.firm.id;
  const verifyFirm=await call('adminUser','PATCH','/api/consulting/admin/firms/'+firmId+'/verification',{body:{status:'verified',note:'تمت مطابقة رقم التسجيل في السجل التجاري'}});
  assert.equal(verifyFirm.status,200);
+ const firmTenderSession=await call('firmOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'tenders'}});assert.equal(firmTenderSession.status,200);
+ const secondTenderSession=await call('secondConsultant','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'tenders'}});assert.equal(secondTenderSession.status,200);
  const briefList=await call('firmOwner','GET','/api/consulting/documents/request/'+requestId);assert.equal(briefList.status,200);const forbiddenBriefUpload=await callUpload('firmOwner','/api/consulting/documents/request/'+requestId,'files','extra-scope.pdf','not allowed');assert.equal(forbiddenBriefUpload.status,403);assert.equal(briefList.data.documents.length,1);assert.equal(briefList.data.documents[0].kind,'technical');
  const briefDownload=await call('firmOwner','GET','/api/consulting/documents/'+briefList.data.documents[0].id+'/download');assert.equal(briefDownload.status,200);assert.equal(briefDownload.data,'consulting scope test pdf');
  const firmCannotUploadRequestDoc=await callUpload('firmOwner','/api/consulting/documents/request/'+requestId,'files','unauthorized.pdf','should not be accepted');assert.equal(firmCannotUploadRequestDoc.status,403);
@@ -103,12 +105,12 @@ test('consulting marketplace isolates requester, proposals, award and contract b
  const ownerView=await call('requesterBuyer','GET','/api/consulting/requests/'+requestId+'/proposals');assert.equal(ownerView.status,200);assert.equal(ownerView.data.proposals.length,2);
  const awarded=await call('requesterBuyer','POST','/api/consulting/requests/'+requestId+'/award',{body:{proposalId:proposalA.data.proposal.id,contractReference:'CONS-TEST-001'}});assert.equal(awarded.status,201,JSON.stringify(awarded.data));
  const selectedDocs=await call('requesterBuyer','GET','/api/consulting/documents/proposal/'+proposalA.data.proposal.id);assert.equal(selectedDocs.status,200);assert.equal(selectedDocs.data.documents.length,1);
+ const firmContractSession=await call('firmOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'contracts'}});assert.equal(firmContractSession.status,200);const secondContractSession=await call('secondConsultant','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'contracts'}});assert.equal(secondContractSession.status,200);
  const contractDoc=await callUpload('requesterBuyer','/api/consulting/documents/contract/'+awarded.data.contract.id,'files','signed-contract.pdf','signed consulting contract');assert.equal(contractDoc.status,201,JSON.stringify(contractDoc.data));
  const contractDocFirm=await call('firmOwner','GET','/api/consulting/documents/contract/'+awarded.data.contract.id);assert.equal(contractDocFirm.status,200);assert.equal(contractDocFirm.data.documents.length,1);
  const closedRequestCompetitor=await call('secondConsultant','GET','/api/consulting/documents/request/'+requestId);assert.equal(closedRequestCompetitor.status,404);
  const selectedFirmRequestDocs=await call('firmOwner','GET','/api/consulting/documents/request/'+requestId);assert.equal(selectedFirmRequestDocs.status,200);assert.equal(selectedFirmRequestDocs.data.documents.length,1);
  const buyerCannotUploadAfterAward=await callUpload('requesterBuyer','/api/consulting/documents/request/'+requestId,'files','late-addendum.pdf','late addendum');assert.equal(buyerCannotUploadAfterAward.status,403);
- const firmContractSession=await call('firmOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'contracts'}});assert.equal(firmContractSession.status,200);const secondContractSession=await call('secondConsultant','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'contracts'}});assert.equal(secondContractSession.status,200);
  const contractA=await call('firmOwner','GET','/api/consulting/contracts');assert.equal(contractA.status,200);assert.equal(contractA.data.contracts.length,1);assert.equal(contractA.data.contracts[0].contract_reference,'CONS-TEST-001');
  const contractB=await call('secondConsultant','GET','/api/consulting/contracts');assert.equal(contractB.status,200);assert.equal(contractB.data.contracts.length,0);
  const contractBuyer=await call('requesterBuyer','GET','/api/consulting/contracts');assert.equal(contractBuyer.status,200);assert.equal(contractBuyer.data.contracts.length,1);const update=await call('firmOwner','POST','/api/consulting/contracts/'+awarded.data.contract.id+'/updates',{body:{type:'progress',progressPercent:35,note:'تم إنجاز مراجعة التصميم الأولية وإرسال الملاحظات الفنية.'}});assert.equal(update.status,201);const buyerUpdates=await call('requesterBuyer','GET','/api/consulting/contracts/'+awarded.data.contract.id+'/updates');assert.equal(buyerUpdates.status,200);assert.equal(buyerUpdates.data.updates.length,1);assert.equal(buyerUpdates.data.updates[0].progress_percent,35);const activate=await call('firmOwner','PATCH','/api/consulting/contracts/'+awarded.data.contract.id+'/status',{body:{status:'active',note:'بدأ المكتب تنفيذ نطاق الخدمة المتفق عليه.'}});assert.equal(activate.status,200);
@@ -231,7 +233,7 @@ test('consulting ERP department sessions are firm-isolated and role-scoped',asyn
  assert.equal(otherSession.status,403);
  const revoke=await call('departmentOwner','DELETE','/api/erp-departments/memberships',{body:{audience:'consultant',department:'projects',userId:staff.data.user.id}});
  assert.equal(revoke.status,200);
- const afterRevoke=await call('departmentStaff','GET','/api/erp-departments/session');assert.equal(afterRevoke.status,403);
+ const afterRevoke=await call('departmentStaff','GET','/api/erp-departments/session?audience=consultant&department=projects');assert.equal(afterRevoke.status,403);
  const manager=await call('departmentStaff','POST','/api/erp-departments/memberships',{body:{audience:'consultant',department:'finance',userId:staff.data.user.id,role:'operator'}});
  assert.equal(manager.status,403);
 });
