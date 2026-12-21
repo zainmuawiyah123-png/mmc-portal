@@ -33,8 +33,8 @@ function companyContext(req,roles=['manager','finance','hr']) {
   if (req.department) {
     if (req.department.audience !== 'contractor' || req.department.tenantId !== member.company_id) throw E.forbidden('جلسة الدائرة لا تتبع هذه الشركة.');
     const departmentAllows = req.department.role === 'department_admin' ||
-      (req.department.key === 'hr' && roles.includes('hr')) ||
-      (req.department.key === 'accounting_inventory' && roles.includes('finance'));
+      (req.department.role !== 'viewer' && req.department.key === 'hr' && (roles.includes('hr') || roles.includes('manager'))) ||
+      (req.department.role !== 'viewer' && req.department.key === 'accounting_inventory' && (roles.includes('finance') || roles.includes('manager')));
     if (!departmentAllows) throw E.forbidden('صلاحية الموظف لا تسمح بهذه العملية داخل الدائرة.');
   } else if (!roles.includes(member.role)) throw E.forbidden('يلزم الدخول من الدائرة الداخلية المصرح بها.');
   return member;
