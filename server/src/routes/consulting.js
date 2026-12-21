@@ -652,6 +652,7 @@ router.post('/design/deliverables',requireDepartmentSession('consultant','design
 }));
 router.patch('/design/deliverables/:id/status',requireDepartmentSession('consultant','design'),wrap(async(req,res)=>{
  const firm=requireVerifiedFirm(req),db=getDB(),next=clip(req.body?.status,30),note=clip(req.body?.note,1500)||null;
+ if(['revision_required','approved'].includes(next)&&req.department.role!=='department_admin')throw E.forbidden('مراجعة واعتماد المخرجات متاحان لمدير دائرة التصميم فقط.');
  const item=db.prepare("SELECT * FROM consultant_design_deliverables WHERE id=? AND firm_id=?").get(req.params.id,firm.id);
  if(!item)throw E.notFound('المخرج التصميمي غير موجود.');
  const allowed={
