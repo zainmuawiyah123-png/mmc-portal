@@ -9,6 +9,7 @@ const config = require('../config');
 const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
+const D = require('../lib/department-access');
 const S = require('../lib/storage');
 const O = require('../lib/org');
 const procurement = require('./procurement');
