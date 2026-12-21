@@ -44,7 +44,7 @@ function resolveMembership(user, audience, department) {
     const firm = db.prepare(`SELECT f.id,f.verification_status,m.member_role,m.status member_status FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=?`).get(user.id);
     if (!firm || firm.member_status !== 'active' || firm.verification_status !== 'verified') return null;
     const entitlement = db.prepare('SELECT status, NULL expires_at FROM consultant_department_entitlements WHERE firm_id=? AND department_key=?').get(firm.id,department) || {status:'active',expires_at:null};
-    const member = ['owner','manager'].includes(firm.member_role) ? {member_role:'department_admin',status:'active'} : db.prepare('SELECT member_role,status FROM consultant_department_members WHERE firm_id=? AND department_key=? AND user_id=?').get(firm.id,department,user.id);
+    const member = db.prepare('SELECT member_role,status FROM consultant_department_members WHERE firm_id=? AND department_key=? AND user_id=?').get(firm.id,department,user.id);
     return {tenantId:firm.id,entitlement,member,firmRole:firm.member_role};
   }
   if (audience === 'buyer') {
@@ -82,9 +82,8 @@ function assertActiveAccess(user, audience, department) {
   if (!found.entitlement || found.entitlement.status !== 'active' || (found.entitlement.expires_at && found.entitlement.expires_at <= Math.floor(Date.now()/1000))) throw E.forbidden('هذه الدائرة غير مفعّلة ضمن مساحة الجهة. راجع مدير الجهة.');
   // The tenant manager administers all active internal units; staff need an explicit grant.
   const isBuyerManager = audience === 'buyer' && !!getDB().prepare("SELECT 1 FROM org_members WHERE org_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id);
-  const isConsultantManager = audience === 'consultant' && ['owner','manager'].includes(found.firmRole);
   const isContractorManager = audience === 'contractor' && !!getDB().prepare("SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=? AND role='manager'").get(found.tenantId, user.id);
-  if (isBuyerManager || isContractorManager || isConsultantManager) {
+  if (isBuyerManager || isContractorManager) {
     return { tenantId: found.tenantId, memberRole: 'department_admin' };
   }
   if (!found.member || found.member.status !== 'active') throw E.forbidden('لم يمنحك مدير الجهة صلاحية دخول هذه الدائرة أو أن صلاحيتك موقوفة.');
@@ -134,16 +133,11 @@ function routerFactory() {
     if (req.user.role === 'consultant') {
       const firm = db.prepare("SELECT f.id,f.verification_status,m.member_role,m.status member_status FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=?").get(req.user.id);
       if (!firm || firm.member_status !== 'active' || firm.verification_status !== 'verified') throw E.forbidden('يجب اعتماد المكتب قانونياً قبل دخول ERP.');
-      const departments = ['owner','manager'].includes(firm.member_role)
-        ? [...DEPARTMENTS.consultant].map(key => {
-            const entitlement = db.prepare('SELECT status FROM consultant_department_entitlements WHERE firm_id=? AND department_key=?').get(firm.id,key);
-            return { key, role:'department_admin', status: entitlement?.status || 'active' };
-          }).filter(item => item.status === 'active')
-        : db.prepare(`SELECT m.department_key key,m.member_role role,m.status
-            FROM consultant_department_members m
-            LEFT JOIN consultant_department_entitlements e ON e.firm_id=m.firm_id AND e.department_key=m.department_key
-            WHERE m.firm_id=? AND m.user_id=? AND m.status='active' AND COALESCE(e.status,'active')='active'
-            ORDER BY m.department_key`).all(firm.id,req.user.id);
+      const departments = db.prepare(`SELECT m.department_key key,m.member_role role,m.status
+          FROM consultant_department_members m
+          LEFT JOIN consultant_department_entitlements e ON e.firm_id=m.firm_id AND e.department_key=m.department_key
+          WHERE m.firm_id=? AND m.user_id=? AND m.status='active' AND COALESCE(e.status,'active')='active'
+          ORDER BY m.department_key`).all(firm.id,req.user.id);
       return res.json({audience:'consultant',tenantId:firm.id,departments});
     }
     throw E.forbidden('هذا الحساب لا يملك مساحة ERP داخلية.');
