@@ -24,7 +24,7 @@ async function call(key,method,url,{body,headers}={}){
  const r=await fetch(base+url,{method,headers:h,body:payload,redirect:'manual'});
  const cookies=r.headers.getSetCookie?r.headers.getSetCookie():[];
  const jar=new Map((sessions[key]||'').split('; ').filter(Boolean).map(x=>[x.split('=')[0],x]));
- for(const c of cookies){const first=c.split(';')[0],name=first.split('=')[0];if(['tpkit_session','mmc_department_session'].includes(name))jar.set(name,first);}
+ for(const c of cookies){const first=c.split(';')[0],name=first.split('=')[0];if(name==='tpkit_session'||name.startsWith('mmc_department_session_'))jar.set(name,first);}
  sessions[key]=[...jar.values()].join('; ');
  const type=r.headers.get('content-type')||'';return {status:r.status,data:type.includes('application/json')?await r.json():await r.text(),headers:r.headers};
 }
