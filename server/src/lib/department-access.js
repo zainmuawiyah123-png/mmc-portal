@@ -149,6 +149,27 @@ function routerFactory() {
     res.status(201).json({ok:true,audience,department,userId,role,status:'active',entitlement:'included'});
   }));
 
+  router.delete('/memberships', A.requireAuth, wrap(async (req, res) => {
+    const audience = String(req.body?.audience || '');
+    const department = String(req.body?.department || '');
+    const userId = String(req.body?.userId || '').trim();
+    if (!DEPARTMENTS[audience] || !DEPARTMENTS[audience].has(department) || !userId) throw E.validation('حدد الجهة والدائرة والموظف بشكل صحيح.');
+    const db = getDB();
+    if (audience === 'buyer') {
+      if (req.user.role !== 'buyer') throw E.forbidden();
+      const manager = db.prepare("SELECT org_id FROM org_members WHERE user_id=? AND role='manager'").get(req.user.id);
+      if (!manager || !db.prepare('SELECT 1 FROM org_members WHERE org_id=? AND user_id=?').get(manager.org_id,userId)) throw E.forbidden('لا تملك صلاحية إدارة عضوية هذا الموظف.');
+      const result = db.prepare("UPDATE buyer_department_members SET status='revoked',updated_at=unixepoch() WHERE org_id=? AND department_key=? AND user_id=?").run(manager.org_id,department,userId);
+      if (!result.changes) throw E.notFound('عضوية الموظف غير موجودة.');
+      return res.json({ok:true,status:'revoked',audience,department,userId});
+    }
+    if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
+    const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
+    if (!manager || !db.prepare('SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=?').get(manager.company_id,userId)) throw E.forbidden('لا تملك صلاحية إدارة عضوية هذا الموظف.');
+    const result = db.prepare("UPDATE contractor_department_members SET status='revoked',updated_at=unixepoch() WHERE company_id=? AND department_key=? AND user_id=?").run(manager.company_id,department,userId);
+    if (!result.changes) throw E.notFound('عضوية الموظف غير موجودة.');
+    res.json({ok:true,status:'revoked',audience,department,userId});
+  }));
   router.post('/session', A.requireAuth, wrap(async (req, res) => {
     const audience = String(req.body?.audience || '');
     const department = String(req.body?.department || '');
