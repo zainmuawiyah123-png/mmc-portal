@@ -328,7 +328,7 @@ router.post('/switch-contractor', A.requireAuth, wrap(async (req, res) => {
   }
   A.setSessionCookie(res, A.signToken(identity));
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, redirect: '/bid/' });
+  res.json({ ok: true, redirect: '/contractor-erp/workspace.html' });
 }));
 
 // This issuer is enabled only on explicitly isolated preview environments.
