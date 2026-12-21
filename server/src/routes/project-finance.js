@@ -10,12 +10,21 @@ const S = require('../lib/storage');
 const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
+const D = require('../lib/department-access');
 const O = require('../lib/org');
 
 const Projects = require('../lib/projects');
 
 const router = express.Router();
 router.use(A.requireAuth);
+router.use('/awards', D.requireDepartmentSession('buyer','procurement'));
+router.use('/purchase-orders', D.requireDepartmentSession('buyer','procurement'));
+router.use('/invoices', (req,res,next) => {
+  const path = req.path || '';
+  if (path.endsWith('/procurement-review') || path.endsWith('/forward-to-finance') || path.endsWith('/resubmit')) return D.requireDepartmentSession('buyer','procurement')(req,res,next);
+  if (path.endsWith('/owner-confirmation')) return D.requireDepartmentSession('buyer','requesting')(req,res,next);
+  return D.requireDepartmentSession('buyer','finance')(req,res,next);
+});
 const db = () => getDB();
 const clip = (v, n = 2000) => String(v == null ? '' : v).trim().slice(0, n);
 const amount = (v, field) => {
