@@ -7,6 +7,7 @@ const O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
+router.use(require('../lib/department-access').requireDepartmentSession('buyer','procurement'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 function ctx(req){const m=O.ensureOrg(req.user);if(!m||!['manager','projects','procurement','finance'].includes(m.role))throw E.forbidden('لا تملك صلاحية الوصول إلى المخزون والأصول.');return m;}
 function positive(v,label,allowZero=false){const n=Number(v);if(!Number.isFinite(n)||(allowZero?n<0:n<=0))throw E.validation(label+' غير صحيح.');return Math.round(n*10000)/10000;}
