@@ -28,6 +28,10 @@ const requestRoutes = require('./routes/requests');
 const projectFinanceRoutes = require('./routes/project-finance');
 const { router: erpDepartmentRoutes } = require('./lib/department-access');
 const erpRoutes = require('./routes/erp');
+const erpAccountingRoutes = require('./routes/erp-accounting');
+const erpCurrencyRoutes = require('./routes/erp-currency');
+const erpInventoryAssetsRoutes = require('./routes/erp-inventory-assets');
+const erpPayrollRoutes = require('./routes/erp-payroll');
 const contractorErpRoutes = require('./routes/contractor-erp');
 const contractorErpPayrollRoutes = require('./routes/contractor-erp-payroll');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
@@ -124,6 +128,10 @@ function createApp() {
   // Contractor ERP: tenant-bound routes with independent department sessions.
   app.use('/api/erp-departments', erpDepartmentRoutes);
   app.use('/api/erp', erpRoutes);
+  app.use('/api/erp/accounting', erpAccountingRoutes);
+  app.use('/api/erp/currency', erpCurrencyRoutes);
+  app.use('/api/erp/inventory', erpInventoryAssetsRoutes);
+  app.use('/api/erp/payroll', erpPayrollRoutes);
   app.use('/api/contractor-erp', contractorErpRoutes);
   app.use('/api/contractor-erp', contractorErpPayrollRoutes);
   app.use('/api/post-award', postAwardFormsRoutes);
@@ -357,7 +365,21 @@ async function bootstrapGAM() {
 function start() {
   fs.mkdirSync(config.UPLOAD_DIR, { recursive: true });
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
-  migrate(config.DB_PATH);              // idempotent
+  const startupDb = migrate(config.DB_PATH); // legacy schema; idempotent
+  try {
+    // Versioned ERP migrations are opt-in per service. Production remains unchanged
+    // unless its own environment explicitly enables this setting.
+    if (process.env.ERP_MIGRATIONS_ENABLED === 'true') {
+      const { runMigrations } = require('./migrations/runner');
+      const result = runMigrations(startupDb, {
+        backupDir: config.DB_PATH === ':memory:' ? null : config.BACKUP_DIR,
+        log: (message) => console.log('[erp-migrate]', message)
+      });
+      console.log('[erp-migrate] completed:', JSON.stringify(result));
+    }
+  } finally {
+    startupDb.close();
+  }
 
   // GAM is included in the single startup opportunity cycle below. Do not
   // bootstrap it separately here: with scheduled sync disabled that would
