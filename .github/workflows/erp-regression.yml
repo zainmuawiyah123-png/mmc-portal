@@ -6,6 +6,7 @@ on:
       - 'server/src/routes/erp*.js'
       - 'server/src/routes/contractor-erp.js'
       - 'webpages/technical-proposal-kit_v5/contractor-erp/**'
+      - 'webpages/technical-proposal-kit_v5/erp/**'
       - 'server/tests/contractor-erp-tenant.test.js'
       - 'server/src/lib/projects.js'
       - 'server/src/migrate.js'
