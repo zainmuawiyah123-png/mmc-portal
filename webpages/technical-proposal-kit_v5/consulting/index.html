@@ -194,7 +194,7 @@ async function loadFirmTenderProposalsMine(){
     const financeManage=hasFirmDepartment('finance',true);$('#consultingPOForm').hidden=!financeManage;$('#consultingInvoiceForm').hidden=!financeManage;
     const technicalAccess=hasFirmDepartment('technical'),contractAccess=hasFirmDepartment('contracts'),procurementAccess=hasFirmDepartment('procurement'),financeAccess=hasFirmDepartment('finance'),adminAccess=hasFirmDepartment('admin');
     $('#market').hidden=!technicalAccess;$('#myProposals').hidden=!technicalAccess;$('#myContracts').hidden=!contractAccess;
-    $('#firmTenderMarket').hidden=!technicalAccess;$('#firmTenderProposalsMine').hidden=!technicalAccess;$('#firmTenders').hidden=!(hasFirmDepartment('technical')||hasFirmDepartment('procurement',true));$('#firmTenderForm').hidden=!hasFirmDepartment('procurement',true);
+    $('#firmTenderMarket').hidden=!technicalAccess;$('#firmTenderProposalsMine').hidden=!technicalAccess;$('#firmTenders').hidden=!(hasFirmDepartment('technical')||hasFirmDepartment('procurement'));$('#firmTenderForm').hidden=!hasFirmDepartment('procurement',true);
     $('#firmSubcontracts').hidden=!contractAccess;$('#financeWorkflow').hidden=!financeAccess;$('#firmTeam').hidden=!currentFirmOwner;$('#firmReports').hidden=!adminAccess;
     msg.textContent='تم التحقق من المكتب. تظهر لكل عضو الدوائر التي منحه مالك المكتب صلاحية الدخول إليها فقط.';
     const jobs=[];if(technicalAccess)jobs.push(loadMarket());if(technicalAccess||procurementAccess||contractAccess)jobs.push(loadFirmTenders());if(technicalAccess)jobs.push(loadFirmTenderProposalsMine());if(currentFirmOwner)jobs.push(loadFirmOperations());if(financeAccess)jobs.push(loadConsultingFinance());await Promise.all(jobs);
