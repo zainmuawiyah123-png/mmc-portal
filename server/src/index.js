@@ -388,7 +388,7 @@ function start() {
     // initial cycle (general/Jordan first, then UK). Avoid launching a duplicate
     // startup sync against the same SQLite database. Keep the legacy one-shot
     // fallback only when scheduled opportunity sync is explicitly disabled.
-    if (!config.OPPORTUNITY_SYNC_ENABLED) {
+    if (!config.OPPORTUNITY_SYNC_ENABLED && config.STARTUP_OPPORTUNITY_SYNC_ENABLED) {
       setTimeout(async () => {
         const scheduler = require('./lib/scheduler');
         try {
