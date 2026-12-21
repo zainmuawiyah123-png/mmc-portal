@@ -13,6 +13,98 @@ router.use('/accounts',D.requireDepartmentSession('contractor','accounting_inven
 router.use('/journals',D.requireDepartmentSession('contractor','accounting_inventory'));
 router.use('/trial-balance',D.requireDepartmentSession('contractor','accounting_inventory'));
 router.use('/payroll',D.requireDepartmentSession('contractor','hr'));
+
+router.use('/warehouses',D.requireDepartmentSession('contractor','accounting_inventory'));
+router.use('/items',D.requireDepartmentSession('contractor','accounting_inventory'));
+router.use('/stock-movements',D.requireDepartmentSession('contractor','accounting_inventory'));
+router.use('/assets',D.requireDepartmentSession('contractor','accounting_inventory'));
+function inventoryContext(req,roles=['manager','finance']){
+ const m=companyContext(req,roles);
+ if(req.department&&(req.department.key!=='accounting_inventory'||req.department.audience!=='contractor'||req.department.tenantId!==m.company_id))throw E.forbidden('جلسة المخزون والأصول لا تتبع لهذه الشركة.');
+ return m;
+}
+function positiveNumber(v,label,allowZero=false){
+ const n=Number(v);
+ if(!Number.isFinite(n)||(allowZero?n<0:n<=0)||Math.round(n*10000)!==n*10000)throw E.validation(label+' غير صحيح.');
+ return n;
+}
+router.get('/warehouses',wrap(async(req,res)=>{
+ const m=inventoryContext(req);res.json({warehouses:getDB().prepare('SELECT * FROM contractor_erp_warehouses WHERE company_id=? ORDER BY name').all(m.company_id)});
+}));
+router.post('/warehouses',wrap(async(req,res)=>{
+ const m=inventoryContext(req),b=req.body||{},code=clip(b.code,30),name=clip(b.name,150);
+ if(!code||!name)throw E.validation('رمز واسم المستودع مطلوبان.');
+ const db=getDB(),id=uid('cwh_');
+ db.prepare('INSERT INTO contractor_erp_warehouses(id,company_id,code,name,address) VALUES(?,?,?,?,?)').run(id,m.company_id,code,name,clip(b.address,500)||null);
+ audit({action:'contractor_erp_warehouse_create',entity:'contractor_erp_warehouse',entityId:id,userId:req.user.id,ip:req.ip});
+ res.status(201).json({warehouse:db.prepare('SELECT * FROM contractor_erp_warehouses WHERE id=? AND company_id=?').get(id,m.company_id)});
+}));
+router.get('/items',wrap(async(req,res)=>{
+ const m=inventoryContext(req),rows=getDB().prepare(\`SELECT i.*,COALESCE(SUM(CASE WHEN s.movement_type IN ('opening','receipt','adjustment_in') THEN s.quantity WHEN s.movement_type IN ('issue','adjustment_out') THEN -s.quantity ELSE 0 END),0) stock_quantity FROM contractor_erp_items i LEFT JOIN contractor_erp_stock_movements s ON s.item_id=i.id AND s.company_id=i.company_id WHERE i.company_id=? GROUP BY i.id ORDER BY i.name\`).all(m.company_id);
+ res.json({items:rows});
+}));
+router.post('/items',wrap(async(req,res)=>{
+ const m=inventoryContext(req),b=req.body||{},sku=clip(b.sku,60),name=clip(b.name,180),type=clip(b.itemType,30)||'material';
+ if(!sku||!name||!['material','equipment','consumable','spare_part'].includes(type))throw E.validation('رمز الصنف واسمه ونوعه مطلوبة.');
+ const db=getDB(),id=uid('citem_');
+ db.prepare('INSERT INTO contractor_erp_items(id,company_id,sku,name,unit,item_type,reorder_level) VALUES(?,?,?,?,?,?,?)').run(id,m.company_id,sku,name,clip(b.unit,20)||'unit',type,positiveNumber(b.reorderLevel??0,'حد إعادة الطلب',true));
+ audit({action:'contractor_erp_item_create',entity:'contractor_erp_item',entityId:id,userId:req.user.id,ip:req.ip});
+ res.status(201).json({item:db.prepare('SELECT * FROM contractor_erp_items WHERE id=? AND company_id=?').get(id,m.company_id)});
+}));
+router.get('/stock-movements',wrap(async(req,res)=>{
+ const m=inventoryContext(req),rows=getDB().prepare(\`SELECT s.*,w.name warehouse_name,i.sku,i.name item_name FROM contractor_erp_stock_movements s JOIN contractor_erp_warehouses w ON w.id=s.warehouse_id AND w.company_id=s.company_id JOIN contractor_erp_items i ON i.id=s.item_id AND i.company_id=s.company_id WHERE s.company_id=? ORDER BY s.movement_date DESC,s.created_at DESC LIMIT 500\`).all(m.company_id);
+ res.json({movements:rows});
+}));
+router.post('/stock-movements',wrap(async(req,res)=>{
+ const m=inventoryContext(req),b=req.body||{},db=getDB(),warehouse=clip(b.warehouseId,100),item=clip(b.itemId,100),type=clip(b.movementType,30),qty=positiveNumber(b.quantity,'الكمية'),cost=positiveNumber(b.unitCost??0,'تكلفة الوحدة',true),date=clip(b.movementDate,10);
+ if(!['opening','receipt','issue','adjustment_in','adjustment_out'].includes(type)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw E.validation('نوع الحركة أو تاريخها غير صحيح.');
+ if(!db.prepare('SELECT 1 FROM contractor_erp_warehouses WHERE id=? AND company_id=? AND is_active=1').get(warehouse,m.company_id)||!db.prepare('SELECT 1 FROM contractor_erp_items WHERE id=? AND company_id=? AND is_active=1').get(item,m.company_id))throw E.validation('المستودع أو الصنف غير تابع للشركة أو غير نشط.');
+ if(['issue','adjustment_out'].includes(type)){
+  const balance=db.prepare(\`SELECT COALESCE(SUM(CASE WHEN movement_type IN ('opening','receipt','adjustment_in') THEN quantity WHEN movement_type IN ('issue','adjustment_out') THEN -quantity ELSE 0 END),0) n FROM contractor_erp_stock_movements WHERE company_id=? AND warehouse_id=? AND item_id=?\`).get(m.company_id,warehouse,item).n;
+  if(qty>balance)throw E.validation('الكمية المطلوبة تتجاوز الرصيد المتاح.');
+ }
+ const id=uid('cstock_');
+ db.prepare('INSERT INTO contractor_erp_stock_movements(id,company_id,warehouse_id,item_id,movement_type,quantity,unit_cost,movement_date,reference,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,m.company_id,warehouse,item,type,qty,cost,date,clip(b.reference,100)||null,clip(b.notes,1000)||null,req.user.id);
+ audit({action:'contractor_erp_stock_movement_create',entity:'contractor_erp_stock_movement',entityId:id,userId:req.user.id,ip:req.ip});
+ res.status(201).json({movement:db.prepare('SELECT * FROM contractor_erp_stock_movements WHERE id=? AND company_id=?').get(id,m.company_id)});
+}));
+router.get('/assets',wrap(async(req,res)=>{
+ const m=inventoryContext(req),rows=getDB().prepare(\`SELECT a.*,COALESCE((SELECT SUM(d.amount) FROM contractor_erp_asset_depreciation d WHERE d.asset_id=a.id AND d.company_id=a.company_id),0) accumulated_depreciation FROM contractor_erp_fixed_assets a WHERE a.company_id=? ORDER BY a.acquisition_date DESC\`).all(m.company_id);
+ res.json({assets:rows});
+}));
+router.post('/assets',wrap(async(req,res)=>{
+ const m=inventoryContext(req),b=req.body||{},db=getDB(),code=clip(b.assetCode,60),name=clip(b.name,180),date=clip(b.acquisitionDate,10),currency=clip(b.currency,3).toUpperCase(),cost=positiveNumber(b.acquisitionCost,'تكلفة الأصل'),life=positiveNumber(b.usefulLifeMonths,'العمر الإنتاجي'),residual=positiveNumber(b.residualValue??0,'القيمة المتبقية',true);
+ if(!code||!name||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!/^[A-Z]{3}$/.test(currency)||residual>cost)throw E.validation('بيانات الأصل أو العملة أو القيمة المتبقية غير صحيحة.');
+ const id=uid('casset_');
+ db.prepare('INSERT INTO contractor_erp_fixed_assets(id,company_id,asset_code,name,category,acquisition_date,acquisition_cost,currency,useful_life_months,residual_value,location,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,m.company_id,code,name,clip(b.category,80)||null,date,cost,currency,life,residual,clip(b.location,180)||null,clip(b.notes,1000)||null,req.user.id);
+ audit({action:'contractor_erp_fixed_asset_create',entity:'contractor_erp_fixed_asset',entityId:id,userId:req.user.id,ip:req.ip});
+ res.status(201).json({asset:db.prepare('SELECT * FROM contractor_erp_fixed_assets WHERE id=? AND company_id=?').get(id,m.company_id)});
+}));
+router.post('/assets/:id/depreciation',wrap(async(req,res)=>{
+ const m=inventoryContext(req),b=req.body||{},db=getDB(),asset=db.prepare("SELECT * FROM contractor_erp_fixed_assets WHERE id=? AND company_id=? AND status='active'").get(req.params.id,m.company_id);
+ if(!asset)throw E.notFound('الأصل النشط غير موجود.');
+ const period=clip(b.period,7),amount=positiveNumber(b.amount,'قيمة الإهلاك');
+ if(!/^\\d{4}-(0[1-9]|1[0-2])$/.test(period)||Math.round(amount*100)!==amount*100)throw E.validation('الفترة غير صحيحة أو قيمة الإهلاك تتجاوز منزلتين عشريتين.');
+ const accumulated=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM contractor_erp_asset_depreciation WHERE asset_id=? AND company_id=?').get(asset.id,m.company_id).n;
+ if(accumulated+amount>asset.acquisition_cost-asset.residual_value+0.0001)throw E.validation('قيمة الإهلاك تتجاوز القيمة القابلة للإهلاك المتبقية.');
+ const expenseId='cacc_'+m.company_id+'_5300',accumId='cacc_'+m.company_id+'_1590';
+ db.prepare("INSERT OR IGNORE INTO contractor_erp_accounts(id,company_id,code,name,account_type,is_system) VALUES(?,?,? ,?,?,1)").run(expenseId,m.company_id,'5300','مصروف الإهلاك','expense');
+ db.prepare("INSERT OR IGNORE INTO contractor_erp_accounts(id,company_id,code,name,account_type,is_system) VALUES(?,?,? ,?,?,1)").run(accumId,m.company_id,'1590','مجمع إهلاك الأصول','asset');
+ const expense=db.prepare('SELECT id FROM contractor_erp_accounts WHERE id=? AND company_id=? AND is_active=1').get(expenseId,m.company_id),contra=db.prepare('SELECT id FROM contractor_erp_accounts WHERE id=? AND company_id=? AND is_active=1').get(accumId,m.company_id);
+ if(!expense||!contra)throw E.validation('حسابات الإهلاك غير متاحة.');
+ const id=uid('cdepr_'),journalId=uid('cjrnl_'),date=period+'-01',number='CJV-DEP-'+period.replace('-','')+'-'+id.slice(-6);
+ db.transaction(()=>{
+  db.prepare("INSERT INTO contractor_erp_journals(id,company_id,journal_number,journal_date,description,currency,created_by) VALUES(?,?,?,?,?,?,?)").run(journalId,m.company_id,number,date,'إهلاك الأصل '+asset.asset_code+' — '+asset.name,asset.currency,req.user.id);
+  const line=db.prepare('INSERT INTO contractor_erp_journal_lines(id,company_id,journal_id,account_id,description,debit,credit) VALUES(?,?,?,?,?,?,?)');
+  line.run(uid('cjl_'),m.company_id,journalId,expense.id,'مصروف إهلاك '+asset.asset_code,amount,0);
+  line.run(uid('cjl_'),m.company_id,journalId,contra.id,'مجمع إهلاك '+asset.asset_code,0,amount);
+  db.prepare("UPDATE contractor_erp_journals SET status='posted' WHERE id=? AND company_id=? AND status='draft'").run(journalId,m.company_id);
+  db.prepare('INSERT INTO contractor_erp_asset_depreciation(id,company_id,asset_id,period,amount,journal_id) VALUES(?,?,?,?,?,?)').run(id,m.company_id,asset.id,period,amount,journalId);
+ });
+ audit({action:'contractor_erp_asset_depreciation_create',entity:'contractor_erp_asset_depreciation',entityId:id,userId:req.user.id,ip:req.ip,detail:{journalId,amount,period}});
+ res.status(201).json({depreciation:db.prepare('SELECT * FROM contractor_erp_asset_depreciation WHERE id=? AND company_id=?').get(id,m.company_id),journal:db.prepare('SELECT * FROM contractor_erp_journals WHERE id=? AND company_id=?').get(journalId,m.company_id)});
+}));
+
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 function companyContext(req,roles=['manager','finance','hr']) {
   const db=getDB();
