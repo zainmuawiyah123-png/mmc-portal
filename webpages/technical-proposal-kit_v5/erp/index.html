@@ -24,7 +24,7 @@ body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24
 <div id="departmentAccess" class="department-circles" aria-live="polite"></div>
 <div class="notice">تُعرض هنا الوحدات المتاحة فعلياً في النظام. لا يتم احتساب مؤشرات أو إنشاء سجلات تجريبية؛ وأي إجراء تشغيلي يُنفّذ داخل الوحدة المختصة وفق صلاحيات حساب الجهة.</div>
 </section>
-<section class="panel" style="margin-top:16px"><div class="section-head"><h2>آخر طلبات الشراء</h2><a href="../org/index.html" class="muted">فتح سجل الطلبات ←</a></div><div id="recentRequests" class="feed"><div class="empty">جارٍ جلب البيانات...</div></div></section>
+<section class="panel" id="departmentAdminPanel" style="margin-top:16px;display:none"><div class="section-head"><h2>صلاحيات موظفي الدوائر</h2><span class="muted">إدارة داخلية من مدير الجهة</span></div><form id="departmentGrantForm" class="quick"><select id="departmentEmployee" required><option value="">اختر الموظف</option></select><select id="departmentKey" required><option value="requesting">إدارة الجهة الطالبة</option><option value="procurement">إدارة المشتريات</option><option value="finance">الإدارة المالية</option><option value="hr">الموارد البشرية</option></select><select id="departmentRole"><option value="operator">موظف تشغيل</option><option value="viewer">مشاهدة فقط</option><option value="department_admin">مسؤول الدائرة</option></select><button class="action" type="submit">منح الصلاحية</button></form><div id="departmentMembers" class="feed" style="margin-top:12px"></div></section><section class="panel" style="margin-top:16px"><div class="section-head"><h2>آخر طلبات الشراء</h2><a href="../org/index.html" class="muted">فتح سجل الطلبات ←</a></div><div id="recentRequests" class="feed"><div class="empty">جارٍ جلب البيانات...</div></div></section>
 </main>
 <aside>
 <section class="panel"><div class="section-head"><h2>الوصول السريع</h2></div><div class="quick"><a href="../org/index.html">＋ إنشاء / متابعة طلب شراء</a><a href="../procurement/index.html">فتح مكتب المشتريات</a><a href="../project-finance/index.html">متابعة الترسية والفواتير</a><a href="../org/index.html">إدارة أعضاء الجهة</a></div></section>
@@ -60,6 +60,7 @@ async function load(){try{
  const me=await API.me();$('userName').textContent=me.user?.name||me.user?.email||'';
  const mine=await API.request('GET','/erp-departments/my-departments');
  buyerDepartments=mine.departments||[];
+ try{const directory=await API.request('GET','/erp-departments/directory');const select=$('departmentEmployee');select.innerHTML='<option value="">اختر الموظف</option>'+directory.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name||m.email)+' · '+esc(m.role)+'</option>').join('');$('departmentAdminPanel').style.display='block';$('departmentMembers').innerHTML='<div class="muted">اختر موظفاً ودائرة لمنحه صلاحية تشغيل مستقلة. يمكن إلغاء الصلاحية من إدارة العضويات.</div>';}catch(_){}
  let session=null;
  try{session=await API.request('GET','/erp-departments/session')}catch(_){}
  renderBuyerDepartments(session?.department||null);
@@ -90,6 +91,7 @@ async function load(){try{
  }
  say('الدائرة الحالية: '+departmentLabels[key][0]+' · جلسة داخلية مستقلة ومحمية.');
  }catch(e){if(e.status===401){say('يلزم تسجيل الدخول بحساب الجهة المشترية.',true);$('recentRequests').innerHTML='<div class="empty">سجّل الدخول للوصول إلى مساحة الجهة.</div>'}else say('تعذر تحميل الدائرة: '+(e.message||'خطأ غير معروف'),true)}}
+$('departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{const userId=$('departmentEmployee').value,department=$('departmentKey').value,role=$('departmentRole').value;if(!userId)throw new Error('اختر الموظف أولاً.');await API.request('POST','/erp-departments/memberships',{audience:'buyer',department,userId,role});say('تم منح صلاحية الدائرة للموظف.');}catch(e){say(e.message||'تعذر منح الصلاحية',true)}});
 $('refresh').addEventListener('click',load);$('logout').addEventListener('click',()=>{if(window.API&&API.logout)API.logout();else location.href='../portal/pt-9f3c7a1e5b2d/login.html'});load();
 })();
 </script></body></html>
