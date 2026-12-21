@@ -187,10 +187,9 @@ test('consulting ERP department sessions are firm-isolated and role-scoped',asyn
  const owner=await register('departmentOwner','consultant');assert.equal(owner.status,201);
  const created=await call('departmentOwner','POST','/api/consulting/firms',{body:{legalName:'Department Access Office LLC',country:'JO',registrationNumber:'DEPT-ACCESS-1001',contactEmail:'dept-owner@example.test',contactPhone:'+962790000501'}});
  assert.equal(created.status,201,JSON.stringify(created.data));const firmId=created.data.firm.id;
- const db=getDB(),adminId=uid('usr_'),hash=await Auth.hashPassword('AdminPassword123');
- db.prepare("INSERT INTO users (id,email,password_hash,name,role,country,plan_key) VALUES (?,?,?,?,?,?, 'free')").run(adminId,'consulting-admin@example.test',hash,'Consulting Admin','admin','JO');
- const adminLogin=await call('departmentAdmin','POST','/api/auth/login',{body:{email:'consulting-admin@example.test',password:'AdminPassword123'}});assert.equal(adminLogin.status,200);
- const verified=await call('departmentAdmin','PATCH','/api/consulting/admin/firms/'+firmId+'/verification',{body:{status:'verified',note:'Department access test verification'}});
+ // Reuse the administrator authenticated by the earlier verification test; avoid duplicate fixture identities.
+ const db=getDB();
+ const verified=await call('adminUser','PATCH','/api/consulting/admin/firms/'+firmId+'/verification',{body:{status:'verified',note:'Department access test verification'}});
  assert.equal(verified.status,200);
  const staff=await register('departmentStaff','consultant');assert.equal(staff.status,201);
  const added=await call('departmentOwner','POST','/api/consulting/firms/me/members',{body:{email:staff.data.user.email,role:'staff'}});assert.equal(added.status,201);
