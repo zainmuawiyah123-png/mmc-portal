@@ -26,6 +26,14 @@ const verificationRoutes = require('./routes/verification');
 const orgRoutes = require('./routes/org');
 const requestRoutes = require('./routes/requests');
 const projectFinanceRoutes = require('./routes/project-finance');
+const { router: erpDepartmentRoutes } = require('./lib/department-access');
+const erpRoutes = require('./routes/erp');
+const erpAccountingRoutes = require('./routes/erp-accounting');
+const erpCurrencyRoutes = require('./routes/erp-currency');
+const erpInventoryAssetsRoutes = require('./routes/erp-inventory-assets');
+const erpPayrollRoutes = require('./routes/erp-payroll');
+const contractorErpRoutes = require('./routes/contractor-erp');
+const contractorErpPayrollRoutes = require('./routes/contractor-erp-payroll');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
 const postAwardAttachmentRoutes = require('./routes/post-award-attachments');
 const opportunitiesRoutes = require('./routes/opportunities');
@@ -117,6 +125,15 @@ function createApp() {
   app.use('/api/org', orgRoutes);
   app.use('/api/requests', requestRoutes);
   app.use('/api/project-finance', projectFinanceRoutes);
+  // Contractor ERP: tenant-bound routes with independent department sessions.
+  app.use('/api/erp-departments', erpDepartmentRoutes);
+  app.use('/api/erp', erpRoutes);
+  app.use('/api/erp/accounting', erpAccountingRoutes);
+  app.use('/api/erp/currency', erpCurrencyRoutes);
+  app.use('/api/erp/inventory', erpInventoryAssetsRoutes);
+  app.use('/api/erp/payroll', erpPayrollRoutes);
+  app.use('/api/contractor-erp', contractorErpRoutes);
+  app.use('/api/contractor-erp', contractorErpPayrollRoutes);
   app.use('/api/post-award', postAwardFormsRoutes);
   app.use('/api/post-award', postAwardAttachmentRoutes);
   app.use('/api/opportunities', opportunitiesRoutes);
@@ -159,6 +176,22 @@ function createApp() {
     // Public landing and directory are viewable without an account; all private firm actions
     // remain protected by the consulting API's authentication, role and tenant checks.
     return sendFromWeb('consulting/index.html', res, next);
+  });
+
+  // Unified public ERP demo: every audience enters through one comprehensive demo hub.
+  app.get(['/erp-demo', '/erp-demo/', '/erp-demo/index.html'], (req, res, next) => {
+    return sendFromWeb('erp-demo/index.html', res, next);
+  });
+
+  // Demo shortcuts remain available, but always open the matching section inside the unified hub.
+  app.get(['/contractor-erp-demo', '/contractor-erp-demo/', '/contractor-erp-demo/index.html'], (req, res) => {
+    return res.redirect(302, '/erp-demo/?audience=contractor');
+  });
+  app.get(['/consulting-erp-demo', '/consulting-erp-demo/', '/consulting-erp-demo/index.html'], (req, res) => {
+    return res.redirect(302, '/erp-demo/?audience=consultant');
+  });
+  app.get(['/procurement-erp-demo', '/procurement-erp-demo/', '/procurement-erp-demo/index.html'], (req, res) => {
+    return res.redirect(302, '/erp-demo/?audience=buyer');
   });
 
   // Legacy consultant browse URL now opens the full consulting-office portal, not the read-only market page.
@@ -332,7 +365,17 @@ async function bootstrapGAM() {
 function start() {
   fs.mkdirSync(config.UPLOAD_DIR, { recursive: true });
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
-  migrate(config.DB_PATH);              // idempotent
+  const startupDb = migrate(config.DB_PATH); // shared DB connection; legacy schema is idempotent
+  // Versioned ERP migrations are opt-in per service. Keep the shared connection open:
+  // getDB() returns this same singleton for every API route after startup.
+  if (process.env.ERP_MIGRATIONS_ENABLED === 'true') {
+    const { runMigrations } = require('./migrations/runner');
+    const result = runMigrations(startupDb, {
+      backupDir: config.DB_PATH === ':memory:' ? null : config.BACKUP_DIR,
+      log: (message) => console.log('[erp-migrate]', message)
+    });
+    console.log('[erp-migrate] completed:', JSON.stringify(result));
+  }
 
   // GAM is included in the single startup opportunity cycle below. Do not
   // bootstrap it separately here: with scheduled sync disabled that would
@@ -376,7 +419,7 @@ function start() {
     // initial cycle (general/Jordan first, then UK). Avoid launching a duplicate
     // startup sync against the same SQLite database. Keep the legacy one-shot
     // fallback only when scheduled opportunity sync is explicitly disabled.
-    if (!config.OPPORTUNITY_SYNC_ENABLED) {
+    if (!config.OPPORTUNITY_SYNC_ENABLED && config.STARTUP_OPPORTUNITY_SYNC_ENABLED) {
       setTimeout(async () => {
         const scheduler = require('./lib/scheduler');
         try {
