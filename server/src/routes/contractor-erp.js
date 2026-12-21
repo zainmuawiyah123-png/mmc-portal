@@ -3,9 +3,15 @@ const express=require('express');
 const {getDB,uid}=require('../db');
 const {E,wrap}=require('../lib/errors');
 const A=require('../lib/auth');
+const D=require('../lib/department-access');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('contractor'),A.requirePaidContractorSubscription());
+router.use('/departments',D.requireDepartmentSession('contractor','hr'));
+router.use('/employees',D.requireDepartmentSession('contractor','hr'));
+router.use('/accounts',D.requireDepartmentSession('contractor','accounting_inventory'));
+router.use('/journals',D.requireDepartmentSession('contractor','accounting_inventory'));
+router.use('/trial-balance',D.requireDepartmentSession('contractor','accounting_inventory'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 function companyContext(req,roles=['manager','finance','hr']) {
   const db=getDB();
@@ -23,7 +29,13 @@ function companyContext(req,roles=['manager','finance','hr']) {
     })();
     member={company_id:id,role:'manager',company_name:name,country:req.user.country||'JO'};
   }
-  if(!roles.includes(member.role)) throw E.forbidden('ليس لديك صلاحية لهذه الوحدة في شركة المقاولات.');
+  if (req.department) {
+    if (req.department.audience !== 'contractor' || req.department.tenantId !== member.company_id) throw E.forbidden('جلسة الدائرة لا تتبع هذه الشركة.');
+    const departmentAllows = req.department.role === 'department_admin' ||
+      (req.department.key === 'hr' && roles.includes('hr')) ||
+      (req.department.key === 'accounting_inventory' && roles.includes('finance'));
+    if (!departmentAllows) throw E.forbidden('صلاحية الموظف لا تسمح بهذه العملية داخل الدائرة.');
+  } else if (!roles.includes(member.role)) throw E.forbidden('يلزم الدخول من الدائرة الداخلية المصرح بها.');
   return member;
 }
 function seedAccounts(db,companyId) {
