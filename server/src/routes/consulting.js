@@ -510,4 +510,99 @@ router.get('/firm-tender-proposals/mine',wrap(async(req,res)=>{
  res.json({proposals:rows});
 }));
 
+
+/* Consulting finance: internal orders, invoice review and payment records.
+   Every query is constrained to the verified consulting firm and finance session. */
+function financeContract(req, contractId) {
+ const firm=requireVerifiedFirm(req);
+ const contract=getDB().prepare("SELECT id,contract_reference,agreed_amount,currency,status FROM consulting_contracts WHERE id=? AND firm_id=?").get(contractId,firm.id);
+ if(!contract)throw E.notFound('العقد غير موجود ضمن مكتبك.');
+ return {firm,contract};
+}
+function financeDate(value, required=true) {
+ const v=clip(value,10);
+ if(!v && !required)return null;
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v) || !Number.isFinite(Date.parse(v+'T00:00:00Z')))throw E.validation('أدخل التاريخ بصيغة YYYY-MM-DD.');
+ return v;
+}
+function financeAmount(value) {
+ const n=Number(value);
+ if(!Number.isFinite(n)||n<=0||n>1000000000000)throw E.validation('القيمة المالية يجب أن تكون رقماً موجباً وصحيحاً.');
+ return n;
+}
+router.get('/finance/overview',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const {firm}=financeContract(req, (getDB().prepare("SELECT id FROM consulting_contracts WHERE firm_id=? ORDER BY created_at DESC LIMIT 1").get(firmFor(req.user.id)?.id||'')||{}).id||'__none__');
+ const db=getDB();
+ const contracts=db.prepare("SELECT id,contract_reference,agreed_amount,currency,status FROM consulting_contracts WHERE firm_id=? AND status IN ('awarded','active','completed') ORDER BY created_at DESC").all(firm.id);
+ const orders=db.prepare(`SELECT o.*,c.contract_reference FROM consultant_finance_orders o JOIN consulting_contracts c ON c.id=o.contract_id WHERE o.firm_id=? ORDER BY o.created_at DESC`).all(firm.id);
+ const invoices=db.prepare(`SELECT i.*,c.contract_reference,o.order_number,COALESCE((SELECT SUM(p.amount) FROM consultant_finance_payments p WHERE p.invoice_id=i.id),0) paid_amount FROM consultant_finance_invoices i JOIN consulting_contracts c ON c.id=i.contract_id LEFT JOIN consultant_finance_orders o ON o.id=i.order_id WHERE i.firm_id=? ORDER BY i.created_at DESC`).all(firm.id);
+ const payments=db.prepare(`SELECT p.*,i.invoice_number FROM consultant_finance_payments p JOIN consultant_finance_invoices i ON i.id=p.invoice_id WHERE p.firm_id=? ORDER BY p.payment_date DESC,p.created_at DESC`).all(firm.id);
+ res.setHeader('Cache-Control','no-store');res.json({contracts,orders,invoices,payments,notice:'السجلات هنا توثيق مالي داخلي ولا تعني تحصيلاً إلكترونياً.'});
+}));
+router.post('/finance/orders',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const {firm,contract}=financeContract(req,clip(req.body?.contractId,100));
+ if(!['awarded','active'].includes(contract.status))throw E.conflict('لا يمكن إصدار أمر خدمة إلا لعقد مسند أو قيد التنفيذ.');
+ const orderNumber=clip(req.body?.orderNumber,80),description=clip(req.body?.description,2000),currency=clip(req.body?.currency,3).toUpperCase(),amount=financeAmount(req.body?.amount);
+ if(!orderNumber||!description||currency!==contract.currency)throw E.validation('رقم الأمر والوصف والعملة المطابقة للعقد مطلوبة.');
+ const id=uid('cfo_'),db=getDB();
+ db.prepare("INSERT INTO consultant_finance_orders(id,firm_id,contract_id,order_number,description,currency,amount,created_by) VALUES(?,?,?,?,?,?,?,?)").run(id,firm.id,contract.id,orderNumber,description,currency,amount,req.user.id);
+ marketEvent(req.user.id,'finance_order',id,'created',{firmId:firm.id,contractId:contract.id,amount,currency});
+ res.status(201).json({ok:true,id,message:'تم تسجيل أمر الخدمة.'});
+}));
+router.patch('/finance/orders/:id/status',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),next=clip(req.body?.status,20),db=getDB();
+ if(!['approved','cancelled'].includes(next))throw E.validation('الحالة المطلوبة غير مدعومة.');
+ const order=db.prepare("SELECT * FROM consultant_finance_orders WHERE id=? AND firm_id=?").get(req.params.id,firm.id);
+ if(!order)throw E.notFound('أمر الخدمة غير موجود.');
+ if(order.status!=='draft')throw E.conflict('يمكن تغيير حالة الأمر من مسودة فقط.');
+ if(next==='cancelled'&&db.prepare("SELECT 1 FROM consultant_finance_invoices WHERE order_id=? AND status<>'rejected'").get(order.id))throw E.conflict('لا يمكن إلغاء أمر مرتبط بفاتورة غير مرفوضة.');
+ db.prepare("UPDATE consultant_finance_orders SET status=?,approved_by=?,approved_at=?,updated_at=unixepoch() WHERE id=? AND firm_id=?").run(next,next==='approved'?req.user.id:null,next==='approved'?Math.floor(Date.now()/1000):null,order.id,firm.id);
+ marketEvent(req.user.id,'finance_order',order.id,'status',{status:next});
+ res.json({ok:true,status:next,message:next==='approved'?'تم اعتماد أمر الخدمة.':'تم إلغاء أمر الخدمة.'});
+}));
+router.post('/finance/invoices',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const {firm,contract}=financeContract(req,clip(req.body?.contractId,100));
+ const orderId=clip(req.body?.orderId,100)||null,invoiceNumber=clip(req.body?.invoiceNumber,80),invoiceDate=financeDate(req.body?.invoiceDate),dueDate=financeDate(req.body?.dueDate,false),currency=clip(req.body?.currency,3).toUpperCase(),amount=financeAmount(req.body?.amount),notes=clip(req.body?.notes,2000)||null,db=getDB();
+ if(!invoiceNumber||currency!==contract.currency)throw E.validation('رقم الفاتورة والعملة المطابقة للعقد مطلوبان.');
+ let ceiling=contract.agreed_amount;
+ if(orderId){
+  const order=db.prepare("SELECT * FROM consultant_finance_orders WHERE id=? AND firm_id=? AND contract_id=?").get(orderId,firm.id,contract.id);
+  if(!order||order.status!=='approved')throw E.conflict('يجب اختيار أمر خدمة معتمد مرتبط بالعقد.');
+  ceiling=order.amount;
+ }
+ const invoiced=db.prepare("SELECT COALESCE(SUM(amount),0) total FROM consultant_finance_invoices WHERE firm_id=? AND contract_id=? AND status<>'rejected' AND "+(orderId?"order_id=?":"order_id IS NULL")).get(...(orderId?[firm.id,contract.id,orderId]:[firm.id,contract.id])).total;
+ if(invoiced+amount>ceiling+0.000001)throw E.conflict('إجمالي الفواتير يتجاوز قيمة العقد أو أمر الخدمة.');
+ const id=uid('cfi_');
+ db.prepare("INSERT INTO consultant_finance_invoices(id,firm_id,contract_id,order_id,invoice_number,invoice_date,due_date,currency,amount,status,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,'submitted',?,?)").run(id,firm.id,contract.id,orderId,invoiceNumber,invoiceDate,dueDate,currency,amount,notes,req.user.id);
+ marketEvent(req.user.id,'finance_invoice',id,'submitted',{firmId:firm.id,contractId:contract.id,amount,currency});
+ res.status(201).json({ok:true,id,status:'submitted',message:'تم تقديم الفاتورة للمراجعة المالية.'});
+}));
+router.patch('/finance/invoices/:id/review',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),status=clip(req.body?.status,20),note=clip(req.body?.note,1000)||null,db=getDB();
+ if(!['approved','rejected'].includes(status))throw E.validation('اختر اعتماد الفاتورة أو رفضها.');
+ const invoice=db.prepare("SELECT * FROM consultant_finance_invoices WHERE id=? AND firm_id=?").get(req.params.id,firm.id);
+ if(!invoice)throw E.notFound('الفاتورة غير موجودة.');
+ if(invoice.status!=='submitted')throw E.conflict('يمكن مراجعة الفاتورة المقدمة فقط.');
+ db.prepare("UPDATE consultant_finance_invoices SET status=?,review_note=?,reviewed_by=?,reviewed_at=unixepoch(),updated_at=unixepoch() WHERE id=? AND firm_id=?").run(status,note,req.user.id,invoice.id,firm.id);
+ marketEvent(req.user.id,'finance_invoice',invoice.id,'reviewed',{status,note});
+ res.json({ok:true,status,message:status==='approved'?'تم اعتماد الفاتورة.':'تم رفض الفاتورة.'});
+}));
+router.post('/finance/payments',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
+ const firm=requireVerifiedFirm(req),invoiceId=clip(req.body?.invoiceId,100),paymentReference=clip(req.body?.paymentReference,100),paymentDate=financeDate(req.body?.paymentDate),currency=clip(req.body?.currency,3).toUpperCase(),amount=financeAmount(req.body?.amount),method=clip(req.body?.method,30),notes=clip(req.body?.notes,1000)||null,db=getDB();
+ if(!paymentReference||!['bank_transfer','cash','cheque','other'].includes(method))throw E.validation('مرجع الدفعة وطريقة السداد مطلوبان.');
+ const invoice=db.prepare("SELECT * FROM consultant_finance_invoices WHERE id=? AND firm_id=?").get(invoiceId,firm.id);
+ if(!invoice)throw E.notFound('الفاتورة غير موجودة.');
+ if(!['approved','partially_paid'].includes(invoice.status)||currency!==invoice.currency)throw E.conflict('يجب أن تكون الفاتورة معتمدة وبعملة مطابقة قبل تسجيل الدفعة.');
+ const paid=db.prepare("SELECT COALESCE(SUM(amount),0) total FROM consultant_finance_payments WHERE invoice_id=? AND firm_id=?").get(invoice.id,firm.id).total;
+ if(paid+amount>invoice.amount+0.000001)throw E.conflict('قيمة الدفعة تتجاوز الرصيد المستحق.');
+ const id=uid('cfp_');
+ db.transaction(()=>{
+  db.prepare("INSERT INTO consultant_finance_payments(id,firm_id,invoice_id,payment_reference,payment_date,currency,amount,method,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)").run(id,firm.id,invoice.id,paymentReference,paymentDate,currency,amount,method,notes,req.user.id);
+  const next=paid+amount>=invoice.amount-0.000001?'paid':'partially_paid';
+  db.prepare("UPDATE consultant_finance_invoices SET status=?,updated_at=unixepoch() WHERE id=? AND firm_id=?").run(next,invoice.id,firm.id);
+ })();
+ marketEvent(req.user.id,'finance_payment',id,'recorded',{invoiceId,amount,currency,method});
+ res.status(201).json({ok:true,id,message:'تم تسجيل الدفعة وتحديث رصيد الفاتورة.'});
+}));
+
 module.exports=router;
