@@ -192,7 +192,7 @@ test('consultant office tender desk keeps financial bids sealed until technical 
 
 test('consultant office team, reporting and subcontract documents/progress are tenant-scoped',async()=>{
  const team=await register('officeTeamMember','consultant');assert.equal(team.status,201);
- await grantConsultantDepartment('officeTenderOwner',owner.data.user.id,'hr');
+ await grantConsultantDepartment('officeTenderOwner',getDB().prepare("SELECT id FROM users WHERE email LIKE 'officeTenderOwner-%@example.test'").get().id,'hr');
  const hrSession=await call('officeTenderOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'hr'}});assert.equal(hrSession.status,200,JSON.stringify(hrSession.data));
  const added=await call('officeTenderOwner','POST','/api/consulting/firms/me/members',{body:{email:team.data.user.email,role:'staff'}});assert.equal(added.status,201,JSON.stringify(added.data));
  const list=await call('officeTenderOwner','GET','/api/consulting/firms/me/members');assert.equal(list.status,200);assert.ok(list.data.members.some(x=>x.user_id===team.data.user.id&&x.member_role==='staff'));
