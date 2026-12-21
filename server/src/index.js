@@ -365,7 +365,21 @@ async function bootstrapGAM() {
 function start() {
   fs.mkdirSync(config.UPLOAD_DIR, { recursive: true });
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
-  migrate(config.DB_PATH);              // idempotent
+  const startupDb = migrate(config.DB_PATH); // legacy schema; idempotent
+  try {
+    // Versioned ERP migrations are opt-in per service. Keep this disabled by default
+    // so production is never migrated merely because a new application build deploys.
+    if (process.env.ERP_MIGRATIONS_ENABLED === 'true') {
+      const { runMigrations } = require('./migrations/runner');
+      const result = runMigrations(startupDb, {
+        backupDir: config.DB_PATH === ':memory:' ? null : config.BACKUP_DIR,
+        log: (message) => console.log('[erp-migrate]', message)
+      });
+      console.log('[erp-migrate] completed:', JSON.stringify(result));
+    }
+  } finally {
+    startupDb.close();
+  }
 
   // GAM is included in the single startup opportunity cycle below. Do not
   // bootstrap it separately here: with scheduled sync disabled that would
