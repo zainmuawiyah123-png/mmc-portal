@@ -44,7 +44,8 @@ const departmentLabels={
 };
 async function selectBuyerDepartment(key){
  await API.request('POST','/erp-departments/session',{audience:'buyer',department:key});
- await load();
+ const destinations={requesting:'../org/index.html',procurement:'../procurement/index.html',finance:'./accounting.html',hr:'./hr.html'};
+ location.href=destinations[key]||'/erp/';
 }
 function renderBuyerDepartments(active){
  const host=$('departmentAccess');
