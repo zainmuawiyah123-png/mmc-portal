@@ -72,6 +72,83 @@ function clearDepartmentCookie(res) {
 
 function routerFactory() {
   const router = express.Router();
+
+  // Department membership administration is separate from operational access.
+  // Organization/company managers may invite existing tenant users, but cannot
+  // activate entitlements or access departmental records through these endpoints.
+  router.get('/memberships', A.requireAuth, wrap(async (req, res) => {
+    const audience = String(req.query?.audience || '');
+    const department = String(req.query?.department || '');
+    if (!DEPARTMENTS[audience] || !DEPARTMENTS[audience].has(department)) throw E.validation('الدائرة غير صحيحة.');
+    const db = getDB();
+    let tenantId;
+    if (audience === 'buyer') {
+      if (req.user.role !== 'buyer') throw E.forbidden();
+      const manager = db.prepare("SELECT org_id FROM org_members WHERE user_id=? AND role='manager'").get(req.user.id);
+      if (!manager) throw E.forbidden('إدارة عضويات الدوائر متاحة لمسؤول الجهة فقط.');
+      tenantId = manager.org_id;
+      const rows = db.prepare(`
+        SELECT m.user_id,u.name,u.email,m.member_role,m.status,m.created_at
+        FROM buyer_department_members m JOIN users u ON u.id=m.user_id
+        WHERE m.org_id=? AND m.department_key=? ORDER BY m.created_at
+      `).all(tenantId, department);
+      const entitlement = db.prepare('SELECT status,expires_at FROM buyer_department_entitlements WHERE org_id=? AND department_key=?').get(tenantId, department);
+      res.json({ audience, department, entitlement: entitlement || { status: 'inactive', expires_at: null }, members: rows });
+      return;
+    }
+    if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
+    const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
+    if (!manager) throw E.forbidden('إدارة عضويات الدوائر متاحة لمسؤول شركة المقاولات فقط.');
+    tenantId = manager.company_id;
+    const rows = db.prepare(`
+      SELECT m.user_id,u.name,u.email,m.member_role,m.status,m.created_at
+      FROM contractor_department_members m JOIN users u ON u.id=m.user_id
+      WHERE m.company_id=? AND m.department_key=? ORDER BY m.created_at
+    `).all(tenantId, department);
+    const entitlement = db.prepare('SELECT status,expires_at FROM contractor_department_entitlements WHERE company_id=? AND department_key=?').get(tenantId, department);
+    res.json({ audience, department, entitlement: entitlement || { status: 'inactive', expires_at: null }, members: rows });
+  }));
+
+  router.post('/memberships', A.requireAuth, wrap(async (req, res) => {
+    const audience = String(req.body?.audience || '');
+    const department = String(req.body?.department || '');
+    const userId = String(req.body?.userId || '').trim();
+    const role = String(req.body?.role || 'operator');
+    if (!DEPARTMENTS[audience] || !DEPARTMENTS[audience].has(department)) throw E.validation('الدائرة غير صحيحة.');
+    if (!userId || !['department_admin','operator','viewer'].includes(role)) throw E.validation('المستخدم والدور الداخلي مطلوبان.');
+    const db = getDB();
+    const now = Math.floor(Date.now()/1000);
+    if (audience === 'buyer') {
+      if (req.user.role !== 'buyer') throw E.forbidden();
+      const manager = db.prepare("SELECT org_id FROM org_members WHERE user_id=? AND role='manager'").get(req.user.id);
+      if (!manager) throw E.forbidden('إدارة عضويات الدوائر متاحة لمسؤول الجهة فقط.');
+      const tenantId = manager.org_id;
+      if (!db.prepare("SELECT 1 FROM org_members WHERE org_id=? AND user_id=?").get(tenantId,userId)) throw E.validation('المستخدم ليس عضواً في الجهة المشترية.');
+      db.transaction(()=>{
+        db.prepare("INSERT OR IGNORE INTO buyer_department_entitlements(org_id,department_key,status) VALUES(?,?,'inactive')").run(tenantId,department);
+        db.prepare(`INSERT INTO buyer_department_members(org_id,department_key,user_id,member_role,status,invited_by)
+          VALUES(?,?,?,?,'invited',?) ON CONFLICT(org_id,department_key,user_id)
+          DO UPDATE SET member_role=excluded.member_role,status='invited',invited_by=excluded.invited_by,updated_at=unixepoch()`)
+          .run(tenantId,department,userId,role,req.user.id);
+      })();
+      res.status(201).json({ok:true,audience,department,userId,role,status:'invited',entitlement:'inactive'});
+      return;
+    }
+    if (req.user.role !== 'contractor' || req.user.access_purpose === 'tenders') throw E.forbidden();
+    const manager = db.prepare("SELECT company_id FROM contractor_company_members WHERE user_id=? AND role='manager'").get(req.user.id);
+    if (!manager) throw E.forbidden('إدارة عضويات الدوائر متاحة لمسؤول شركة المقاولات فقط.');
+    const tenantId = manager.company_id;
+    if (!db.prepare("SELECT 1 FROM contractor_company_members WHERE company_id=? AND user_id=?").get(tenantId,userId)) throw E.validation('المستخدم ليس عضواً في شركة المقاولات.');
+    db.transaction(()=>{
+      db.prepare("INSERT OR IGNORE INTO contractor_department_entitlements(company_id,department_key,status) VALUES(?,?,'inactive')").run(tenantId,department);
+      db.prepare(`INSERT INTO contractor_department_members(company_id,department_key,user_id,member_role,status,invited_by)
+        VALUES(?,?,?,?,'invited',?) ON CONFLICT(company_id,department_key,user_id)
+        DO UPDATE SET member_role=excluded.member_role,status='invited',invited_by=excluded.invited_by,updated_at=unixepoch()`)
+        .run(tenantId,department,userId,role,req.user.id);
+    })();
+    res.status(201).json({ok:true,audience,department,userId,role,status:'invited',entitlement:'inactive'});
+  }));
+
   router.post('/session', A.requireAuth, wrap(async (req, res) => {
     const audience = String(req.body?.audience || '');
     const department = String(req.body?.department || '');
