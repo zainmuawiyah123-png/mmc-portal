@@ -228,8 +228,9 @@ function routerFactory() {
     }
     if (audience === 'consultant') {
       if (req.user.role !== 'consultant') throw E.forbidden();
-      const firm = db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND member_role='owner' AND status='active'").get(req.user.id);
-      if (!firm) throw E.forbidden('منح صلاحيات الدوائر متاح لمالك المكتب فقط.');
+      const firm = db.prepare("SELECT m.firm_id,m.member_role,f.verification_status FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=? AND m.member_role IN ('owner','manager') AND m.status='active'").get(req.user.id);
+      if (!firm || firm.verification_status !== 'verified') throw E.forbidden('إدارة صلاحيات الدوائر متاحة لمالك المكتب أو مديره بعد اعتماد المكتب.');
+      if (role === 'department_admin' && firm.member_role !== 'owner') throw E.forbidden('تعيين مدير دائرة متاح لمالك المكتب فقط.');
       if (!db.prepare("SELECT 1 FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.firm_id,userId)) throw E.validation('المستخدم ليس عضواً فعالاً في المكتب الاستشاري.');
       db.transaction(()=>{
         db.prepare("INSERT OR IGNORE INTO consultant_department_entitlements(firm_id,department_key,status) VALUES(?,?,'active')").run(firm.firm_id,department);
@@ -268,8 +269,10 @@ function routerFactory() {
     }
     if (audience === 'consultant') {
       if (req.user.role !== 'consultant') throw E.forbidden();
-      const firm = db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND member_role='owner' AND status='active'").get(req.user.id);
-      if (!firm || !db.prepare("SELECT 1 FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.firm_id,userId)) throw E.forbidden('لا تملك صلاحية إدارة عضوية هذا الموظف.');
+      const firm = db.prepare("SELECT m.firm_id,m.member_role,f.verification_status FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=? AND m.member_role IN ('owner','manager') AND m.status='active'").get(req.user.id);
+      if (!firm || firm.verification_status !== 'verified' || !db.prepare("SELECT 1 FROM consulting_firm_members WHERE firm_id=? AND user_id=? AND status='active'").get(firm.firm_id,userId)) throw E.forbidden('لا تملك صلاحية إدارة عضوية هذا الموظف.');
+      const target = db.prepare("SELECT member_role FROM consultant_department_members WHERE firm_id=? AND department_key=? AND user_id=? AND status='active'").get(firm.firm_id,department,userId);
+      if (target?.member_role === 'department_admin' && firm.member_role !== 'owner') throw E.forbidden('إلغاء صلاحية مدير الدائرة متاح لمالك المكتب فقط.');
       const result = db.prepare("UPDATE consultant_department_members SET status='revoked',updated_at=unixepoch() WHERE firm_id=? AND department_key=? AND user_id=?").run(firm.firm_id,department,userId);
       if (!result.changes) throw E.notFound('عضوية الموظف غير موجودة.');
       return res.json({ok:true,status:'revoked',audience,department,userId});
