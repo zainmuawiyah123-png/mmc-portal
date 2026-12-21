@@ -252,7 +252,8 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
     if(canTender&&canContracts){jobs.push(loadMarket(),loadFirmTenders());}
     if(canTender)jobs.push(loadFirmTenderProposalsMine());
     if(canFinance)jobs.push(loadConsultantFinance());
-     if(canDesign)jobs.push(loadConsultantDesign());\n     if(canHr)jobs.push(loadConsultantHr());
+     if(canDesign)jobs.push(loadConsultantDesign());
+     if(canHr)jobs.push(loadConsultantHr());
     if(currentFirmManager)jobs.push(loadFirmOperations());
     msg.textContent=jobs.length?'تم التحقق من المكتب. تعرض فقط الدوائر الممنوحة لهذا الحساب.':'تم التحقق من المكتب، لكن لم تُمنح لهذا الحساب صلاحية دخول أي دائرة بعد.';
     await Promise.all(jobs);
