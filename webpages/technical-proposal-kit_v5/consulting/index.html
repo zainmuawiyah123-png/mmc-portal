@@ -543,4 +543,56 @@ $('#firmForm').addEventListener('submit',async e=>{e.preventDefault();const f=ne
  observer.observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<script>
+(function(){
+ var translations={
+  'مراكز عمل المكتب الاستشاري':'Consulting Office Workspaces',
+  'اختر الدائرة لفتح لوحة التشغيل الخاصة بها. تخضع كل دائرة لصلاحيات موظفي المكتب.':'Select a department to open its workspace. Access is controlled by office permissions.',
+  'فرص الجهات':'Client Opportunities','الفرص الاستشارية وطلبات الخدمات':'Consulting opportunities and service requests','فتح الدائرة ←':'Open Department →',
+  'عطاءات المكاتب':'Firm Tenders','العطاءات الاستشارية المنشورة بين المكاتب':'Consulting tenders published by firms',
+  'عروضي للمكاتب':'My Proposals to Firms','متابعة العروض المقدمة إلى المكاتب الأخرى':'Track proposals submitted to other firms',
+  'إدارة العطاءات':'Tender Management','الإصدار والتقييم والترسية':'Issue, evaluate and award tenders',
+  'العقود والمشاريع':'Contracts & Projects','العقود ومتابعة التنفيذ':'Contracts and delivery tracking',
+  'عروضي للجهات':'My Client Proposals','العروض الاستشارية المقدمة ومتابعتها':'Submitted consulting proposals and tracking',
+  'التعاقدات الفرعية':'Subcontracts','إدارة الخدمات والتعاقدات الاستشارية الفرعية':'Manage subconsulting services and contracts',
+  'المحاسبة والمالية':'Accounting & Finance','أوامر الشراء والفواتير وسجل الدفعات':'Purchase orders, invoices and payment records',
+  'الموارد البشرية':'Human Resources','ملفات الموظفين والأقسام والحالة الوظيفية':'Employee records, departments and employment status',
+  'فريق المكتب والصلاحيات':'Office Team & Permissions','أعضاء المكتب وتوزيع صلاحيات الدوائر':'Office members and department permissions',
+  'التقارير':'Reports','تقارير أعمال المكتب ومؤشراته':'Office performance reports and indicators',
+  'الباقات والاشتراك':'Plans & Subscription','إدارة باقة المكتب والاشتراك':'Manage office plan and subscription',
+  'العودة إلى مراكز العمل':'Back to ERP Workspaces',
+  'MMC · CONSULTING ERP':'MMC · CONSULTING ERP'
+ };
+ function applyLanguage(lang){
+  if(lang!=='ar'&&lang!=='en')return;
+  try{localStorage.setItem('tpkit-portal-lang',lang)}catch(e){}
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('.consult-erp-home-head h2,.consult-erp-home-head p,.consult-erp-card b,.consult-erp-card small,.consult-erp-card .consult-erp-open,.consult-erp-back').forEach(function(el){
+   if(!el.dataset.arText)el.dataset.arText=el.textContent.trim();
+   el.textContent=lang==='ar'?el.dataset.arText:(translations[el.dataset.arText]||el.dataset.arText);
+  });
+  document.querySelectorAll('[data-consult-lang]').forEach(function(btn){var active=btn.dataset.consultLang===lang;btn.classList.toggle('on',active);btn.setAttribute('aria-pressed',String(active));});
+ }
+ document.addEventListener('click',function(e){
+  var langBtn=e.target.closest('[data-consult-lang]');
+  if(langBtn){e.preventDefault();applyLanguage(langBtn.dataset.consultLang);return;}
+  var card=e.target.closest('.consult-erp-card');
+  if(!card)return;
+  e.preventDefault();
+  var id=card.dataset.erpSection,target=document.getElementById(id),msg=document.getElementById('message');
+  if(!target){if(msg)msg.textContent='This workspace is not available.';return;}
+  if(target.hidden){
+   if(msg){msg.textContent='يرجى تسجيل الدخول بحساب المكتب المعتمد، أو طلب صلاحية لهذه الدائرة من مالك المكتب.';msg.scrollIntoView({behavior:'smooth',block:'center'});}
+   return;
+  }
+  document.querySelectorAll('.consult-layout main.wrap > section[id]').forEach(function(section){section.hidden=section.id!==id;});
+  var home=document.querySelector('.consult-erp-home');if(home)home.hidden=true;
+  if(!target.querySelector(':scope > .consult-erp-back')){
+   var back=document.createElement('button');back.type='button';back.className='btn ghost consult-erp-back';back.textContent='العودة إلى مراكز العمل';back.addEventListener('click',function(){document.querySelectorAll('.consult-layout main.wrap > section[id]').forEach(function(section){section.hidden=section.id!=='dashboard';});if(home)home.hidden=false;history.replaceState(null,'','');});target.insertBefore(back,target.firstChild);
+  }
+  history.replaceState(null,'','#'+id);target.scrollIntoView({behavior:'smooth',block:'start'});
+ });
+ applyLanguage((function(){try{return localStorage.getItem('tpkit-portal-lang')||'ar'}catch(e){return 'ar'}})());
+})();
+</script>
 </body></html>
