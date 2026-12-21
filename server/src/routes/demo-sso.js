@@ -228,7 +228,7 @@ router.post('/switch-procurement', A.requireAuth, wrap(async (req, res) => {
   const identity = ensureDemoProcurementIdentity();
   A.setSessionCookie(res, A.signToken(identity));
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ ok: true, redirect: '/org/' });
+  res.json({ ok: true, redirect: '/procurement/' });
 }));
 
 
