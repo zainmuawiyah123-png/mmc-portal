@@ -76,6 +76,26 @@ function routerFactory() {
   const router = express.Router();
 
   // Internal department permissions are granted by the organization/company manager.
+  router.get('/my-departments', A.requireAuth, wrap(async (req, res) => {
+    const db = getDB();
+    if (req.user.role === 'buyer') {
+      const tenant = db.prepare('SELECT org_id,role FROM org_members WHERE user_id=?').get(req.user.id);
+      if (!tenant) throw E.forbidden('حسابك غير مرتبط بجهة مشترية.');
+      const departments = tenant.role === 'manager'
+        ? [...DEPARTMENTS.buyer].map(key => ({key,role:'department_admin',status:'active'}))
+        : db.prepare("SELECT department_key key,member_role role,status FROM buyer_department_members WHERE org_id=? AND user_id=? AND status='active' ORDER BY department_key").all(tenant.org_id,req.user.id);
+      return res.json({audience:'buyer',tenantId:tenant.org_id,departments});
+    }
+    if (req.user.role === 'contractor' && req.user.access_purpose !== 'tenders') {
+      const tenant = db.prepare('SELECT company_id,role FROM contractor_company_members WHERE user_id=?').get(req.user.id);
+      if (!tenant) throw E.forbidden('حسابك غير مرتبط بشركة مقاولات.');
+      const departments = tenant.role === 'manager'
+        ? [...DEPARTMENTS.contractor].map(key => ({key,role:'department_admin',status:'active'}))
+        : db.prepare("SELECT department_key key,member_role role,status FROM contractor_department_members WHERE company_id=? AND user_id=? AND status='active' ORDER BY department_key").all(tenant.company_id,req.user.id);
+      return res.json({audience:'contractor',tenantId:tenant.company_id,departments});
+    }
+    throw E.forbidden('هذا الحساب لا يملك مساحة ERP داخلية.');
+  }));
   // Departments are included in the tenant ERP; no per-department subscription exists.
   router.get('/memberships', A.requireAuth, wrap(async (req, res) => {
     const audience = String(req.query?.audience || '');
