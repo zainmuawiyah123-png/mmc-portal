@@ -542,12 +542,11 @@ router.get('/finance/overview',requireDepartmentSession('consultant','finance'),
 router.post('/finance/orders',requireDepartmentSession('consultant','finance'),wrap(async(req,res)=>{
  const {firm,contract}=financeContract(req,clip(req.body?.contractId,100));
  if(!['awarded','active'].includes(contract.status))throw E.conflict('لا يمكن إصدار أمر خدمة إلا لعقد مسند أو قيد التنفيذ.');
- const orderNumber=clip(req.body?.orderNumber,80),description=clip(req.body?.description,2000),currency=clip(req.body?.currency,3).toUpperCase(),amount=financeAmount(req.body?.amount);
+ const orderNumber=clip(req.body?.orderNumber,80),description=clip(req.body?.description,2000),currency=clip(req.body?.currency,3).toUpperCase(),amount=financeAmount(req.body?.amount),db=getDB();
  if(!orderNumber||!description||currency!==contract.currency)throw E.validation('رقم الأمر والوصف والعملة المطابقة للعقد مطلوبة.');
- if(!['awarded','active'].includes(contract.status))throw E.conflict('لا يمكن إصدار أمر خدمة إلا لعقد مسند أو قيد التنفيذ.');
  const ordered=db.prepare("SELECT COALESCE(SUM(amount),0) total FROM consultant_finance_orders WHERE firm_id=? AND contract_id=? AND status<>'cancelled'").get(firm.id,contract.id).total;
  if(ordered+amount>contract.agreed_amount+0.000001)throw E.conflict('إجمالي أوامر الخدمة يتجاوز قيمة العقد.');
- const id=uid('cfo_'),db=getDB();
+ const id=uid('cfo_');
  db.prepare("INSERT INTO consultant_finance_orders(id,firm_id,contract_id,order_number,description,currency,amount,created_by) VALUES(?,?,?,?,?,?,?,?)").run(id,firm.id,contract.id,orderNumber,description,currency,amount,req.user.id);
  marketEvent(req.user.id,'finance_order',id,'created',{firmId:firm.id,contractId:contract.id,amount,currency});
  res.status(201).json({ok:true,id,message:'تم تسجيل أمر الخدمة.'});
