@@ -178,6 +178,11 @@ function createApp() {
     return sendFromWeb('consulting/index.html', res, next);
   });
 
+  // Operational ERP entry hub: links to the real, separately secured audience portals.
+  app.get(['/erp', '/erp/', '/erp/index.html'], (req, res, next) => {
+    return sendFromWeb('erp/index.html', res, next);
+  });
+
   // Unified public ERP demo: every audience enters through one comprehensive demo hub.
   app.get(['/erp-demo', '/erp-demo/', '/erp-demo/index.html'], (req, res, next) => {
     return sendFromWeb('erp-demo/index.html', res, next);
