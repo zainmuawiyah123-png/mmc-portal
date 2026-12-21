@@ -12,6 +12,7 @@ const { audit } = require('../lib/audit');
 const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
+const D = require('../lib/department-access');
 const O = require('../lib/org');
 const { AppError } = require('../lib/errors');
 
