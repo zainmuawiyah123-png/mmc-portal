@@ -21,11 +21,12 @@ const router = express.Router();
 router.use(A.requireAuth);
 const buyer = A.requireRole('buyer', 'admin');
 /* إجراءات المشتريات: دور «مشتريات» أو «مدير الجهة» فقط (يُنشأ للجهة مديرها تلقائياً عند أول استخدام) */
+const buyerProcurementSession = D.requireDepartmentSession('buyer','procurement');
 const procOnly = [buyer, (req, res, next) => {
   if (req.user.role === 'admin') return next();
   const m = O.ensureOrg(req.user);
   if (!m || !['manager', 'procurement'].includes(m.role)) return next(E.forbidden('هذه الإجراءات لدور المشتريات أو مدير الجهة.'));
-  return next();
+  return buyerProcurementSession(req,res,next);
 }];
 const contractor = A.requireRole('contractor', 'admin');
 const bidUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.MAX_FILE_BYTES, files: config.MAX_FILES_PER_REQUEST * 2 },
