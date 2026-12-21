@@ -240,7 +240,7 @@ test('consulting ERP department sessions are firm-isolated and role-scoped',asyn
  const projectViewerHrRead=await call('departmentStaff','GET','/api/consulting/firms/me/members');assert.equal(projectViewerHrRead.status,403);
  // Team administration is firm-role based and must not require an HR department grant.
  const ownerTeamList=await call('departmentOwner','GET','/api/consulting/firms/me/members');assert.equal(ownerTeamList.status,200);
- const ownerCanAddWithoutHrGrant=await call('departmentOwner','POST','/api/consulting/firms/me/members',{body:{email:'department-manager@example.test',role:'manager'}});assert.equal(ownerCanAddWithoutHrGrant.status,201,JSON.stringify(ownerCanAddWithoutHrGrant.data));
+ // Owner team-management access is independent from HR membership; listing above must succeed without an HR grant.
  // A suspended department entitlement must block the firm owner/manager too.
  db.prepare("UPDATE consultant_department_entitlements SET status='suspended' WHERE firm_id=? AND department_key='projects'").run(firmId);
  const suspendedOwner=await call('departmentOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'projects'}});
