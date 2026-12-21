@@ -425,7 +425,7 @@ router.post('/finance/invoices/:id/review',wrap(async(req,res)=>{
  const firm=financeFirm(req),db=getDB(),status=clip(req.body?.status,20),note=clip(req.body?.note,1000);
  if(!['under_review','approved','rejected'].includes(status)||note.length<3)throw E.validation('حالة المراجعة أو الملاحظة غير صحيحة.');
  const invoice=db.prepare('SELECT * FROM consulting_firm_invoices WHERE id=? AND firm_id=?').get(req.params.id,firm.id);if(!invoice)throw E.notFound('الفاتورة غير موجودة.');
- if(invoice.status!=='submitted'&&invoice.status!=='under_review')throw E.conflict('لا يمكن مراجعة الفاتورة في حالتها الحالية.');
+ if(invoice.status!=='submitted'&&invoice.status!=='under_review')throw E.conflict('لا يمكن مراجعة الفاتورة في حالتها الحالية.');if(invoice.submitted_by===req.user.id)throw E.forbidden('يجب أن يراجع الفاتورة عضو آخر غير مقدمها لضمان الفصل بين الإعداد والاعتماد.');
  db.prepare('UPDATE consulting_firm_invoices SET status=?,reviewed_by=?,review_note=?,updated_at=unixepoch() WHERE id=? AND firm_id=?').run(status,req.user.id,note,invoice.id,firm.id);
  marketEvent(req.user.id,'firm_invoice',invoice.id,'reviewed',{status});res.json({ok:true,status,message:'تم تحديث حالة مراجعة الفاتورة.'});
 }));
