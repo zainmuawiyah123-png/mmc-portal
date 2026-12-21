@@ -29,7 +29,8 @@ router.get('/me', wrap(async (req,res) => {
   requireConsultant(req);
   let firm=firmFor(req.user.id);
   res.setHeader('Cache-Control','no-store');
-  res.json({ firm: firm ? { id:firm.id, legalName:firm.legal_name, country:firm.country, registrationNumber:firm.registration_number, contactEmail:firm.contact_email, contactPhone:firm.contact_phone, specializations:JSON.parse(firm.specializations_json||'[]'), experienceSummary:firm.experience_summary, website:firm.website, verificationStatus:firm.verification_status, verificationNote:firm.verification_note, memberRole:firm.member_role, memberStatus:firm.member_status } : null, subscription: { plan:'free', professionalAvailable:false, professionalPrice:20, currency:'USD', billingCycle:'monthly' } });
+  const permissions=firm&&firm.member_status==='active'?getDB().prepare('SELECT department,can_view,can_manage FROM consulting_firm_member_permissions WHERE firm_id=? AND member_id=(SELECT id FROM consulting_firm_members WHERE firm_id=? AND user_id=?)').all(firm.id,firm.id,req.user.id):[];
+  res.json({ firm: firm ? { id:firm.id, legalName:firm.legal_name, country:firm.country, registrationNumber:firm.registration_number, contactEmail:firm.contact_email, contactPhone:firm.contact_phone, specializations:JSON.parse(firm.specializations_json||'[]'), experienceSummary:firm.experience_summary, website:firm.website, verificationStatus:firm.verification_status, verificationNote:firm.verification_note, memberRole:firm.member_role, memberStatus:firm.member_status, permissions } : null, subscription: { plan:'free', professionalAvailable:false, professionalPrice:20, currency:'USD', billingCycle:'monthly' } });
 }));
 
 router.post('/firms', wrap(async (req,res) => {
@@ -271,8 +272,8 @@ router.get('/documents/:ownerType/:ownerId',wrap(async(req,res)=>{
 
 // Independent tender desk for consulting offices: subcontracted consulting disciplines only.
 const consultingDisciplines=['engineering_design','site_supervision','project_management','quantity_surveying','geotechnical','environmental','transportation','water_wastewater','architecture','other'];
-function firmTenderOwner(req,id){
- const firm=requireFirmDepartment(req,'procurement',true);
+function firmTenderOwner(req,id,manage=true){
+ const firm=requireFirmDepartment(req,'procurement',manage);
  const tender=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=? AND firm_id=?').get(id,firm.id);
  if(!tender)throw E.notFound('العطاء الاستشاري غير موجود.');
  return {firm,tender};
@@ -312,12 +313,12 @@ router.post('/firm-tenders/:id/proposals',wrap(async(req,res)=>{
  res.status(201).json({proposal:{id,tenderId:t.id,status:'submitted'},message:'تم إرسال العرض الفني والمالي. يبقى العرض المالي محجوباً عن المكتب الطارح حتى اجتياز التقييم الفني.'});
 }));
 router.get('/firm-tenders/:id/proposals',wrap(async(req,res)=>{
- requireFirmDepartment(req,'procurement',false);const {tender}=firmTenderOwner(req,req.params.id);
+ const {tender}=firmTenderOwner(req,req.params.id,false);
  const rows=getDB().prepare(`SELECT p.id,p.firm_id,f.legal_name firm_name,f.country firm_country,p.technical_summary,p.methodology,p.team_summary,p.technical_score,p.status,p.created_at,p.financial_amount,p.currency,p.duration_days FROM consulting_firm_tender_proposals p JOIN consulting_firms f ON f.id=p.firm_id WHERE p.tender_id=? ORDER BY p.created_at`).all(tender.id);
  res.json({tender:{id:tender.id,reference:tender.reference,technicalThreshold:tender.technical_threshold},proposals:rows.map(p=>{const qualified=p.technical_score!==null&&p.technical_score>=tender.technical_threshold;return {...p,financial_amount:qualified?p.financial_amount:undefined,currency:qualified?p.currency:undefined,duration_days:qualified?p.duration_days:undefined,financialOpened:qualified};})});
 }));
 router.patch('/firm-tender-proposals/:id/evaluation',wrap(async(req,res)=>{
- const db=getDB(),p=db.prepare(`SELECT p.*,t.firm_id owner_firm_id,t.technical_threshold,t.status tender_status FROM consulting_firm_tender_proposals p JOIN consulting_firm_tenders t ON t.id=p.tender_id WHERE p.id=?`).get(req.params.id);
+ requireFirmDepartment(req,'technical',true);const db=getDB(),p=db.prepare(`SELECT p.*,t.firm_id owner_firm_id,t.technical_threshold,t.status tender_status FROM consulting_firm_tender_proposals p JOIN consulting_firm_tenders t ON t.id=p.tender_id WHERE p.id=?`).get(req.params.id);
  if(!p)throw E.notFound('العرض غير موجود.');
  const firm=requireFirmDepartment(req,'technical',true);if(firm.id!==p.owner_firm_id)throw E.notFound('العرض غير موجود.');
  if(p.tender_status!=='open')throw E.conflict('التقييم متاح للعطاء المفتوح فقط.');
@@ -392,7 +393,7 @@ router.put('/firms/me/members/:id/permissions',wrap(async(req,res)=>{
 // Consulting-office finance is tenant isolated: every query is scoped by firm_id.
 function financeFirm(req){return requireFirmDepartment(req,'finance',true);}
 function money(value){const n=Number(value);if(!Number.isFinite(n)||n<=0||Math.round(n*100)!==n*100)throw E.validation('المبلغ يجب أن يكون موجباً وبحد أقصى منزلتين عشريتين.');return n;}
-function financeDate(value){const s=clip(value,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s+'T00:00:00Z')))throw E.validation('التاريخ يجب أن يكون بصيغة YYYY-MM-DD.');return s;}
+function financeDate(value){const s=clip(value,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s+'T00:00:00Z'))||new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw E.validation('التاريخ يجب أن يكون بصيغة YYYY-MM-DD.');return s;}
 router.get('/finance/summary',wrap(async(req,res)=>{
  const firm=financeFirm(req),db=getDB();
  const invoices=db.prepare(`SELECT currency,SUM(amount) invoiced FROM consulting_firm_invoices WHERE firm_id=? AND status NOT IN ('rejected','cancelled') GROUP BY currency`).all(firm.id);
