@@ -135,12 +135,20 @@ router.get('/payroll/runs',wrap(async(req,res)=>{
 router.post('/payroll/runs',wrap(async(req,res)=>{
  const m=companyContext(req,['manager','finance']),b=req.body||{},period=clip(b.period,7),currency=clip(b.currency,3).toUpperCase(),db=getDB();
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)||!/^[A-Z]{3}$/.test(currency))throw E.validation('حدد فترة الرواتب والعملة بشكل صحيح.');
- const lastDay=new Date(Number(period.slice(0,4)),Number(period.slice(5,7)),0).toISOString().slice(0,10);
+ const lastDay=new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).toISOString().slice(0,10);
  const emps=db.prepare("SELECT e.id,c.basic_salary,c.allowances,c.deductions FROM contractor_erp_employees e JOIN contractor_payroll_compensation c ON c.company_id=e.company_id AND c.employee_id=e.id WHERE e.company_id=? AND e.status='active' AND c.is_active=1 AND c.currency=? AND c.effective_from<=? AND c.effective_from=(SELECT MAX(c2.effective_from) FROM contractor_payroll_compensation c2 WHERE c2.company_id=e.company_id AND c2.employee_id=e.id AND c2.currency=? AND c2.is_active=1 AND c2.effective_from<=?)").all(m.company_id,currency,lastDay,currency,lastDay);
  if(!emps.length)throw E.validation('لا يوجد موظفون نشطون لديهم استحقاقات مسجلة لهذه الفترة والعملة.');
+ const existing=db.prepare('SELECT id FROM contractor_payroll_runs WHERE company_id=? AND period=? AND currency=?').get(m.company_id,period,currency);
+ if(existing)throw E.conflict('يوجد مسير لهذه الفترة والعملة بالفعل؛ افتح المسير الموجود بدلاً من إنشاء نسخة مكررة.');
+ const settings=db.prepare('SELECT base_currency FROM contractor_currency_settings WHERE company_id=?').get(m.company_id);
+ const baseCurrency=settings?.base_currency||({JO:'JOD',SA:'SAR',AE:'AED',KW:'KWD',QA:'QAR',BH:'BHD',OM:'OMR',AU:'AUD',GB:'GBP',US:'USD'}[m.country]||'USD');
+ const fx=currency===baseCurrency?1:db.prepare('SELECT rate FROM contractor_exchange_rates WHERE company_id=? AND from_currency=? AND to_currency=? AND effective_date<=? ORDER BY effective_date DESC,created_at DESC LIMIT 1').get(m.company_id,currency,baseCurrency,lastDay)?.rate;
+ if(!fx)throw E.validation('لا يوجد سعر صرف مسجل من '+currency+' إلى '+baseCurrency+' بتاريخ الفترة أو قبله. أضف سعر الصرف أولاً.');
+ const fxRate=Number(fx);
  const id=uid('cprun_');let gross=0,deductions=0,net=0;
  const lines=emps.map(e=>{const g=Number(e.basic_salary)+Number(e.allowances),d=Number(e.deductions),n=g-d;if(n<0)throw E.validation('الاستقطاعات تتجاوز إجمالي الاستحقاق.');gross+=g;deductions+=d;net+=n;return {employeeId:e.id,basicSalary:e.basic_salary,allowances:e.allowances,deductions:d,netSalary:n};});
- db.transaction(()=>{db.prepare('INSERT INTO contractor_payroll_runs(id,company_id,period,currency,total_gross,total_deductions,total_net,created_by) VALUES(?,?,?,?,?,?,?,?)').run(id,m.company_id,period,currency,gross,deductions,net,req.user.id);const ins=db.prepare('INSERT INTO contractor_payroll_lines(id,company_id,run_id,employee_id,basic_salary,allowances,deductions,net_salary) VALUES(?,?,?,?,?,?,?,?)');for(const l of lines)ins.run(uid('cpline_'),m.company_id,id,l.employeeId,l.basicSalary,l.allowances,l.deductions,l.netSalary);})();
+ const baseGross=Math.round(gross*fxRate*100)/100,baseDeductions=Math.round(deductions*fxRate*100)/100,baseNet=Math.round(net*fxRate*100)/100;
+ db.transaction(()=>{db.prepare('INSERT INTO contractor_payroll_runs(id,company_id,period,currency,total_gross,total_deductions,total_net,created_by,base_currency,fx_rate,base_total_gross,base_total_deductions,base_total_net) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,m.company_id,period,currency,gross,deductions,net,req.user.id,baseCurrency,fxRate,baseGross,baseDeductions,baseNet);const ins=db.prepare('INSERT INTO contractor_payroll_lines(id,company_id,run_id,employee_id,basic_salary,allowances,deductions,net_salary) VALUES(?,?,?,?,?,?,?,?)');for(const l of lines)ins.run(uid('cpline_'),m.company_id,id,l.employeeId,l.basicSalary,l.allowances,l.deductions,l.netSalary);})();
  audit({action:'contractor_erp_payroll_draft_create',entity:'contractor_payroll_run',entityId:id,userId:req.user.id,ip:req.ip});
  res.status(201).json({run:db.prepare('SELECT * FROM contractor_payroll_runs WHERE id=? AND company_id=?').get(id,m.company_id),lines});
 }));
