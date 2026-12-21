@@ -87,23 +87,7 @@ body.is-dashboard-view #external{display:block!important}
   }
 }
 </style></head>
-<body><div class="p-top"><div class="brand"><span class="mark">M</span><span><span data-ar="بوابة المقاول" data-en="Contractor Portal">بوابة المقاول</span><small>MMC Electronic Tender Submission</small></span></div><div class="spacer"></div><button class="contractor-menu-trigger" id="contractorMenuToggle" type="button" aria-label="فتح القائمة / Open menu" aria-controls="contractorMenu" aria-expanded="false"><span></span><span></span><span></span></button><a class="btn ghost" id="contractorLoginLink" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fbid%2F">تسجيل الدخول</a><a class="btn amber" id="contractorRegisterLink" href="/portal/pt-9f3c7a1e5b2d/register.html?role=contractor">تسجيل شركة مقاولات</a><span id="contractorAccountSession" style="display:none;max-width:300px;padding:6px 10px;border:1px solid #dbe4ee;border-radius:9px;background:#f7fafc;font-size:12px;line-height:1.6"><b data-user-name></b><br><span data-user-email dir="ltr"></span></span><button class="btn ghost" id="logout" style="display:none"><span data-ar="تسجيل الخروج" data-en="Log out">تسجيل الخروج</span></button></div><div class="contractor-menu-backdrop" id="contractorMenuBackdrop"></div><div class="contractor-layout"><aside class="contractor-side" id="contractorMenu"><div class="contractor-side-title"><span data-ar="بوابة المقاول" data-en="Contractor Portal">بوابة المقاول</span></div>
-<div class="contractor-side-subtitle"><span data-ar="1 · العطاءات والفرص" data-en="1 · Tenders & Opportunities">1 · العطاءات والفرص</span></div>
-<a class="active" href="#dashboard" data-ar="لوحة التحكم" data-en="Dashboard">لوحة التحكم</a>
-<a href="../tender-opportunities/index.html" data-ar="دليل العطاءات العام" data-en="Public Tender Directory">دليل العطاءات العام</a>
-<div class="contractor-side-subtitle"><span data-ar="2 · تجهيز العرض" data-en="2 · Proposal Preparation">2 · تجهيز العرض</span></div>
-<a href="#technical-proposal" data-ar="تجهيز العرض الفني" data-en="Technical Proposal">تجهيز العرض الفني</a>
-<a href="#financial-proposal" data-ar="تجهيز العرض المالي والكميات" data-en="Financial Proposal & Quantities">تجهيز العرض المالي والكميات</a>
-<a href="#submission-documents" data-ar="نماذج التقديم والأدلة" data-en="Submission Forms & Guides">نماذج التقديم والأدلة</a>
-<div class="contractor-side-subtitle"><span data-ar="3 · التقديم وإدارة الأعمال" data-en="3 · Submission & Operations">3 · التقديم وإدارة الأعمال</span></div>
-<a href="../portal/pt-9f3c7a1e5b2d/index.html" data-ar="ملفاتي ومتابعة التقديم" data-en="My Files & Submission Tracking">ملفاتي ومتابعة التقديم</a>
-<a href="../project-finance/index.html" data-ar="أوامر الشراء والفواتير والمدفوعات" data-en="Purchase Orders, Invoices & Payments">أوامر الشراء والفواتير والمدفوعات</a>
-<a href="../post-award/index.html" data-ar="نماذج ما بعد الإحالة وإدارة التنفيذ" data-en="Post-Award Forms & Project Execution">نماذج ما بعد الإحالة وإدارة التنفيذ</a>
-<a href="#company-accounting" data-ar="محاسبة الشركة" data-en="Company Accounting">محاسبة الشركة</a>
-<a href="#company-hr" data-ar="الموارد البشرية والموظفون" data-en="Human Resources & Employees">الموارد البشرية والموظفون</a>
-<div class="contractor-side-subtitle"><span data-ar="4 · الحساب" data-en="4 · Account">4 · الحساب</span></div>
-<a href="#plans-section" data-ar="الباقات والاشتراك" data-en="Plans & Subscription">الباقات والاشتراك</a>
-</aside><main class="p-wrap"><div id="dashboard" class="p-head"><div class="eyebrow"><span data-ar="تقديم إلكتروني منفصل ومؤمّن" data-en="Separate secured electronic submission">تقديم إلكتروني منفصل ومؤمّن</span></div><h1><span data-ar="قدّم الفني والمالي دون كشف السعر للمقيّم" data-en="Submit technical and financial without revealing price to the evaluator">قدّم الفني والمالي دون كشف السعر للمقيّم</span></h1><p><span data-ar="أجب عن كل متطلب فني، ثم أدخل السعر. يحفظ النظام العرض المالي في قاعدة البيانات ولا يعرضه للجنة إلا بعد اجتياز الحد الفني." data-en="Answer each technical requirement, then enter your price. The system stores the financial offer in the database and shows it to the committee only after the technical threshold is passed.">أجب عن كل متطلب فني، ثم أدخل السعر. يحفظ النظام العرض المالي في قاعدة البيانات ولا يعرضه للجنة إلا بعد اجتياز الحد الفني.</span></p></div><div id="planbar" class="note"></div><section class="p-card" id="tender-directory-entry" style="border:2px solid #d0d5dd;background:#fffaf0"><div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><span class="eyebrow">MMC · PUBLIC TENDER DIRECTORY</span><h2 style="margin:6px 0"><span data-ar="دليل العطاءات العام" data-en="Public Tender Directory">دليل العطاءات العام</span></h2><p class="mini" style="margin:0"><span data-ar="تصفح العطاءات الأردنية والدولية ومصادر العراق ومصر من داخل بوابة المقاول، مع تفاصيل العطاءات والوثائق العامة المتاحة." data-en="Browse Jordanian and international tenders, including Iraq and Egypt sources, with tender details and publicly available documents.">تصفح العطاءات الأردنية والدولية ومصادر العراق ومصر من داخل بوابة المقاول، مع تفاصيل العطاءات والوثائق العامة المتاحة.</span></p></div><a class="btn amber lg" href="../tender-opportunities/index.html"><span data-ar="فتح دليل العطاءات" data-en="Open Tender Directory">فتح دليل العطاءات</span> ↗</a></div></section><div id="msg"></div><section class="p-card" id="detail" style="display:none"></section><section id="plans-section" class="p-card"><h2><span class="n">04</span> <span data-ar="باقات المقاول" data-en="Contractor plans">باقات المقاول</span></h2><p class="mini"><span data-ar="الباقة تحدّد عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً، وعدد العطاءات التي تجهّزها في «ملفاتي»." data-en="Your plan sets how many electronic submissions you can make on platform tenders in 365 days, and how many tenders you can prepare in “My files”.">الباقة تحدّد عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً، وعدد العطاءات التي تجهّزها في «ملفاتي».</span></p><div id="plans" style="overflow-x:auto"><span data-ar="جارٍ التحميل…" data-en="Loading…">جارٍ التحميل…</span></div></section><section id="proposal-kit" class="p-card">
+<body><div class="p-top"><div class="brand"><span class="mark">M</span><span><span data-ar="بوابة المقاول" data-en="Contractor Portal">بوابة المقاول</span><small>MMC Electronic Tender Submission</small></span></div><div class="spacer"></div><span id="contractorAccountSession" style="display:none;max-width:300px;padding:6px 10px;border:1px solid #dbe4ee;border-radius:9px;background:#f7fafc;font-size:12px;line-height:1.6"><b data-user-name></b><br><span data-user-email dir="ltr"></span></span><button class="btn ghost" id="logout" style="display:none"><span data-ar="تسجيل الخروج" data-en="Log out">تسجيل الخروج</span></button></div><div class="contractor-layout"></aside><main class="p-wrap"><div id="dashboard" class="p-head"><div class="eyebrow"><span data-ar="تقديم إلكتروني منفصل ومؤمّن" data-en="Separate secured electronic submission">تقديم إلكتروني منفصل ومؤمّن</span></div><h1><span data-ar="قدّم الفني والمالي دون كشف السعر للمقيّم" data-en="Submit technical and financial without revealing price to the evaluator">قدّم الفني والمالي دون كشف السعر للمقيّم</span></h1><p><span data-ar="أجب عن كل متطلب فني، ثم أدخل السعر. يحفظ النظام العرض المالي في قاعدة البيانات ولا يعرضه للجنة إلا بعد اجتياز الحد الفني." data-en="Answer each technical requirement, then enter your price. The system stores the financial offer in the database and shows it to the committee only after the technical threshold is passed.">أجب عن كل متطلب فني، ثم أدخل السعر. يحفظ النظام العرض المالي في قاعدة البيانات ولا يعرضه للجنة إلا بعد اجتياز الحد الفني.</span></p></div><section class="p-card" id="tender-directory-entry" style="border:2px solid #d0d5dd;background:#fffaf0"><div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><span class="eyebrow">MMC · PUBLIC TENDER DIRECTORY</span><h2 style="margin:6px 0"><span data-ar="دليل العطاءات العام" data-en="Public Tender Directory">دليل العطاءات العام</span></h2><p class="mini" style="margin:0"><span data-ar="تصفح العطاءات الأردنية والدولية ومصادر العراق ومصر من داخل بوابة المقاول، مع تفاصيل العطاءات والوثائق العامة المتاحة." data-en="Browse Jordanian and international tenders, including Iraq and Egypt sources, with tender details and publicly available documents.">تصفح العطاءات الأردنية والدولية ومصادر العراق ومصر من داخل بوابة المقاول، مع تفاصيل العطاءات والوثائق العامة المتاحة.</span></p></div><a class="btn amber lg" href="../tender-opportunities/index.html"><span data-ar="فتح دليل العطاءات" data-en="Open Tender Directory">فتح دليل العطاءات</span> ↗</a></div></section><div id="msg"></div><section class="p-card" id="detail" style="display:none"></section></section><section id="proposal-kit" class="p-card">
 <h2><span class="n">03</span> <span data-ar="مركز تجهيز العرض الفني والمالي" data-en="Technical & Financial Proposal Preparation">مركز تجهيز العرض الفني والمالي</span></h2>
 <p class="mini"><span data-ar="جميع متطلبات إعداد العرض مجمّعة هنا حسب نوع المستند. افتح النموذج المطلوب بالعربية أو الإنجليزية، واحتفظ بنسخة من ملفاتك ضمن ملفاتي." data-en="All proposal-preparation requirements are grouped here by document type. Open each template in Arabic or English, and keep your working files in My Files.">جميع متطلبات إعداد العرض مجمّعة هنا حسب نوع المستند. افتح النموذج المطلوب بالعربية أو الإنجليزية، واحتفظ بنسخة من ملفاتك ضمن ملفاتي.</span></p>
 <div class="kit-grid">
@@ -212,47 +196,7 @@ body.is-dashboard-view #external{display:block!important}
 function loadDocs(){var box=document.getElementById('tdocs');if(!box||(!current.documentsCount&&!current.fidic))return;API.request('GET','/procurement/tenders/'+current.id+'/documents').then(function(d){var h='<h3>'+T('وثائق العطاء','Tender documents')+'</h3>';
 if(d.fidic){h+='<div class="note">'+T('عقد FIDIC: ','FIDIC contract: ')+'<b>'+esc(T('ar','en')==='en'?d.fidic.bookEn:d.fidic.bookAr)+'</b>'+(d.fidic.edition?' · '+(d.fidic.edition==='other'?T('إصدار آخر','other edition'):d.fidic.edition):'')+(d.fidic.notes?'<br>'+esc(d.fidic.notes):'')+'<br><a href="'+esc(d.fidic.url)+'" target="_blank" rel="noopener">fidic.org</a></div>'}
 h+=d.documents.length?'<ul>'+d.documents.map(function(x){return '<li>'+esc(DK[x.kind]?T(DK[x.kind][0],DK[x.kind][1]):x.kind)+' — <a href="/api/procurement/tenders/'+esc(current.id)+'/documents/'+esc(x.id)+'">'+esc(x.name)+'</a> <span class="mini">'+Math.round(x.size/1024)+' KB</span></li>'}).join('')+'</ul>':'';box.innerHTML=h}).catch(function(){})}
-function money(n){return n===0?T('مجاني','Free'):'$'+n}
-function lim(n){return n===null||n===undefined?T('غير محدود','Unlimited'):n}
-function renderPlanCards(plans,currentKey){
- var box=document.getElementById('plans');
- if(!box)return;
- if(!Array.isArray(plans)||!plans.length){
-  box.innerHTML='<p class="mini">'+T('لا توجد باقات مقاول منشورة حالياً.','No contractor plans are currently published.')+'</p>';
-  return;
- }
- box.innerHTML='<div class="contractor-plan-grid">'+plans.map(function(q){
-  var selected=q.key===currentKey;
-  var login='../portal/pt-9f3c7a1e5b2d/login.html?next=billing.html%3Fplan%3D'+encodeURIComponent(q.key);
-  return '<article class="contractor-plan-card'+(selected?' is-current':'')+'">'+
-   (selected?'<div class="contractor-plan-current">'+T('باقتك الحالية','Your current plan')+'</div>':'')+
-   '<h3>'+esc(T('ar','en')==='en'?(q.nameEn||q.nameAr):(q.nameAr||q.nameEn))+'</h3>'+
-   '<div class="contractor-plan-prices"><div><strong>'+money(q.priceMonth)+'</strong><span>'+T('شهرياً','per month')+'</span></div><div><strong>'+money(q.priceYear)+'</strong><span>'+T('سنوياً','per year')+'</span></div></div>'+
-   '<ul><li>'+T('التقديمات الإلكترونية: ','E-submissions: ')+esc(lim(q.maxSubmissions))+'</li><li>'+T('عطاءات ملفاتي: ','My files tenders: ')+esc(lim(q.maxTenders))+'</li></ul>'+
-   '<a class="btn amber contractor-plan-action" href="'+login+'">'+(selected?T('إدارة الباقة أو تجديدها','Manage or renew plan'):T('اختيار الباقة والاشتراك','Choose plan & subscribe'))+'</a>'+
-  '</article>';
- }).join('')+'</div>';
-}
-function renderPlan(d){
- var p=d.plan.plan,u=d.plan.usage,s=d.plan.subscription,left=s&&s.endsAt?Math.max(0,Math.ceil((s.endsAt-Date.now()/1000)/86400)):null;
- document.getElementById('planbar').innerHTML=T('باقتك: <b>','Your plan: <b>')+esc(T('ar','en')==='en'?p.nameEn:p.nameAr)+'</b>'+(left!==null?T(' · ينتهي بعد ',' · ends in ')+left+T(' يوماً',' days'):'')+T(' · التقديمات الإلكترونية: <b>',' · E-submissions: <b>')+u.submissions+' / '+lim(p.maxSubmissions)+T('</b> (آخر 365 يوماً) · عطاءات «ملفاتي»: ','</b> (last 365 days) · “My files” tenders: ')+u.tenders+' / '+lim(p.maxTenders)+' · <a href="../portal/pt-9f3c7a1e5b2d/billing.html">'+T('إدارة الاشتراك','Manage subscription')+'</a>';
- API.request('GET','/billing/plans?audience=contractor').then(function(x){renderPlanCards(x.plans,p.key)}).catch(function(){document.getElementById('plans').innerHTML='<p>'+T('تعذّر تحميل الباقات حالياً.','Could not load plans.')+'</p>'});
-}
-function publicLoad(){
- document.querySelector('[data-user-name]').textContent='';
- document.getElementById('logout').style.display='none';
- document.getElementById('planbar').style.display='none';
- var planBox=document.getElementById('plans');
- if(planBox){
-  planBox.innerHTML='<span>'+T('جارٍ تحميل باقات المقاول…','Loading contractor plans…')+'</span>';
-  API.request('GET','/billing/plans?audience=contractor').then(function(x){
-   renderPlanCards(x.plans,null);
-  }).catch(function(error){
-   planBox.innerHTML='<p>'+T('تعذّر تحميل الباقات حالياً: ','Plans could not be loaded: ')+esc(error.message)+'</p>';
-  });
- }
-}
-publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textContent=d.user.name||'';document.querySelector('[data-user-email]').textContent=d.user.email||'';document.getElementById('contractorAccountSession').style.display='inline-block';document.getElementById('contractorLoginLink').style.display='none';document.getElementById('contractorRegisterLink').style.display='none';document.getElementById('logout').style.display='inline-flex';if(d.user.role==='contractor')renderPlan(d);if(!['contractor','admin'].includes(d.user.role))note('هذا المسار مخصص للمقاول.','warn')}).catch(function(){/* remain in public browse mode; never redirect a visitor to sign-in */});document.getElementById('logout').onclick=()=>API.logout().then(()=>location.replace('/')).catch(()=>note('تعذّر إكمال تسجيل الخروج. أعد المحاولة.','warn'));})();
+API.me().then(d=>{document.querySelector('[data-user-name]').textContent=d.user.name||'';document.querySelector('[data-user-email]').textContent=d.user.email||'';document.getElementById('contractorAccountSession').style.display='inline-block';document.getElementById('logout').style.display='inline-flex';if(!['contractor','admin'].includes(d.user.role))note('هذا المسار مخصص للمقاول.','warn')})document.getElementById('logout').onclick=()=>API.logout().then(()=>location.replace('/')).catch(()=>note('تعذّر إكمال تسجيل الخروج. أعد المحاولة.','warn'));})();
 </script><script>
 (function(){
   var root='/contractor-erp', accounts=[], departments=[];
@@ -297,36 +241,7 @@ publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textCo
     API.request('POST',root+'/employees',{fullName:name,employeeNumber:byId('cEmployeeNumber').value,email:byId('cEmployeeEmail').value,phone:byId('cEmployeePhone').value,jobTitle:byId('cEmployeeJob').value,departmentId:byId('cEmployeeDepartment').value||null}).then(function(){['cEmployeeName','cEmployeeNumber','cEmployeeEmail','cEmployeePhone','cEmployeeJob'].forEach(function(id){byId(id).value=''});return loadHr()}).catch(function(e){feedback('contractorHrMessage',e.message,true)});
   });
 })();
-</script><script>
-(function(){
-  var menu=document.getElementById('contractorMenu');
-  function jump(id){
-    var target=document.getElementById(id);
-    if(!target)return;
-    target.hidden=false;
-    target.style.display='block';
-    target.scrollIntoView({behavior:'smooth',block:'start'});
-    target.setAttribute('tabindex','-1');
-    target.focus({preventScroll:true});
-  }
-  ['company-accounting','company-hr'].forEach(function(id){
-    var link=menu&&menu.querySelector('a[href="#'+id+'"]');
-    if(!link)return;
-    link.addEventListener('click',function(e){
-      e.preventDefault();
-      if(location.hash!=='#'+id)history.pushState(null,'','#'+id);
-      jump(id);
-      if(menu.classList.contains('is-open')){
-        menu.classList.remove('is-open');
-        var backdrop=document.getElementById('contractorMenuBackdrop');
-        if(backdrop)backdrop.classList.remove('is-open');
-        var toggle=document.getElementById('contractorMenuToggle');
-        if(toggle)toggle.setAttribute('aria-expanded','false');
-      }
-    });
-  });
-})();
-</script><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script><script>(function(){var t=document.querySelector('.p-top');if(t&&window.MMC_I18N)MMC_I18N.mountSwitcher(t)})()</script><script>
+</script></script><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script><script>(function(){var t=document.querySelector('.p-top');if(t&&window.MMC_I18N)MMC_I18N.mountSwitcher(t)})()</script><script>
 (function(){
   var labels = {
     'العطاءات الدولية':'International Tenders',
@@ -351,48 +266,4 @@ publicLoad();API.me().then(d=>{document.querySelector('[data-user-name]').textCo
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',markStaticHeadings);
   else markStaticHeadings();
 })();
-</script><script>(function(){var t0=Date.now();window.addEventListener('mmc:lang',function(){if(Date.now()-t0>1500)location.reload()})})()</script><script>
-(function(){
- var toggle=document.getElementById('contractorMenuToggle');
- var menu=document.getElementById('contractorMenu');
- var backdrop=document.getElementById('contractorMenuBackdrop');
- if(!toggle||!menu||!backdrop)return;
- function closeMenu(){menu.classList.remove('is-open');backdrop.classList.remove('is-open');toggle.setAttribute('aria-expanded','false');}
- function openMenu(){menu.classList.add('is-open');backdrop.classList.add('is-open');toggle.setAttribute('aria-expanded','true');}
- toggle.addEventListener('click',function(){menu.classList.contains('is-open')?closeMenu():openMenu();});
- backdrop.addEventListener('click',closeMenu);
- menu.addEventListener('click',function(e){if(e.target.closest('a'))closeMenu();});
- document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu();});
-})();
-</script><script>
-(function(){
- var plans=document.getElementById('plans-section');
- var menu=document.getElementById('contractorMenu');
- if(!plans)return;
- function syncAccountView(){
-   var active=location.hash==='#plans-section';
-   var dashboard=!location.hash||location.hash==='#dashboard';
-   plans.classList.toggle('is-account-view',active);
-   document.body.classList.toggle('is-dashboard-view',dashboard);
-   if(active){
-     requestAnimationFrame(function(){plans.scrollIntoView({behavior:'smooth',block:'start'});});
-   }
- }
- if(menu){
-   menu.addEventListener('click',function(e){
-     var link=e.target.closest('a');
-     if(!link)return;
-     if(link.getAttribute('href')==='#plans-section'){
-       e.preventDefault();
-       if(location.hash!=='#plans-section') history.pushState(null,'','#plans-section');
-       syncAccountView();
-     }else if(link.getAttribute('href')&&link.getAttribute('href').charAt(0)==='#'){
-       plans.classList.remove('is-account-view');
-     }
-   });
- }
- window.addEventListener('hashchange',syncAccountView);
- window.addEventListener('popstate',syncAccountView);
- syncAccountView();
-})();
-</script></body></html>
+</script><script>(function(){var t0=Date.now();window.addEventListener('mmc:lang',function(){if(Date.now()-t0>1500)location.reload()})})()</script></script></script></body></html>
