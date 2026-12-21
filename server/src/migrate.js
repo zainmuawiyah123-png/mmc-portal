@@ -1522,6 +1522,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeTenderSubscriptionInvoiceLink(db);
   upgradeContractorTenderEntitlements(db);
   upgradePostAwardForms(db);
+  require('./migrations/021_consultant_general_ledger').up(db);
 
   return db;
 }
