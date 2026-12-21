@@ -22,7 +22,8 @@ function backupBefore(db,backupDir,version) {
   const stamp=new Date().toISOString().replace(/[:.]/g,'-');
   const target=path.join(backupDir,`pre-migration-${String(version).padStart(3,'0')}-${stamp}.db`);
   db.exec(`VACUUM INTO '${target.replace(/'/g,"''")}'`);
-  // Keep every pre-migration backup; retention must be managed by an explicit backup policy.\n  return target;
+  // Keep every pre-migration backup; retention must be managed by an explicit backup policy.
+  return target;
 }
 function runMigrations(db,opts={}) {
   const log=opts.log||(()=>{});
