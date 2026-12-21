@@ -168,6 +168,11 @@ function createApp() {
     return sendFromWeb('consulting/index.html', res, next);
   });
 
+  // Public read-only demo for the consulting ERP; all records are fictional and no API writes are exposed.
+  app.get(['/consulting-erp-demo', '/consulting-erp-demo/', '/consulting-erp-demo/index.html'], (req, res, next) => {
+    return sendFromWeb('consulting-erp-demo/index.html', res, next);
+  });
+
   // Legacy consultant browse URL now opens the full consulting-office portal, not the read-only market page.
   app.get('/public-browse/consultant.html', (req, res) => res.redirect(302, '/consulting/'));
 
