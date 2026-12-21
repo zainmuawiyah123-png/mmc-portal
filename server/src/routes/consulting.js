@@ -130,17 +130,17 @@ router.post('/requests',wrap(async(req,res)=>{const entity=requireVerifiedReques
 
 router.get('/requests/mine',wrap(async(req,res)=>{const entity=requireRequester(req);const rows=getDB().prepare(`SELECT r.id,r.reference,r.title,r.discipline,r.country,r.location,r.currency,r.budget_min,r.budget_max,r.closing_at,r.status,r.created_at,(SELECT COUNT(*) FROM consulting_proposals p WHERE p.request_id=r.id) proposal_count FROM consulting_service_requests r WHERE r.requester_entity_id=? ORDER BY r.created_at DESC`).all(entity.id);res.json({requests:rows});}));
 
-router.get('/requests/open',wrap(async(req,res)=>{requireVerifiedFirm(req);const now=Math.floor(Date.now()/1000);const rows=getDB().prepare(`SELECT r.id,r.reference,r.title,r.discipline,r.country,r.location,r.description,r.scope_json,r.currency,r.budget_min,r.budget_max,r.closing_at,r.created_at FROM consulting_service_requests r WHERE r.status='open' AND (r.closing_at IS NULL OR r.closing_at>?) ORDER BY r.created_at DESC LIMIT 200`).all(now);res.json({requests:rows.map(r=>({...r,scope:JSON.parse(r.scope_json||'[]'),scope_json:undefined}))});}));
+router.get('/requests/open',wrap(async(req,res)=>{requireFirmDepartment(req,'technical',false);const now=Math.floor(Date.now()/1000);const rows=getDB().prepare(`SELECT r.id,r.reference,r.title,r.discipline,r.country,r.location,r.description,r.scope_json,r.currency,r.budget_min,r.budget_max,r.closing_at,r.created_at FROM consulting_service_requests r WHERE r.status='open' AND (r.closing_at IS NULL OR r.closing_at>?) ORDER BY r.created_at DESC LIMIT 200`).all(now);res.json({requests:rows.map(r=>({...r,scope:JSON.parse(r.scope_json||'[]'),scope_json:undefined}))});}));
 
 router.post('/requests/:id/proposals',wrap(async(req,res)=>{const firm=requireFirmDepartment(req,'procurement',true),db=getDB();const r=db.prepare(`SELECT id,currency,status,closing_at FROM consulting_service_requests WHERE id=?`).get(req.params.id);if(!r||r.status!=='open'||(r.closing_at&&r.closing_at<=Math.floor(Date.now()/1000)))throw E.notFound('طلب الخدمة غير متاح للتقديم.');if(db.prepare('SELECT id FROM consulting_proposals WHERE request_id=? AND firm_id=?').get(r.id,firm.id))throw E.conflict('سبق لهذا المكتب تقديم عرض على طلب الخدمة.');const summary=clip(req.body?.technicalSummary,5000),method=clip(req.body?.methodology,5000),team=clip(req.body?.teamSummary,3000),amount=Number(req.body?.financialAmount),currency=clip(req.body?.currency,3).toUpperCase(),days=Number(req.body?.durationDays);if(summary.length<20||!Number.isFinite(amount)||amount<=0||currency!==r.currency||!Number.isInteger(days)||days<1||days>3650)throw E.validation('بيانات العرض الفني والمالي والعملة والمدة غير مكتملة أو غير مطابقة لعملة الطلب.');const id=uid('cprop_');db.prepare(`INSERT INTO consulting_proposals (id,request_id,firm_id,submitted_by,technical_summary,methodology,team_summary,financial_amount,currency,duration_days,validity_until) VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id,r.id,firm.id,req.user.id,summary,method||null,team||null,amount,currency,days,clip(req.body?.validityUntil,10)||null);marketEvent(req.user.id,'proposal',id,'submitted',{requestId:r.id,firmId:firm.id});res.status(201).json({proposal:{id,requestId:r.id,status:'submitted'},message:'تم تقديم العرض. لا يمكن للمكاتب الأخرى الاطلاع عليه.'});}));
 
-router.get('/proposals/mine',wrap(async(req,res)=>{const firm=requireVerifiedFirm(req);const rows=getDB().prepare(`SELECT p.id,p.request_id,p.technical_summary,p.financial_amount,p.currency,p.duration_days,p.status,p.created_at,r.reference,r.title request_title,r.status request_status FROM consulting_proposals p JOIN consulting_service_requests r ON r.id=p.request_id WHERE p.firm_id=? ORDER BY p.created_at DESC`).all(firm.id);res.json({proposals:rows});}));
+router.get('/proposals/mine',wrap(async(req,res)=>{const firm=requireFirmDepartment(req,'technical',false);const rows=getDB().prepare(`SELECT p.id,p.request_id,p.technical_summary,p.financial_amount,p.currency,p.duration_days,p.status,p.created_at,r.reference,r.title request_title,r.status request_status FROM consulting_proposals p JOIN consulting_service_requests r ON r.id=p.request_id WHERE p.firm_id=? ORDER BY p.created_at DESC`).all(firm.id);res.json({proposals:rows});}));
 
 router.get('/requests/:id/proposals',wrap(async(req,res)=>{const entity=requireRequester(req),db=getDB();const own=db.prepare('SELECT id FROM consulting_service_requests WHERE id=? AND requester_entity_id=?').get(req.params.id,entity.id);if(!own)throw E.notFound('طلب الخدمة غير موجود.');const rows=db.prepare(`SELECT p.id,p.firm_id,f.legal_name firm_name,f.country firm_country,f.specializations_json,p.technical_summary,p.methodology,p.team_summary,p.financial_amount,p.currency,p.duration_days,p.validity_until,p.status,p.created_at FROM consulting_proposals p JOIN consulting_firms f ON f.id=p.firm_id WHERE p.request_id=? ORDER BY p.created_at`).all(own.id);res.json({proposals:rows.map(p=>({...p,specializations:JSON.parse(p.specializations_json||'[]'),specializations_json:undefined}))});}));
 
 router.post('/requests/:id/award',wrap(async(req,res)=>{const entity=requireVerifiedRequester(req),db=getDB();const request=db.prepare(`SELECT * FROM consulting_service_requests WHERE id=? AND requester_entity_id=?`).get(req.params.id,entity.id);if(!request||request.status!=='open')throw E.notFound('طلب الخدمة غير متاح للترسية.');const proposal=db.prepare(`SELECT * FROM consulting_proposals WHERE id=? AND request_id=? AND status='submitted'`).get(clip(req.body?.proposalId,100),request.id);if(!proposal)throw E.notFound('العرض المحدد غير موجود أو لم يعد متاحاً.');const contractId=uid('ccon_'),contractRef=clip(req.body?.contractReference,80)||('CONS-'+contractId.slice(-10).toUpperCase());db.transaction(()=>{db.prepare(`UPDATE consulting_proposals SET status=CASE WHEN id=? THEN 'selected' ELSE 'rejected' END,updated_at=unixepoch() WHERE request_id=? AND status='submitted'`).run(proposal.id,request.id);db.prepare(`UPDATE consulting_service_requests SET status='awarded',updated_at=unixepoch() WHERE id=?`).run(request.id);db.prepare(`INSERT INTO consulting_contracts (id,request_id,proposal_id,requester_entity_id,firm_id,contract_reference,agreed_amount,currency,created_by) VALUES (?,?,?,?,?,?,?,?,?)`).run(contractId,request.id,proposal.id,entity.id,proposal.firm_id,contractRef,proposal.financial_amount,proposal.currency,req.user.id);})();marketEvent(req.user.id,'contract',contractId,'awarded',{requestId:request.id,proposalId:proposal.id});res.status(201).json({contract:{id:contractId,reference:contractRef,requestId:request.id,firmId:proposal.firm_id,amount:proposal.financial_amount,currency:proposal.currency,status:'awarded'},message:'تم اختيار المكتب وإنشاء سجل التعاقد.'});}));
 
-router.get('/contracts',wrap(async(req,res)=>{let rows;if(req.user.role==='consultant'){const firm=requireFirmMember(req);rows=getDB().prepare(`SELECT c.id,c.contract_reference,c.agreed_amount,c.currency,c.start_date,c.end_date,c.status,c.created_at,r.reference,r.title request_title,e.legal_name requester_name FROM consulting_contracts c JOIN consulting_service_requests r ON r.id=c.request_id JOIN consulting_requester_entities e ON e.id=c.requester_entity_id WHERE c.firm_id=? ORDER BY c.created_at DESC`).all(firm.id);}else if(req.user.role==='buyer'){const entity=requireRequester(req);rows=getDB().prepare(`SELECT c.id,c.contract_reference,c.agreed_amount,c.currency,c.start_date,c.end_date,c.status,c.created_at,r.reference,r.title request_title,f.legal_name firm_name FROM consulting_contracts c JOIN consulting_service_requests r ON r.id=c.request_id JOIN consulting_firms f ON f.id=c.firm_id WHERE c.requester_entity_id=? ORDER BY c.created_at DESC`).all(entity.id);}else throw E.forbidden('لا تملك صلاحية عرض عقود الاستشارات.');res.json({contracts:rows});}));
+router.get('/contracts',wrap(async(req,res)=>{let rows;if(req.user.role==='consultant'){const firm=requireFirmDepartment(req,'contracts',false);rows=getDB().prepare(`SELECT c.id,c.contract_reference,c.agreed_amount,c.currency,c.start_date,c.end_date,c.status,c.created_at,r.reference,r.title request_title,e.legal_name requester_name FROM consulting_contracts c JOIN consulting_service_requests r ON r.id=c.request_id JOIN consulting_requester_entities e ON e.id=c.requester_entity_id WHERE c.firm_id=? ORDER BY c.created_at DESC`).all(firm.id);}else if(req.user.role==='buyer'){const entity=requireRequester(req);rows=getDB().prepare(`SELECT c.id,c.contract_reference,c.agreed_amount,c.currency,c.start_date,c.end_date,c.status,c.created_at,r.reference,r.title request_title,f.legal_name firm_name FROM consulting_contracts c JOIN consulting_service_requests r ON r.id=c.request_id JOIN consulting_firms f ON f.id=c.firm_id WHERE c.requester_entity_id=? ORDER BY c.created_at DESC`).all(entity.id);}else throw E.forbidden('لا تملك صلاحية عرض عقود الاستشارات.');res.json({contracts:rows});}));
 
 function contractForUser(req,id){
  let row;
@@ -150,7 +150,7 @@ function contractForUser(req,id){
  if(!row)throw E.notFound('العقد غير موجود.');return row;
 }
 
-router.get('/contracts/:id/updates',wrap(async(req,res)=>{const contract=contractForUser(req,req.params.id);const rows=getDB().prepare(`SELECT u.id,u.update_type,u.progress_percent,u.note,u.created_at,a.name actor_name FROM consulting_contract_updates u JOIN users a ON a.id=u.actor_user_id WHERE u.contract_id=? ORDER BY u.created_at,u.id`).all(contract.id);res.json({updates:rows});}));
+router.get('/contracts/:id/updates',wrap(async(req,res)=>{if(req.user.role==='consultant')requireFirmDepartment(req,'contracts',false);const contract=contractForUser(req,req.params.id);const rows=getDB().prepare(`SELECT u.id,u.update_type,u.progress_percent,u.note,u.created_at,a.name actor_name FROM consulting_contract_updates u JOIN users a ON a.id=u.actor_user_id WHERE u.contract_id=? ORDER BY u.created_at,u.id`).all(contract.id);res.json({updates:rows});}));
 
 router.post('/contracts/:id/updates',wrap(async(req,res)=>{if(req.user.role==='consultant')requireFirmDepartment(req,'contracts',true);const contract=contractForUser(req,req.params.id);if(!['awarded','active'].includes(contract.status))throw E.conflict('لا يمكن إضافة تحديث بعد إغلاق العقد.');const type=clip(req.body?.type,20)||'progress',note=clip(req.body?.note,3000),pct=req.body?.progressPercent==null||req.body?.progressPercent===''?null:Number(req.body.progressPercent);if(!['progress','milestone','issue'].includes(type)||note.length<5||(pct!==null&&(!Number.isInteger(pct)||pct<0||pct>100)))throw E.validation('نوع التحديث أو نصه أو نسبة الإنجاز غير صحيحة.');const id=uid('ccu_');getDB().prepare(`INSERT INTO consulting_contract_updates (id,contract_id,actor_user_id,update_type,progress_percent,note) VALUES (?,?,?,?,?,?)`).run(id,contract.id,req.user.id,type,pct,note);marketEvent(req.user.id,'contract',contract.id,'update',{updateId:id,type,progressPercent:pct});res.status(201).json({update:{id,type,progressPercent:pct,note},message:'تم تسجيل تحديث تنفيذ الخدمة.'});}));
 
@@ -183,7 +183,7 @@ router.post('/firms/me/documents', (req,res,next)=>{try{requireConsultant(req);r
   res.status(201).json({documents:created,message:'تم رفع وثائق المكتب وإضافتها إلى ملف المراجعة.'});
 }));
 router.get('/firms/me/documents',wrap(async(req,res)=>{
-  const firm=requireFirmMember(req);
+  const firm=requireFirmDepartment(req,'admin',false);
   const rows=getDB().prepare('SELECT id,document_kind,original_name,mime,size,uploaded_at FROM consulting_firm_documents WHERE firm_id=? ORDER BY uploaded_at DESC').all(firm.id);
   res.json({documents:rows});
 }));
@@ -248,6 +248,7 @@ router.delete('/documents/:id',wrap(async(req,res)=>{if(req.user.role==='consult
 }));
 
 router.get('/documents/:id/download',wrap(async(req,res)=>{
+ if(req.user.role==='consultant')requireFirmDepartment(req,'contracts',false);
  const d=getDB().prepare('SELECT * FROM consulting_documents WHERE id=?').get(req.params.id);
  if(!d||!canReadDoc(req.user,d))throw E.notFound('الوثيقة غير موجودة.');
  const store=d.storage_driver==='s3'?require('../lib/storage/s3'):require('../lib/storage/local');
@@ -259,6 +260,7 @@ router.get('/documents/:id/download',wrap(async(req,res)=>{
 }));
 
 router.get('/documents/:ownerType/:ownerId',wrap(async(req,res)=>{
+ if(req.user.role==='consultant')requireFirmDepartment(req,'contracts',false);
  const ownerType=clip(req.params.ownerType,20);
  const owner=docOwner(req,ownerType,req.params.ownerId);
  const rows=getDB().prepare('SELECT * FROM consulting_documents WHERE owner_type=? AND owner_id=? ORDER BY uploaded_at').all(ownerType,req.params.ownerId);
@@ -276,12 +278,12 @@ function firmTenderOwner(req,id){
  return {firm,tender};
 }
 router.get('/firm-tenders/market',wrap(async(req,res)=>{
- const firm=requireVerifiedFirm(req),now=Math.floor(Date.now()/1000);
+ const firm=requireFirmDepartment(req,'procurement',false),now=Math.floor(Date.now()/1000);
  const rows=getDB().prepare(`SELECT t.id,t.reference,t.title,t.discipline,t.country,t.location,t.description,t.scope_json,t.currency,t.budget_min,t.budget_max,t.closing_at,t.technical_threshold,t.created_at,f.legal_name publisher_name FROM consulting_firm_tenders t JOIN consulting_firms f ON f.id=t.firm_id WHERE t.status='open' AND t.firm_id<>? AND (t.closing_at IS NULL OR t.closing_at>?) ORDER BY t.created_at DESC LIMIT 200`).all(firm.id,now);
  res.json({tenders:rows.map(x=>({...x,scope:JSON.parse(x.scope_json||'[]'),scope_json:undefined}))});
 }));
 router.get('/firm-tenders/mine',wrap(async(req,res)=>{
- const firm=requireVerifiedFirm(req);
+ const firm=requireFirmDepartment(req,'procurement',false);
  const rows=getDB().prepare(`SELECT t.id,t.reference,t.title,t.discipline,t.country,t.location,t.description,t.currency,t.budget_min,t.budget_max,t.closing_at,t.technical_threshold,t.status,t.created_at,(SELECT COUNT(*) FROM consulting_firm_tender_proposals p WHERE p.tender_id=t.id) proposal_count FROM consulting_firm_tenders t WHERE t.firm_id=? ORDER BY t.created_at DESC`).all(firm.id);
  res.json({tenders:rows});
 }));
@@ -310,7 +312,7 @@ router.post('/firm-tenders/:id/proposals',wrap(async(req,res)=>{
  res.status(201).json({proposal:{id,tenderId:t.id,status:'submitted'},message:'تم إرسال العرض الفني والمالي. يبقى العرض المالي محجوباً عن المكتب الطارح حتى اجتياز التقييم الفني.'});
 }));
 router.get('/firm-tenders/:id/proposals',wrap(async(req,res)=>{
- const {tender}=firmTenderOwner(req,req.params.id);
+ requireFirmDepartment(req,'procurement',false);const {tender}=firmTenderOwner(req,req.params.id);
  const rows=getDB().prepare(`SELECT p.id,p.firm_id,f.legal_name firm_name,f.country firm_country,p.technical_summary,p.methodology,p.team_summary,p.technical_score,p.status,p.created_at,p.financial_amount,p.currency,p.duration_days FROM consulting_firm_tender_proposals p JOIN consulting_firms f ON f.id=p.firm_id WHERE p.tender_id=? ORDER BY p.created_at`).all(tender.id);
  res.json({tender:{id:tender.id,reference:tender.reference,technicalThreshold:tender.technical_threshold},proposals:rows.map(p=>{const qualified=p.technical_score!==null&&p.technical_score>=tender.technical_threshold;return {...p,financial_amount:qualified?p.financial_amount:undefined,currency:qualified?p.currency:undefined,duration_days:qualified?p.duration_days:undefined,financialOpened:qualified};})});
 }));
@@ -341,7 +343,7 @@ router.post('/firm-tenders/:id/award',wrap(async(req,res)=>{requireFirmDepartmen
  res.status(201).json({contract:{id,reference:ref,amount:p.financial_amount,currency:p.currency,status:'awarded'},message:'تمت ترسية الخدمة الاستشارية الفرعية وإنشاء سجل التعاقد.'});
 }));
 router.get('/firm-subcontracts',wrap(async(req,res)=>{
- const firm=requireVerifiedFirm(req);
+ const firm=requireFirmDepartment(req,'contracts',false);
  const rows=getDB().prepare(`SELECT c.id,c.owner_firm_id,c.selected_firm_id,c.contract_reference,c.agreed_amount,c.currency,c.status,c.created_at,t.reference,t.title tender_title,owner.legal_name owner_firm_name,selected.legal_name selected_firm_name FROM consulting_firm_subcontracts c JOIN consulting_firm_tenders t ON t.id=c.tender_id JOIN consulting_firms owner ON owner.id=c.owner_firm_id JOIN consulting_firms selected ON selected.id=c.selected_firm_id WHERE c.owner_firm_id=? OR c.selected_firm_id=? ORDER BY c.created_at DESC`).all(firm.id,firm.id);
  res.json({contracts:rows});
 }));
@@ -390,7 +392,7 @@ router.put('/firms/me/members/:id/permissions',wrap(async(req,res)=>{
 // Consulting-office finance is tenant isolated: every query is scoped by firm_id.
 function financeFirm(req){return requireFirmDepartment(req,'finance',true);}
 function money(value){const n=Number(value);if(!Number.isFinite(n)||n<=0||Math.round(n*100)!==n*100)throw E.validation('المبلغ يجب أن يكون موجباً وبحد أقصى منزلتين عشريتين.');return n;}
-function financeDate(value){const s=clip(value,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(s)||!Number.isFinite(Date.parse(s+'T00:00:00Z')))throw E.validation('التاريخ يجب أن يكون بصيغة YYYY-MM-DD.');return s;}
+function financeDate(value){const s=clip(value,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s+'T00:00:00Z')))throw E.validation('التاريخ يجب أن يكون بصيغة YYYY-MM-DD.');return s;}
 router.get('/finance/summary',wrap(async(req,res)=>{
  const firm=financeFirm(req),db=getDB();
  const invoices=db.prepare(`SELECT currency,SUM(amount) invoiced FROM consulting_firm_invoices WHERE firm_id=? AND status NOT IN ('rejected','cancelled') GROUP BY currency`).all(firm.id);
@@ -459,7 +461,7 @@ function subcontractForFirmUser(req,id){
  return {firm,contract:row};
 }
 router.get('/firm-subcontracts/:id/updates',wrap(async(req,res)=>{
- const {contract}=subcontractForFirmUser(req,req.params.id);
+ requireFirmDepartment(req,'contracts',false);const {contract}=subcontractForFirmUser(req,req.params.id);
  const rows=getDB().prepare(`SELECT u.id,u.update_type,u.progress_percent,u.note,u.created_at,a.name actor_name FROM consulting_firm_subcontract_updates u JOIN users a ON a.id=u.actor_user_id WHERE u.subcontract_id=? ORDER BY u.created_at,u.id`).all(contract.id);
  res.json({updates:rows});
 }));
@@ -495,12 +497,12 @@ router.post('/firm-subcontracts/:id/documents',(req,res,next)=>{try{req.authoriz
  res.status(201).json({documents:created,message:'تم رفع وثائق التعاقد الفرعي.'});
 }));
 router.get('/firm-subcontracts/:id/documents',wrap(async(req,res)=>{
- const {contract}=subcontractForFirmUser(req,req.params.id);
+ requireFirmDepartment(req,'contracts',false);const {contract}=subcontractForFirmUser(req,req.params.id);
  const rows=getDB().prepare('SELECT id,document_kind,original_name,mime,size,uploaded_at FROM consulting_firm_subcontract_documents WHERE subcontract_id=? ORDER BY uploaded_at DESC').all(contract.id);
  res.json({documents:rows});
 }));
 router.get('/firm-subcontracts/:id/documents/:docId/download',wrap(async(req,res)=>{
- const {contract}=subcontractForFirmUser(req,req.params.id);
+ requireFirmDepartment(req,'contracts',false);const {contract}=subcontractForFirmUser(req,req.params.id);
  const d=getDB().prepare('SELECT * FROM consulting_firm_subcontract_documents WHERE id=? AND subcontract_id=?').get(req.params.docId,contract.id);
  if(!d)throw E.notFound('وثيقة التعاقد غير موجودة.');
  const store=d.storage_driver==='s3'?require('../lib/storage/s3'):require('../lib/storage/local');
@@ -526,14 +528,14 @@ router.post('/firm-tenders/:id/documents',(req,res,next)=>{try{req.authorizedFir
  res.status(201).json({documents:created,message:'تم إرفاق وثائق العطاء.'});
 }));
 router.get('/firm-tenders/:id/documents',wrap(async(req,res)=>{
- const firm=requireVerifiedFirm(req),t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);
+ const firm=requireFirmDepartment(req,'procurement',false),t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);
  if(!t)throw E.notFound('العطاء غير موجود.');
  if(t.status!=='open'&&t.firm_id!==firm.id&&!getDB().prepare('SELECT 1 FROM consulting_firm_tender_proposals WHERE tender_id=? AND firm_id=?').get(t.id,firm.id))throw E.notFound('العطاء غير موجود.');
  const rows=getDB().prepare('SELECT id,document_kind,original_name,mime,size,uploaded_at FROM consulting_firm_tender_documents WHERE tender_id=? ORDER BY uploaded_at DESC').all(t.id);
  res.json({documents:rows});
 }));
 router.get('/firm-tenders/:id/documents/:docId/download',wrap(async(req,res)=>{
- const firm=requireVerifiedFirm(req),t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);
+ const firm=requireFirmDepartment(req,'procurement',false),t=getDB().prepare('SELECT * FROM consulting_firm_tenders WHERE id=?').get(req.params.id);
  if(!t)throw E.notFound('العطاء غير موجود.');
  if(t.status!=='open'&&t.firm_id!==firm.id&&!getDB().prepare('SELECT 1 FROM consulting_firm_tender_proposals WHERE tender_id=? AND firm_id=?').get(t.id,firm.id))throw E.notFound('العطاء غير موجود.');
  const d=getDB().prepare('SELECT * FROM consulting_firm_tender_documents WHERE id=? AND tender_id=?').get(req.params.docId,t.id);
@@ -561,13 +563,13 @@ router.post('/firm-tender-proposals/:id/documents',(req,res,next)=>{try{requireF
  res.status(201).json({documents:created,message:'تم رفع وثائق العرض.'});
 }));
 router.get('/firm-tender-proposals/:id/documents',wrap(async(req,res)=>{
- const access=officeBidDocAccess(req,req.params.id);
+ requireFirmDepartment(req,'procurement',false);const access=officeBidDocAccess(req,req.params.id);
  const rows=getDB().prepare('SELECT id,document_kind,original_name,mime,size,uploaded_at FROM consulting_firm_tender_proposal_documents WHERE proposal_id=? ORDER BY uploaded_at DESC').all(access.proposal.id);
  const visible=rows.filter(d=>access.isBidder||d.document_kind!=='financial'||access.financialOpened);
  res.json({documents:visible,financialOpened:access.financialOpened});
 }));
 router.get('/firm-tender-proposals/:id/documents/:docId/download',wrap(async(req,res)=>{
- const access=officeBidDocAccess(req,req.params.id);
+ requireFirmDepartment(req,'procurement',false);const access=officeBidDocAccess(req,req.params.id);
  const d=getDB().prepare('SELECT * FROM consulting_firm_tender_proposal_documents WHERE id=? AND proposal_id=?').get(req.params.docId,access.proposal.id);
  if(!d||(!access.isBidder&&d.document_kind==='financial'&&!access.financialOpened))throw E.notFound('وثيقة العرض غير موجودة.');
  const store=d.storage_driver==='s3'?require('../lib/storage/s3'):require('../lib/storage/local');
@@ -576,7 +578,7 @@ router.get('/firm-tender-proposals/:id/documents/:docId/download',wrap(async(req
  (await store.stream(d.storage_key)).pipe(res);
 }));
 router.get('/firm-tender-proposals/mine',wrap(async(req,res)=>{
- const firm=requireVerifiedFirm(req);
+ const firm=requireFirmDepartment(req,'procurement',false);
  const rows=getDB().prepare(`SELECT p.id,p.tender_id,p.technical_summary,p.technical_score,p.status,p.created_at,t.reference,t.title tender_title,t.status tender_status,t.technical_threshold,owner.legal_name owner_firm_name FROM consulting_firm_tender_proposals p JOIN consulting_firm_tenders t ON t.id=p.tender_id JOIN consulting_firms owner ON owner.id=t.firm_id WHERE p.firm_id=? ORDER BY p.created_at DESC`).all(firm.id);
  res.json({proposals:rows});
 }));
