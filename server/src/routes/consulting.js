@@ -13,7 +13,7 @@ function firmFor(userId) {
   return getDB().prepare(`SELECT f.*, m.member_role, m.status member_status FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=?`).get(userId) || null;
 }
 function requireConsultant(req) { if (req.user.role !== 'consultant') throw E.forbidden('هذه الخدمة مخصصة لحسابات المكاتب الاستشارية.'); }
-function requireOwner(req, firm) { if (!firm || firm.member_status !== 'active' || firm.member_role !== 'owner') throw E.notFound('ملف المكتب غير موجود.'); }
+function requireOwner(req, firm) { if (!firm || firm.member_status !== 'active') throw E.notFound('ملف المكتب غير موجود.'); if(firm.member_role!=='owner')throw E.forbidden('إدارة أعضاء المكتب وصلاحياتهم متاحة لمالك المكتب فقط.'); }
 function requireFirmManager(req) { const firm=requireVerifiedFirm(req); if(!['owner','manager'].includes(firm.member_role)) throw E.forbidden('تتطلب هذه العملية صلاحية مالك المكتب أو مديره.'); return firm; }
 const firmDepartments=['technical','procurement','contracts','finance','hr','admin'];
 function requireFirmDepartment(req,department,manage=true){
@@ -585,7 +585,7 @@ router.get('/firm-tender-proposals/:id/documents/:docId/download',wrap(async(req
  (await store.stream(d.storage_key)).pipe(res);
 }));
 router.get('/firm-tender-proposals/mine',wrap(async(req,res)=>{
- const firm=requireFirmDepartment(req,'procurement',false);
+ const firm=requireFirmDepartment(req,'technical',false);
  const rows=getDB().prepare(`SELECT p.id,p.tender_id,p.technical_summary,p.technical_score,p.status,p.created_at,t.reference,t.title tender_title,t.status tender_status,t.technical_threshold,owner.legal_name owner_firm_name FROM consulting_firm_tender_proposals p JOIN consulting_firm_tenders t ON t.id=p.tender_id JOIN consulting_firms owner ON owner.id=t.firm_id WHERE p.firm_id=? ORDER BY p.created_at DESC`).all(firm.id);
  res.json({proposals:rows});
 }));
