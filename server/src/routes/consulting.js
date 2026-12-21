@@ -118,6 +118,13 @@ function requireRequester(req){if(req.user.role!=='buyer')throw E.forbidden('ه�
 function requireVerifiedRequester(req){const e=requireRequester(req);if(e.verification_status!=='verified')throw E.forbidden('يجب توثيق ملف الجهة الطالبة قبل نشر طلبات الخدمات.');return e;}
 function requireFirmMember(req){requireConsultant(req);const f=firmFor(req.user.id);if(!f||f.member_status!=='active')throw E.forbidden('لا توجد عضوية مكتب استشاري فعالة لهذا الحساب.');return f;}
 function requireVerifiedFirm(req){const f=requireFirmMember(req);if(f.verification_status!=='verified')throw E.forbidden('يجب تسجيل المكتب واستكمال التحقق القانوني قبل دخول سوق الخدمات.');return f;}
+function hasActiveFirmSubscription(firmId){
+ return !!getDB().prepare(`SELECT 1 FROM consulting_firm_members m
+  JOIN subscriptions s ON s.user_id=m.user_id AND s.status='active'
+  JOIN plans p ON p.key=s.plan_key AND p.audience='consultant' AND p.key<>'free'
+  WHERE m.firm_id=? AND m.status='active' AND (s.ends_at IS NULL OR s.ends_at>?)
+  LIMIT 1`).get(firmId,Math.floor(Date.now()/1000));
+}
 function marketEvent(userId,type,id,action,detail){getDB().prepare(`INSERT INTO consulting_market_events (id,actor_user_id,entity_type,entity_id,action,detail_json) VALUES (?,?,?,?,?,?)`).run(uid('cme_'),userId,type,id,action,detail?JSON.stringify(detail):null);}
 const marketCurrency=['USD','JOD','SAR','AED','AUD'];
 const requesterConsultingDisciplines=['هندسة مدنية','هندسة إنشائية','تصميم معماري','هندسة ميكانيكية','هندسة كهربائية','الإشراف الهندسي','إدارة المشاريع','حصر الكميات','الجيوتقنية','الدراسات البيئية','الطرق والنقل','المياه والصرف الصحي','التخطيط الحضري','مسح الأراضي','خدمات استشارية أخرى','Civil Engineering'];
@@ -308,7 +315,7 @@ router.post('/firm-tenders',wrap(async(req,res)=>{requireFirmDepartment(req,'pro
  const id=uid('cft_'),reference='CFT-'+id.slice(-10).toUpperCase();
  const existingEntitlement=db.prepare('SELECT first_tender_id FROM consulting_firm_tender_entitlements WHERE firm_id=?').get(firm.id);
  const firstTenderFree=!existingEntitlement;
- if(!firstTenderFree&&!A.hasActivePaidSubscription(req.user.id,'consultant'))throw E.forbidden('استخدم المكتب عطاءه المجاني الأول. لنشر عطاءات إضافية يلزم اشتراك المكتب الاحترافي الفعّال بقيمة 20 USD شهرياً.');
+ if(!firstTenderFree&&!hasActiveFirmSubscription(firm.id))throw E.forbidden('استخدم المكتب عطاءه المجاني الأول. لنشر عطاءات إضافية يلزم اشتراك المكتب الاحترافي الفعّال بقيمة 20 USD شهرياً.');
  db.transaction(()=>{
   db.prepare(`INSERT INTO consulting_firm_tenders (id,reference,firm_id,created_by,title,discipline,country,location,description,scope_json,currency,budget_min,budget_max,closing_at,technical_threshold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,reference,firm.id,req.user.id,title,discipline,country,location||null,description,JSON.stringify(scope),currency,min,max,closingAt,threshold);
   if(firstTenderFree)db.prepare('INSERT INTO consulting_firm_tender_entitlements(firm_id,first_tender_id) VALUES(?,?)').run(firm.id,id);
