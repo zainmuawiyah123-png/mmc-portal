@@ -155,11 +155,12 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
  }
  let currentFirmId=null,currentFirmOwner=false,currentFirmManager=false;
  async function openDepartment(department){return api('/erp-departments/session',{method:'POST',body:JSON.stringify({audience:'consultant',department})});}
- async function loadFirmOperations(showReports){
+ let canViewFirmReports=false;
+ async function loadFirmOperations(){
   const members=await api('/consulting/firms/me/members');
-  const reports=showReports?await api('/consulting/reports/summary'):null;
+  const reports=canViewFirmReports?await api('/consulting/reports/summary'):null;
   const box=$('#firmMembersList');box.replaceChildren();$('#firmMemberForm').hidden=!currentFirmOwner;
-  members.members.forEach(m=>{const row=node('div',undefined,'mine');row.append(node('b',(m.name||m.email)+' · '+m.email));row.append(node('p',(m.member_role==='owner'?'مالك':m.member_role==='manager'?'مدير':'موظف')+' · '+(m.status==='active'?'فعال':'موقوف')));if(m.member_role!=='owner'&&currentFirmOwner){const role=node('select');[['manager','مدير'],['staff','موظف']].forEach(([v,l])=>{const o=node('option',l);o.value=v;o.selected=m.member_role===v;role.append(o);});const toggle=node('button',m.status==='active'?'إيقاف العضو':'إعادة تفعيل','btn sm light');toggle.type='button';toggle.onclick=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({status:m.status==='active'?'suspended':'active',role:role.value})});await loadFirmOperations(showReports);}catch(e){showError(e);}};role.onchange=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({role:role.value})});await loadFirmOperations();}catch(e){showError(e);}};row.append(role,toggle);}box.append(row);});
+  members.members.forEach(m=>{const row=node('div',undefined,'mine');row.append(node('b',(m.name||m.email)+' · '+m.email));row.append(node('p',(m.member_role==='owner'?'مالك':m.member_role==='manager'?'مدير':'موظف')+' · '+(m.status==='active'?'فعال':'موقوف')));if(m.member_role!=='owner'&&currentFirmOwner){const role=node('select');[['manager','مدير'],['staff','موظف']].forEach(([v,l])=>{const o=node('option',l);o.value=v;o.selected=m.member_role===v;role.append(o);});const toggle=node('button',m.status==='active'?'إيقاف العضو':'إعادة تفعيل','btn sm light');toggle.type='button';toggle.onclick=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({status:m.status==='active'?'suspended':'active',role:role.value})});await loadFirmOperations();}catch(e){showError(e);}};role.onchange=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({role:role.value})});await loadFirmOperations();}catch(e){showError(e);}};row.append(role,toggle);}box.append(row);});
   const grid=$('#firmReportsGrid');grid.replaceChildren();if(reports){const labels={openMarketRequests:'فرص الجهات المفتوحة',proposalsSubmitted:'عروض المكتب للجهات',awardedClientContracts:'عقود المكتب مع الجهات',ownSubconsultantTenders:'عطاءات المكتب الفرعية',receivedSubconsultantProposals:'عروض مستلمة من مكاتب',subcontractAwardsMade:'ترسيات فرعية صادرة',subcontractAwardsReceived:'ترسيات فرعية للمكتب'};Object.entries(reports.summary).forEach(([k,v])=>{const tile=node('div',undefined,'stat');tile.append(node('span',labels[k]||k));tile.append(node('b',String(v)));grid.append(tile);});}
  }
  async function loadConsultantFinance(){
@@ -217,6 +218,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
     const granted=new Set((access.departments||[]).filter(x=>x.status==='active').map(x=>x.key));
     const has=(...keys)=>keys.every(key=>granted.has(key));
     const canTender=has('tenders'),canContracts=has('contracts'),canFinance=has('finance'),canProjects=has('projects');
+    canViewFirmReports=canProjects;
     $('#market').hidden=!(canTender&&canContracts);$('#myProposals').hidden=!(canTender&&canContracts);$('#myContracts').hidden=!(canTender&&canContracts);
     $('#firmTenderMarket').hidden=!canTender;$('#firmTenderProposalsMine').hidden=!canTender;
     $('#firmSubcontracts').hidden=!(canTender&&canContracts);$('#firmTenders').hidden=!(currentFirmManager&&canTender&&canContracts);
@@ -225,7 +227,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
     if(canTender&&canContracts){jobs.push(loadMarket(),loadFirmTenders());}
     if(canTender)jobs.push(loadFirmTenderProposalsMine());
     if(canFinance)jobs.push(loadConsultantFinance());
-    if(currentFirmManager)jobs.push(loadFirmOperations(canProjects));
+    if(currentFirmManager)jobs.push(loadFirmOperations());
     msg.textContent=jobs.length?'تم التحقق من المكتب. تعرض فقط الدوائر الممنوحة لهذا الحساب.':'تم التحقق من المكتب، لكن لم تُمنح لهذا الحساب صلاحية دخول أي دائرة بعد.';
     await Promise.all(jobs);
    }
