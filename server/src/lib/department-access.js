@@ -131,7 +131,16 @@ function routerFactory() {
     if (req.user.role === 'consultant') {
       const firm = db.prepare("SELECT f.id,f.verification_status,m.member_role,m.status member_status FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=?").get(req.user.id);
       if (!firm || firm.member_status !== 'active' || firm.verification_status !== 'verified') throw E.forbidden('يجب اعتماد المكتب قانونياً قبل دخول ERP.');
-      const departments = ['owner','manager'].includes(firm.member_role) ? [...DEPARTMENTS.consultant].map(key=>({key,role:'department_admin',status:'active'})) : db.prepare("SELECT department_key key,member_role role,status FROM consultant_department_members WHERE firm_id=? AND user_id=? AND status='active' ORDER BY department_key").all(firm.id,req.user.id);
+      const departments = ['owner','manager'].includes(firm.member_role)
+        ? [...DEPARTMENTS.consultant].map(key => {
+            const entitlement = db.prepare('SELECT status FROM consultant_department_entitlements WHERE firm_id=? AND department_key=?').get(firm.id,key);
+            return { key, role:'department_admin', status: entitlement?.status || 'active' };
+          }).filter(item => item.status === 'active')
+        : db.prepare(`SELECT m.department_key key,m.member_role role,m.status
+            FROM consultant_department_members m
+            LEFT JOIN consultant_department_entitlements e ON e.firm_id=m.firm_id AND e.department_key=m.department_key
+            WHERE m.firm_id=? AND m.user_id=? AND m.status='active' AND COALESCE(e.status,'active')='active'
+            ORDER BY m.department_key`).all(firm.id,req.user.id);
       return res.json({audience:'consultant',tenantId:firm.id,departments});
     }
     throw E.forbidden('هذا الحساب لا يملك مساحة ERP داخلية.');
