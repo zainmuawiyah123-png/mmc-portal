@@ -224,11 +224,7 @@ $('#firmMemberForm').addEventListener('submit',async e=>{e.preventDefault();cons
   button.hidden=!currentFirmOwner;
  }catch(e){status.textContent='تعذر التحقق من حالة الاشتراك حالياً: '+e.message;}
 }
-$('#consultantSubscribe').addEventListener('click',async()=>{
- const button=$('#consultantSubscribe');button.disabled=true;
- try{const d=await api('/billing/paypal/create-plan-subscription',{method:'POST',body:JSON.stringify({planKey:'consultant_20'})});if(!d.approvalUrl)throw new Error('لم يُرجع PayPal رابط الموافقة على الاشتراك.');$('#consultantSubscriptionStatus').textContent='تم إنشاء طلب الاشتراك. يجري الانتقال إلى PayPal لإكمال الموافقة.';window.location.assign(d.approvalUrl);}
- catch(e){$('#consultantSubscriptionStatus').textContent='لم يبدأ الاشتراك: '+e.message;button.disabled=false;}
-});
+$('#consultantSubscribe').addEventListener('click',()=>{window.location.assign('/portal/pt-9f3c7a1e5b2d/billing.html?audience=consultant&plan=consultant_20');});
 $('#firmForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget),data={};for(const [k,v] of f.entries())data[k]=String(v).trim();data.specializations=data.specializations.split(',').map(x=>x.trim()).filter(Boolean);try{const d=await api('/consulting/firms',{method:'POST',body:JSON.stringify(data)});msg.textContent=d.message;$('#register').hidden=true;await load();}catch(err){showError(err);}});
  async function publicJson(url){
   const response=await fetch(url,{credentials:'same-origin',headers:{'Accept':'application/json'}});
