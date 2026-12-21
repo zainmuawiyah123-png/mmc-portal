@@ -3,13 +3,18 @@ const express=require('express');
 const {getDB,uid}=require('../db');
 const {E,wrap}=require('../lib/errors');
 const A=require('../lib/auth');
+const D=require('../lib/department-access');
 const O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
+router.use('/employees',D.requireDepartmentSession('buyer','hr'));
+router.use('/departments',D.requireDepartmentSession('buyer','hr'));
+router.use('/partners',D.requireDepartmentSession('buyer','procurement'));
+router.use('/contracts',D.requireDepartmentSession('buyer','procurement'));
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 const MANAGE=['manager','projects','procurement','finance'];
-function ctx(req,manage=false){const m=O.ensureOrg(req.user);if(!m||!MANAGE.includes(m.role))throw E.forbidden('هذه الوحدة متاحة لمدير الجهة ودوائر المشاريع والمشتريات والمالية فقط.');if(manage&&!MANAGE.includes(m.role))throw E.forbidden('لا تملك صلاحية إدارة سجلات ERP.');return m;}
+function ctx(req,manage=false){const m=O.ensureOrg(req.user);if(!m)throw E.forbidden();if(req.department){if(req.department.audience!=='buyer'||req.department.tenantId!==m.org_id||!['hr','procurement'].includes(req.department.key))throw E.forbidden('جلسة الدائرة لا تسمح بهذه الوحدة.');if(manage&&req.department.role==='viewer')throw E.forbidden('صلاحية المشاهدة لا تسمح بالتعديل.');}else if(!MANAGE.includes(m.role))throw E.forbidden('يلزم الدخول من إحدى دوائر ERP المصرح بها.');return m;}
 function amount(v,label){if(v===undefined||v===null||v==='')return null;const n=Number(v);if(!Number.isFinite(n)||n<0)throw E.validation(label+' غير صحيح.');return Math.round(n*100)/100;}
 const PARTNER_TYPES=['customer','supplier','consultant','subcontractor','other'];
 const CONTRACT_STATUSES=['draft','under_review','active','suspended','completed','terminated','expired'];
