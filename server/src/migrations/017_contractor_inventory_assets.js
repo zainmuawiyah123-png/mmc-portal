@@ -1,6 +1,6 @@
 'use strict';
 function up(db){
- db.exec(\`
+ db.exec(`
   CREATE TABLE IF NOT EXISTS contractor_erp_warehouses(
    id TEXT PRIMARY KEY,
    company_id TEXT NOT NULL REFERENCES contractor_companies(id) ON DELETE CASCADE,
@@ -74,6 +74,6 @@ function up(db){
    BEFORE INSERT ON contractor_erp_asset_depreciation
    WHEN NOT EXISTS(SELECT 1 FROM contractor_erp_fixed_assets a WHERE a.id=NEW.asset_id AND a.company_id=NEW.company_id)
    BEGIN SELECT RAISE(ABORT,'Contractor asset depreciation tenant mismatch'); END;
- \`);
+ `);
 }
 module.exports={name:'contractor_inventory_assets',up};
