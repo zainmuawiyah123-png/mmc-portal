@@ -26,6 +26,14 @@ const verificationRoutes = require('./routes/verification');
 const orgRoutes = require('./routes/org');
 const requestRoutes = require('./routes/requests');
 const projectFinanceRoutes = require('./routes/project-finance');
+const projectsRoutes = require('./routes/projects');
+const erpRoutes = require('./routes/erp');
+const erpAccountingRoutes = require('./routes/erp-accounting');
+const erpInventoryAssetsRoutes = require('./routes/erp-inventory-assets');
+const erpPayrollRoutes = require('./routes/erp-payroll');
+const erpCurrencyRoutes = require('./routes/erp-currency');
+const contractorErpRoutes = require('./routes/contractor-erp');
+const contractorErpPayrollRoutes = require('./routes/contractor-erp-payroll');
 const postAwardFormsRoutes = require('./routes/post-award-forms');
 const postAwardAttachmentRoutes = require('./routes/post-award-attachments');
 const opportunitiesRoutes = require('./routes/opportunities');
@@ -107,6 +115,7 @@ function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/erp-departments', require('./lib/department-access').router);
   app.use('/api/demo-sso', demoSsoRoutes);
   app.use('/api/tenders', tenderRoutes);
   app.use('/api', fileRoutes);
@@ -117,6 +126,14 @@ function createApp() {
   app.use('/api/org', orgRoutes);
   app.use('/api/requests', requestRoutes);
   app.use('/api/project-finance', projectFinanceRoutes);
+  app.use('/api/projects', projectsRoutes);
+  app.use('/api/erp', erpRoutes);
+  app.use('/api/erp/accounting', erpAccountingRoutes);
+  app.use('/api/erp/inventory', erpInventoryAssetsRoutes);
+  app.use('/api/erp/payroll', erpPayrollRoutes);
+   app.use('/api/erp/currency', erpCurrencyRoutes);
+  app.use('/api/contractor-erp', contractorErpRoutes);
+   app.use('/api/contractor-erp', contractorErpPayrollRoutes);
   app.use('/api/post-award', postAwardFormsRoutes);
   app.use('/api/post-award', postAwardAttachmentRoutes);
   app.use('/api/opportunities', opportunitiesRoutes);
@@ -152,6 +169,24 @@ function createApp() {
   // محمية بصلاحيات API المستقلة، لذلك لا يمنح فتح الواجهة أي صلاحية تنفيذية.
   app.get(['/project-finance', '/project-finance/', '/project-finance/index.html'], (req, res, next) => {
     return sendFromWeb('project-finance/index.html', res, next);
+  });
+
+  // Public, isolated interactive demo. Uses browser-local sample data only; no ERP APIs or real records.
+  app.get(['/erp-demo', '/erp-demo/'], (req, res, next) => sendFromWeb('erp-demo/index.html', res, next));
+
+  // Public ERP navigation preview. This serves only the static department directory;
+  // every destination keeps its own normal access rules and all ERP APIs remain protected.
+  app.get(['/erp', '/erp/', '/erp/index.html'], (req, res, next) => {
+    return sendFromWeb('erp/index.html', res, next);
+  });
+
+  // Public contractor ERP preview: browser-local sample data only; never calls the paid ERP API.
+  app.get(['/contractor-erp-demo', '/contractor-erp-demo/'], (req, res, next) => sendFromWeb('contractor-erp-demo/index.html', res, next));
+
+  // Public contractor ERP navigation and plans preview. Operational data and every
+  // contractor ERP API remain protected by their own authentication, role and subscription checks.
+  app.get(['/contractor-erp', '/contractor-erp/', '/contractor-erp/index.html'], (req, res, next) => {
+    return sendFromWeb('contractor-erp/index.html', res, next);
   });
 
   // Independent consulting-firm portal entry. Keep it separate from the evaluator workspace at /consultant/.
@@ -333,6 +368,29 @@ function start() {
   fs.mkdirSync(config.UPLOAD_DIR, { recursive: true });
   fs.mkdirSync(config.BACKUP_DIR, { recursive: true });
   migrate(config.DB_PATH);              // idempotent
+
+  // One-time preview-only test contractor bootstrap. This is hard-bound to the
+  // Render preview service ID; it can never run on production or local installs.
+  // No subscription/trial is created, so Tender Directory downloads stay locked.
+  if (process.env.RENDER_SERVICE_ID === 'srv-dbkcu6on74is73eso1jg') {
+    const email = String(process.env.PREVIEW_TEST_ACCOUNT_EMAIL || '').trim().toLowerCase();
+    const password = String(process.env.PREVIEW_TEST_ACCOUNT_PASSWORD || '');
+    if (email && /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) && password.length >= 12) {
+      const db = require('./db').getDB();
+      const existing = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+      if (!existing) {
+        const id = require('./db').uid('usr_');
+        const passwordHash = require('bcryptjs').hashSync(password, config.BCRYPT_ROUNDS);
+        db.prepare(`INSERT INTO users
+          (id,email,password_hash,name,company,role,country,plan_key,account_status,access_purpose)
+          VALUES (?,?,?,?,?,'contractor','JO','free','active',NULL)`)
+          .run(id, email, passwordHash, 'MMC Preview Test Contractor', 'MMC Test Company');
+        console.log('[preview-test-account] created a free contractor login; no paid access or trial granted.');
+      } else {
+        console.log('[preview-test-account] account already exists; credentials were not changed.');
+      }
+    }
+  }
 
   // GAM is included in the single startup opportunity cycle below. Do not
   // bootstrap it separately here: with scheduled sync disabled that would

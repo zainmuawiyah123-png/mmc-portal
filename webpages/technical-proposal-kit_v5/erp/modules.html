@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الإدارة المالية والموارد · MMC ERP</title>
+<link rel="stylesheet" href="../portal/pt-9f3c7a1e5b2d/assets/portal.css">
+<style>
+:root{--ink:#14243a;--muted:#718096;--line:#e4eaf1;--bg:#f4f7fb;--gold:#bd8b43}body{background:var(--bg)}.shell{max-width:1500px;margin:auto;padding:22px}.top{display:flex;align-items:center;gap:14px;background:var(--ink);color:white;padding:20px 24px;border-radius:16px}.mark{background:var(--gold);color:var(--ink);border-radius:12px;padding:12px;font-weight:900}.top h1{font-size:21px;margin:0}.top p{margin:5px 0 0;color:#c5d0df;font-size:12px}.spacer{flex:1}.top a,.top button{color:white;background:#263b59;border:1px solid #52647c;border-radius:8px;padding:8px 12px;text-decoration:none}.status{padding:12px 2px;color:var(--muted);font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:15px}.card,.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:16px}.card span{color:var(--muted);font-size:12px}.card strong{display:block;font-size:26px;color:var(--ink);margin-top:8px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel h2{font-size:16px;color:var(--ink);margin:0 0 12px}.panel h3{font-size:13px;margin:16px 0 8px;color:#52647c}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:700;background:#f8fafc}.empty{color:var(--muted);padding:16px;text-align:center;font-size:12px}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#edf2f7;color:#52647c;font-size:11px}.wide{grid-column:1/-1}.note{background:#fff8ec;border:1px solid #f0dfc3;color:#765827;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.8;margin-top:14px}@media(max-width:850px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.shell{padding:10px}.top{flex-wrap:wrap}.spacer{display:none}.cards{gap:8px}.card{padding:12px}}
+</style></head><body><div class="shell">
+<header class="top"><div class="mark">MMC</div><div><div style="font-size:10px;letter-spacing:1.4px;color:#d4b47e">BUYER ERP · FINANCE & OPERATIONS</div><h1>المالية والموارد والمخزون</h1><p>عرض سجلات الجهة من وحدات ERP المركزية</p></div><div class="spacer"></div><a href="./index.html">لوحة ERP</a><button id="refresh">تحديث البيانات</button></header>
+<div class="status" id="status">جارٍ التحقق من الجلسة وتحميل بيانات الجهة...</div>
+<section class="cards">
+<div class="card"><span>الحسابات النشطة</span><strong id="accounts">—</strong></div><div class="card"><span>القيود المحاسبية</span><strong id="journals">—</strong></div><div class="card"><span>الموظفون</span><strong id="employees">—</strong></div><div class="card"><span>مسيرات الرواتب</span><strong id="payruns">—</strong></div>
+<div class="card"><span>أصناف المخزون</span><strong id="items">—</strong></div><div class="card"><span>المستودعات</span><strong id="warehouses">—</strong></div><div class="card"><span>الأصول الثابتة</span><strong id="assets">—</strong></div><div class="card"><span>فواتير ERP التجارية</span><strong id="tradeInvoices">—</strong></div>
+</section>
+<div class="layout">
+<section class="panel" id="finance"><h2>المحاسبة العامة</h2><div class="tablewrap" id="balances"><div class="empty">تحميل ميزان المراجعة...</div></div><h3>أحدث القيود</h3><div class="tablewrap" id="journalsList"><div class="empty">جارٍ التحميل...</div></div></section>
+<section class="panel" id="hr"><h2>الموارد البشرية والرواتب</h2><div class="tablewrap" id="staff"><div class="empty">تحميل الموظفين...</div></div><h3>مسيرات الرواتب</h3><div class="tablewrap" id="runs"><div class="empty">جارٍ التحميل...</div></div></section>
+<section class="panel"><h2>المخزون والمستودعات</h2><div class="tablewrap" id="stock"><div class="empty">تحميل الأصناف...</div></div><h3>آخر حركات المخزون</h3><div class="tablewrap" id="movements"><div class="empty">جارٍ التحميل...</div></div></section>
+<section class="panel"><h2>الأصول الثابتة</h2><div class="tablewrap" id="assetsList"><div class="empty">تحميل الأصول...</div></div></section>
+<section class="panel wide"><h2>تقارير الذمم المدينة وأعمارها</h2><div class="tablewrap" id="aging"><div class="empty">تحميل تقرير الذمم...</div></div><p class="note">التقارير المعروضة مستخرجة من القيود المرحلة والفواتير المسجلة. لا يتم إنشاء أرقام افتراضية. القوائم المالية الختامية (الدخل والمركز المالي والتدفقات النقدية) تحتاج اعتماد خريطة الحسابات والتسويات قبل إصدارها كتقارير رسمية.</p></section>
+</div></div>
+<script src="../portal/pt-9f3c7a1e5b2d/assets/api.js"></script><script>
+(function(){
+const $=id=>document.getElementById(id), esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function table(headers,rows){if(!rows||!rows.length)return '<div class="empty">لا توجد سجلات مسجلة حالياً.</div>';return '<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
+function row(cells){return '<tr>'+cells.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>'}
+async function get(path){return API.request('GET',path).catch(e=>({__error:e.message||'غير متاح'}))}
+function showError(id,data){if(data.__error)$(id).innerHTML='<div class="empty">'+esc(data.__error)+'</div>';return !!data.__error}
+async function load(){
+ $('status').textContent='جارٍ تحميل بيانات الجهة من واجهات ERP المحمية...';
+ try{const me=await API.me();if(!me.user)throw new Error('يلزم تسجيل الدخول بحساب جهة مشترية.');}
+ catch(e){$('status').textContent=e.message||'يلزم تسجيل الدخول بحساب جهة مشترية.';return}
+ const paths=['/erp/accounting/overview','/erp/accounting/accounts','/erp/accounting/journals','/erp/accounting/trial-balance','/erp/accounting/receivables-aging','/erp/payroll/employees','/erp/payroll/runs','/erp/inventory/items','/erp/inventory/warehouses','/erp/inventory/stock-movements','/erp/inventory/assets'];
+ const d=await Promise.all(paths.map(get));const [ov,ac,jr,tb,ag,em,pr,it,wh,sm,as]=d;
+ const failed=d.filter(x=>x.__error).length;$('status').textContent='تم تحديث بيانات ERP للجهة. '+(failed?('بعض الوحدات غير متاحة ('+failed+').'):'جميع الوحدات استجابت.') ;
+ $('accounts').textContent=ov.counts?.accounts??ac.accounts?.length??'—';$('journals').textContent=ov.counts?.journals??jr.journals?.length??'—';$('employees').textContent=em.employees?.length??'—';$('payruns').textContent=pr.runs?.length??'—';$('items').textContent=it.items?.length??'—';$('warehouses').textContent=wh.warehouses?.length??'—';$('assets').textContent=as.assets?.length??'—';$('tradeInvoices').textContent=(ov.invoices||[]).reduce((n,x)=>n+Number(x.count||0),0)||'0';
+ if(!showError('balances',tb))$('balances').innerHTML=table(['رمز الحساب','الحساب','النوع','العملة','مدين','دائن'],(tb.rows||[]).filter(x=>x.currency||Number(x.debit)||Number(x.credit)).slice(0,14).map(x=>row([x.code,x.name,x.account_type,x.currency||'—',fmt(x.debit),fmt(x.credit)])));
+ if(!showError('journalsList',jr))$('journalsList').innerHTML=table(['رقم القيد','التاريخ','الوصف','الحالة','الإجمالي'],(jr.journals||[]).slice(0,7).map(x=>row([x.journal_number,x.journal_date,x.description,x.status,fmt(x.total_debit)])));
+ if(!showError('staff',em))$('staff').innerHTML=table(['الموظف','الرقم الوظيفي','المسمى','الحالة'],(em.employees||[]).slice(0,10).map(x=>row([x.name,x.employee_number||'—',x.job_title||'—',x.employment_status||'—'])));
+ if(!showError('runs',pr))$('runs').innerHTML=table(['الفترة','العملة','إجمالي الرواتب','الصافي','الحالة'],(pr.runs||[]).slice(0,8).map(x=>row([x.period,x.currency,fmt(x.total_gross),fmt(x.total_net),x.status])));
+ if(!showError('stock',it))$('stock').innerHTML=table(['رمز الصنف','الصنف','الوحدة','الرصيد','حد إعادة الطلب'],(it.items||[]).slice(0,12).map(x=>row([x.sku,x.name,x.unit,x.stock_quantity,x.reorder_level])));
+ if(!showError('movements',sm))$('movements').innerHTML=table(['التاريخ','الصنف','المستودع','نوع الحركة','الكمية'],(sm.movements||[]).slice(0,8).map(x=>row([x.movement_date,x.item_name,x.warehouse_name,x.movement_type,x.quantity])));
+ if(!showError('assetsList',as))$('assetsList').innerHTML=table(['رمز الأصل','الأصل','تاريخ الاقتناء','التكلفة','الإهلاك المتراكم','الحالة'],(as.assets||[]).slice(0,15).map(x=>row([x.asset_code,x.name,x.acquisition_date,fmt(x.acquisition_cost)+' '+x.currency,fmt(x.accumulated_depreciation),x.status])));
+ if(!showError('aging',ag))$('aging').innerHTML=table(['الفاتورة','العميل','الاستحقاق','أيام التأخير','العملة','الرصيد'],(ag.rows||[]).slice(0,30).map(x=>row([x.invoice_number,x.partner_name,x.due_date||x.invoice_date,x.days_overdue,x.currency,fmt(x.outstanding)])));
+}
+$('refresh').addEventListener('click',load);load();
+})();
+</script></body></html>

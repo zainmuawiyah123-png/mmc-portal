@@ -10,10 +10,21 @@ const S = require('../lib/storage');
 const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
+const D = require('../lib/department-access');
 const O = require('../lib/org');
+
+const Projects = require('../lib/projects');
 
 const router = express.Router();
 router.use(A.requireAuth);
+router.use('/awards', D.requireDepartmentSession('buyer','procurement'));
+router.use('/purchase-orders', D.requireDepartmentSession('buyer','procurement'));
+router.use('/invoices', (req,res,next) => {
+  const path = req.path || '';
+  if (path.endsWith('/procurement-review') || path.endsWith('/forward-to-finance') || path.endsWith('/resubmit')) return D.requireDepartmentSession('buyer','procurement')(req,res,next);
+  if (path.endsWith('/owner-confirmation')) return D.requireDepartmentSession('buyer','requesting')(req,res,next);
+  return D.requireDepartmentSession('buyer','finance')(req,res,next);
+});
 const db = () => getDB();
 const clip = (v, n = 2000) => String(v == null ? '' : v).trim().slice(0, n);
 const amount = (v, field) => {
@@ -30,7 +41,14 @@ function member(req) {
 }
 function requireOrg(req, roles) {
   const m = member(req);
-  if (!roles.includes(m.role)) throw E.forbidden('ليس لديك صلاحية هذا الإجراء.');
+  if (req.department) {
+    if (req.department.audience !== 'buyer' || req.department.tenantId !== m.org_id) throw E.forbidden('جلسة الدائرة لا تتبع هذه الجهة.');
+    const keyRole = { requesting: 'requester', procurement: 'procurement', finance: 'finance' }[req.department.key];
+    const manager = req.department.role === 'department_admin';
+    if (!manager && (!keyRole || !roles.includes(keyRole))) throw E.forbidden('صلاحية الدائرة لا تسمح بهذه العملية.');
+  } else if (!roles.includes(m.role)) {
+    throw E.forbidden('يلزم الدخول من الدائرة الداخلية المخولة لتنفيذ هذه العملية.');
+  }
   return m;
 }
 function event(data) {
@@ -100,11 +118,13 @@ router.post('/awards', wrap(async (req, res) => {
   if (currency !== submission.financial_currency || value > Number(submission.financial_amount)) throw E.validation('قيمة الترسية وعملتها يجب أن تتوافقا مع العرض المالي الفائز.');
   const id = uid('awd_');
   db().transaction(() => {
+    const projectId = Projects.ensureForTender(db(), tender);
     db().prepare(`INSERT INTO project_awards
-      (id,tender_id,org_id,contractor_user_id,award_reference,contract_reference,currency,awarded_amount,awarded_by,notes)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`).run(id, tender.id, m.org_id, submission.contractor_id,
+      (id,tender_id,org_id,project_id,contractor_user_id,award_reference,contract_reference,currency,awarded_amount,awarded_by,notes)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, tender.id, m.org_id, projectId, submission.contractor_id,
       clip(b.awardReference, 100) || id, clip(b.contractReference, 100) || null,
       currency, value, req.user.id, clip(b.notes, 2000) || null);
+    Projects.markAwarded(db(), projectId);
     event({ orgId:m.org_id,tenderId:tender.id,awardId:id,userId:req.user.id,role:m.role,action:'award_registered',to:'approved',detail:{submissionId:submission.id,awardedAmount:value},ip:req.ip });
   })();
   require('../lib/mailer').notifyUser(submission.contractor_id, 'تمت ترسية العطاء عليكم / Tender awarded to you', 'تهانينا، تمت ترسية العطاء: ' + tender.name + ' بقيمة ' + value + ' ' + currency + '.\nسيصلكم أمر الشراء لاحقاً.');
@@ -131,12 +151,17 @@ router.post('/awards/:id/purchase-orders', wrap(async (req, res) => {
   const total = items.reduce((s,x) => s + Math.round(amount(x.quantity,'quantity') * Number(x.unitPrice) * 100) / 100, 0);
   const rounded = Math.round(total * 100) / 100;
   if (!items.length || !Number.isFinite(rounded) || rounded <= 0) throw E.validation('أدخل بنود أمر شراء صحيحة.');
+  const poCurrency = clip(b.currency,3).toUpperCase() || a.currency;
+  if (poCurrency !== a.currency) throw E.validation('عملة أمر الشراء يجب أن تطابق عملة الترسية.');
+  const baseCurrency = db().prepare('SELECT base_currency FROM erp_currency_settings WHERE org_id=?').get(m.org_id)?.base_currency || 'JOD';
+  const fxDate = new Date().toISOString().slice(0,10);
+  const fxRate = poCurrency === baseCurrency ? 1 : db().prepare('SELECT rate FROM erp_exchange_rates WHERE org_id=? AND from_currency=? AND to_currency=? AND effective_date<=? ORDER BY effective_date DESC,created_at DESC LIMIT 1').get(m.org_id,poCurrency,baseCurrency,fxDate)?.rate;
+  if (!fxRate) throw E.validation('لا يوجد سعر صرف مسجل من '+poCurrency+' إلى '+baseCurrency+' بتاريخ أمر الشراء أو قبله. أضف سعر الصرف أولاً.');
+  const baseTotalAmount = Math.round(rounded * Number(fxRate) * 100) / 100;
   db().transaction(() => {
     const committed = db().prepare("SELECT COALESCE(SUM(total_amount),0) n FROM purchase_orders WHERE award_id=? AND status NOT IN ('cancelled','void')").get(a.id).n;
     if (committed + rounded > Number(a.awarded_amount) + 0.0001) throw E.validation('إجمالي أوامر الشراء لا يجوز أن يتجاوز قيمة الترسية المتبقية.');
-    const poCurrency = clip(b.currency,3).toUpperCase() || a.currency;
-  if (poCurrency !== a.currency) throw E.validation('عملة أمر الشراء يجب أن تطابق عملة الترسية.');
-  db().prepare("INSERT INTO purchase_orders (id,award_id,org_id,po_number,currency,total_amount,status,payment_terms,delivery_start,delivery_end,created_by,requires_owner_confirmation) VALUES (?,?,?,?,?,?,'pending_approval',?,?,?,?,?)").run(id,a.id,m.org_id,poNumber,poCurrency,rounded,clip(b.paymentTerms,1000)||null,clip(b.deliveryStart,30)||null,clip(b.deliveryEnd,30)||null,req.user.id,b.requiresOwnerConfirmation === false ? 0 : 1);
+  db().prepare("INSERT INTO purchase_orders (id,award_id,org_id,po_number,currency,total_amount,status,payment_terms,delivery_start,delivery_end,created_by,requires_owner_confirmation,base_currency,fx_rate,base_total_amount) VALUES (?,?,?,?,?,?,'pending_approval',?,?,?,?,?,?,?,?)").run(id,a.id,m.org_id,poNumber,poCurrency,rounded,clip(b.paymentTerms,1000)||null,clip(b.deliveryStart,30)||null,clip(b.deliveryEnd,30)||null,req.user.id,b.requiresOwnerConfirmation === false ? 0 : 1,baseCurrency,Number(fxRate),baseTotalAmount);
     const insertedTotal = insertItems('purchase_order_items','po_id',id,items);
     if (insertedTotal !== rounded) throw E.validation('إجمالي بنود أمر الشراء غير متطابق مع القيمة المحسوبة.');
     event({orgId:m.org_id,tenderId:a.tender_id,awardId:a.id,poId:id,userId:req.user.id,role:m.role,action:'po_submitted_for_approval',to:'pending_approval',detail:{total:rounded},ip:req.ip});

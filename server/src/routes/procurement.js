@@ -12,18 +12,22 @@ const { audit } = require('../lib/audit');
 const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
+const D = require('../lib/department-access');
 const O = require('../lib/org');
 const { AppError } = require('../lib/errors');
+
+const Projects = require('../lib/projects');
 
 const router = express.Router();
 router.use(A.requireAuth);
 const buyer = A.requireRole('buyer', 'admin');
 /* إجراءات المشتريات: دور «مشتريات» أو «مدير الجهة» فقط (يُنشأ للجهة مديرها تلقائياً عند أول استخدام) */
+const buyerProcurementSession = D.requireDepartmentSession('buyer','procurement');
 const procOnly = [buyer, (req, res, next) => {
   if (req.user.role === 'admin') return next();
   const m = O.ensureOrg(req.user);
   if (!m || !['manager', 'procurement'].includes(m.role)) return next(E.forbidden('هذه الإجراءات لدور المشتريات أو مدير الجهة.'));
-  return next();
+  return buyerProcurementSession(req,res,next);
 }];
 const contractor = A.requireRole('contractor', 'admin');
 const bidUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.MAX_FILE_BYTES, files: config.MAX_FILES_PER_REQUEST * 2 },
@@ -163,6 +167,9 @@ function createTender(user, b, opts = {}) {
     const ins = db.prepare('INSERT INTO tender_requirements (id,tender_id,title,description,weight,mandatory,sort_order,title_en,description_en) VALUES (?,?,?,?,?,?,?,?,?)');
     requirements.forEach((r, i) => ins.run(r.id, id, r.title, r.description || null, r.weight, r.mandatory, i, r.titleEn || null, r.descriptionEn || null));
   })();
+  if (!opts.requestId && member) {
+    Projects.ensureForTender(db, db.prepare('SELECT * FROM tenders WHERE id = ?').get(id));
+  }
   return id;
 }
 

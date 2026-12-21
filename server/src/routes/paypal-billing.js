@@ -76,8 +76,8 @@ function publicBase(req) {
   if (configuredBase) return configuredBase;
   return req.protocol + '://' + req.get('host');
 }
-function dbHasConsultingFirmMembership(userId) {
-  return !!getDB().prepare('SELECT 1 FROM consulting_firm_members WHERE user_id=?').get(userId);
+function consultingFirmMembership(userId) {
+  return getDB().prepare("SELECT m.firm_id,m.member_role,m.status,f.verification_status FROM consulting_firm_members m JOIN consulting_firms f ON f.id=m.firm_id WHERE m.user_id=? AND m.status='active' AND f.verification_status='verified'").get(userId)||null;
 }
 
 function subscriptionIdFromEvent(event) {
@@ -210,8 +210,10 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
   if (!mapping || (mapping.role && req.user.role !== mapping.role) || (mapping.roles && !mapping.roles.includes(req.user.role))) throw E.forbidden('هذه الباقة غير متاحة لنوع حسابك.');
   // A consultant role is also used by individual evaluators. Only verified
   // consulting-firm members may purchase the independent consultant plan.
-  if (mapping.audience === 'consultant' && !dbHasConsultingFirmMembership(req.user.id)) {
-    throw E.forbidden('اشتراك المكتب الاستشاري متاح لأعضاء المكاتب الاستشارية المسجلين فقط.');
+  if (mapping.audience === 'consultant') {
+    const membership=consultingFirmMembership(req.user.id);
+    if(!membership)throw E.forbidden('اشتراك المكتب الاستشاري متاح لأعضاء المكاتب الاستشارية الموثّقة فقط.');
+    if(membership.member_role!=='owner')throw E.forbidden('إنشاء اشتراك المكتب الاحترافي متاح لمالك المكتب فقط.');
   }
   if (!webhookConfigured()) throw E.conflict('يجب إكمال إعداد Webhook في PayPal قبل استقبال أي اشتراك.');
   if (mapping.audience === 'mmc_ai') {
@@ -259,12 +261,18 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
 router.get('/plan-subscription-status', auth, wrap(async (req, res) => {
   const audience = String(req.query.audience || '');
   if (!['contractor','consultant'].includes(audience)) throw E.validation('نوع الاشتراك غير صالح.');
-  const expectedRole = audience === 'contractor' ? 'contractor' : audience === 'consultant' ? 'consultant' : null;
-  if (expectedRole && req.user.role !== expectedRole) throw E.forbidden('هذه الخدمة غير متاحة لنوع حسابك.');
-  const row = getDB().prepare('SELECT plan_key,status,paypal_subscription_id FROM paypal_plan_subscriptions WHERE user_id=? AND audience=? ORDER BY created_at DESC LIMIT 1').get(req.user.id,audience);
-  res.json({ status: row ? row.status : 'none', planKey: row ? row.plan_key : null,
-    subscriptionId: row ? row.paypal_subscription_id : null,
-    active: A.hasActivePaidSubscription(req.user.id,audience) });
+  const expectedRole = audience === 'contractor' ? 'contractor' : 'consultant';
+  if (req.user.role !== expectedRole) throw E.forbidden('هذه الخدمة غير متاحة لنوع حسابك.');
+  const db=getDB();
+  if(audience==='consultant'){
+    const membership=db.prepare("SELECT firm_id FROM consulting_firm_members WHERE user_id=? AND status='active'").get(req.user.id);
+    if(!membership)throw E.forbidden('لا توجد عضوية مكتب استشاري فعالة.');
+    const active=db.prepare(`SELECT s.user_id,s.plan_key FROM consulting_firm_members m JOIN subscriptions s ON s.user_id=m.user_id AND s.status='active' JOIN plans p ON p.key=s.plan_key AND p.audience='consultant' AND p.key<>'free' WHERE m.firm_id=? AND m.status='active' AND (s.ends_at IS NULL OR s.ends_at>?) ORDER BY s.started_at DESC LIMIT 1`).get(membership.firm_id,Math.floor(Date.now()/1000));
+    const row=active||db.prepare(`SELECT p.plan_key,p.status,p.paypal_subscription_id FROM paypal_plan_subscriptions p JOIN consulting_firm_members m ON m.user_id=p.user_id WHERE m.firm_id=? AND m.status='active' AND p.audience='consultant' ORDER BY p.created_at DESC LIMIT 1`).get(membership.firm_id);
+    return res.json({status:active?'active':row?row.status:'none',planKey:active?active.plan_key:row?row.plan_key:null,subscriptionId:row?row.paypal_subscription_id:null,active:!!active});
+  }
+  const row=db.prepare('SELECT plan_key,status,paypal_subscription_id FROM paypal_plan_subscriptions WHERE user_id=? AND audience=? ORDER BY created_at DESC LIMIT 1').get(req.user.id,audience);
+  res.json({ status: row ? row.status : 'none', planKey: row ? row.plan_key : null,subscriptionId: row ? row.paypal_subscription_id : null,active: A.hasActivePaidSubscription(req.user.id,audience) });
 }));
 
 router.get('/subscription-status', auth, wrap(async (req, res) => {
