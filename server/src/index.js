@@ -115,6 +115,7 @@ function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/erp-departments', require('./lib/department-access').router);
   app.use('/api/demo-sso', demoSsoRoutes);
   app.use('/api/tenders', tenderRoutes);
   app.use('/api', fileRoutes);
