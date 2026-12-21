@@ -152,7 +152,8 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
    d.documents.forEach(doc=>box.append(node('p',doc.document_kind+' · '+doc.original_name+' · '+Math.ceil(doc.size/1024)+' KB','mine')));
   }catch(e){box.textContent=e.message;}
  }
- let currentFirmId=null,currentFirmOwner=false,currentFirmManager=false;
+ let currentFirmId=null,currentFirmOwner=false,currentFirmManager=false,currentFirmPermissions={};
+ function hasFirmDepartment(dep,manage=false){const p=currentFirmPermissions[dep];return !!p&&!!p.can_view&&(!manage||!!p.can_manage);}
  async function loadFirmOperations(){
   const members=await api('/consulting/firms/me/members');let reports={summary:{}};try{reports=await api('/consulting/reports/summary');}catch(_){}
   const box=$('#firmMembersList');box.replaceChildren();$('#firmMemberForm').hidden=!currentFirmOwner;
@@ -187,9 +188,16 @@ async function loadFirmTenderProposalsMine(){
   if(d.firm){
    $('#existing').hidden=false;$('#myProposals').hidden=false;$('#myContracts').hidden=false;$('#firmName').textContent=d.firm.legalName;$('#firmInfo').textContent=d.firm.country+' · رقم التسجيل: '+d.firm.registrationNumber+' · '+d.firm.contactEmail;
    $('#firmStatus').textContent='حالة التحقق: '+({pending:'قيد المراجعة',verified:'موثّق',rejected:'مرفوض',suspended:'موقوف'}[d.firm.verificationStatus]||d.firm.verificationStatus)+(d.firm.verificationNote?' — '+d.firm.verificationNote:'');
-   currentFirmId=d.firm.id;currentFirmOwner=d.firm.memberRole==='owner';currentFirmManager=currentFirmOwner||d.firm.memberRole==='manager';
+   currentFirmId=d.firm.id;currentFirmOwner=d.firm.memberRole==='owner';currentFirmManager=currentFirmOwner||d.firm.memberRole==='manager';currentFirmPermissions=Object.fromEntries((d.firm.permissions||[]).map(p=>[p.department,p]));
    await loadFirmDocuments();
-   if(d.firm.verificationStatus==='verified'&&d.firm.memberStatus==='active'){$('#market').hidden=false;$('#firmTenderMarket').hidden=false;$('#firmTenderProposalsMine').hidden=false;$('#firmSubcontracts').hidden=false;$('#firmTenders').hidden=!currentFirmManager;$('#firmTeam').hidden=!currentFirmOwner;$('#firmReports').hidden=!currentFirmOwner;msg.textContent='تم التحقق من المكتب. وظائف السوق والعروض والعقود متاحة، وإدارة العطاءات والفريق والتقارير لمالك المكتب ومديره.';const jobs=[loadMarket(),loadFirmTenders(),loadFirmTenderProposalsMine()];if(currentFirmOwner)jobs.push(loadFirmOperations());await Promise.all(jobs);try{await loadConsultingFinance();}catch(e){$('#financeWorkflow').insertAdjacentHTML('beforeend','<p class="status">يتطلب هذا القسم صلاحية المالية المخصصة للمكتب.</p>');}}
+   if(d.firm.verificationStatus==='verified'&&d.firm.memberStatus==='active'){
+    const technicalAccess=hasFirmDepartment('technical'),contractAccess=hasFirmDepartment('contracts'),procurementAccess=hasFirmDepartment('procurement'),financeAccess=hasFirmDepartment('finance'),adminAccess=hasFirmDepartment('admin');
+    $('#market').hidden=!(technicalAccess&&contractAccess);$('#myProposals').hidden=!technicalAccess;$('#myContracts').hidden=!contractAccess;
+    $('#firmTenderMarket').hidden=!procurementAccess;$('#firmTenderProposalsMine').hidden=!procurementAccess;$('#firmTenders').hidden=!procurementAccess||!currentFirmManager;
+    $('#firmSubcontracts').hidden=!contractAccess;$('#financeWorkflow').hidden=!financeAccess;$('#firmTeam').hidden=!currentFirmOwner;$('#firmReports').hidden=!adminAccess;
+    msg.textContent='تم التحقق من المكتب. تظهر لكل عضو الدوائر التي منحه مالك المكتب صلاحية الدخول إليها فقط.';
+    const jobs=[];if(technicalAccess&&contractAccess)jobs.push(loadMarket());if(procurementAccess&&contractAccess)jobs.push(loadFirmTenders());if(procurementAccess)jobs.push(loadFirmTenderProposalsMine());if(currentFirmOwner)jobs.push(loadFirmOperations());if(financeAccess)jobs.push(loadConsultingFinance());await Promise.all(jobs);
+   }
    else msg.textContent=d.firm.verificationStatus==='verified'?'عضوية المكتب موقوفة حالياً. راجع مسؤول المنصة.':'ملف المكتب قيد المراجعة. ستفتح وظائف السوق بعد اعتماد التحقق القانوني.';
   }else{$('#register').hidden=false;msg.textContent='لا يوجد ملف مكتب مرتبط بهذا الحساب. يمكنك تسجيل مكتبك الآن.';}
  }
