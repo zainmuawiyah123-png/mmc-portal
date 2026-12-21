@@ -183,17 +183,10 @@ function createApp() {
   // Public contractor ERP preview: browser-local sample data only; never calls the paid ERP API.
   app.get(['/contractor-erp-demo', '/contractor-erp-demo/'], (req, res, next) => sendFromWeb('contractor-erp-demo/index.html', res, next));
 
-  // Contractor ERP is a separate paid workspace; tender-directory accounts are excluded.
+  // Public contractor ERP navigation and plans preview. Operational data and every
+  // contractor ERP API remain protected by their own authentication, role and subscription checks.
   app.get(['/contractor-erp', '/contractor-erp/', '/contractor-erp/index.html'], (req, res, next) => {
-    const A = require('./lib/auth');
-    A.requireAuth(req, res, (authErr) => {
-      if (authErr) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F');
-      if (req.user.role !== 'contractor') return res.status(403).type('text').send('هذه المساحة مخصصة للمقاولين.');
-      A.requirePaidContractorSubscription()(req, res, (paidErr) => {
-        if (paidErr) return next(paidErr);
-        return sendFromWeb('contractor-erp/index.html', res, next);
-      });
-    });
+    return sendFromWeb('contractor-erp/index.html', res, next);
   });
 
   // Independent consulting-firm portal entry. Keep it separate from the evaluator workspace at /consultant/.
