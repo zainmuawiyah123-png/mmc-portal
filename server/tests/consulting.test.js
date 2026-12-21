@@ -200,6 +200,11 @@ test('consulting ERP department sessions are firm-isolated and role-scoped',asyn
  const staffMine=await call('departmentStaff','GET','/api/erp-departments/my-departments');assert.equal(staffMine.status,200);assert.deepEqual(staffMine.data.departments.map(x=>x.key),['projects']);
  const opened=await call('departmentStaff','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'projects'}});assert.equal(opened.status,200,JSON.stringify(opened.data));
  assert.equal(opened.data.role,'viewer');
+ // A suspended department entitlement must block the firm owner/manager too.
+ db.prepare("UPDATE consultant_department_entitlements SET status='suspended' WHERE firm_id=? AND department_key='projects'").run(firmId);
+ const suspendedOwner=await call('departmentOwner','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'projects'}});
+ assert.equal(suspendedOwner.status,403);
+ db.prepare("UPDATE consultant_department_entitlements SET status='active' WHERE firm_id=? AND department_key='projects'").run(firmId);
  const otherFirm=await register('departmentOtherOffice','consultant');assert.equal(otherFirm.status,201);
  const otherCreated=await call('departmentOtherOffice','POST','/api/consulting/firms',{body:{legalName:'Other Department Office LLC',country:'SA',registrationNumber:'DEPT-ACCESS-2002',contactEmail:'dept-other@example.test',contactPhone:'+966500000502'}});
  assert.equal(otherCreated.status,201);
