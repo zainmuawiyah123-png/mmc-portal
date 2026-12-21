@@ -11,6 +11,7 @@ body{background:var(--paper);color:var(--ink)}.wrap{max-width:1440px;margin:26px
 <section class="head"><div><div class="eyebrow">CONTRACTOR ERP · TENANT-ISOLATED</div><h1 class="title">نظام إدارة شركة المقاولات</h1><div id="company" class="muted">جارٍ التحقق من حساب الشركة...</div></div><div class="notice">مساحة مستقلة عن ERP الجهات المشترية. بيانات الموظفين والقيود والرواتب مرتبطة بشركة المقاولات المسجّلة فقط.</div></section>
 <div id="message" class="status">جارٍ تحميل بيانات النظام...</div>
 <div id="departmentAccess" class="department-circles" aria-live="polite"></div>
+<section class="panel" id="departmentAdminPanel" style="display:none"><h2>إدارة صلاحيات الموظفين</h2><p class="notice">المدير يمنح الموظف صلاحية الدائرة ودوره الداخلي. لا يحتاج الموظف إلى اشتراك منفصل.</p><form id="departmentGrantForm" class="fields"><select id="departmentEmployee" required><option value="">اختر الموظف</option></select><select id="departmentKey" required><option value="tendering">تجهيز العروض والتسعير</option><option value="accounting_inventory">المحاسبة والمخزون</option><option value="hr">الموارد البشرية</option><option value="projects">إدارة المشاريع</option></select><select id="departmentRole"><option value="operator">موظف تشغيل</option><option value="viewer">مشاهدة فقط</option><option value="department_admin">مسؤول الدائرة</option></select><button class="action">منح الصلاحية</button></form><div id="departmentMembers" class="tablewrap"></div></section>
 <section class="grid" id="metrics"></section>
 <nav class="tabs"><button class="active" data-tab="finance">المحاسبة والمالية</button><button data-tab="hr">الموارد البشرية</button></nav>
 <section id="finance">
@@ -60,6 +61,7 @@ async function load(){
   try{mine=await req('GET','/erp-departments/my-departments');}
   catch(e){if(e.status!==403)throw e;await req('GET','/contractor-erp/overview');mine=await req('GET','/erp-departments/my-departments');}
   contractorDepartments=mine.departments||[];
+  try{const directory=await req('GET','/erp-departments/directory');const select=$('#departmentEmployee');select.innerHTML='<option value="">اختر الموظف</option>'+directory.members.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name||m.email)+' · '+esc(m.role)+'</option>').join('');$('#departmentAdminPanel').style.display='block';}catch(_){}
   let session=null;try{session=await req('GET','/erp-departments/session')}catch(_){}
   activeDepartment=session?.department||null;activeDepartmentRole=session?.role||null;
   renderContractorDepartments();
@@ -120,6 +122,7 @@ $('#departmentForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new For
 $('#employeeForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/employees',{fullName:f.get('fullName'),employeeNumber:f.get('employeeNumber'),email:f.get('email'),phone:f.get('phone'),departmentId:f.get('departmentId'),jobTitle:f.get('jobTitle'),startDate:f.get('startDate')});ev.target.reset();await load();msg('تمت إضافة الموظف.')}catch(e){msg(e.message,true)}};
 $('#compForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target),id=f.get('employeeId');await req('PUT','/contractor-erp/payroll/employees/'+encodeURIComponent(id)+'/compensation',{currency:f.get('currency'),basicSalary:Number(f.get('basicSalary')),allowances:Number(f.get('allowances')),deductions:Number(f.get('deductions')),effectiveFrom:f.get('effectiveFrom')});msg('تم حفظ استحقاقات الموظف.');}catch(e){msg(e.message,true)}};
 $('#payrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await req('POST','/contractor-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});await load();msg('تم إنشاء مسودة مسير الرواتب.')}catch(e){msg(e.message,true)}};
+$('#departmentGrantForm').addEventListener('submit',async ev=>{ev.preventDefault();try{await req('POST','/erp-departments/memberships',{audience:'contractor',department:$('#departmentKey').value,userId:$('#departmentEmployee').value,role:$('#departmentRole').value});msg('تم منح صلاحية الدائرة للموظف.');}catch(e){msg(e.message,true)}});
 const currencyPanel=document.querySelector('#currencyForm')?.closest('.panel');if(currencyPanel)$('#finance').appendChild(currencyPanel);
 API.me().then(()=>load()).catch(e=>{if(e.status===401){location.href='../portal/pt-9f3c7a1e5b2d/login.html?next=%2Fcontractor-erp%2F';return}msg(e.message,true)});
 })();
