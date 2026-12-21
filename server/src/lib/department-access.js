@@ -3,7 +3,7 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
-const { getDB } = require('../db');
+const { getDB, uid } = require('../db');
 const A = require('./auth');
 const { E, wrap } = require('./errors');
 
@@ -13,6 +13,25 @@ const DEPARTMENTS = {
   buyer: new Set(['requesting', 'procurement', 'finance', 'hr']),
   contractor: new Set(['tendering', 'accounting_inventory', 'hr', 'projects'])
 };
+
+function ensureContractorCompany(user) {
+  const db = getDB();
+  let member = db.prepare('SELECT company_id FROM contractor_company_members WHERE user_id=?').get(user.id);
+  if (member) return member.company_id;
+  const existing = db.prepare('SELECT id FROM contractor_companies WHERE created_by=?').get(user.id);
+  if (existing) {
+    db.prepare("INSERT OR IGNORE INTO contractor_company_members(company_id,user_id,role) VALUES(?,?,'manager')").run(existing.id,user.id);
+    return existing.id;
+  }
+  const id = uid('cc_');
+  const name = String(user.company || user.name || 'شركة مقاولات').trim().slice(0,160);
+  const country = String(user.country || 'JO').trim().slice(0,2) || 'JO';
+  db.transaction(() => {
+    db.prepare('INSERT INTO contractor_companies(id,name,country,created_by) VALUES(?,?,?,?)').run(id,name,country,user.id);
+    db.prepare("INSERT INTO contractor_company_members(company_id,user_id,role) VALUES(?,?,'manager')").run(id,user.id);
+  })();
+  return id;
+}
 
 function resolveMembership(user, audience, department) {
   const db = getDB();
@@ -32,8 +51,8 @@ function resolveMembership(user, audience, department) {
     return { tenantId: tenant.org_id, entitlement, member };
   }
   if (user.role !== 'contractor' || user.access_purpose === 'tenders') return null;
-  const tenant = db.prepare('SELECT company_id FROM contractor_company_members WHERE user_id=?').get(user.id);
-  if (!tenant) return null;
+  const companyId = ensureContractorCompany(user);
+  const tenant = { company_id: companyId };
   const entitlement = db.prepare(`
     SELECT status, expires_at FROM contractor_department_entitlements
     WHERE company_id=? AND department_key=?
@@ -79,7 +98,7 @@ function routerFactory() {
   const router = express.Router();
 
   // Internal department permissions are granted by the organization/company manager.
-  router.get('/my-departments', A.requireAuth, wrap(async (req, res) => {
+  router.get('/my-departments', A.requireAuth, A.requireRole('contractor'), A.requirePaidContractorSubscription(), wrap(async (req, res) => {
     const db = getDB();
     if (req.user.role === 'buyer') {
       const tenant = db.prepare('SELECT org_id,role FROM org_members WHERE user_id=?').get(req.user.id);
@@ -90,8 +109,8 @@ function routerFactory() {
       return res.json({audience:'buyer',tenantId:tenant.org_id,departments});
     }
     if (req.user.role === 'contractor' && req.user.access_purpose !== 'tenders') {
-      const tenant = db.prepare('SELECT company_id,role FROM contractor_company_members WHERE user_id=?').get(req.user.id);
-      if (!tenant) throw E.forbidden('حسابك غير مرتبط بشركة مقاولات.');
+      const companyId = ensureContractorCompany(req.user);
+      const tenant = db.prepare('SELECT company_id,role FROM contractor_company_members WHERE user_id=?').get(req.user.id) || {company_id:companyId,role:'manager'};
       const departments = tenant.role === 'manager'
         ? [...DEPARTMENTS.contractor].map(key => ({key,role:'department_admin',status:'active'}))
         : db.prepare("SELECT department_key key,member_role role,status FROM contractor_department_members WHERE company_id=? AND user_id=? AND status='active' ORDER BY department_key").all(tenant.company_id,req.user.id);
