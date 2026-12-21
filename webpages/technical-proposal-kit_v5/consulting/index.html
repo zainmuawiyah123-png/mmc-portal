@@ -111,6 +111,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
  }
 
  async function loadMarket(){
+  await Promise.all([openDepartment('tenders'),openDepartment('contracts')]);
   const [feed,mine,contracts]=await Promise.all([api('/consulting/requests/open'),api('/consulting/proposals/mine'),api('/consulting/contracts')]);
   const list=$('#requests');list.replaceChildren();
   if(!feed.requests.length)list.append(node('p','لا توجد طلبات مفتوحة حالياً.','muted'));
@@ -153,8 +154,9 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
   }catch(e){box.textContent=e.message;}
  }
  let currentFirmId=null,currentFirmOwner=false,currentFirmManager=false;
+ async function openDepartment(department){return api('/erp-departments/session',{method:'POST',body:JSON.stringify({audience:'consultant',department})});}
  async function loadFirmOperations(){
-  await api('/erp-departments/session',{method:'POST',body:JSON.stringify({audience:'consultant',department:'hr'})});
+  await Promise.all([openDepartment('hr'),openDepartment('projects')]);
   const [members,reports]=await Promise.all([api('/consulting/firms/me/members'),api('/consulting/reports/summary')]);
   const box=$('#firmMembersList');box.replaceChildren();$('#firmMemberForm').hidden=!currentFirmOwner;
   members.members.forEach(m=>{const row=node('div',undefined,'mine');row.append(node('b',(m.name||m.email)+' · '+m.email));row.append(node('p',(m.member_role==='owner'?'مالك':m.member_role==='manager'?'مدير':'موظف')+' · '+(m.status==='active'?'فعال':'موقوف')));if(m.member_role!=='owner'&&currentFirmOwner){const role=node('select');[['manager','مدير'],['staff','موظف']].forEach(([v,l])=>{const o=node('option',l);o.value=v;o.selected=m.member_role===v;role.append(o);});const toggle=node('button',m.status==='active'?'إيقاف العضو':'إعادة تفعيل','btn sm light');toggle.type='button';toggle.onclick=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({status:m.status==='active'?'suspended':'active',role:role.value})});await loadFirmOperations();}catch(e){showError(e);}};role.onchange=async()=>{try{await api('/consulting/firms/me/members/'+m.id,{method:'PATCH',body:JSON.stringify({role:role.value})});await loadFirmOperations();}catch(e){showError(e);}};row.append(role,toggle);}box.append(row);});
@@ -185,11 +187,13 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
   try{const path=id==='consultantOrderForm'?'/consulting/finance/orders':id==='consultantInvoiceForm'?'/consulting/finance/invoices':'/consulting/finance/payments';const out=await api(path,{method:'POST',body:JSON.stringify(data)});$('#financeMessage').textContent=out.message;form.reset();await loadConsultantFinance();}catch(err){$('#financeMessage').textContent=err.message;}
  }));
  async function loadFirmTenderProposalsMine(){
+  await openDepartment('tenders');
   const d=await api('/consulting/firm-tender-proposals/mine'),box=$('#firmTenderProposalsMineList');box.replaceChildren();
   if(!d.proposals.length)box.append(node('p','لم تقدم عروضاً لمكاتب أخرى بعد.','muted'));
   d.proposals.forEach(p=>{const card=node('article',undefined,'request');card.append(node('h3',p.reference+' · '+p.tender_title));card.append(node('p',p.owner_firm_name+' · '+p.status+' · '+(p.technical_score==null?'لم يقيّم فنياً':p.technical_score+' / 100')));const docs=node('div',undefined,'mine');const loadDocs=async()=>{const d=await api('/consulting/firm-tender-proposals/'+p.id+'/documents');docs.replaceChildren(node('b','وثائق العرض'));if(!d.documents.length)docs.append(node('p','لا توجد وثائق مرفقة.','muted'));d.documents.forEach(x=>{const a=node('a',x.original_name+' · '+x.document_kind);a.href='/api/consulting/firm-tender-proposals/'+p.id+'/documents/'+x.id+'/download';a.target='_blank';docs.append(a);});};loadDocs().catch(showError);const form=node('form');const kind=node('select');[['technical','عرض فني'],['financial','عرض مالي'],['reference','مراجع'],['other','أخرى']].forEach(([v,l])=>{const o=node('option',l);o.value=v;kind.append(o);});const files=node('input');files.type='file';files.multiple=true;files.required=true;const send=node('button','رفع مرفقات العرض','btn sm light');send.type='submit';form.append(kind,files,send);form.onsubmit=async e=>{e.preventDefault();const data=new FormData();data.append('kind',kind.value);Array.from(files.files).forEach(x=>data.append('files',x));try{const r=await fetch('/api/consulting/firm-tender-proposals/'+p.id+'/documents',{method:'POST',credentials:'same-origin',body:data});const out=await r.json().catch(()=>({}));if(!r.ok)throw Error(out.error?.message||'تعذر رفع الوثائق');await loadDocs();msg.textContent=out.message;}catch(err){showError(err);}};card.append(docs,form);box.append(card);});
  }
  async function loadFirmTenders(){
+  await Promise.all([openDepartment('tenders'),openDepartment('contracts')]);
   const [mine,market,contracts]=await Promise.all([currentFirmManager?api('/consulting/firm-tenders/mine'):Promise.resolve({tenders:[]}),api('/consulting/firm-tenders/market'),api('/consulting/firm-subcontracts')]);
   const ownBox=$('#firmTendersList');ownBox.replaceChildren();
   if(!mine.tenders.length)ownBox.append(node('p','لم ينشر المكتب عطاءات فرعية بعد.','muted'));
