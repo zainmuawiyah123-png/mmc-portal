@@ -306,9 +306,15 @@ router.post('/firm-tenders',wrap(async(req,res)=>{requireFirmDepartment(req,'pro
  if(title.length<5||!consultingDisciplines.includes(discipline)||!['JO','SA','AE'].includes(country)||description.length<30||!marketCurrency.includes(currency)||(min!==null&&(!Number.isFinite(min)||min<0))||(max!==null&&(!Number.isFinite(max)||max<0))||(min!==null&&max!==null&&max<min)||!Number.isInteger(threshold)||threshold<1||threshold>100)throw E.validation('أكمل عنوان العطاء والتخصص الاستشاري والدولة والوصف والميزانية والحد الفني بصورة صحيحة.');
  let closingAt=null;if(closing){if(!/^\d{4}-\d{2}-\d{2}$/.test(closing))throw E.validation('تاريخ الإغلاق غير صحيح.');closingAt=Math.floor(new Date(closing+'T23:59:59Z').getTime()/1000);if(closingAt<=Math.floor(Date.now()/1000))throw E.validation('يجب أن يكون موعد الإغلاق في المستقبل.');}
  const id=uid('cft_'),reference='CFT-'+id.slice(-10).toUpperCase();
- db.prepare(`INSERT INTO consulting_firm_tenders (id,reference,firm_id,created_by,title,discipline,country,location,description,scope_json,currency,budget_min,budget_max,closing_at,technical_threshold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,reference,firm.id,req.user.id,title,discipline,country,location||null,description,JSON.stringify(scope),currency,min,max,closingAt,threshold);
- marketEvent(req.user.id,'firm_tender',id,'published',{firmId:firm.id,discipline,country});
- res.status(201).json({tender:{id,reference,title,status:'open'},message:'تم نشر العطاء الاستشاري الفرعي في سوق المكاتب الاستشارية فقط.'});
+ const existingEntitlement=db.prepare('SELECT first_tender_id FROM consulting_firm_tender_entitlements WHERE firm_id=?').get(firm.id);
+ const firstTenderFree=!existingEntitlement;
+ if(!firstTenderFree&&!A.hasActivePaidSubscription(req.user.id,'consultant'))throw E.forbidden('استخدم المكتب عطاءه المجاني الأول. لنشر عطاءات إضافية يلزم اشتراك المكتب الاحترافي الفعّال بقيمة 20 USD شهرياً.');
+ db.transaction(()=>{
+  db.prepare(`INSERT INTO consulting_firm_tenders (id,reference,firm_id,created_by,title,discipline,country,location,description,scope_json,currency,budget_min,budget_max,closing_at,technical_threshold) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,reference,firm.id,req.user.id,title,discipline,country,location||null,description,JSON.stringify(scope),currency,min,max,closingAt,threshold);
+  if(firstTenderFree)db.prepare('INSERT INTO consulting_firm_tender_entitlements(firm_id,first_tender_id) VALUES(?,?)').run(firm.id,id);
+ })();
+ marketEvent(req.user.id,'firm_tender',id,'published',{firmId:firm.id,discipline,country,firstTenderFree});
+ res.status(201).json({tender:{id,reference,title,status:'open',firstTenderFree},message:firstTenderFree?'تم نشر العطاء الاستشاري المجاني الأول للمكتب. العطاءات التالية تتطلب اشتراكاً احترافياً فعّالاً.':'تم نشر العطاء الاستشاري ضمن اشتراك المكتب الاحترافي الفعّال.'});
 }));
 router.post('/firm-tenders/:id/proposals',wrap(async(req,res)=>{
  const firm=requireFirmDepartment(req,'technical',true),db=getDB(),t=db.prepare('SELECT * FROM consulting_firm_tenders WHERE id=? AND status=\'open\'').get(req.params.id);
