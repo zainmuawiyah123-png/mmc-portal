@@ -12,8 +12,8 @@
 #languageToggle{margin-inline-start:auto;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 14px;font-weight:800;cursor:pointer}
 .intro{padding:24px;margin:16px 0}.eyebrow{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.04em}
 h1{font-size:28px;margin:8px 0}h2{font-size:20px;margin:0 0 14px}.muted,.desc{color:var(--muted);line-height:1.8}
-.modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.module{padding:20px;display:flex;flex-direction:column;min-height:190px;text-decoration:none;color:inherit;transition:.15s}
+.modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.module{padding:22px;display:flex;flex-direction:column;min-height:210px;text-decoration:none;color:inherit;transition:.15s}
 .module:hover{border-color:#8aa9c3;transform:translateY(-2px);box-shadow:0 8px 22px #17324d12}
 .ico{width:48px;height:48px;border-radius:13px;background:#edf4f9;color:var(--blue);display:grid;place-items:center;font-size:23px;margin-bottom:13px}
 .module h3{font-size:17px;margin:0 0 7px}.module .desc{font-size:13px;margin:0 0 14px}.open{margin-top:auto;color:var(--blue);font-weight:800;font-size:13px}
@@ -21,14 +21,14 @@ h1{font-size:28px;margin:8px 0}h2{font-size:20px;margin:0 0 14px}.muted,.desc{co
 .plan{border:1px solid var(--line);border-radius:12px;padding:16px}.plan h3{margin:0 0 8px}.price{font-size:21px;font-weight:900;color:var(--blue);margin:8px 0}
 .plan a{display:inline-block;margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--blue);color:#fff;text-decoration:none;font-weight:800}
 .note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}.status{padding:10px 12px;border-radius:9px;background:#eef4f8;color:var(--muted);margin:12px 0}
-@media(max-width:900px){.modules,.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:580px){.wrap{padding:0 12px}.modules,.plan-grid{grid-template-columns:1fr}h1{font-size:23px}}
+@media(max-width:1050px){.modules,.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:580px){.wrap{padding:0 12px}.modules,.plan-grid{grid-template-columns:1fr}h1{font-size:23px}}
 </style></head>
 <body>
 <header class="top"><span class="mark">M</span><div class="brand">MMC ERP<small data-i18n="brandSub">مساحة شركة المقاولات</small></div><button id="languageToggle" type="button">English</button></header>
 <main class="wrap">
 <section class="intro"><div class="eyebrow">CONTRACTOR ERP · MAIN WORKSPACE</div><h1 data-i18n="title">نظام إدارة شركة المقاولات</h1>
 <p class="muted" data-i18n="intro">جميع أقسام بوابة المقاول الرئيسية مجمّعة هنا في واجهة واحدة. افتح القسم المطلوب للانتقال إلى وظيفته في المنصة الرئيسية. عرض هذه الصفحة لا يتطلب تسجيل الدخول؛ أما بيانات الشركة والتشغيل فتظل محمية بصلاحياتها.</p></section>
-<div class="status" data-i18n="status">معاينة ERP عامة — يمكنك استعراض الأقسام أدناه دون تسجيل الدخول.</div>
+<div class="status" data-i18n="status">معاينة ERP عامة — الأقسام الأربعة ظاهرة أدناه مباشرة دون تسجيل الدخول.</div>
 <section><h2 data-i18n="sections">أقسام ERP المقاول</h2><div class="modules">
 <a class="module" href="/bid/#proposal-kit"><span class="ico">▤</span><h3>تجهيز العروض والتسعير</h3><p class="desc">العطاءات، إعداد العرض الفني والمالي، التسعير، BOQ وحساب الكميات.</p><span class="open">فتح القسم ←</span></a>
 <a class="module" href="/bid/#company-accounting"><span class="ico">▦</span><h3>المحاسبة والمخزون</h3><p class="desc">الحسابات والقيود والعملات والمشتريات والمخزون الخاص بشركة المقاولات.</p><span class="open">فتح القسم ←</span></a>
@@ -43,7 +43,7 @@ const translations={
 brandSub:['مساحة شركة المقاولات','Contractor workspace'],
 title:['نظام إدارة شركة المقاولات','Contractor Enterprise Resource Planning'],
 intro:['جميع أقسام بوابة المقاول الرئيسية مجمّعة هنا في واجهة واحدة. افتح القسم المطلوب للانتقال إلى وظيفته في المنصة الرئيسية. عرض هذه الصفحة لا يتطلب تسجيل الدخول؛ أما بيانات الشركة والتشغيل فتظل محمية بصلاحياتها.','All main contractor portal sections are gathered here in one workspace. Open a section to access its function on the main platform. This overview is public; company data and operational functions remain protected by their permissions.'],
-status:['معاينة ERP عامة — يمكنك استعراض الأقسام أدناه دون تسجيل الدخول.','Public ERP preview — browse the sections below without signing in.'],
+status:['معاينة ERP عامة — يمكنك استعراض الأقسام أدناه دون تسجيل الدخول.','Public ERP preview — all four departments are shown below without signing in.'],
 sections:['أقسام بوابة المقاول','Contractor Portal Sections'],
 bid:['لوحة المقاول وتقديم العطاءات','Contractor Dashboard & Bid Submission'],
 bidDesc:['العطاءات المسندة، تجهيز التقديم الإلكتروني، والعرض الفني والمالي ومتطلبات كل عطاء.','Assigned tenders, electronic submissions, technical and financial proposals, and tender requirements.'],
