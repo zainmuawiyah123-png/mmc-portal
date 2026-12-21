@@ -6,7 +6,8 @@ const A=require('../lib/auth'),O=require('../lib/org');
 const {audit}=require('../lib/audit');
 const router=express.Router();
 router.use(A.requireAuth,A.requireRole('buyer'));
-function ctx(req){const m=O.ensureOrg(req.user);if(!m||!['manager','finance'].includes(m.role))throw E.forbidden('بيانات الرواتب متاحة لمدير الجهة والمالية فقط.');return m;}
+router.use(D.requireDepartmentSession('buyer','hr'));
+function ctx(req){const m=O.ensureOrg(req.user);if(!m||(!req.department&&!['manager','finance'].includes(m.role))||(req.department&&(req.department.audience!=='buyer'||req.department.tenantId!==m.org_id||req.department.key!=='hr')))throw E.forbidden('بيانات الرواتب متاحة لموظفي الموارد البشرية المخولين فقط.');return m;}
 const clip=(v,n)=>String(v==null?'':v).trim().slice(0,n);
 const money=(v,k)=>{const n=Number(v);if(!Number.isFinite(n)||n<0||Math.round(n*100)!==n*100)throw E.validation(k+' يجب أن يكون مبلغاً صحيحاً بمنزلتين عشريتين.');return n;};
 router.get('/employees',wrap(async(req,res)=>{const m=ctx(req);const rows=getDB().prepare(`SELECT u.id,u.name,u.email,p.employee_number,p.job_title,p.status employment_status,c.currency,c.basic_salary,c.allowances,c.deductions,c.effective_from FROM org_members om JOIN users u ON u.id=om.user_id LEFT JOIN erp_employee_profiles p ON p.user_id=u.id AND p.org_id=om.org_id LEFT JOIN erp_employee_compensation c ON c.user_id=u.id AND c.org_id=om.org_id AND c.is_active=1 AND c.effective_from=(SELECT MAX(c2.effective_from) FROM erp_employee_compensation c2 WHERE c2.org_id=om.org_id AND c2.user_id=u.id AND c2.is_active=1) WHERE om.org_id=? ORDER BY u.name`).all(m.org_id);res.json({employees:rows});}));
