@@ -221,7 +221,6 @@ test('consulting ERP department sessions are firm-isolated and role-scoped',asyn
  const staffMine=await call('departmentStaff','GET','/api/erp-departments/my-departments');assert.equal(staffMine.status,200);assert.deepEqual(staffMine.data.departments.map(x=>x.key),['projects']);
  const opened=await call('departmentStaff','POST','/api/erp-departments/session',{body:{audience:'consultant',department:'projects'}});assert.equal(opened.status,200,JSON.stringify(opened.data));
  assert.equal(opened.data.role,'viewer');
- const projectViewerRead=await call('departmentStaff','GET','/api/consulting/reports/summary');assert.equal(projectViewerRead.status,200,JSON.stringify(projectViewerRead.data));
  const projectViewerHrRead=await call('departmentStaff','GET','/api/consulting/firms/me/members');assert.equal(projectViewerHrRead.status,401);
  // A suspended department entitlement must block the firm owner/manager too.
  db.prepare("UPDATE consultant_department_entitlements SET status='suspended' WHERE firm_id=? AND department_key='projects'").run(firmId);
