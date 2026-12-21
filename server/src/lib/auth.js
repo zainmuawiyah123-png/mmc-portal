@@ -120,16 +120,25 @@ function hasPendingPaidActivation(userId, audience) {
   `).get(userId, audience);
 }
 
+function hasActiveContractorCompanySubscription(userId, now = Math.floor(Date.now() / 1000)) {
+  const sql = 'SELECT 1 FROM contractor_company_members mine ' +
+    'JOIN contractor_company_members managers ON managers.company_id=mine.company_id AND managers.role=\'manager\' ' +
+    'JOIN subscriptions s ON s.user_id=managers.user_id AND s.status=\'active\' ' +
+    'JOIN plans p ON p.key=s.plan_key AND p.audience=\'contractor\' AND p.key<>\'free\' ' +
+    'WHERE mine.user_id=? AND (s.ends_at IS NULL OR s.ends_at>?) LIMIT 1';
+  return !!getDB().prepare(sql).get(userId, now);
+}
+
 function requirePaidContractorSubscription() {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
     if (req.user.role !== 'contractor') return next();
     if (req.user.access_purpose === 'tenders') return next(E.forbidden('هذا الحساب مخصص لدليل العطاءات فقط، ولا يملك صلاحية مساحة المقاول.'));
-    if (hasActivePaidSubscription(req.user.id, 'contractor')) return next();
-    return next(E.forbidden('السماحية المجانية تتيح مسودة عطاء واحدة فقط. رفع الملفات أو عرضها أو تنزيلها يتطلب اشتراك مقاول مدفوعاً وفعّالاً.'));
+    // The company subscription covers its authorized staff; employees do not buy separate subscriptions.
+    if (hasActivePaidSubscription(req.user.id, 'contractor') || hasActiveContractorCompanySubscription(req.user.id)) return next();
+    return next(E.forbidden('تتطلب مساحة المقاول اشتراك شركة فعالاً. يمنح مدير الشركة الموظفين صلاحيات الدوائر الداخلية دون اشتراك شخصي لكل موظف.'));
   };
 }
-
 function requirePaidAudience(audience) {
   return (req, res, next) => {
     if (!req.user) return next(E.unauthorized());
