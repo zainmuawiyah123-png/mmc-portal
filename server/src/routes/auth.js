@@ -112,9 +112,11 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
 
   const id = uid('usr_');
   const hash = await A.hashPassword(body.password);
+  const accessPurpose = body.accessPurpose || null;
+  const initialAccountStatus = accessPurpose === 'tenders' ? 'pending' : 'active';
   const tx = db.transaction(() => {
     db.prepare(`INSERT INTO users (id, email, password_hash, name, company, role, country, plan_key, account_status, access_purpose)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', 'active', ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, body.accessPurpose || null);
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'free', ?, ?)`).run(id, body.email, hash, body.name, body.company, body.role || 'contractor', body.country, initialAccountStatus, accessPurpose);
     db.prepare(`INSERT INTO subscriptions (id, user_id, plan_key, status, source)
                 VALUES (?, ?, 'free', 'active', ?)`).run(uid('sub_'), id, ['buyer','consultant'].includes(body.role) ? 'system' : 'trial');
   });
@@ -145,9 +147,11 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
       'نوع البوابة: ' + (roleLabels[user.role] || user.role || '—'),
       'الدولة: ' + (user.country || 'JO'),
       'تاريخ التسجيل: ' + registeredAt,
-      'الحالة الحالية: الحساب جاهز لتسجيل الدخول.',
+      'الحالة الحالية: ' + (user.access_purpose === 'tenders' ? 'حساب دليل العطاءات بانتظار موافقة MMC بعد التحقق من البريد.' : 'الحساب جاهز لتسجيل الدخول.'),
       '',
-      'لا توجد موافقة إدارية مسبقة مطلوبة لتفعيل الحساب. أي خدمة مدفوعة لا تُفتح إلا بعد التحقق من دفع اشتراكها؛ ويمكن للإدارة إيقاف الحساب عند وجود مخالفة.',
+      user.access_purpose === 'tenders'
+        ? 'حساب دليل العطاءات منفصل عن مساحة المقاول؛ لا تُنشأ له جلسة قبل تأكيد البريد وموافقة MMC، ولا يُفتح الدليل إلا بعد اشتراكه المدفوع المستقل.'
+        : 'لا توجد موافقة إدارية مسبقة مطلوبة لتفعيل هذا الحساب. أي خدمة مدفوعة لا تُفتح إلا بعد التحقق من دفع اشتراكها؛ ويمكن للإدارة إيقاف الحساب عند وجود مخالفة.',
       reviewUrl ? 'رابط مراجعة الطلبات: ' + reviewUrl : ''
     ].filter(Boolean).join('\\n');
     const notificationId = mailer.notify(
@@ -232,6 +236,9 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   const emailVerification = db.prepare('SELECT verified_at FROM email_verifications WHERE user_id=?').get(user.id);
   if (emailVerification && !emailVerification.verified_at) {
     throw E.forbidden('يجب تأكيد البريد الإلكتروني أولاً. أدخل رمز التحقق المرسل إلى بريد العمل.');
+  }
+  if (user.account_status === 'pending' && user.access_purpose === 'tenders') {
+    throw E.forbidden('حساب دليل العطاءات بانتظار مراجعة وموافقة إدارة MMC بعد تأكيد البريد الإلكتروني.');
   }
   if (['rejected','suspended'].includes(user.account_status)) {
     const statusMessage = user.account_status === 'rejected' ? 'لم تتم الموافقة على طلب الحساب. يرجى التواصل مع إدارة MMC.' : 'تم إيقاف هذا الحساب. يرجى التواصل مع إدارة MMC.';
