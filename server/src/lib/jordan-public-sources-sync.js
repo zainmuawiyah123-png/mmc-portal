@@ -483,7 +483,7 @@ function parseLTRC(html,source,today=ammanToday()){
   const number=numberMatch?numberMatch[1].replace(/\s+/g,''):null,id=source.key+':'+(number||BufferlessHash(link));
   if(seen.has(id))continue;seen.add(id);
   const dates=[...context.matchAll(/(?:20\d{2}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2})/g)].map(m=>dateISO(m[0])).filter(Boolean);
-  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'[أرشيف الهيئة — سجل تاريخي] '+context.slice(0,2300),publishedAt:dates[0]||null,closingAt:dates.length>1?dates[dates.length-1]:null,sourceUrl:link,applicationUrl:null,status:'closed',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:'[أرشيف الهيئة — سجل تاريخي] '+context.slice(0,2300),publishedAt:dates[0]||null,closingAt:null,sourceUrl:link,applicationUrl:null,status:'closed',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
  }
  return items;
 }
