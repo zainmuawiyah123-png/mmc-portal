@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMutah, parseDGMarket, extractNoticeDetails, normalizeOpportunityStatus, parseSource, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMutah, parseDGMarket, extractNoticeDetails, extractMEMRDetails, parseMEMR, parseLTRC, normalizeOpportunityStatus, parseSource, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
@@ -169,4 +169,27 @@ test('GTD remains disabled until its live listing is reachable and verified', ()
  assert.ok(source);
  assert.equal(source.disabled,true);
  assert.match(source.url,/\/AR\/modules\/tendersunderoffering$/);
+});
+
+
+test('MEMR parser uses official detail links and explicit deadline phrases only',()=>{
+ const source=SOURCES.find(item=>item.key==='memr');assert.ok(source);
+ const html='<div><a href="/Ar/TendersDetails/2026121701">تمديد الإيداع للعروض المالية والفنية للعطاء رقم 18-م-اشغال-2026</a><span>17/12/2026 - 23/12/2026</span></div>';
+ const rows=parseMEMR(html,source,'2026-12-22');
+ assert.equal(rows.length,1);assert.equal(rows[0].tenderNumber,'18-م-اشغال-2026');
+ assert.equal(rows[0].closingAt,null);assert.match(rows[0].sourceUrl,/2026121701/);
+ const details=extractMEMRDetails('<p>يصبح الموعد النهائي لإيداع العروض يوم الأربعاء 23/12/2026 الساعة 12:00 ظهراً</p>',source,rows[0]);
+ assert.equal(details.closingAt,'2026-12-23');
+});
+test('MEMR amendments without verified bid deadline cannot become open',()=>{
+ const source=SOURCES.find(item=>item.key==='memr');
+ const rows=parseMEMR('<div><a href="/Ar/TendersDetails/2026121601">ملحق الاستفسارات للعطاء رقم 25/ع/لوازم/2026</a><span>16/12/2026 - 31/12/2026</span></div>',source,'2026-12-22');
+ assert.equal(rows.length,1);assert.equal(normalizeOpportunityStatus(rows[0],source,'2026-12-22'),'closed');
+});
+test('LTRC archive parser keeps records closed and normalizes tender number 3-2026',()=>{
+ const source=SOURCES.find(item=>item.key==='ltrc_archive');assert.ok(source);assert.equal(source.archivedOnly,true);
+ const html='<div><a href="/Ar/ArchivedTendersDetails/notice-3">عطاء رقم 3-2026- لوازم شراء اجهزة حاسوب مكتبي</a><span>2026/07/26 - 2026/09/05</span></div>';
+ const rows=parseLTRC(html,source,'2026-12-22');
+ assert.equal(rows.length,1);assert.equal(rows[0].tenderNumber,'3-2026');assert.equal(rows[0].status,'closed');
+ assert.equal(rows[0].closingAt,'2026-09-05');assert.match(rows[0].sourceUrl,/ArchivedTendersDetails/);
 });
