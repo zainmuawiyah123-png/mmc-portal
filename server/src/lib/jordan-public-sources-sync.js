@@ -451,8 +451,8 @@ function parseMEMR(html,source,today=ammanToday()){
   const link=allowedUrl(a[1],source.url);if(!link)continue;
   const title=decode(a[2]);if(title.length<8)continue;
   const at=a.index||0,context=decode(raw.slice(Math.max(0,at-1800),Math.min(raw.length,at+900)));
-  const numberMatch=(title+' '+context).match(/(?:عطاء|مناقصة|Tender|REOI)\s*(?:رقم|No\.?|#)?\s*[(:：]?\s*([0-9]+\s*[-/][^\s،,؛)]+(?:\s*[-/][^\s،,؛)]+)?)/i);
-  const number=numberMatch?numberMatch[1].replace(/\s+/g,'').replace(/[()]+$/g,''):null;
+  const numberMatch=(title+' '+context).match(/(?:عطاء|مناقصة|Tender|REOI)\s*(?:رقم|No\.?|#)?\s*[(:：]?\s*([0-9]+(?:\s*[-/]\s*[^\s،,؛)]+){1,5})/i);
+  const number=numberMatch?numberMatch[1].replace(/\s+/g,'').replace(/\//g,'-').replace(/[()]+$/g,''):null;
   const id=source.key+':'+(number||BufferlessHash(link));
   const dates=[...context.matchAll(/(?:20\d{2}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2})/g)].map(m=>dateISO(m[0])).filter(Boolean);
   const cancelled=/ملغ[ىي]|الغاء العطاء|إلغاء العطاء|cancelled/i.test(title+' '+context);
