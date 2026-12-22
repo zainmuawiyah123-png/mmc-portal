@@ -68,7 +68,7 @@ test('MMCUI-01 — دليل الجهات يعرض مصادر الأردن وال
 test('MMCUI-02 — روابط المصادر الخارجية تفتح بأمان وتوضح حدود التسجيل والوثائق', () => {
   assert.match(tenderDirectory, /target="_blank" rel="noopener"/);
   assert.match(tenderDirectory, /لا يتجاوز تسجيل المورد أو رسوم الوثائق/);
-  assert.match(tenderDirectory, /does not bypass vendor registration or document purchases/);
+  assert.match(tenderDirectory, /does not bypass vendor registration or document fees/);
 });
 
 test('MMCUI-03 — دليل العطاءات العامة يبقى في بوابة المقاول وتُزال بطاقات السوق والدولي من لوحة المقاول', () => {
