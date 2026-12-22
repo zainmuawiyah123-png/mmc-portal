@@ -632,12 +632,12 @@ function extractLTRCDetails(html,source,item){
  const base=extractNoticeDetails(html,source,item);
  const raw=String(html||'');
  let closingAt=null;
- // Prefer the value in the official table column labelled as the last date for bid submission.
- for(const row of raw.matchAll(/<tr\\b[\\s\\S]*?<\\/tr>/gi)){
-  const cells=[...row[0].matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decode(x[1]));
-  const deadlineIndex=cells.findIndex(x=>/(?:آخر|اخر)\\s*موعد\\s*لتقديم\\s*العروض/i.test(x));
+ // Prefer the value in the official table row labelled as the bid-submission deadline.
+ for(const row of raw.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)){
+  const cells=[...row[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+  const deadlineIndex=cells.findIndex(x=>/(?:آخر|اخر)\s*موعد\s*لتقديم\s*العروض/i.test(x));
   if(deadlineIndex>=0&&cells[deadlineIndex+1]){
-   const m=cells[deadlineIndex+1].match(/(?:20\\d{2}[/-]\\d{1,2}[/-]\\d{1,2}|\\d{1,2}[/-]\\d{1,2}[/-]20\\d{2})/);
+   const m=cells[deadlineIndex+1].match(/(?:20\d{2}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2})/);
    if(m)closingAt=dateISO(m[0]);
   }
   if(closingAt)break;
@@ -645,10 +645,10 @@ function extractLTRCDetails(html,source,item){
  // Fallback only to an explicit bid-submission label, never sale or inquiry dates.
  if(!closingAt){
   const plain=decode(raw);
-  const m=plain.match(/(?:آخر|اخر)\\s*موعد\\s*لتقديم\\s*العروض(?:\\s*الساعة[^0-9]{0,40})?[^0-9]{0,180}(20\\d{2}[/-]\\d{1,2}[/-]\\d{1,2}|\\d{1,2}[/-]\\d{1,2}[/-]20\\d{2})/i);
+  const m=plain.match(/(?:آخر|اخر)\s*موعد\s*لتقديم\s*العروض(?:\s*الساعة[^0-9]{0,40})?[^0-9]{0,180}(20\d{2}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2})/i);
   if(m)closingAt=dateISO(m[1]);
  }
- const cancelled=/(?:إلغاء|الغاء)\\s*(?:العطاء|الدعوة)|العطاء\\s*ملغى|tender\\s*cancelled/i.test(decode(raw));
+ const cancelled=/(?:إلغاء|الغاء)\s*(?:العطاء|الدعوة)|العطاء\s*ملغى|tender\s*cancelled/i.test(decode(raw));
  return {...base,closingAt,cancelled,extractionStatus:closingAt?'public-page-extracted':'public-page-extracted-no-verified-deadline'};
 }
 
