@@ -30,3 +30,5 @@ jobs:
           path: tls/
           if-no-files-found: error
           retention-days: 3
+
+# trigger strict TLS probe
