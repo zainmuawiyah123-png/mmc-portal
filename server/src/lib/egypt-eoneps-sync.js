@@ -1,9 +1,8 @@
 'use strict';
 
 /**
- * Egypt EONEPS persistence adapter. The public-site parser/scheduler is
- * intentionally separate and must not be enabled until a live public fixture
- * is verified.
+ * Egypt EONEPS persistence adapter. Writes only verified Egypt records.
+ * Missing/invalid deadlines are never published as open.
  */
 const { getDB, uid } = require('../db');
 
@@ -19,7 +18,7 @@ const UPSERT_SQL = `
   VALUES
     (@rowId, '${SOURCE_KEY}', @externalId, @title, @authority, 'EG', @sector,
      @tenderNumber, @summary, @publishedAt, @closingAt, @sourceUrl,
-     @applicationUrl, 'open', @language)
+     @applicationUrl, @status, @language)
   ON CONFLICT(source_key, external_id) DO UPDATE SET
     title=excluded.title,
     authority=excluded.authority,
@@ -31,10 +30,28 @@ const UPSERT_SQL = `
     closing_at=excluded.closing_at,
     source_url=excluded.source_url,
     application_url=excluded.application_url,
+    status=CASE WHEN tender_opportunities.status='cancelled'
+      THEN 'cancelled' ELSE excluded.status END,
     language=excluded.language,
     updated_at=unixepoch()
   WHERE tender_opportunities.country='EG'
 `;
+
+function egyptToday(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + '-' + values.month + '-' + values.day;
+}
+
+function isIsoDate(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
 
 function assertOfficialUrl(value) {
   let url;
@@ -47,10 +64,11 @@ function assertOfficialUrl(value) {
   return url.toString();
 }
 
-function normalizeEgyptRows(rows) {
+function normalizeEgyptRows(rows, today = egyptToday()) {
   if (!Array.isArray(rows) || !rows.length) {
     throw new Error('Egypt source returned no verified rows; no records changed.');
   }
+  if (!isIsoDate(today)) throw new Error('Egypt reference date is invalid.');
   const seen = new Set();
   return rows.map((row) => {
     if (!row || row.country !== 'EG') {
@@ -61,6 +79,8 @@ function normalizeEgyptRows(rows) {
     if (!externalId || !title) throw new Error('Egypt row is missing its stable ID or title.');
     if (seen.has(externalId)) return null;
     seen.add(externalId);
+    const closingAt = row.closingAt && isIsoDate(row.closingAt) ? row.closingAt : null;
+    const publishedAt = row.publishedAt && isIsoDate(row.publishedAt) ? row.publishedAt : null;
     return {
       externalId,
       title: title.slice(0, 300),
@@ -68,8 +88,9 @@ function normalizeEgyptRows(rows) {
       sector: String(row.sector || 'Government procurement').trim().slice(0, 100),
       tenderNumber: String(row.tenderNumber || externalId).trim().slice(0, 180),
       summary: String(row.summary || '').trim().slice(0, 3000),
-      publishedAt: row.publishedAt || null,
-      closingAt: row.closingAt || null,
+      publishedAt,
+      closingAt,
+      status: closingAt && closingAt >= today ? 'open' : 'closed',
       sourceUrl: assertOfficialUrl(row.sourceUrl),
       applicationUrl: row.applicationUrl ? assertOfficialUrl(row.applicationUrl) : null,
       language: row.language === 'en' ? 'en' : 'ar'
@@ -77,8 +98,8 @@ function normalizeEgyptRows(rows) {
   }).filter(Boolean);
 }
 
-function persistEgyptRows(rows, db = getDB()) {
-  const normalized = normalizeEgyptRows(rows);
+function persistEgyptRows(rows, db = getDB(), today = egyptToday()) {
+  const normalized = normalizeEgyptRows(rows, today);
   const findExisting = db.prepare(
     'SELECT id, country FROM tender_opportunities WHERE source_key=? AND external_id=?'
   );
@@ -108,5 +129,5 @@ function persistEgyptRows(rows, db = getDB()) {
 
 module.exports = {
   SOURCE_KEY, LIST_URL, OFFICIAL_HOSTS, UPSERT_SQL,
-  assertOfficialUrl, normalizeEgyptRows, persistEgyptRows
+  egyptToday, isIsoDate, assertOfficialUrl, normalizeEgyptRows, persistEgyptRows
 };
