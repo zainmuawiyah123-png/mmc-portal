@@ -1,0 +1,44 @@
+name: Verify Egypt MOMP tender PDFs
+
+on:
+  push:
+    branches:
+      - tools/inspect-egypt-momp-zip-2026-12-22
+    paths:
+      - .github/workflows/verify-egypt-momp-pdfs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download live tender documents from both portals
+        shell: bash
+        run: |
+          set +e
+          mkdir -p docs/abu-zaabal docs/ministry
+          basea="https://mpcis.momp.gov.eg"
+          for id in 22011954 22011955 22011956; do
+            curl -k -sS -L --connect-timeout 10 --max-time 45 -A "Mozilla/5.0" -D "docs/abu-zaabal/$id.headers" "$basea/18/Tenders/File/$id" -o "docs/abu-zaabal/$id.bin"
+            echo "$id curl_exit=$?" >> docs/abu-zaabal/results.txt
+          done
+          basem="https://www.momp.gov.eg"
+          for id in 22011973 22011974 22011975 22011976; do
+            curl -k -sS -L --connect-timeout 10 --max-time 45 -A "Mozilla/5.0" -D "docs/ministry/$id.headers" "$basem/Tenders/Download/$id" -o "docs/ministry/$id.bin"
+            echo "$id curl_exit=$?" >> docs/ministry/results.txt
+          done
+          echo "=== Abu Zaabal ==="
+          for f in docs/abu-zaabal/*.bin; do [ -f "$f" ] && { echo "$f $(wc -c < "$f") bytes"; file "$f"; head -c 12 "$f" | xxd; }; done
+          echo "=== Ministry ==="
+          for f in docs/ministry/*.bin; do [ -f "$f" ] && { echo "$f $(wc -c < "$f") bytes"; file "$f"; head -c 12 "$f" | xxd; }; done
+      - name: Upload downloaded tender documents and headers
+        uses: actions/upload-artifact@v4
+        with:
+          name: egypt-momp-document-verification
+          path: docs/
+          if-no-files-found: error
+          retention-days: 3
