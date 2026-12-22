@@ -573,7 +573,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
    document.querySelectorAll('[data-lang-btn]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-lang-btn')===lang)});
  }
  function setLang(lang){if(lang!=='ar'&&lang!=='en')return;try{localStorage.setItem(KEY,lang)}catch(e){};translate(document.body)}
- document.querySelectorAll('[data-consult-lang]').forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.consultLang)})});
+ window.addEventListener('mmc:lang',function(){translate(document.body)});
  translate(document.body);
  var observer=new MutationObserver(function(records){var lang=getLang();records.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType===Node.TEXT_NODE)translateText(n,lang);else if(n.nodeType===Node.ELEMENT_NODE)translate(n)})})});
  observer.observe(document.body,{childList:true,subtree:true});
