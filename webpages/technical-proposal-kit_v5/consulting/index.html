@@ -52,7 +52,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
 @media(max-width:900px){.consult-layout{display:block!important;padding:10px}.consult-side{position:fixed!important;display:none!important;grid-template-columns:none!important;top:68px!important;max-height:calc(100vh - 82px)!important}.consult-side.is-open{display:block!important}.consult-side-title{grid-column:auto!important}}
 </style></head>
 <body>
-<header class="p-top"><div class="brand"><span class="mark">M</span><span><span>MMC / TenderWise</span><small>Consulting Office Management Portal</small></span></div><div class="spacer"></div><button class="consult-menu-trigger" id="consultMenuToggle" type="button" aria-label="فتح القائمة / Open menu" aria-controls="consultMenu" aria-expanded="false"><span></span><span></span><span></span></button><a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fconsulting%2F">تسجيل الدخول</a><a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html?role=consultant">تسجيل مكتب استشاري</a><span id="user"></span><button class="btn ghost" id="logout" type="button">خروج</button><div class="consult-lang" role="group" aria-label="Language"><button type="button" data-consult-lang="ar" class="on">AR</button><button type="button" data-consult-lang="en">EN</button></div></header>
+<header class="p-top"><div class="brand"><span class="mark">M</span><span><span>MMC / TenderWise</span><small>Consulting Office Management Portal</small></span></div><div class="spacer"></div><button class="consult-menu-trigger" id="consultMenuToggle" type="button" aria-label="فتح القائمة / Open menu" aria-controls="consultMenu" aria-expanded="false"><span></span><span></span><span></span></button><a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fconsulting%2F">تسجيل الدخول</a><a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html?role=consultant">تسجيل مكتب استشاري</a><span id="user"></span><button class="btn ghost" id="logout" type="button">خروج</button><div class="consult-lang" role="group" aria-label="Language"><button type="button" data-lang-btn="ar" class="on">AR</button><button type="button" data-lang-btn="en">EN</button></div></header><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script>
 <div class="consult-menu-backdrop" id="consultMenuBackdrop"></div><div class="consult-layout"><aside class="consult-side" id="consultMenu"><div class="consult-side-title">أقسام المكتب الاستشاري</div>
 <a class="active" href="#dashboard">لوحة التحكم</a>
 <a href="#market">فرص الاستشارات لدى الجهات</a>
@@ -570,7 +570,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
    if(root&&root.nodeType===Node.TEXT_NODE)translateText(root,lang);
    translateAttributes(root,lang);
    document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-   document.querySelectorAll('[data-consult-lang]').forEach(function(b){b.classList.toggle('on',b.dataset.consultLang===lang)});
+   document.querySelectorAll('[data-lang-btn]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-lang-btn')===lang)});
  }
  function setLang(lang){if(lang!=='ar'&&lang!=='en')return;try{localStorage.setItem(KEY,lang)}catch(e){};translate(document.body)}
  document.querySelectorAll('[data-consult-lang]').forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.consultLang)})});
