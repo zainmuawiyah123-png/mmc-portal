@@ -42,3 +42,5 @@ jobs:
           path: docs/
           if-no-files-found: error
           retention-days: 3
+
+# trigger PDF verification on isolated branch
