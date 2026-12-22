@@ -115,7 +115,7 @@ loading:['جارٍ تحميل الباقات…','Loading plans…'],
 plansNote:['تصفح الباقات متاح دون تسجيل الدخول. إنشاء الاشتراك والدفع والوصول إلى بيانات الشركة يتطلب الحساب والصلاحيات المعتمدة.','You can browse plans without signing in. Subscription creation, payment, and access to company data require an authorized account and permissions.']
 };
 let language='ar';
-try{language=localStorage.getItem('mmc_contractor_erp_language')||'ar';}catch(e){}
+try{language=localStorage.getItem('tpkit-portal-lang')||'ar';}catch(e){}
 const $=id=>document.getElementById(id);
 function setLanguage(next){
  language=next;
@@ -124,7 +124,7 @@ function setLanguage(next){
  document.querySelectorAll('[data-i18n]').forEach(el=>{const pair=translations[el.dataset.i18n];if(pair)el.textContent=pair[language==='ar'?0:1];});
  document.querySelectorAll('#contractorModuleGroups [data-ar][data-en]').forEach(el=>{el.textContent=el.getAttribute('data-'+language)});
  $('languageToggle').textContent=language==='ar'?'English':'العربية';
- try{localStorage.setItem('mmc_contractor_erp_language',language);}catch(e){}
+ try{localStorage.setItem('tpkit-portal-lang',language);}catch(e){}
  }
 $('languageToggle').addEventListener('click',()=>setLanguage(language==='ar'?'en':'ar'));
 async function renderPlans(){
