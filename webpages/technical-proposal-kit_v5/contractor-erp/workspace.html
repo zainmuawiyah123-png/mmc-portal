@@ -86,7 +86,8 @@ const uiTranslations={'الموارد البشرية':'Human Resources','الم�
 function T(value){const language=window.MMC_I18N?window.MMC_I18N.lang():(localStorage.getItem('tpkit-portal-lang')||'ar');return language==='en'?(uiTranslations[value]||value):value;}
 function translateDynamic(root){
  const language=window.MMC_I18N?window.MMC_I18N.lang():(localStorage.getItem('tpkit-portal-lang')||'ar');
- const walker=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT);let node;
+ const scope=root||document.body;
+ const walker=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode())){
   if(node.parentElement&&['SCRIPT','STYLE'].includes(node.parentElement.tagName))continue;
   if(node.__mmcOriginal===undefined)node.__mmcOriginal=node.nodeValue;
@@ -96,6 +97,18 @@ function translateDynamic(root){
   else {const reverse=Object.entries(uiTranslations).find(entry=>entry[1]===trim);if(reverse)translated=reverse[0];}
   if(translated!==trim)node.nodeValue=original.replace(trim,translated);
  }
+ const elements=scope.nodeType===1?[scope,...scope.querySelectorAll('*')]:[...scope.querySelectorAll('*')];
+ elements.forEach(el=>{
+  ['placeholder','title','aria-label'].forEach(attr=>{
+   const originalKey='__mmc_'+attr;
+   if(el[originalKey]===undefined)el[originalKey]=el.getAttribute(attr);
+   const original=el[originalKey];if(!original)return;
+   let value=original;
+   if(language==='en')value=uiTranslations[original]||original;
+   else {const reverse=Object.entries(uiTranslations).find(entry=>entry[1]===original);if(reverse)value=reverse[0];}
+   el.setAttribute(attr,value);
+  });
+ });
 }
 window.addEventListener('mmc:lang',()=>translateDynamic(document.body));
 const dynamicObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE){const p=node.parentElement;if(p&&['SCRIPT','STYLE'].includes(p.tagName))return;const lang=window.MMC_I18N?window.MMC_I18N.lang():'ar';const raw=node.nodeValue.trim();if(lang==='en'&&uiTranslations[raw])node.nodeValue=node.nodeValue.replace(raw,uiTranslations[raw]);}else if(node.nodeType===Node.ELEMENT_NODE)translateDynamic(node)})));
