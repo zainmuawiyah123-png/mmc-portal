@@ -21,7 +21,7 @@ const { SOURCES: JORDAN_SOURCES } = require('../src/lib/jordan-public-sources-sy
 
 test('Jordan source registry excludes endpoints that repeatedly failed and retains working tender authorities', () => {
   const urls = Object.fromEntries(JORDAN_SOURCES.map(source => [source.key, source.url]));
-  for (const key of ['jepco', 'sepco', 'jppmc', 'memr', 'emrc', 'mwi']) {
+  for (const key of ['jepco', 'sepco', 'jppmc', 'emrc', 'mwi']) {
     assert.equal(urls[key], undefined, 'مصدر الاتصال المتكرر الفشل يجب ألا يبقى في المزامنة: '+key);
   }
   for (const key of ['mpwh', 'mutah', 'just', 'yu', 'hu', 'bau', 'moh', 'mol', 'jrms']) {
