@@ -45,6 +45,8 @@ const SOURCES=[
  {key:'dgmarket_qa',name:'DGMarket - مناقصات قطر',url:'https://www.dgmarket.in/NoticeList?country=qa',country:'QA',countryName:'Qatar',authority:'جهات الشراء القطرية — عبر DGMarket'},
  {key:'dgmarket_om',name:'DGMarket - مناقصات سلطنة عُمان',url:'https://www.dgmarket.in/NoticeList?country=om',country:'OM',countryName:'Oman',authority:'جهات الشراء العُمانية — عبر DGMarket'},
  {key:'jpmc',name:'شركة مناجم الفوسفات الأردنية',url:'https://www.jpmc.com.jo/ar/tender',country:'JO',authority:'شركة مناجم الفوسفات الأردنية'},
+ {key:'memr',name:'وزارة الطاقة والثروة المعدنية - العطاءات الحالية',url:'https://memr.gov.jo/AR/Modules/Tenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية'},
+ {key:'memr_archive',name:'وزارة الطاقة والثروة المعدنية - أرشيف العطاءات',url:'https://memr.gov.jo/AR/Modules/ArchivedTenders',country:'JO',authority:'وزارة الطاقة والثروة المعدنية',archivedOnly:true},
  {key:'nepco',name:'شركة الكهرباء الوطنية',url:'https://www.nepco.com.jo/Tenders.aspx',country:'JO',authority:'شركة الكهرباء الوطنية'},
  {key:'jprc',name:'مصفاة البترول الأردنية',url:'https://www.jopetrol.com.jo/ar/modules/tenders',country:'JO',authority:'مصفاة البترول الأردنية'},
  {key:'jordan_bromine',name:'شركة البرومين الأردنية',url:'https://www.jordanbromine.com/tenders/',country:'JO',authority:'شركة البرومين الأردنية'},
@@ -443,7 +445,56 @@ function parseJPMC(html,source,today=ammanToday()){
  }
  return items;
 }
+function memrTenderNumber(value){
+ const text=decode(value).replace(/[()（）]/g,' ').replace(/\\s+/g,' ').trim();
+ const match=text.match(/(?:عطاء|مناقصة|bid|tender)\\s*(?:رقم|رقم العطاء|no\\.?|number)?\\s*[:：#-]?\\s*([\\d٠-٩۰-۹]+\\s*[\\/-]\\s*[\\p{L}\\d٠-٩۰-۹]+(?:\\s*[\\/-]\\s*[\\p{L}\\d٠-٩۰-۹]+){1,3})/iu);
+ return match?match[1].replace(/\\s+/g,'').trim():null;
+}
+function parseMEMR(html,source,today=ammanToday()){
+ if(typeof html!=='string'||!html.trim())throw new Error('MEMR returned an empty listing.');
+ const items=[],seen=new Set(),raw=String(html);
+ const re=/<a\\b[^>]*href=["']([^"']*\\/(?:Ar|AR)\\/(?:TendersDetails|ArchivedTendersDetails)\\/[^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi;
+ for(const match of raw.matchAll(re)){
+  const link=allowedUrl(match[1],source.url);if(!link)continue;
+  const href=new URL(link);
+  if(!/^\\/(?:Ar|AR)\\/(?:TendersDetails|ArchivedTendersDetails)\\/[^/]+/i.test(href.pathname))continue;
+  const at=match.index||0,context=raw.slice(Math.max(0,at-1400),Math.min(raw.length,at+1800));
+  const label=decode(match[2]);
+  const heading=(context.match(/<h[1-6]\\b[^>]*>([\\s\\S]*?)<\\/h[1-6]>/i)||[])[1];
+  let title=label.length>8&&!/^(?:اقرأ المزيد|التفاصيل|المزيد|read more|details)$/i.test(label)?label:decode(heading||'');
+  if(!title||title.length<8)title=decode(context).slice(-500);
+  const number=memrTenderNumber(title+' '+decode(context))||href.pathname.split('/').pop();
+  const id='memr:'+String(number).replace(/\\s+/g,'').toLowerCase();
+  if(seen.has(id))continue;seen.add(id);
+  const archived=/ArchivedTendersDetails/i.test(href.pathname)||source.archivedOnly;
+  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:memrTenderNumber(title+' '+decode(context)),summary:decode(context).slice(0,2400),publishedAt:null,closingAt:null,sourceUrl:link,applicationUrl:null,status:archived?'closed':'closed',language:/[\\u0600-\\u06FF]/.test(title)?'ar':'en'});
+ }
+ if(!items.length)throw new Error('MEMR listing loaded but no official tender-detail links were found; no records imported.');
+ return items;
+}
+function extractMEMRDetails(html,source,item){
+ const raw=String(html||''),plain=decode(raw).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+ const deadlineLabels=[
+  /آخر\\s*موعد\\s*(?:لتقديم|لإيداع|لاستلام)\\s*(?:العروض|العرض|الوثائق)?/i,
+  /موعد\\s*تقديم\\s*العروض/i,
+  /deadline\\s*for\\s*submission/i,
+  /last\\s*date\\s*for\\s*submission/i
+ ];
+ let closingAt=null;
+ for(const label of deadlineLabels){
+  const m=label.exec(plain);if(!m)continue;
+  const tail=plain.slice(m.index,Math.min(plain.length,m.index+260));
+  const date=(tail.match(/(?:20\\d{2}[\\/-]\\d{1,2}[\\/-]\\d{1,2}|\\d{1,2}[\\/-]\\d{1,2}[\\/-]20\\d{2})/)||[])[0];
+  if(date){closingAt=dateISO(date);if(closingAt)break;}
+ }
+ const cancelled=/إلغاء\\s*(?:العطاء|المناقصة)|تم\\s*إلغاء|ملغي|ملغى|cancelled|canceled/i.test(plain.slice(0,5000));
+ const title=(plain.match(/(?:إعلان|اعلان|طرح|تمديد|ملحق)[^.!؟]{8,260}/)||[])[0]||item.title;
+ const base=extractNoticeDetails(raw,source,item);
+ return {...base,title:title.slice(0,300),closingAt:closingAt||item.closingAt||null,cancelled,fullText:plain.slice(0,20000),description:plain.slice(0,20000),detailSourceUrl:item.sourceUrl};
+}
+
 function parseSource(html,source,today=ammanToday()){
+ if(source.key==='memr'||source.key==='memr_archive')return parseMEMR(html,source,today);
  if(source.key==='mutah')return parseMutah(html,source,today);
  if(source.key==='jpmc')return parseJPMC(html,source,today);
  if(String(source.key||'').startsWith('dgmarket_'))return parseDGMarket(html,source,today);
@@ -620,14 +671,14 @@ async function syncOne(source,options={}){
  if(!items.length&&source.allowEmpty)return {added:0,updated:0,detailsReceived:0,documentsAdded:0,received:0,normalized:0,source:source.key,sourceUrl:source.url,empty:true};
  if(!items.length)throw new Error('Official page loaded, but no tender notices were found; no records imported. undated='+undated);
  const detailById=new Map();
- const eligibleDetailItems=options.fetchDetails===false?[]:items.filter(item=>item.status==='open'&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
+ const eligibleDetailItems=options.fetchDetails===false?[]:items.filter(item=>(item.status==='open'||source.key==='memr')&&!['ssc','freetender_jo'].includes(source.key)&&item.sourceUrl&&item.sourceUrl!==source.url);
  const detailItems=Number.isInteger(options.detailLimit)&&options.detailLimit>=0?eligibleDetailItems.slice(0,options.detailLimit):eligibleDetailItems;
  for(let i=0;i<detailItems.length;i+=4){
   const batch=await Promise.all(detailItems.slice(i,i+4).map(async item=>{
    if(!item.sourceUrl||item.sourceUrl===source.url)return {id:item.id,details:null};
    try{
     const detailHtml=await requestHtml(item.sourceUrl);
-    return {id:item.id,details:extractNoticeDetails(detailHtml,source,item)};
+    return {id:item.id,details:source.key==='memr'?extractMEMRDetails(detailHtml,source,item):extractNoticeDetails(detailHtml,source,item)};
    }catch(error){
    let host='unknown';
    try{host=new URL(item.sourceUrl).hostname;}catch(_){}
@@ -637,6 +688,14 @@ async function syncOne(source,options={}){
   }
   }));
   batch.forEach(x=>{if(x.details)detailById.set(x.id,x.details);});
+ }
+ if(source.key==='memr'){
+  for(const item of items){
+   const detail=detailById.get(item.id);if(!detail)continue;
+   if(detail.closingAt)item.closingAt=detail.closingAt;
+   if(detail.cancelled)item.status='cancelled';
+   else item.status=normalizeOpportunityStatus(item,source,today);
+  }
  }
  const db=getDB(),upsert=db.prepare(`INSERT INTO tender_opportunities
  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language,details_json)
@@ -715,4 +774,4 @@ async function syncJordanPublicSources(options={}){
  const succeeded=values.length-failed;
  return {ok:failed===0,partial:failed>0,source:'jordan-public',sources:results,received:values.reduce((n,r)=>n+(Number(r.received)||0),0),added:values.reduce((n,r)=>n+(Number(r.added)||0),0),updated:values.reduce((n,r)=>n+(Number(r.updated)||0),0),succeeded,failed};
 }
-module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseMutah, parseJPMC, parseDGMarket,extractNoticeDetails,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
+module.exports={SOURCES,ammanToday,dateISO,resolveNoticeRefresh,normalizeOpportunityStatus,parseMEMR,extractMEMRDetails,memrTenderNumber,parseMutah, parseJPMC, parseDGMarket,extractNoticeDetails,parseGAM,parseGTD,parseIDECO,parseMODEE,parseSSC,parseMOEHRD,parseMOA,parseBAU,parseJRMS,parseYarmouk,parseHashemite,parseFreeTender,parseSource,syncOne,syncGAM,syncJordanPublicSources};
