@@ -1,0 +1,58 @@
+name: Live probe Abu Zaabal and MOMP public tenders
+
+on:
+  push:
+    branches:
+      - tools/inspect-egypt-momp-zip-2026-12-22
+    paths:
+      - .github/workflows/probe-egypt-momp-live.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Abu Zaabal and ministry public tender pages
+        shell: bash
+        run: |
+          mkdir -p probe
+          fetch_page() {
+            name="$1"; url="$2"
+            echo "=== $name ==="
+            curl -k --retry 1 --connect-timeout 12 --max-time 45 -sS -L \
+              -A "Mozilla/5.0 MMC-ReadOnly-Tender-Source-Probe" \
+              -H "Accept: text/html,application/xhtml+xml" \
+              -D "probe/$name.headers" "$url" -o "probe/$name.html"
+            echo "curl_exit=$?" >> "probe/$name.meta"
+            wc -c "probe/$name.html" 2>/dev/null || true
+            grep -Eio '<title[^>]*>[^<]*|1306|500|يمكن التقدم لها|متاح للتقديم|م/ ?[0-9A-Za-z/.-]+' "probe/$name.html" | head -40 || true
+          }
+          fetch_page abu-zaabal-list "https://mpcis.momp.gov.eg/tenders/index"
+          fetch_page ministry-public-list "https://www.momp.gov.eg/Tenders/Index"
+          fetch_page abu-zaabal-fact18-detail "https://mpcis.momp.gov.eg/Ar/TendersFactDetails.aspx"
+          fetch_page ministry-public-english "https://www.momp.gov.eg/Tenders/English"
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          out=[]
+          for name in ["abu-zaabal-list","ministry-public-list","abu-zaabal-fact18-detail","ministry-public-english"]:
+              p=Path("probe")/f"{name}.html"
+              h=Path("probe")/f"{name}.headers"
+              m=Path("probe")/f"{name}.meta"
+              out.append({"name":name,"bytes":p.stat().st_size if p.exists() else 0,
+                "meta":m.read_text(errors="replace") if m.exists() else "",
+                "headers":h.read_text(errors="replace")[-2000:] if h.exists() else ""})
+          Path("probe/probe-summary.json").write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps(out,ensure_ascii=False,indent=2))
+          PY
+      - name: Upload live page captures
+        uses: actions/upload-artifact@v4
+        with:
+          name: egypt-momp-abu-zaabal-live-pages
+          path: probe/
+          if-no-files-found: error
+          retention-days: 3
