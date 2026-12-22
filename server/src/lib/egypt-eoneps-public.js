@@ -23,21 +23,21 @@ function decodeHtml(value) {
     .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
 }
 
 function cellText(html) {
   return decodeHtml(String(html || '')
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' '))
-    .replace(/[\\u00a0\\s]+/g, ' ').trim();
+    .replace(/[\u00a0\s]+/g, ' ').trim();
 }
 
 function dateToIso(value) {
   const s = cellText(value);
-  const m = s.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);
+  const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (!m) return null;
   const day = Number(m[1]), month = Number(m[2]), year = Number(m[3]);
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -52,13 +52,13 @@ function parseEgyptListing(html, listingUrl = LIST_URL) {
     throw new Error('Blocked non-official EONEPS listing URL.');
   }
   if (typeof html !== 'string' || !html.trim()) throw new Error('EONEPS returned an empty listing.');
-  const tables = html.match(/<table\\b[\\s\\S]*?<\\/table>/gi) || [];
+  const tables = html.match(/<table\b[\s\S]*?<\/table>/gi) || [];
   const rowsOut = [];
   for (const table of tables) {
-    const rows = table.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+    const rows = table.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
     if (rows.length < 2) continue;
-    const headerCells = (rows[0].match(/<t[hd]\\b[\\s\\S]*?<\\/t[hd]>/gi) || []).map(cellText);
-    const normalized = headerCells.map(x => x.toLowerCase().replace(/\\s+/g, ' ').trim());
+    const headerCells = (rows[0].match(/<t[hd]\b[\s\S]*?<\/t[hd]>/gi) || []).map(cellText);
+    const normalized = headerCells.map(x => x.toLowerCase().replace(/\s+/g, ' ').trim());
     const idx = {};
     for (const [key, aliases] of Object.entries(HEADERS)) {
       idx[key] = normalized.findIndex(h => aliases.includes(h));
@@ -66,7 +66,7 @@ function parseEgyptListing(html, listingUrl = LIST_URL) {
     if (idx.name < 0 || idx.number < 0 || idx.published < 0 || idx.closing < 0 || idx.status < 0) continue;
 
     for (const tr of rows.slice(1)) {
-      const cells = (tr.match(/<td\\b[\\s\\S]*?<\\/td>/gi) || []).map(cellText);
+      const cells = (tr.match(/<td\b[\s\S]*?<\/td>/gi) || []).map(cellText);
       if (!cells.length || Math.max(idx.name, idx.number, idx.published, idx.closing, idx.status) >= cells.length) continue;
       const status = cells[idx.status];
       if (!/^published$/i.test(status)) continue;
@@ -91,7 +91,7 @@ function parseEgyptListing(html, listingUrl = LIST_URL) {
         closingAt,
         sourceUrl: LIST_URL,
         applicationUrl: null,
-        language: /[\\u0600-\\u06ff]/.test(title) ? 'ar' : 'en'
+        language: /[\u0600-\u06ff]/.test(title) ? 'ar' : 'en'
       });
     }
   }
