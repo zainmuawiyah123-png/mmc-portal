@@ -55,3 +55,5 @@ jobs:
             zip-manifest.txt
           if-no-files-found: error
           retention-days: 3
+
+# inspection workflow revision to trigger isolated extraction
