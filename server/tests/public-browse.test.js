@@ -384,9 +384,9 @@ test('anonymous portal entry URLs serve the original portal screens without redi
 test('main portal gateways lead to public browse first and the full consultant office portal',async()=>{
  const ar=await get('/index-ar.html'),en=await get('/index.html');
  assert.equal(ar.status,200);assert.equal(en.status,200);
- assert.ok(ar.data.includes('href="/bid/"'),'Arabic contractor gateway must open public contractor portal');
- assert.ok(ar.data.includes('href="/procurement/"'),'Arabic procurement gateway must open public procurement view');
- assert.ok(en.data.includes('href="/bid/"'),'English contractor gateway must open public contractor portal');
+ assert.ok(ar.data.includes('href="/contractor-erp/index.html"'),'Arabic contractor gateway must open contractor ERP');
+ assert.ok(ar.data.includes('href="/erp/buyer-workspace.html"'),'Arabic procurement gateway must open buyer ERP');
+ assert.ok(en.data.includes('href="/contractor-erp/index.html"'),'English contractor gateway must open contractor ERP');
  assert.ok(en.data.includes('href="/consulting/"'),'English consultant gateway must open full office portal');
  const legacy=await get('/public-browse/consultant.html');
  assert.equal(legacy.status,302);assert.equal(legacy.headers.get('location'),'/consulting/');
