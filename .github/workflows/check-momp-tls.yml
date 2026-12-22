@@ -1,0 +1,32 @@
+name: Check MOMP portal TLS without bypass
+on:
+  push:
+    branches:
+      - tools/inspect-egypt-momp-zip-2026-12-22
+    paths:
+      - .github/workflows/check-momp-tls.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify certificate chains using default trust store
+        shell: bash
+        run: |
+          set +e
+          mkdir -p tls
+          for pair in "abu-zaabal https://mpcis.momp.gov.eg/tenders/index" "ministry https://www.momp.gov.eg/Tenders/Index"; do
+            name="${pair%% *}"; url="${pair#* }"
+            curl -sS -L --connect-timeout 10 --max-time 30 -A "Mozilla/5.0" -D "tls/$name.headers" "$url" -o "tls/$name.html" 2>"tls/$name.stderr"
+            echo "$name exit=$?" > "tls/$name.result"
+            echo "=== $name ==="; cat "tls/$name.result"; cat "tls/$name.stderr"; wc -c "tls/$name.html" 2>/dev/null || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: momp-tls-strict-check
+          path: tls/
+          if-no-files-found: error
+          retention-days: 3
