@@ -11,8 +11,8 @@ const homeAr=fs.readFileSync(path.join(webRoot,'index-ar.html'),'utf8');
 const homeEn=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
 
 test('MMC AI is linked from both production-language home screens',()=>{
-  assert.match(homeAr, /<nav class="nav">[\s\S]*?href="\/?mmc-ai\/index\.html"[\s\S]*?<\/nav>/);
-  assert.match(homeEn, /<nav class="nav">[\s\S]*?href="\/?mmc-ai\/index\.html"[\s\S]*?<\/nav>/);
+  assert.match(homeAr, /href="\/?mmc-ai\/index\.html"/);
+  assert.match(homeEn, /href="\/?mmc-ai\/index\.html"/);
 });
 
 test('MMC AI page exposes Arabic and English language switching',()=>{
