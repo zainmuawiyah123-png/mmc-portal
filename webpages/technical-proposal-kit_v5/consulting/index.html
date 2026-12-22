@@ -113,6 +113,14 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
 <h3>الفواتير والتحصيلات</h3><div id="consultInvoices" class="request"></div>
 <h3>دفتر القيود</h3><div id="consultJournals" class="request"></div>
 <h3>سجل التحصيلات</h3><div id="consultPayments" class="request"></div>
+<h3>الموارد البشرية والرواتب · HR & Payroll</h3>
+<div class="grid">
+ <article class="request"><h3>ملفات فريق المكتب</h3><div id="consultEmployees"></div></article>
+ <article class="request"><h3>إنشاء مسير رواتب</h3><form id="consultPayrollForm">
+  <div class="grid"><label>الفترة<input name="period" type="month" required></label><label>العملة<select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select></label></div>
+  <button class="btn amber" type="submit">احتساب مسير الرواتب</button>
+ </form><div id="consultPayrollRuns"></div></article>
+</div>
 </section>
 </main></div>
 <script>
@@ -127,6 +135,8 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
  function stat(label,value){const b=el('div',undefined,'stat');b.append(el('span',label),el('strong',value));return b;}
  function message(text,bad){notice.textContent=text;notice.className=bad?'status error':'status';}
  let accounts=[],contracts=[];
+ let employees=[],payrollRuns=[];
+
  async function load(){
   const [overview,acc,journals,invoices,payments,contractData]=await Promise.all([
    api('/consulting-erp/overview'),api('/consulting-erp/accounts'),api('/consulting-erp/journals'),api('/consulting-erp/invoices'),api('/consulting-erp/payments'),api('/consulting/contracts')
@@ -139,9 +149,27 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
   const contractSelect=$('#consultInvoiceContract');contractSelect.replaceChildren(new Option('اختر عقداً',''));
   contracts.forEach(c=>contractSelect.add(new Option(c.contract_reference+' · '+c.request_title+' · '+fmt(c.agreed_amount,c.currency),c.id)));
   for(const id of ['consultDebitAccount','consultCreditAccount']){const select=$('#'+id);select.replaceChildren();accounts.filter(a=>a.is_active).forEach(a=>select.add(new Option(a.code+' · '+a.name,a.id)));}
+  const [employeeData,payrollData]=await Promise.all([api('/consulting-erp/employees'),api('/consulting-erp/payroll/runs')]);
+  employees=employeeData.employees||[];payrollRuns=payrollData.runs||[];
+  renderEmployees();renderPayrollRuns();
   renderInvoices(invoices.invoices||[]);renderJournals(journals.journals||[]);renderPayments(payments.payments||[]);
   message('تم تحميل دفتر '+overview.firm.name+' · بيانات هذا المكتب فقط.',false);
  }
+
+ function renderEmployees(){const box=$('#consultEmployees');box.replaceChildren();if(!employees.length){box.append(el('p','لا يوجد أعضاء فعالون في المكتب.','muted'));return;}
+  employees.forEach(emp=>{const card=el('article',undefined,'mine');card.append(el('b',emp.name+' · '+emp.member_role));card.append(el('p',emp.email+' · '+(emp.member_status||'')));
+   const form=el('form');form.className='grid';const currency=el('select');['JOD','USD','SAR','AED'].forEach(v=>currency.add(new Option(v,v)));currency.value=emp.currency||'JOD';
+   const basic=el('input');basic.type='number';basic.min='0.01';basic.step='0.01';basic.required=true;basic.placeholder='الراتب الأساسي';basic.value=emp.basic_salary??'';
+   const allowances=el('input');allowances.type='number';allowances.min='0';allowances.step='0.01';allowances.placeholder='البدلات';allowances.value=emp.allowances??0;
+   const deductions=el('input');deductions.type='number';deductions.min='0';deductions.step='0.01';deductions.placeholder='الاستقطاعات';deductions.value=emp.deductions??0;
+   const date=el('input');date.type='date';date.required=true;date.value=emp.effective_from||new Date().toISOString().slice(0,10);
+   const btn=el('button','حفظ بيانات الراتب','btn sm light');btn.type='submit';
+   form.append(currency,basic,allowances,deductions,date,btn);form.onsubmit=async e=>{e.preventDefault();try{await api('/consulting-erp/employees/'+encodeURIComponent(emp.id)+'/compensation',{method:'PUT',body:JSON.stringify({currency:currency.value,basicSalary:Number(basic.value),allowances:Number(allowances.value||0),deductions:Number(deductions.value||0),effectiveFrom:date.value})});message('تم حفظ بيانات الراتب للموظف.',false);await load();}catch(err){message(err.message,true);}};card.append(form);box.append(card);
+  });
+ }
+ function renderPayrollRuns(){const box=$('#consultPayrollRuns');box.replaceChildren();if(!payrollRuns.length){box.append(el('p','لا توجد مسيرات رواتب بعد.','muted'));return;}payrollRuns.forEach(run=>{const card=el('article',undefined,'mine');card.append(el('b',run.period+' · '+fmt(run.total_net,run.currency)));card.append(el('p','إجمالي الرواتب: '+fmt(run.total_gross,run.currency)+' · الاستقطاعات: '+fmt(run.total_deductions,run.currency)+' · '+(run.status==='posted'?'مرحّل':'مسودة')));if(run.status==='draft'){const btn=el('button','ترحيل مسير الرواتب إلى المحاسبة','btn sm amber');btn.type='button';btn.onclick=async()=>{try{await api('/consulting-erp/payroll/runs/'+run.id+'/post',{method:'POST'});message('تم ترحيل مسير الرواتب إلى دفتر القيود.',false);await load();}catch(e){message(e.message,true);}};card.append(btn);}box.append(card);});}
+ $('#consultPayrollForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post('/consulting-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});message('تم احتساب مسير الرواتب كمسودة.',false);await load();}catch(err){message(err.message,true);}});
+
  function renderInvoices(rows){const box=$('#consultInvoices');box.replaceChildren();if(!rows.length){box.append(el('p','لا توجد فواتير مسجلة بعد.','muted'));return;}
   rows.forEach(i=>{const card=el('article',undefined,'mine');card.append(el('b',i.invoice_number+' · '+fmt(i.amount,i.currency)));card.append(el('p','العقد: '+(i.contract_id||'—')+' · '+i.invoice_date+' · الحالة: '+i.status));
    if(i.status==='draft'){const issue=el('button','إصدار الفاتورة وترحيل القيد','btn sm amber');issue.type='button';issue.onclick=async()=>{try{await api('/consulting-erp/invoices/'+i.id+'/issue',{method:'POST'});message('صدرت الفاتورة ورُحّل قيدها المحاسبي.',false);await load();}catch(e){message(e.message,true);}};card.append(issue);}
