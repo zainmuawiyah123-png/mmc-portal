@@ -1,0 +1,46 @@
+name: Verify Abu Zaabal tenders on both MOMP portals
+on:
+  push:
+    branches:
+      - tools/inspect-egypt-momp-zip-2026-12-22
+    paths:
+      - .github/workflows/verify-abu-zaabal-public-tenders.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Abu Zaabal documents from both listings
+        shell: bash
+        run: |
+          set +e
+          mkdir -p docs/abu-zaabal-dedicated docs/abu-zaabal-ministry
+          for id in 22011954 22011955 22011956; do
+            curl -k -sS -L --connect-timeout 10 --max-time 45 -A "Mozilla/5.0" -D "docs/abu-zaabal-dedicated/$id.headers" "https://mpcis.momp.gov.eg/18/Tenders/File/$id" -o "docs/abu-zaabal-dedicated/$id.pdf"
+          done
+          for id in 22011989 22011990 22011991 22011955 22011954 22011992 22011956; do
+            curl -k -sS -L --connect-timeout 10 --max-time 45 -A "Mozilla/5.0" -D "docs/abu-zaabal-ministry/$id.headers" "https://www.momp.gov.eg/Tenders/Download/$id" -o "docs/abu-zaabal-ministry/$id.pdf"
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import json, hashlib
+          out=[]
+          for p in Path("docs").rglob("*.pdf"):
+              b=p.read_bytes()
+              h=p.with_suffix(".headers").read_text(errors="replace") if p.with_suffix(".headers").exists() else ""
+              out.append({"file":str(p),"bytes":len(b),"pdf_signature":b.startswith(b"%PDF-"),
+                          "sha256":hashlib.sha256(b).hexdigest(),
+                          "content_type":"application/pdf" if "Content-Type: application/pdf" in h else "see_headers"})
+          Path("docs/verification.json").write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps(out,ensure_ascii=False,indent=2))
+          PY
+      - name: Upload Abu Zaabal document verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: abu-zaabal-documents-both-portals
+          path: docs/
+          if-no-files-found: error
+          retention-days: 3
