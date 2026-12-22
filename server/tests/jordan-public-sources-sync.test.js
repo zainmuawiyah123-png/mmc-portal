@@ -196,5 +196,5 @@ test('LTRC archive parser keeps records closed and normalizes tender number 3-20
  const html='<div><a href="/Ar/ArchivedTendersDetails/notice-3">عطاء رقم 3-2026- لوازم شراء اجهزة حاسوب مكتبي</a><span>2026/07/26 - 2026/09/05</span></div>';
  const rows=parseLTRC(html,source,'2026-12-22');
  assert.equal(rows.length,1);assert.equal(rows[0].tenderNumber,'3-2026');assert.equal(rows[0].status,'closed');
- assert.equal(rows[0].closingAt,'2026-09-05');assert.match(rows[0].sourceUrl,/ArchivedTendersDetails/);
+ assert.equal(rows[0].closingAt,null,'archive list dates are not verified bid deadlines');assert.match(rows[0].sourceUrl,/ArchivedTendersDetails/);
 });
