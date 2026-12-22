@@ -191,6 +191,19 @@ test('MEMR amendments without verified bid deadline cannot become open',()=>{
  const rows=parseMEMR('<div><a href="/Ar/TendersDetails/2026121601">ملحق الاستفسارات للعطاء رقم 25/ع/لوازم/2026</a><span>16/12/2026 - 31/12/2026</span></div>',source,'2026-12-22');
  assert.equal(rows.length,1);assert.equal(normalizeOpportunityStatus(rows[0],source,'2026-12-22'),'closed');
 });
+test('LTRC detail extractor reads only the bid-submission deadline, not sale or inquiry dates',()=>{
+ const source=SOURCES.find(item=>item.key==='ltrc_archive');
+ const item={title:'عطاء رقم 3-2026',tenderNumber:'3-2026',publishedAt:null,closingAt:null,sourceUrl:'https://www.ltrc.gov.jo/Ar/ArchivedTendersDetails/notice-3'};
+ const html='<table><tr><td>تاريخ بيع النسخ</td><td>2026/07/20</td></tr><tr><td>آخر موعد للاستفسارات</td><td>2026/07/25</td></tr><tr><td>آخر موعد لتقديم العروض</td><td>2026/08/02</td></tr></table>';
+ const detail=extractLTRCDetails(html,source,item);
+ assert.equal(detail.closingAt,'2026-08-02');
+});
+test('LTRC detail extractor does not treat unrelated dates as bid deadlines',()=>{
+ const source=SOURCES.find(item=>item.key==='ltrc_archive');
+ const item={title:'عطاء رقم 3-2026',tenderNumber:'3-2026',publishedAt:null,closingAt:null,sourceUrl:'https://www.ltrc.gov.jo/Ar/ArchivedTendersDetails/notice-3'};
+ const html='<table><tr><td>تاريخ بيع النسخ</td><td>2026/07/20</td></tr><tr><td>آخر موعد للاستفسارات</td><td>2026/07/25</td></tr></table>';
+ assert.equal(extractLTRCDetails(html,source,item).closingAt,null);
+});
 test('LTRC archive parser keeps records closed and normalizes tender number 3-2026',()=>{
  const source=SOURCES.find(item=>item.key==='ltrc_archive');assert.ok(source);assert.equal(source.archivedOnly,true);
  const html='<div><a href="/Ar/ArchivedTendersDetails/notice-3">عطاء رقم 3-2026- لوازم شراء اجهزة حاسوب مكتبي</a><span>2026/07/26 - 2026/09/05</span></div>';
