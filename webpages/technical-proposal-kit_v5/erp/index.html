@@ -13,6 +13,19 @@ body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24
 .module-links a{display:block;padding:10px 12px;border:1px solid var(--erp-line);border-radius:9px;text-decoration:none;color:var(--erp-ink);font-size:13px;font-weight:650;line-height:1.6}
 .module-links a:hover{background:#f4f7fa;border-color:#9aafc4}
 @media(max-width:700px){.module-groups,.module-links{grid-template-columns:1fr}}
+</style>
+<style>
+.portal-hub{margin:18px 0;padding:20px;background:#fff;border:1px solid #e4eaf1;border-radius:16px}
+.portal-hub h2{margin:0 0 6px;color:#14243a;font-size:19px}
+.portal-hub>p{margin:0 0 16px;color:#718096;font-size:13px}
+.portal-hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.portal-hub-card{display:flex;flex-direction:column;gap:9px;padding:18px;border:1px solid #e4eaf1;border-radius:13px;text-decoration:none;color:#14243a;background:#fff;min-height:165px;transition:.15s}
+.portal-hub-card:hover{border-color:#bd8b43;transform:translateY(-2px);background:#fffaf2}
+.portal-hub-card .hub-icon{font-size:27px}
+.portal-hub-card b{font-size:17px}
+.portal-hub-card small{color:#718096;line-height:1.7}
+.portal-hub-card strong{margin-top:auto;color:#8d652b;font-size:13px}
+@media(max-width:700px){.portal-hub-grid{grid-template-columns:1fr}.portal-hub-card{min-height:unset}}
 </style></head>
 <body data-page="buyer-erp"><div class="erp-shell">
 <header class="erp-top"><div class="erp-mark">M</div><div><div style="font-size:11px;letter-spacing:1.5px;color:#d4b47e">MMC · BUYER ERP</div><h1>منظومة إدارة المشتريات المؤسسية</h1><p>من تخطيط الاحتياج إلى المنافسة والترسية وإدارة العقود والرقابة</p></div><div class="spacer"></div><span id="orgBadge" style="font-size:13px;color:#d5deea;border:1px solid #52647c;border-radius:9px;padding:9px 13px">جارٍ التحقق من حساب الجهة...</span><button id="logoutERP" type="button" style="color:#fff;border:1px solid #52647c;background:#263b59;border-radius:9px;padding:9px 13px">خروج</button><button id="languageToggle" type="button" style="color:#fff;border:1px solid #52647c;background:#263b59;border-radius:9px;padding:9px 13px">English</button></header>
