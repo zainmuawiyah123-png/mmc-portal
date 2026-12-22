@@ -11,15 +11,34 @@
     return lang() === 'ar' ? ar : (en || ar);
   }
 
+  function applyNode(n, l) {
+    if (!n || n.nodeType !== 1) return;
+    if (n.hasAttribute('data-ar')) {
+      var value = n.getAttribute('data-' + l);
+      if (value !== null && n.textContent !== value) n.textContent = value;
+    }
+    if (n.hasAttribute('data-ar-ph')) {
+      var ph = n.getAttribute('data-' + l + '-ph');
+      if (ph !== null) n.setAttribute('placeholder', ph);
+    }
+    if (n.hasAttribute('data-ar-title')) {
+      var title = n.getAttribute('data-' + l + '-title');
+      if (title !== null) n.setAttribute('title', title);
+    }
+    if (n.matches && n.matches('[data-lang-btn]')) n.classList.toggle('on', n.getAttribute('data-lang-btn') === l);
+    if (n.querySelectorAll) {
+      n.querySelectorAll('[data-ar],[data-ar-ph],[data-ar-title],[data-lang-btn]').forEach(function (child) {
+        applyNode(child, l);
+      });
+    }
+  }
+
   function applyLang() {
     var l = lang();
     var html = document.documentElement;
     html.setAttribute('lang', l);
     html.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');
-    document.querySelectorAll('[data-ar]').forEach(function (n) {
-      var v = n.getAttribute('data-' + l);
-      if (v !== null) n.textContent = v;
-    });
+    document.querySelectorAll('[data-ar]').forEach(function (n) { var v = n.getAttribute('data-' + l); if (v !== null && n.textContent !== v) n.textContent = v; });
     document.querySelectorAll('[data-ar-ph]').forEach(function (n) {
       var p = n.getAttribute('data-' + l + '-ph');
       if (p !== null) n.setAttribute('placeholder', p);
@@ -64,6 +83,20 @@
 
   function boot() {
     applyLang();
+    if (!global.__MMC_I18N_OBSERVER__) {
+      global.__MMC_I18N_OBSERVER__ = new MutationObserver(function (records) {
+        var l = lang();
+        records.forEach(function (record) {
+          record.addedNodes.forEach(function (node) {
+            if (node.nodeType === 1) applyNode(node, l);
+          });
+        });
+      });
+      global.__MMC_I18N_OBSERVER__.observe(document.body, { childList: true, subtree: true });
+    }
+    global.addEventListener('storage', function (event) {
+      if (event.key === LANG_KEY) applyLang();
+    });
     document.querySelectorAll('[data-lang-btn]').forEach(function (b) {
       b.addEventListener('click', function () { setLang(b.getAttribute('data-lang-btn')); });
     });

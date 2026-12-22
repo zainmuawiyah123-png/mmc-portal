@@ -1,0 +1,42 @@
+name: MMC ERP regression
+on:
+  pull_request:
+    paths:
+      - 'server/src/migrations/**'
+      - 'server/src/routes/erp*.js'
+      - 'server/src/routes/consulting-erp.js'
+      - 'server/src/routes/contractor-erp.js'
+      - 'webpages/technical-proposal-kit_v5/contractor-erp/**'
+      - 'webpages/technical-proposal-kit_v5/erp/**'
+      - 'webpages/technical-proposal-kit_v5/consulting/**'
+      - 'server/tests/contractor-erp-tenant.test.js'
+      - 'server/tests/consulting.test.js'
+      - 'server/src/lib/projects.js'
+      - 'server/src/migrate.js'
+      - 'server/tests/erp-foundation.test.js'
+      - 'server/tests/projects-migration.test.js'
+      - 'server/package.json'
+      - '.github/workflows/erp-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  erp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: ERP schema and migration tests
+        run: npm run test:erp
+      - name: Contractor ERP tenant regression
+        run: node --test tests/contractor-erp-tenant.test.js
+      - name: Consulting ERP operations regression
+        run: node --test tests/consulting.test.js

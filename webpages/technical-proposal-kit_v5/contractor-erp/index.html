@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMC | Contractor ERP</title>
+<style>
+:root{--ink:#17324d;--muted:#64748b;--line:#dbe4ee;--paper:#f4f7fb;--blue:#1f527c}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,Tahoma,sans-serif}
+.wrap{max-width:1440px;margin:26px auto;padding:0 20px}.top,.intro,.module,.plans{background:#fff;border:1px solid var(--line);border-radius:16px}
+.top{padding:16px 20px;display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border-radius:11px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:900}
+.brand{font-weight:900}.brand small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+.language-switch{display:inline-flex;gap:5px;margin-inline-start:auto}.language-switch button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 11px;font-weight:800;cursor:pointer}.language-switch button.on{background:var(--blue);color:#fff}
+.intro{padding:24px;margin:16px 0}.eyebrow{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.04em}
+h1{font-size:28px;margin:8px 0}h2{font-size:20px;margin:0 0 14px}.muted,.desc{color:var(--muted);line-height:1.8}
+.modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.module{padding:22px;display:flex;flex-direction:column;min-height:210px;text-decoration:none;color:inherit;transition:.15s}
+.module:hover{border-color:#8aa9c3;transform:translateY(-2px);box-shadow:0 8px 22px #17324d12}
+.ico{width:48px;height:48px;border-radius:13px;background:#edf4f9;color:var(--blue);display:grid;place-items:center;font-size:23px;margin-bottom:13px}
+.module h3{font-size:17px;margin:0 0 7px}.module .desc{font-size:13px;margin:0 0 14px}.open{margin-top:auto;color:var(--blue);font-weight:800;font-size:13px}
+.plans{padding:20px;margin:18px 0}.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.plan{border:1px solid var(--line);border-radius:12px;padding:16px}.plan h3{margin:0 0 8px}.price{font-size:21px;font-weight:900;color:var(--blue);margin:8px 0}
+.plan a{display:inline-block;margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--blue);color:#fff;text-decoration:none;font-weight:800}
+.note{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}.status{padding:10px 12px;border-radius:9px;background:#eef4f8;color:var(--muted);margin:12px 0}
+@media(max-width:1050px){.modules,.plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:580px){.wrap{padding:0 12px}.modules,.plan-grid{grid-template-columns:1fr}h1{font-size:23px}}
+</style><style>
+.module-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.module-group{border:1px solid var(--line);border-radius:12px;padding:18px;background:#fff}
+.module-group h3{font-size:17px;margin:0 0 12px}
+.module-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.module-links a{display:block;border:1px solid var(--line);border-radius:9px;padding:10px 12px;text-decoration:none;color:inherit;font-size:13px;line-height:1.65;font-weight:650}
+.module-links a:hover{background:#f4f7fa;border-color:#9aafc4}
+@media(max-width:760px){.module-groups,.module-links{grid-template-columns:1fr}}
+</style><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script></head>
+<body>
+<header class="top"><span class="mark">M</span><div class="brand">MMC ERP<small data-i18n="brandSub">مساحة شركة المقاولات</small></div><span class="language-switch" role="group" aria-label="Language"><button type="button" data-lang-btn="ar">AR</button><button type="button" data-lang-btn="en">EN</button></span></header>
+<main class="wrap">
+<section class="intro"><div class="eyebrow">CONTRACTOR ERP · MAIN WORKSPACE</div><h1 data-i18n="title">نظام إدارة شركة المقاولات</h1>
+<p class="muted" data-i18n="intro">جميع أقسام بوابة المقاول الرئيسية مجمّعة هنا في واجهة واحدة. افتح القسم المطلوب للانتقال إلى وظيفته في المنصة الرئيسية. عرض هذه الصفحة لا يتطلب تسجيل الدخول؛ أما بيانات الشركة والتشغيل فتظل محمية بصلاحياتها.</p></section>
+<div class="status" data-i18n="status">معاينة ERP عامة — الأقسام مستقلة، وبيانات التشغيل محمية بتسجيل الدخول.</div>
+<section><h2 data-i18n="sections">أقسام ERP المقاول</h2><div class="module-groups" id="contractorModuleGroups">
+<a href="/contractor-erp/workspace.html" data-ar="المحاسبة والموارد البشرية والمخزون" data-en="Accounting, HR & Inventory Workspace">المحاسبة والموارد البشرية والمخزون</a>
+<section class="module-group"><h3 data-ar="بوابة المقاول ودليل العطاءات" data-en="Contractor Portal & Tender Directory">بوابة المقاول ودليل العطاءات</h3><div class="module-links">
+<a href="/bid/" data-ar="لوحة المقاول والعطاءات" data-en="Contractor Dashboard & Tenders">لوحة المقاول والعطاءات</a>
+<a href="/tender-opportunities/index.html" data-ar="دليل العطاءات العام" data-en="Public Tender Directory">دليل العطاءات العام</a>
+<a href="/bid/market.html" data-ar="سوق العطاءات والجهات" data-en="Tender Market & Authorities">سوق العطاءات والجهات</a>
+<a href="/bid/" data-ar="العطاءات المسندة ومتطلبات التقديم" data-en="Assigned Tenders & Submission Requirements">العطاءات المسندة ومتطلبات التقديم</a>
+</div></section>
+<section class="module-group"><h3 data-ar="تجهيز العروض والتسعير" data-en="Proposal Preparation & Pricing">تجهيز العروض والتسعير</h3><div class="module-links">
+<a href="/bid/#proposal-kit" data-ar="مركز تجهيز العرض الفني والمالي" data-en="Technical & Financial Proposal Workspace">مركز تجهيز العرض الفني والمالي</a>
+<a href="/01-cover-letter.html" data-ar="العرض الفني والمنهجية" data-en="Technical Proposal & Methodology">العرض الفني والمنهجية</a>
+<a href="/09-boq.html" data-ar="العرض المالي والتسعير" data-en="Financial Proposal & Pricing">العرض المالي والتسعير</a>
+<a href="/10-forms.html" data-ar="وثائق ومرفقات التقديم" data-en="Submission Documents & Attachments">وثائق ومرفقات التقديم</a>
+<a href="/09-boq.html" data-ar="BOQ وجداول الكميات" data-en="BOQ & Bill of Quantities">BOQ وجداول الكميات</a>
+<a href="/12-takeoff.html" data-ar="حساب الكميات وقراءة المخططات" data-en="Quantity Takeoff & Drawing Review">حساب الكميات وقراءة المخططات</a>
+<a href="/10-forms.html" data-ar="النماذج الفنية وخطط الجودة والسلامة" data-en="Technical Forms, QA/QC & HSE Plans">النماذج الفنية وخطط الجودة والسلامة</a>
+</div></section>
+<section class="module-group"><h3 data-ar="المحاسبة والمالية والمخزون" data-en="Accounting, Finance & Inventory">المحاسبة والمالية والمخزون</h3><div class="module-links">
+<a href="/contractor-erp/workspace.html#finance" data-ar="دليل الحسابات" data-en="Chart of Accounts">دليل الحسابات</a>
+<a href="/contractor-erp/workspace.html#journals" data-ar="القيود اليومية" data-en="Journal Entries">القيود اليومية</a>
+<a href="/contractor-erp/workspace.html#currency" data-ar="العملات والعمليات المالية" data-en="Currencies & Financial Operations">العملات والعمليات المالية</a>
+<a href="/contractor-erp/workspace.html#inventory-status" data-ar="المشتريات والمخزون" data-en="Purchasing & Inventory">المشتريات والمخزون</a>
+</div></section>
+<section class="module-group"><h3 data-ar="الموارد البشرية والرواتب" data-en="Human Resources & Payroll">الموارد البشرية والرواتب</h3><div class="module-links">
+<a href="/contractor-erp/workspace.html#departments" data-ar="الأقسام والإدارات" data-en="Departments">الأقسام والإدارات</a>
+<a href="/contractor-erp/workspace.html#employees" data-ar="ملفات الموظفين" data-en="Employee Records">ملفات الموظفين</a>
+<a href="/contractor-erp/workspace.html#employees" data-ar="بيانات الموظفين واعتماداتهم" data-en="Employee Details & Approvals">بيانات الموظفين واعتماداتهم</a>
+<a href="/contractor-erp/workspace.html#payroll" data-ar="الاستحقاقات ومسيرات الرواتب" data-en="Compensation & Payroll Runs">الاستحقاقات ومسيرات الرواتب</a>
+</div></section>
+<section class="module-group"><h3 data-ar="المشاريع والتنفيذ بعد الإحالة" data-en="Post-Award Projects & Execution">المشاريع والتنفيذ بعد الإحالة</h3><div class="module-links">
+<a href="/post-award/#award-list" data-ar="المشاريع المحالة" data-en="Awarded Projects">المشاريع المحالة</a>
+<a href="/post-award/#template-library" data-ar="مكتبة نماذج المشروع" data-en="Project Forms Library">مكتبة نماذج المشروع</a>
+<a href="/post-award/#workspace" data-ar="إدارة نماذج المشروع ومرفقاته" data-en="Project Forms & Attachments">إدارة نماذج المشروع ومرفقاته</a>
+<a href="/post-award/#review" data-ar="مراجعة الجهة المشرفة والاعتمادات" data-en="Supervisor Review & Approvals">مراجعة الجهة المشرفة والاعتمادات</a>
+<a href="/post-award/#forms" data-ar="أرشيف النماذج وسجل المشروع" data-en="Forms Archive & Project History">أرشيف النماذج وسجل المشروع</a>
+<a href="/project-finance/index.html" data-ar="أوامر الشراء والفواتير والمستخلصات والمدفوعات" data-en="Purchase Orders, Invoices, Progress Claims & Payments">أوامر الشراء والفواتير والمستخلصات والمدفوعات</a>
+</div></section>
+<section class="module-group"><h3 data-ar="العقود وإدارة المشروع بعد الترسية" data-en="Contracts & Post-Award Project Management">العقود وإدارة المشروع بعد الترسية</h3><div class="module-links">
+<a href="/post-award/#award-list" data-ar="المشاريع المحالة وبيانات الإحالة" data-en="Awarded Projects & Award Details">المشاريع المحالة وبيانات الإحالة</a>
+<a href="/post-award/#workspace" data-ar="نماذج المشروع ومتابعة التنفيذ" data-en="Project Forms & Execution Tracking">نماذج المشروع ومتابعة التنفيذ</a>
+<a href="/contractor-erp/workspace.html#projects" data-ar="المشاريع المحالة داخل ERP المقاول" data-en="Awarded Projects in Contractor ERP">المشاريع المحالة داخل ERP المقاول</a>
+<a href="/post-award/#template-library" data-ar="مكتبة نماذج التنفيذ والاعتمادات" data-en="Execution & Approval Templates">مكتبة نماذج التنفيذ والاعتمادات</a>
+<a href="/post-award/#review" data-ar="اعتمادات الاستشاري والجهة المشرفة" data-en="Consultant & Supervisor Approvals">اعتمادات الاستشاري والجهة المشرفة</a>
+<a href="/post-award/#forms" data-ar="أرشيف النماذج وسجل المشروع" data-en="Project Forms Archive & History">أرشيف النماذج وسجل المشروع</a>
+</div></section>
+<section class="module-group"><h3 data-ar="الاشتراكات والفواتير" data-en="Subscriptions & Billing">الاشتراكات والفواتير</h3><div class="module-links">
+<a href="/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor" data-ar="باقات المقاول وفواتير الاشتراك" data-en="Contractor Plans & Subscription Invoices">باقات المقاول وفواتير الاشتراك</a>
+</div></section></div></section>
+
+</main>
+<script>
+(function(){
+const translations={
+brandSub:['مساحة شركة المقاولات','Contractor workspace'],
+title:['نظام إدارة شركة المقاولات','Contractor Enterprise Resource Planning'],
+intro:['جميع أقسام بوابة المقاول الرئيسية مجمّعة هنا في واجهة واحدة. افتح القسم المطلوب للانتقال إلى وظيفته في المنصة الرئيسية. عرض هذه الصفحة لا يتطلب تسجيل الدخول؛ أما بيانات الشركة والتشغيل فتظل محمية بصلاحياتها.','All main contractor portal sections are gathered here in one workspace. Open a section to access its function on the main platform. This overview is public; company data and operational functions remain protected by their permissions.'],
+status:['معاينة ERP عامة — يمكنك استعراض الأقسام أدناه دون تسجيل الدخول.','Public ERP preview — sections open their own destinations; operational data remains protected by sign-in.'],
+sections:['أقسام بوابة المقاول','Contractor Portal Sections'],
+bid:['لوحة المقاول وتقديم العطاءات','Contractor Dashboard & Bid Submission'],
+bidDesc:['العطاءات المسندة، تجهيز التقديم الإلكتروني، والعرض الفني والمالي ومتطلبات كل عطاء.','Assigned tenders, electronic submissions, technical and financial proposals, and tender requirements.'],
+directory:['دليل العطاءات العام','Public Tender Directory'],
+directoryDesc:['استعراض العطاءات الأردنية والدولية ومصادر العطاءات والوثائق العامة المتاحة.','Browse Jordanian and international tenders, tender sources, and available public documents.'],
+proposal:['مركز تجهيز العرض الفني والمالي','Technical & Financial Proposal Workspace'],
+proposalDesc:['خطاب التقديم، المنهجية، البرنامج الزمني، الجودة، السلامة، الموارد، الخبرات، المخاطر، BOQ وحساب الكميات والنماذج.','Cover letter, methodology, schedule, quality, safety, resources, experience, risks, BOQ, quantity takeoff, and forms.'],
+finance:['المحاسبة والمالية','Accounting & Finance'],
+financeDesc:['دليل الحسابات، القيود اليومية، الأرصدة، العملات وأسعار الصرف والعمليات المالية الخاصة بشركة المقاولات.','Chart of accounts, journal entries, balances, currencies, exchange rates, and contractor financial operations.'],
+hr:['الموارد البشرية والموظفون','Human Resources & Employees'],
+hrDesc:['الأقسام، ملفات الموظفين، بيانات الاستحقاقات، اعتماد الموظفين ومسيرات الرواتب وكشوفها.','Departments, employee records, compensation, employee approvals, payroll runs, and payslips.'],
+projects:['إدارة المشاريع والتنفيذ','Project & Execution Management'],
+projectsDesc:['مساحة متابعة الأعمال والمشاريع بعد الإحالة، مرتبطة ببوابة المقاول.','Manage projects and execution activities after award, connected to the contractor portal.'],
+billing:['الاشتراك والفواتير','Subscriptions & Invoices'],
+billingDesc:['باقات المقاول، الفواتير، إدارة الاشتراك ووسائل الدفع المعتمدة.','Contractor plans, invoices, subscription management, and supported payment methods.'],
+open:['فتح القسم ←','Open section →'],plansTitle:['باقات المقاولين','Contractor Plans'],
+plansIntro:['الأسعار أدناه تُحمّل من قائمة الباقات المعتمدة في النظام.','Prices below are loaded from the system’s approved plan catalogue.'],
+loading:['جارٍ تحميل الباقات…','Loading plans…'],
+plansNote:['تصفح الباقات متاح دون تسجيل الدخول. إنشاء الاشتراك والدفع والوصول إلى بيانات الشركة يتطلب الحساب والصلاحيات المعتمدة.','You can browse plans without signing in. Subscription creation, payment, and access to company data require an authorized account and permissions.']
+};
+let language='ar';
+try{language=localStorage.getItem('tpkit-portal-lang')||'ar';}catch(e){}
+const $=id=>document.getElementById(id);
+function setLanguage(next){
+ language=next;
+ document.documentElement.lang=language;
+ document.documentElement.dir=language==='ar'?'rtl':'ltr';
+ document.querySelectorAll('[data-i18n]').forEach(el=>{const pair=translations[el.dataset.i18n];if(pair)el.textContent=pair[language==='ar'?0:1];});
+ document.querySelectorAll('#contractorModuleGroups [data-ar][data-en]').forEach(el=>{el.textContent=el.getAttribute('data-'+language)});
+ document.querySelectorAll('[data-lang-btn]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-lang-btn')===language));
+ try{localStorage.setItem('tpkit-portal-lang',language);}catch(e){}
+ }
+window.addEventListener('mmc:lang',e=>{setLanguage(e.detail.lang);if(typeof renderPlans==='function')renderPlans();});
+async function renderPlans(){
+ const host=$('plans');host.replaceChildren();
+ try{
+  const response=await fetch('/api/billing/plans?audience=contractor',{headers:{Accept:'application/json'}});
+  if(!response.ok)throw new Error('plans unavailable');
+  const payload=await response.json(),items=payload.plans||[];
+  if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent=language==='ar'?'لا توجد باقات متاحة حالياً.':'No plans are currently available.';host.append(p);return;}
+  items.forEach(plan=>{
+   const card=document.createElement('article');card.className='plan';
+   const name=document.createElement('h3');name.textContent=language==='en'?(plan.nameEn||plan.nameAr||plan.key):(plan.nameAr||plan.nameEn||plan.key);
+   const monthly=document.createElement('div');monthly.className='price';monthly.textContent='$'+plan.priceMonth+' / '+(language==='ar'?'شهرياً':'month');
+   const yearly=document.createElement('div');yearly.className='muted';yearly.textContent='$'+plan.priceYear+' / '+(language==='ar'?'سنوياً':'year');
+   const link=document.createElement('a');link.href='/portal/pt-9f3c7a1e5b2d/billing.html?audience=contractor&plan='+encodeURIComponent(plan.key);link.textContent=language==='ar'?'تفاصيل الباقة والاشتراك':'Plan details & subscription';
+   card.append(name,monthly,yearly,link);host.append(card);
+  });
+ }catch(e){const p=document.createElement('p');p.className='muted';p.textContent=language==='ar'?'تعذر تحميل قائمة الباقات الآن. يمكنك فتح صفحة الاشتراك والفواتير.':'Plans could not be loaded. You can open the subscriptions and invoices page.';host.append(p);}
+}
+setLanguage(language);
+})();
+</script>
+</body></html>

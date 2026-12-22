@@ -52,7 +52,7 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
 @media(max-width:900px){.consult-layout{display:block!important;padding:10px}.consult-side{position:fixed!important;display:none!important;grid-template-columns:none!important;top:68px!important;max-height:calc(100vh - 82px)!important}.consult-side.is-open{display:block!important}.consult-side-title{grid-column:auto!important}}
 </style></head>
 <body>
-<header class="p-top"><div class="brand"><span class="mark">M</span><span><span>MMC / TenderWise</span><small>Consulting Office Management Portal</small></span></div><div class="spacer"></div><button class="consult-menu-trigger" id="consultMenuToggle" type="button" aria-label="فتح القائمة / Open menu" aria-controls="consultMenu" aria-expanded="false"><span></span><span></span><span></span></button><a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fconsulting%2F">تسجيل الدخول</a><a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html?role=consultant">تسجيل مكتب استشاري</a><span id="user"></span><button class="btn ghost" id="logout" type="button">خروج</button><div class="consult-lang" role="group" aria-label="Language"><button type="button" data-consult-lang="ar" class="on">AR</button><button type="button" data-consult-lang="en">EN</button></div></header>
+<header class="p-top"><div class="brand"><span class="mark">M</span><span><span>MMC / TenderWise</span><small>Consulting Office Management Portal</small></span></div><div class="spacer"></div><button class="consult-menu-trigger" id="consultMenuToggle" type="button" aria-label="فتح القائمة / Open menu" aria-controls="consultMenu" aria-expanded="false"><span></span><span></span><span></span></button><a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fconsulting%2F">تسجيل الدخول</a><a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html?role=consultant">تسجيل مكتب استشاري</a><span id="user"></span><button class="btn ghost" id="logout" type="button">خروج</button><div class="consult-lang" role="group" aria-label="Language"><button type="button" data-lang-btn="ar" class="on">AR</button><button type="button" data-lang-btn="en">EN</button></div></header><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script>
 <div class="consult-menu-backdrop" id="consultMenuBackdrop"></div><div class="consult-layout"><aside class="consult-side" id="consultMenu"><div class="consult-side-title">أقسام المكتب الاستشاري</div>
 <a class="active" href="#dashboard">لوحة التحكم</a>
 <a href="#market">فرص الاستشارات لدى الجهات</a>
@@ -93,8 +93,119 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
 <section id="firmReports" class="panel" hidden><h2>تقارير أداء المكتب</h2><div id="firmReportsGrid" class="statgrid"></div><p class="muted">ملخص تشغيلي لحساب المكتب الحالي فقط، دون كشف بيانات أو عروض المكاتب المنافسة.</p></section><section id="myProposals" class="panel" hidden><h2>عروضي الفنية والمالية</h2><p class="muted">متابعة العروض التي قدمها هذا المكتب فقط، مع إتاحة الوثائق الخاصة به.</p><div id="myProposalsList"></div></section>
  <section id="myContracts" class="panel" hidden><h2>العقود ومتابعة التنفيذ</h2><div id="myContractsList"></div></section>
  <section id="plans" class="panel"><h2>الباقات والاشتراك · Plans & Subscription</h2><p class="muted">الباقات خاصة بالمكتب الاستشاري فقط، ولا تُفرض على الجهات الحكومية أو بوابة المشتريات.</p><div class="plan-grid"><div class="plan-card"><h3>الأساسية · Basic</h3><div class="plan-price">مجانية · Free</div><ul><li>إنشاء ملف المكتب والتحقق القانوني.</li><li>أول عطاء استشاري مجاني مرة واحدة بعد اعتماد المكتب.</li><li>عرض الفرص الاستشارية المنشورة.</li></ul></div><div class="plan-card"><h3>الاحترافية · Professional</h3><div class="plan-price">20 USD / شهر</div><ul><li>نشر وإدارة العطاءات الاستشارية بعد العطاء المجاني.</li><li>إدارة العروض والتقييم والترسيات والتعاقدات الفرعية.</li><li>إدارة الفريق والتقارير وسجل المكتب.</li></ul></div></div><div class="status">ملاحظة تشغيلية: سعر الباقة محدد، لكن بوابة التحصيل والتفعيل الإلكتروني المستقل لم تُفعّل بعد. لن يتم تحصيل أي رسوم قبل تشغيلها واعتمادها.</div></section>
-<section id="financeWorkflow" class="panel"><h2>أوامر الشراء والفواتير والمدفوعات · Financial Workflow</h2><p>هذا القسم مخصص للدورة المالية لعقود الخدمات الاستشارية، ويُربط بصلاحيات المكتب الاستشاري بصورة مستقلة عن صلاحيات الجهة المشترية والمقاول.</p><div class="workflow-steps"><div><b>01 · الترسية والعقد</b><p class="muted">اعتماد العرض الاستشاري المؤهل وتوثيق العقد ونطاق الخدمات.</p></div><div><b>02 · أمر الشراء</b><p class="muted">إصدار أمر خدمة/شراء مرتبط بالعقد الاستشاري.</p></div><div><b>03 · الفواتير والمدفوعات</b><p class="muted">تقديم المستخلصات والفواتير ومراجعتها وتسجيل الدفعات.</p></div></div><div class="status">مسار الدورة المالية للمكتب الاستشاري يحتاج استكمال واجهات API وصلاحيات مستقلة قبل تفعيل المعاملات الفعلية. لن يتم توجيه المكتب إلى صفحة المشتريات ذات صلاحيات الجهة المشترية.</div></section>
+<section id="financeWorkflow" class="panel"><h2>المحاسبة والفواتير والتحصيلات · Consulting Finance</h2>
+<p class="muted">دفتر مالي مستقل للمكتب الاستشاري. تُربط الفاتورة بعقد المكتب، ويُنشأ قيد مزدوج تلقائياً عند إصدارها أو تسجيل التحصيل. لا تظهر هنا حسابات الجهة المشترية أو المقاول.</p>
+<div id="consultFinanceNotice" class="status">جارٍ تحميل دفتر المكتب المالي…</div>
+<div id="consultFinanceStats" class="statgrid"></div>
+<div class="grid">
+ <article class="request"><h3>إصدار فاتورة جديدة</h3><form id="consultInvoiceForm">
+  <label>العقد المرتبط<select name="contractId" id="consultInvoiceContract" required><option value="">اختر عقداً</option></select></label>
+  <div class="grid"><label>رقم الفاتورة<input name="invoiceNumber" required maxlength="50" placeholder="INV-2026-001"></label><label>تاريخ الفاتورة<input name="invoiceDate" type="date" required></label><label>تاريخ الاستحقاق<input name="dueDate" type="date"></label><label>العملة<select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select></label><label>القيمة<input name="amount" type="number" min="0.01" step="0.01" required></label></div>
+  <label>وصف الخدمة / المستخلص<textarea name="description" required minlength="3" maxlength="500"></textarea></label><button class="btn amber" type="submit">حفظ مسودة الفاتورة</button>
+ </form></article>
+ <article class="request"><h3>إنشاء قيد محاسبي</h3><form id="consultJournalForm">
+  <div class="grid"><label>تاريخ القيد<input name="date" type="date" required></label><label>العملة<select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select></label></div>
+  <label>البيان<input name="description" required minlength="3" maxlength="500"></label>
+  <div class="grid"><label>حساب المدين<select name="debitAccount" id="consultDebitAccount" required></select></label><label>قيمة المدين<input name="debit" type="number" min="0.01" step="0.01" required></label><label>حساب الدائن<select name="creditAccount" id="consultCreditAccount" required></select></label><label>قيمة الدائن<input name="credit" type="number" min="0.01" step="0.01" required></label></div>
+  <p class="muted">القيد التجريبي هنا من سطرين متساويين؛ يمكن توسيع القيد متعدد الأسطر من دفتر القيود.</p><button class="btn amber" type="submit">حفظ القيد كمسودة</button>
+ </form></article>
+</div>
+<h3>الفواتير والتحصيلات</h3><div id="consultInvoices" class="request"></div>
+<h3>دفتر القيود</h3><div id="consultJournals" class="request"></div>
+<h3>سجل التحصيلات</h3><div id="consultPayments" class="request"></div>
+<h3>المخزون والأصول الثابتة · Inventory & Assets</h3>
+<div class="grid">
+ <article class="request"><h3>إنشاء مستودع</h3><form id="consultWarehouseForm" class="grid"><input name="code" placeholder="رمز المستودع" required><input name="name" placeholder="اسم المستودع" required><input name="address" placeholder="الموقع"><button class="btn amber" type="submit">حفظ المستودع</button></form><div id="consultWarehouses"></div></article>
+ <article class="request"><h3>تعريف صنف</h3><form id="consultItemForm" class="grid"><input name="sku" placeholder="رمز الصنف" required><input name="name" placeholder="اسم الصنف" required><select name="itemType"><option value="material">مواد</option><option value="equipment">معدات</option><option value="consumable">مستهلكات</option><option value="spare_part">قطع غيار</option></select><input name="unit" placeholder="الوحدة" value="unit"><input name="reorderLevel" type="number" min="0" step="0.01" value="0"><button class="btn amber" type="submit">حفظ الصنف</button></form><div id="consultItems"></div></article>
+ <article class="request"><h3>تسجيل حركة مخزون</h3><form id="consultStockForm" class="grid"><select name="warehouseId" id="consultStockWarehouse" required></select><select name="itemId" id="consultStockItem" required></select><select name="movementType"><option value="opening">رصيد افتتاحي</option><option value="receipt">استلام</option><option value="issue">صرف</option><option value="transfer_in">تحويل وارد</option><option value="transfer_out">تحويل صادر</option><option value="adjustment">تسوية</option></select><input name="quantity" type="number" min="0.0001" step="0.0001" placeholder="الكمية" required><input name="unitCost" type="number" min="0" step="0.0001" placeholder="تكلفة الوحدة" value="0"><input name="movementDate" type="date" required><input name="reference" placeholder="المرجع"><button class="btn amber" type="submit">تسجيل الحركة</button></form><div id="consultStockMovements"></div></article>
+ <article class="request"><h3>تسجيل أصل ثابت</h3><form id="consultAssetForm" class="grid"><input name="assetCode" placeholder="رمز الأصل" required><input name="name" placeholder="اسم الأصل" required><input name="category" placeholder="التصنيف"><input name="acquisitionDate" type="date" required><input name="acquisitionCost" type="number" min="0.01" step="0.01" placeholder="تكلفة الاقتناء" required><select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select><input name="usefulLifeMonths" type="number" min="1" placeholder="العمر بالأشهر" required><input name="residualValue" type="number" min="0" step="0.01" value="0" placeholder="القيمة المتبقية"><input name="location" placeholder="الموقع"><button class="btn amber" type="submit">حفظ الأصل</button></form><div id="consultAssets"></div></article>
+</div>
+<h3>الموارد البشرية والرواتب · HR & Payroll</h3>
+<div class="grid">
+ <article class="request"><h3>ملفات فريق المكتب</h3><div id="consultEmployees"></div></article>
+ <article class="request"><h3>إنشاء مسير رواتب</h3><form id="consultPayrollForm">
+  <div class="grid"><label>الفترة<input name="period" type="month" required></label><label>العملة<select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select></label></div>
+  <button class="btn amber" type="submit">احتساب مسير الرواتب</button>
+ </form><div id="consultPayrollRuns"></div></article>
+</div>
+</section>
 </main></div>
+<script>
+(function(){
+ const $=s=>document.querySelector(s),notice=$('#consultFinanceNotice');
+ if(!notice)return;
+ const esc=v=>String(v==null?'':v);
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+ async function api(path,options){const r=await fetch('/api'+path,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},options||{}));const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.message||d.message||('تعذر تنفيذ الطلب ('+r.status+')'));return d;}
+ const post=(path,data)=>api(path,{method:'POST',body:JSON.stringify(data)});
+ const fmt=(n,c)=>Number(n||0).toLocaleString('ar-JO',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(c||'');
+ function stat(label,value){const b=el('div',undefined,'stat');b.append(el('span',label),el('strong',value));return b;}
+ function message(text,bad){notice.textContent=text;notice.className=bad?'status error':'status';}
+ let accounts=[],contracts=[];
+ let employees=[],payrollRuns=[];
+
+ async function load(){
+  const [overview,acc,journals,invoices,payments,contractData]=await Promise.all([
+   api('/consulting-erp/overview'),api('/consulting-erp/accounts'),api('/consulting-erp/journals'),api('/consulting-erp/invoices'),api('/consulting-erp/payments'),api('/consulting/contracts')
+  ]);
+  accounts=acc.accounts||[];contracts=contractData.contracts||[];
+  const stats=$('#consultFinanceStats');stats.replaceChildren(
+   stat('حسابات الدليل',overview.counts.accounts),stat('إجمالي القيود',overview.counts.journals),stat('العقود المرتبطة',overview.counts.contracts),
+   stat('الفواتير',invoices.invoices.length),stat('التحصيلات',payments.payments.length)
+  );
+  const contractSelect=$('#consultInvoiceContract');contractSelect.replaceChildren(new Option('اختر عقداً',''));
+  contracts.forEach(c=>contractSelect.add(new Option(c.contract_reference+' · '+c.request_title+' · '+fmt(c.agreed_amount,c.currency),c.id)));
+  for(const id of ['consultDebitAccount','consultCreditAccount']){const select=$('#'+id);select.replaceChildren();accounts.filter(a=>a.is_active).forEach(a=>select.add(new Option(a.code+' · '+a.name,a.id)));}
+  const [employeeData,payrollData,warehouses,items,stock,assets]=await Promise.all([api('/consulting-erp/employees'),api('/consulting-erp/payroll/runs'),api('/consulting-erp/warehouses'),api('/consulting-erp/items'),api('/consulting-erp/stock-movements'),api('/consulting-erp/assets')]);
+  employees=employeeData.employees||[];payrollRuns=payrollData.runs||[];
+  renderEmployees();renderPayrollRuns();renderInventory(warehouses.warehouses||[],items.items||[],stock.movements||[],assets.assets||[]);
+  renderInvoices(invoices.invoices||[]);renderJournals(journals.journals||[]);renderPayments(payments.payments||[]);
+  message('تم تحميل دفتر '+overview.firm.name+' · بيانات هذا المكتب فقط.',false);
+ }
+
+
+ function renderInventory(warehouses,items,movements,assets){
+  const wh=$('#consultWarehouses'),it=$('#consultItems'),mv=$('#consultStockMovements'),as=$('#consultAssets');wh.replaceChildren();it.replaceChildren();mv.replaceChildren();as.replaceChildren();
+  if(!warehouses.length)wh.append(el('p','لا توجد مستودعات.','muted'));warehouses.forEach(w=>wh.append(el('p',w.code+' · '+w.name)));
+  if(!items.length)it.append(el('p','لا توجد أصناف.','muted'));items.forEach(x=>it.append(el('p',x.sku+' · '+x.name+' · الرصيد '+x.stock_quantity+' '+x.unit)));
+  const ws=$('#consultStockWarehouse'),is=$('#consultStockItem');ws.replaceChildren();is.replaceChildren();warehouses.forEach(w=>ws.add(new Option(w.name+' · '+w.code,w.id)));items.forEach(x=>is.add(new Option(x.sku+' · '+x.name,x.id)));
+  if(!movements.length)mv.append(el('p','لا توجد حركات مخزنية.','muted'));movements.slice(0,30).forEach(x=>mv.append(el('p',x.movement_date+' · '+x.item_name+' · '+x.movement_type+' · '+x.quantity+' · '+x.warehouse_name)));
+  if(!assets.length)as.append(el('p','لا توجد أصول مسجلة.','muted'));assets.forEach(x=>{const card=el('article',undefined,'mine');card.append(el('b',x.asset_code+' · '+x.name+' · '+fmt(x.acquisition_cost,x.currency)));card.append(el('p','الإهلاك المتراكم: '+fmt(x.accumulated_depreciation,x.currency)));const form=el('form');form.className='grid';const period=el('input');period.type='month';period.required=true;const amount=el('input');amount.type='number';amount.min='0.01';amount.step='0.01';amount.required=true;amount.placeholder='قيمة الإهلاك';const btn=el('button','ترحيل إهلاك','btn sm light');btn.type='submit';form.append(period,amount,btn);form.onsubmit=async e=>{e.preventDefault();try{await post('/consulting-erp/assets/'+x.id+'/depreciation',{period:period.value,amount:Number(amount.value)});message('تم تسجيل الإهلاك وترحيل قيده.',false);await load();}catch(err){message(err.message,true);}};card.append(form);as.append(card);});
+ }
+ $('#consultWarehouseForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post('/consulting-erp/warehouses',{code:f.get('code'),name:f.get('name'),address:f.get('address')});e.currentTarget.reset();message('تم إنشاء المستودع.',false);await load();}catch(err){message(err.message,true);}});
+ $('#consultItemForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post('/consulting-erp/items',{sku:f.get('sku'),name:f.get('name'),itemType:f.get('itemType'),unit:f.get('unit'),reorderLevel:Number(f.get('reorderLevel'))});e.currentTarget.reset();message('تم تعريف الصنف.',false);await load();}catch(err){message(err.message,true);}});
+ $('#consultStockForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post('/consulting-erp/stock-movements',{warehouseId:f.get('warehouseId'),itemId:f.get('itemId'),movementType:f.get('movementType'),quantity:Number(f.get('quantity')),unitCost:Number(f.get('unitCost')),movementDate:f.get('movementDate'),reference:f.get('reference')});e.currentTarget.reset();message('تم تسجيل حركة المخزون.',false);await load();}catch(err){message(err.message,true);}});
+ $('#consultAssetForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post('/consulting-erp/assets',{assetCode:f.get('assetCode'),name:f.get('name'),category:f.get('category'),acquisitionDate:f.get('acquisitionDate'),acquisitionCost:Number(f.get('acquisitionCost')),currency:f.get('currency'),usefulLifeMonths:Number(f.get('usefulLifeMonths')),residualValue:Number(f.get('residualValue')),location:f.get('location')});e.currentTarget.reset();message('تم تسجيل الأصل الثابت.',false);await load();}catch(err){message(err.message,true);}});
+
+ function renderEmployees(){const box=$('#consultEmployees');box.replaceChildren();if(!employees.length){box.append(el('p','لا يوجد أعضاء فعالون في المكتب.','muted'));return;}
+  employees.forEach(emp=>{const card=el('article',undefined,'mine');card.append(el('b',emp.name+' · '+emp.member_role));card.append(el('p',emp.email+' · '+(emp.member_status||'')));
+   const form=el('form');form.className='grid';const currency=el('select');['JOD','USD','SAR','AED'].forEach(v=>currency.add(new Option(v,v)));currency.value=emp.currency||'JOD';
+   const basic=el('input');basic.type='number';basic.min='0.01';basic.step='0.01';basic.required=true;basic.placeholder='الراتب الأساسي';basic.value=emp.basic_salary??'';
+   const allowances=el('input');allowances.type='number';allowances.min='0';allowances.step='0.01';allowances.placeholder='البدلات';allowances.value=emp.allowances??0;
+   const deductions=el('input');deductions.type='number';deductions.min='0';deductions.step='0.01';deductions.placeholder='الاستقطاعات';deductions.value=emp.deductions??0;
+   const date=el('input');date.type='date';date.required=true;date.value=emp.effective_from||new Date().toISOString().slice(0,10);
+   const btn=el('button','حفظ بيانات الراتب','btn sm light');btn.type='submit';
+   form.append(currency,basic,allowances,deductions,date,btn);form.onsubmit=async e=>{e.preventDefault();try{await api('/consulting-erp/employees/'+encodeURIComponent(emp.id)+'/compensation',{method:'PUT',body:JSON.stringify({currency:currency.value,basicSalary:Number(basic.value),allowances:Number(allowances.value||0),deductions:Number(deductions.value||0),effectiveFrom:date.value})});message('تم حفظ بيانات الراتب للموظف.',false);await load();}catch(err){message(err.message,true);}};card.append(form);box.append(card);
+  });
+ }
+ function renderPayrollRuns(){const box=$('#consultPayrollRuns');box.replaceChildren();if(!payrollRuns.length){box.append(el('p','لا توجد مسيرات رواتب بعد.','muted'));return;}payrollRuns.forEach(run=>{const card=el('article',undefined,'mine');card.append(el('b',run.period+' · '+fmt(run.total_net,run.currency)));card.append(el('p','إجمالي الرواتب: '+fmt(run.total_gross,run.currency)+' · الاستقطاعات: '+fmt(run.total_deductions,run.currency)+' · '+(run.status==='posted'?'مرحّل':'مسودة')));if(run.status==='draft'){const btn=el('button','ترحيل مسير الرواتب إلى المحاسبة','btn sm amber');btn.type='button';btn.onclick=async()=>{try{await api('/consulting-erp/payroll/runs/'+run.id+'/post',{method:'POST'});message('تم ترحيل مسير الرواتب إلى دفتر القيود.',false);await load();}catch(e){message(e.message,true);}};card.append(btn);}box.append(card);});}
+ $('#consultPayrollForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post('/consulting-erp/payroll/runs',{period:f.get('period'),currency:f.get('currency')});message('تم احتساب مسير الرواتب كمسودة.',false);await load();}catch(err){message(err.message,true);}});
+
+ function renderInvoices(rows){const box=$('#consultInvoices');box.replaceChildren();if(!rows.length){box.append(el('p','لا توجد فواتير مسجلة بعد.','muted'));return;}
+  rows.forEach(i=>{const card=el('article',undefined,'mine');card.append(el('b',i.invoice_number+' · '+fmt(i.amount,i.currency)));card.append(el('p','العقد: '+(i.contract_id||'—')+' · '+i.invoice_date+' · الحالة: '+i.status));
+   if(i.status==='draft'){const issue=el('button','إصدار الفاتورة وترحيل القيد','btn sm amber');issue.type='button';issue.onclick=async()=>{try{await api('/consulting-erp/invoices/'+i.id+'/issue',{method:'POST'});message('صدرت الفاتورة ورُحّل قيدها المحاسبي.',false);await load();}catch(e){message(e.message,true);}};card.append(issue);}
+   if(['issued','part_paid'].includes(i.status)){const form=el('form');form.className='grid';const amount=el('input');amount.type='number';amount.min='0.01';amount.step='0.01';amount.required=true;amount.placeholder='قيمة الدفعة';const date=el('input');date.type='date';date.required=true;const method=el('select');[['bank_transfer','تحويل بنكي'],['cliq','CliQ'],['paypal','PayPal'],['cash','نقداً'],['card','بطاقة']].forEach(([v,t])=>method.add(new Option(t,v)));const ref=el('input');ref.placeholder='مرجع التحويل (اختياري)';const btn=el('button','تسجيل التحصيل','btn sm light');btn.type='submit';form.append(amount,date,method,ref,btn);form.onsubmit=async e=>{e.preventDefault();try{await post('/consulting-erp/invoices/'+i.id+'/payments',{amount:Number(amount.value),paymentDate:date.value,method:method.value,reference:ref.value});message('سُجل التحصيل ورُحّل القيد تلقائياً.',false);await load();}catch(err){message(err.message,true);}};card.append(form);}
+   box.append(card);
+  });
+ }
+ function renderJournals(rows){const box=$('#consultJournals');box.replaceChildren();if(!rows.length){box.append(el('p','لا توجد قيود بعد.','muted'));return;}rows.forEach(j=>{const card=el('article',undefined,'mine');card.append(el('b',j.journal_number+' · '+j.currency));card.append(el('p',j.journal_date+' · '+j.description+' · '+(j.status==='posted'?'مرحّل':'مسودة')));if(j.status==='draft'){const btn=el('button','ترحيل القيد','btn sm light');btn.type='button';btn.onclick=async()=>{try{await api('/consulting-erp/journals/'+j.id+'/post',{method:'POST'});message('تم ترحيل القيد.',false);await load();}catch(e){message(e.message,true);}};card.append(btn);}box.append(card);});}
+ function renderPayments(rows){const box=$('#consultPayments');box.replaceChildren();if(!rows.length){box.append(el('p','لا توجد تحصيلات بعد.','muted'));return;}rows.forEach(p=>box.append(el('p',p.payment_number+' · '+p.invoice_number+' · '+fmt(p.amount,p.currency)+' · '+p.payment_date+' · '+p.method)));}
+ $('#consultInvoiceForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post('/consulting-erp/invoices',{contractId:f.get('contractId'),invoiceNumber:f.get('invoiceNumber'),invoiceDate:f.get('invoiceDate'),dueDate:f.get('dueDate'),currency:f.get('currency'),amount:Number(f.get('amount')),description:f.get('description')});e.currentTarget.reset();message('حُفظت مسودة الفاتورة. أصدرها من قائمة الفواتير لإنشاء القيد المحاسبي.',false);await load();}catch(err){message(err.message,true);}});
+ $('#consultJournalForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget),d=Number(f.get('debit')),c=Number(f.get('credit'));if(Math.abs(d-c)>.001){message('القيد غير متوازن: يجب أن يتساوى المدين والدائن.',true);return;}try{await post('/consulting-erp/journals',{date:f.get('date'),description:f.get('description'),currency:f.get('currency'),lines:[{accountId:f.get('debitAccount'),debit:d,credit:0},{accountId:f.get('creditAccount'),debit:0,credit:c}]});e.currentTarget.reset();message('حُفظ القيد كمسودة. راجعه ثم رحّله من دفتر القيود.',false);await load();}catch(err){message(err.message,true);}});
+ load().catch(e=>message(e.message+' · يتطلب الدخول بعضوية مكتب استشاري موثّق.',true));
+})();
+</script>
+
 <script>
 (function(){
  const $=s=>document.querySelector(s),msg=$('#message');
@@ -459,10 +570,10 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
    if(root&&root.nodeType===Node.TEXT_NODE)translateText(root,lang);
    translateAttributes(root,lang);
    document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-   document.querySelectorAll('[data-consult-lang]').forEach(function(b){b.classList.toggle('on',b.dataset.consultLang===lang)});
+   document.querySelectorAll('[data-lang-btn]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-lang-btn')===lang)});
  }
  function setLang(lang){if(lang!=='ar'&&lang!=='en')return;try{localStorage.setItem(KEY,lang)}catch(e){};translate(document.body)}
- document.querySelectorAll('[data-consult-lang]').forEach(function(b){b.addEventListener('click',function(){setLang(b.dataset.consultLang)})});
+ window.addEventListener('mmc:lang',function(){translate(document.body)});
  translate(document.body);
  var observer=new MutationObserver(function(records){var lang=getLang();records.forEach(function(r){r.addedNodes.forEach(function(n){if(n.nodeType===Node.TEXT_NODE)translateText(n,lang);else if(n.nodeType===Node.ELEMENT_NODE)translate(n)})})});
  observer.observe(document.body,{childList:true,subtree:true});
