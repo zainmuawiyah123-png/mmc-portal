@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMutah, parseDGMarket, extractNoticeDetails, extractMEMRDetails, parseMEMR, parseLTRC, normalizeOpportunityStatus, parseSource, SOURCES } = require('../src/lib/jordan-public-sources-sync');
+const { dateISO, resolveNoticeRefresh, parseYarmouk, parseMutah, parseDGMarket, extractNoticeDetails, extractMEMRDetails, extractLTRCDetails, parseMEMR, parseLTRC, normalizeOpportunityStatus, parseSource, SOURCES } = require('../src/lib/jordan-public-sources-sync');
 
 test('Jordan tender date parser rejects impossible calendar dates', () => {
   assert.equal(dateISO('31/02/2026'), null);
