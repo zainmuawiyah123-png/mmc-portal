@@ -178,6 +178,11 @@ test('MEMR parser uses official detail links and explicit deadline phrases only'
  const rows=parseMEMR(html,source,'2026-12-22');
  assert.equal(rows.length,1);assert.equal(rows[0].tenderNumber,'18-م-اشغال-2026');
  assert.equal(rows[0].closingAt,null);assert.match(rows[0].sourceUrl,/2026121701/);
+ assert.equal(rows[0].relatedNotices.length,1);
+ const withAnnex=parseMEMR(html+'<div><a href="/Ar/TendersDetails/2026121602">ملحق إجابة استفسارات عطاء رقم 18/م/اشغال/2026</a><span>17/12/2026 - 24/12/2026</span></div>',source,'2026-12-22');
+ assert.equal(withAnnex.length,1,'extension and annex for the same tender must be grouped');
+ assert.equal(withAnnex[0].relatedNotices.length,2);
+ assert.match(withAnnex[0].summary,/2026121602/);
  const details=extractMEMRDetails('<p>يصبح الموعد النهائي لإيداع العروض يوم الأربعاء 23/12/2026 الساعة 12:00 ظهراً</p>',source,rows[0]);
  assert.equal(details.closingAt,'2026-12-23');
 });
