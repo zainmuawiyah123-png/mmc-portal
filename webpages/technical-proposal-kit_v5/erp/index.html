@@ -23,20 +23,41 @@ a.enter{margin-top:auto;display:flex;justify-content:center;align-items:center;t
 a.enter:hover{background:#294667}.owner a.enter{background:#8d652b}
 footer{text-align:center;color:#8793a3;font-size:11px;margin-top:24px}
 @media(max-width:850px){.cards{grid-template-columns:1fr}.card{min-height:unset}header{padding:23px}.wrap{padding:18px 13px 32px}}
+.language-switch{display:inline-flex;gap:4px;margin-inline-start:auto}.language-switch button{border:1px solid #718096;background:#fff;color:#14243a;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer}.language-switch button.active{background:#14243a;color:#fff}
+@media(max-width:600px){.language-switch{margin:0 0 0 auto}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><div class="logo">M</div><div><div class="kicker">MMC ECOSYSTEM · ERP</div><h1>منظومة الإدارة والتشغيل</h1><p class="intro">اختر البوابة المناسبة. لكل بوابة مساحة عمل مستقلة وأقسام وصلاحيات خاصة بها.</p></div></header>
+<header><div class="logo">M</div><div><div class="kicker">MMC ECOSYSTEM · ERP</div><h1 data-ar="منظومة الإدارة والتشغيل" data-en="Management & Operations System">منظومة الإدارة والتشغيل</h1><p class="intro" data-ar="اختر البوابة المناسبة. لكل بوابة مساحة عمل مستقلة وأقسام وصلاحيات خاصة بها." data-en="Choose a portal. Each has its own workspace, modules and permissions.">اختر البوابة المناسبة. لكل بوابة مساحة عمل مستقلة وأقسام وصلاحيات خاصة بها.</p></div><div class="language-switch"><button type="button" data-hub-lang="ar">AR</button><button type="button" data-hub-lang="en">EN</button></div></header>
 <main>
-<div class="section-title"><div><h2>البوابات التشغيلية الثلاث</h2><p>ابدأ من هنا للوصول إلى مساحة العمل المطلوبة.</p></div></div>
+<div class="section-title"><div><h2 data-ar="البوابات التشغيلية الثلاث" data-en="The Three Operational Portals">البوابات التشغيلية الثلاث</h2><p data-ar="ابدأ من هنا للوصول إلى مساحة العمل المطلوبة." data-en="Start here to open the required workspace.">ابدأ من هنا للوصول إلى مساحة العمل المطلوبة.</p></div></div>
 <section class="cards" aria-label="البوابات التشغيلية">
-<article class="card owner"><div class="icon">🏢</div><h3>بوابة المالك والمشتريات</h3><p>إدارة المشاريع والاحتياجات والمشتريات والعطاءات والتقييم والترسية والعقود والمالية والموارد والمخزون.</p><div class="tags"><span>المشاريع</span><span>المشتريات</span><span>العطاءات</span><span>المالية</span></div><a class="enter" href="./buyer-workspace.html">دخول بوابة المالك والمشتريات ←</a></article>
-<article class="card"><div class="icon">🏗️</div><h3>بوابة المقاول</h3><p>مساحة تشغيل المقاول لإدارة المشاريع والتنفيذ والموارد والقيود المحاسبية والموظفين والرواتب والمستودعات والأصول.</p><div class="tags"><span>المشاريع</span><span>الحسابات</span><span>الموارد البشرية</span><span>المخزون</span></div><a class="enter" href="../contractor-erp/index.html">دخول بوابة المقاول ←</a></article>
-<article class="card"><div class="icon">📐</div><h3>بوابة الاستشاري</h3><p>مساحة الاستشاري لمتابعة الفرص والعروض والعقود والوثائق والفريق والصلاحيات والخدمات الاستشارية.</p><div class="tags"><span>الفرص</span><span>العروض</span><span>العقود</span><span>الفريق</span></div><a class="enter" href="../consulting/index.html">دخول بوابة الاستشاري ←</a></article>
+<article class="card owner"><div class="icon">🏢</div><h3 data-ar="بوابة المالك والمشتريات" data-en="Owner & Procurement Portal">بوابة المالك والمشتريات</h3><p data-ar="إدارة المشاريع والاحتياجات والمشتريات والعطاءات والتقييم والترسية والعقود والمالية والموارد والمخزون." data-en="Manage projects, needs, procurement, tenders, evaluation, awards, contracts, finance, HR and inventory.">إدارة المشاريع والاحتياجات والمشتريات والعطاءات والتقييم والترسية والعقود والمالية والموارد والمخزون.</p><div class="tags"><span data-ar="المشاريع" data-en="Projects">المشاريع</span><span data-ar="المشتريات" data-en="Procurement">المشتريات</span><span data-ar="العطاءات" data-en="Tenders">العطاءات</span><span data-ar="المالية" data-en="Finance">المالية</span></div><a class="enter" href="./buyer-workspace.html" data-ar="دخول بوابة المالك والمشتريات ←" data-en="Enter Owner & Procurement Portal →">دخول بوابة المالك والمشتريات ←</a></article>
+<article class="card"><div class="icon">🏗️</div><h3 data-ar="بوابة المقاول" data-en="Contractor Portal">بوابة المقاول</h3><p data-ar="مساحة تشغيل المقاول لإدارة المشاريع والتنفيذ والموارد والقيود المحاسبية والموظفين والرواتب والمستودعات والأصول." data-en="Contractor workspace for projects, execution, resources, accounting entries, employees, payroll, warehouses and assets.">مساحة تشغيل المقاول لإدارة المشاريع والتنفيذ والموارد والقيود المحاسبية والموظفين والرواتب والمستودعات والأصول.</p><div class="tags"><span data-ar="المشاريع" data-en="Projects">المشاريع</span><span data-ar="الحسابات" data-en="Accounts">الحسابات</span><span data-ar="الموارد البشرية" data-en="Human Resources">الموارد البشرية</span><span data-ar="المخزون" data-en="Inventory">المخزون</span></div><a class="enter" href="../contractor-erp/index.html" data-ar="دخول بوابة المقاول ←" data-en="Enter Contractor Portal →">دخول بوابة المقاول ←</a></article>
+<article class="card"><div class="icon">📐</div><h3 data-ar="بوابة الاستشاري" data-en="Consulting Portal">بوابة الاستشاري</h3><p data-ar="مساحة الاستشاري لمتابعة الفرص والعروض والعقود والوثائق والفريق والصلاحيات والخدمات الاستشارية." data-en="Consulting workspace for opportunities, proposals, contracts, documents, teams, permissions and consulting services.">مساحة الاستشاري لمتابعة الفرص والعروض والعقود والوثائق والفريق والصلاحيات والخدمات الاستشارية.</p><div class="tags"><span data-ar="الفرص" data-en="Opportunities">الفرص</span><span data-ar="العروض" data-en="Proposals">العروض</span><span data-ar="العقود" data-en="Contracts">العقود</span><span data-ar="الفريق" data-en="Team">الفريق</span></div><a class="enter" href="../consulting/index.html" data-ar="دخول بوابة الاستشاري ←" data-en="Enter Consulting Portal →">دخول بوابة الاستشاري ←</a></article>
 </section>
 </main>
 <footer>MMC ERP · بوابات مستقلة ضمن منظومة واحدة</footer>
 </div>
+<script>
+(function(){
+ const KEY='tpkit-portal-lang';
+ const buttons=[...document.querySelectorAll('[data-hub-lang]')];
+ function apply(){
+  const lang=localStorage.getItem(KEY)||'ar';
+  document.documentElement.lang=lang;
+  document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-ar][data-en]').forEach(function(el){
+   const value=el.getAttribute('data-'+lang);
+   if(value!==null)el.textContent=value;
+  });
+  buttons.forEach(function(b){b.classList.toggle('active',b.getAttribute('data-hub-lang')===lang)});
+ }
+ buttons.forEach(function(b){b.addEventListener('click',function(){localStorage.setItem(KEY,b.getAttribute('data-hub-lang'));apply()})});
+ apply();
+ window.addEventListener('storage',function(e){if(e.key===KEY)apply()});
+})();
+</script>
 </body>
 </html>
