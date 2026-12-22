@@ -1,0 +1,57 @@
+name: Inspect Egypt MOMP source ZIP
+
+on:
+  push:
+    branches:
+      - tools/inspect-egypt-momp-zip-2026-12-22
+    paths:
+      - claude-delivery/mmc-portal-fix-egypt-momp-document-access-FIXED.zip
+      - .github/workflows/inspect-egypt-momp-zip.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unpack-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated inspection branch
+        uses: actions/checkout@v4
+      - name: Validate and extract ZIP safely
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import os
+          archive = Path("claude-delivery/mmc-portal-fix-egypt-momp-document-access-FIXED.zip")
+          out = Path("egypt-source-unpacked")
+          out.mkdir(exist_ok=True)
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC validation failed at: {bad}")
+              names = z.namelist()
+              for name in names:
+                  target = (out / name).resolve()
+                  if not target.is_relative_to(out.resolve()):
+                      raise SystemExit(f"Unsafe ZIP path: {name}")
+              z.extractall(out)
+          manifest = Path("zip-manifest.txt")
+          manifest.write_text(
+              f"archive={archive}\nentries={len(names)}\ncrc_validation=passed\n\n"
+              + "\n".join(names) + "\n",
+              encoding="utf-8"
+          )
+          print(f"Extracted {len(names)} entries; CRC validation passed.")
+          PY
+      - name: Upload extracted source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: egypt-momp-source-unpacked
+          path: |
+            egypt-source-unpacked/
+            zip-manifest.txt
+          if-no-files-found: error
+          retention-days: 3
