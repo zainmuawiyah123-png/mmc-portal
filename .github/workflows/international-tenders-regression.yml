@@ -1,4 +1,4 @@
-name: International tenders regression
+name: International tenders and Egypt EONEPS regression
 on:
   pull_request:
     branches: [main]
@@ -7,6 +7,12 @@ on:
       - 'server/src/lib/uk-public-procurement-sync.js'
       - 'server/tests/opportunities.test.js'
       - 'server/tests/uk-public-procurement-sync.test.js'
+      - 'server/src/lib/egypt-eoneps-public.js'
+      - 'server/src/lib/egypt-eoneps-sync.js'
+      - 'server/tests/egypt-eoneps-public.test.js'
+      - 'server/tests/egypt-eoneps-sync.test.js'
+      - 'server/package.json'
+      - 'server/package-lock.json'
       - 'webpages/technical-proposal-kit_v5/international-tenders/**'
       - '.github/workflows/international-tenders-regression.yml'
   workflow_dispatch:
@@ -26,3 +32,9 @@ jobs:
       - run: npm ci
       - name: Test opportunity API and source normalization
         run: node --test tests/opportunities.test.js tests/uk-public-procurement-sync.test.js
+      - name: Syntax-check Egypt adapters
+        run: |
+          node --check src/lib/egypt-eoneps-public.js
+          node --check src/lib/egypt-eoneps-sync.js
+      - name: Run Egypt EONEPS regression tests
+        run: node --test tests/egypt-eoneps-public.test.js tests/egypt-eoneps-sync.test.js
