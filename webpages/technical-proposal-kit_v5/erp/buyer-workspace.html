@@ -114,8 +114,31 @@ const dict={"منظومة إدارة المشتريات المؤسسية":"Enter
 let lang=localStorage.getItem('tpkit-portal-lang')||'ar';
 const button=null;
 function translateNode(node){
- if(node.nodeType===Node.TEXT_NODE){const v=node.nodeValue.trim();if(dict[v])node.nodeValue=node.nodeValue.replace(v,dict[v]);}
- else if(node.nodeType===Node.ELEMENT_NODE){for(const attr of ['placeholder','title','aria-label']){const v=node.getAttribute(attr);if(v&&dict[v])node.setAttribute(attr,dict[v]);}node.childNodes.forEach(translateNode);}
+ if(node.nodeType===Node.TEXT_NODE){
+  if(node.__buyerOriginal===undefined)node.__buyerOriginal=node.nodeValue;
+  const original=node.__buyerOriginal,trim=original.trim();if(!trim)return;
+  let translated=original;
+  if(lang==='en'){
+   let value=trim;
+   if(dict[value])value=dict[value];
+   else Object.keys(dict).sort((a,b)=>b.length-a.length).forEach(ar=>{if(ar.length>2&&value.includes(ar))value=value.split(ar).join(dict[ar]);});
+   translated=original.replace(trim,value);
+  }
+  node.nodeValue=translated;
+ } else if(node.nodeType===Node.ELEMENT_NODE){
+  for(const attr of ['placeholder','title','aria-label']){
+   const key='__buyer_'+attr;
+   if(node[key]===undefined)node[key]=node.getAttribute(attr);
+   const original=node[key];if(original===null)continue;
+   let value=original;
+   if(lang==='en'){
+    if(dict[value])value=dict[value];
+    else Object.keys(dict).sort((a,b)=>b.length-a.length).forEach(ar=>{if(ar.length>2&&value.includes(ar))value=value.split(ar).join(dict[ar]);});
+   }
+   node.setAttribute(attr,value);
+  }
+  node.childNodes.forEach(translateNode);
+ }
 }
 function apply(){
  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.body.dir=lang==='ar'?'rtl':'ltr';
