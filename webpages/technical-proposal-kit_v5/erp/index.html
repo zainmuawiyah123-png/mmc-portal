@@ -23,13 +23,13 @@ a.enter{margin-top:auto;display:flex;justify-content:center;align-items:center;t
 a.enter:hover{background:#294667}.owner a.enter{background:#8d652b}
 footer{text-align:center;color:#8793a3;font-size:11px;margin-top:24px}
 @media(max-width:850px){.cards{grid-template-columns:1fr}.card{min-height:unset}header{padding:23px}.wrap{padding:18px 13px 32px}}
-.language-switch{display:inline-flex;gap:4px;margin-inline-start:auto}.language-switch button{border:1px solid #718096;background:#fff;color:#14243a;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer}.language-switch button.active{background:#14243a;color:#fff}
+.language-switch{display:inline-flex;gap:4px;margin-inline-start:auto}.language-switch button{border:1px solid #718096;background:#fff;color:#14243a;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer}.language-switch button.on{background:#14243a;color:#fff}
 @media(max-width:600px){.language-switch{margin:0 0 0 auto}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><div class="logo">M</div><div><div class="kicker">MMC ECOSYSTEM · ERP</div><h1 data-ar="منظومة الإدارة والتشغيل" data-en="Management & Operations System">منظومة الإدارة والتشغيل</h1><p class="intro" data-ar="اختر البوابة المناسبة. لكل بوابة مساحة عمل مستقلة وأقسام وصلاحيات خاصة بها." data-en="Choose a portal. Each has its own workspace, modules and permissions.">اختر البوابة المناسبة. لكل بوابة مساحة عمل مستقلة وأقسام وصلاحيات خاصة بها.</p></div><div class="language-switch"><button type="button" data-hub-lang="ar">AR</button><button type="button" data-hub-lang="en">EN</button></div></header>
+<header><div class="logo">M</div><div><div class="kicker">MMC ECOSYSTEM · ERP</div><h1 data-ar="منظومة الإدارة والتشغيل" data-en="Management & Operations System">منظومة الإدارة والتشغيل</h1><p class="intro" data-ar="اختر البوابة المناسبة. لكل بوابة مساحة عمل مستقلة وأقسام وصلاحيات خاصة بها." data-en="Choose a portal. Each has its own workspace, modules and permissions.">اختر البوابة المناسبة. لكل بوابة مساحة عمل مستقلة وأقسام وصلاحيات خاصة بها.</p></div><div class="language-switch"><button type="button" data-lang-btn="ar">AR</button><button type="button" data-lang-btn="en">EN</button></div></header>
 <main>
 <div class="section-title"><div><h2 data-ar="البوابات التشغيلية الثلاث" data-en="The Three Operational Portals">البوابات التشغيلية الثلاث</h2><p data-ar="ابدأ من هنا للوصول إلى مساحة العمل المطلوبة." data-en="Start here to open the required workspace.">ابدأ من هنا للوصول إلى مساحة العمل المطلوبة.</p></div></div>
 <section class="cards" aria-label="البوابات التشغيلية">
@@ -40,24 +40,6 @@ footer{text-align:center;color:#8793a3;font-size:11px;margin-top:24px}
 </main>
 <footer>MMC ERP · بوابات مستقلة ضمن منظومة واحدة</footer>
 </div>
-<script>
-(function(){
- const KEY='tpkit-portal-lang';
- const buttons=[...document.querySelectorAll('[data-hub-lang]')];
- function apply(){
-  const lang=localStorage.getItem(KEY)||'ar';
-  document.documentElement.lang=lang;
-  document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  document.querySelectorAll('[data-ar][data-en]').forEach(function(el){
-   const value=el.getAttribute('data-'+lang);
-   if(value!==null)el.textContent=value;
-  });
-  buttons.forEach(function(b){b.classList.toggle('active',b.getAttribute('data-hub-lang')===lang)});
- }
- buttons.forEach(function(b){b.addEventListener('click',function(){localStorage.setItem(KEY,b.getAttribute('data-hub-lang'));apply()})});
- apply();
- window.addEventListener('storage',function(e){if(e.key===KEY)apply()});
-})();
-</script>
+<script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script>
 </body>
 </html>
