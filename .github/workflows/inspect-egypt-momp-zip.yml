@@ -49,41 +49,42 @@ jobs:
       - name: Probe public Egyptian tender portals (read-only)
         shell: bash
         run: |
+          set +e
+          mkdir -p egypt-source-unpacked/live-probe
+          declare -A URLS=(
+            [momp-public-list]="https://www.momp.gov.eg/Tenders/Index"
+            [momp-public-english]="https://www.momp.gov.eg/Tenders/English"
+            [momp-modern-portal]="https://mpcis.momp.gov.eg/tenders/index"
+            [momp-legacy-portal]="https://htsdss.momp.gov.eg/Ar/Tenders.aspx"
+          )
+          for name in "${!URLS[@]}"; do
+            echo "=== $name ${URLS[$name]} ==="
+            curl --retry 1 --retry-delay 1 --connect-timeout 10 --max-time 35 -fsSL \
+              -A "MMC-Public-Tender-ReadOnly-Probe/1.0" \
+              -H "Accept: text/html,application/xhtml+xml" \
+              -D "egypt-source-unpacked/live-probe/$name.headers" \
+              "${URLS[$name]}" \
+              -o "egypt-source-unpacked/live-probe/$name.html"
+            code=$?
+            echo "$name curl_exit=$code"
+            if [ $code -ne 0 ]; then echo "$name curl_exit=$code" > "egypt-source-unpacked/live-probe/$name.error.txt"; fi
+            sleep 1
+          done
           python - <<'PY'
           from pathlib import Path
-          from urllib.request import Request, urlopen
-          from urllib.error import URLError, HTTPError
-          import json, time
-          out = Path("egypt-source-unpacked/live-probe")
-          out.mkdir(parents=True, exist_ok=True)
-          urls = {
-              "momp-public-list": "https://www.momp.gov.eg/Tenders/Index",
-              "momp-public-english": "https://www.momp.gov.eg/Tenders/English",
-              "momp-modern-portal": "https://mpcis.momp.gov.eg/tenders/index",
-              "momp-legacy-portal": "https://htsdss.momp.gov.eg/Ar/Tenders.aspx",
-          }
-          results = []
-          for name, url in urls.items():
-              item = {"name": name, "requested_url": url}
-              try:
-                  req = Request(url, headers={"User-Agent": "MMC-Public-Tender-ReadOnly-Probe/1.0", "Accept": "text/html,application/xhtml+xml"})
-                  with urlopen(req, timeout=25) as response:
-                      body = response.read(2_000_000)
-                      item.update({"status": response.status, "final_url": response.geturl(), "content_type": response.headers.get("Content-Type"), "bytes_saved": len(body)})
-                      (out / f"{name}.html").write_bytes(body)
-              except HTTPError as e:
-                  item.update({"status": e.code, "error": str(e)})
-                  try:
-                      body = e.read(500_000)
-                      (out / f"{name}.error.html").write_bytes(body)
-                  except Exception:
-                      pass
-              except Exception as e:
-                  item["error"] = f"{type(e).__name__}: {e}"
+          import json
+          root=Path("egypt-source-unpacked/live-probe")
+          results=[]
+          for name in ["momp-public-list","momp-public-english","momp-modern-portal","momp-legacy-portal"]:
+              body=root/f"{name}.html"
+              headers=root/f"{name}.headers"
+              error=root/f"{name}.error.txt"
+              item={"name":name,"saved_bytes":body.stat().st_size if body.exists() else 0,
+                    "headers":headers.read_text(errors="replace")[-1500:] if headers.exists() else "",
+                    "error":error.read_text() if error.exists() else None}
               results.append(item)
-              time.sleep(1)
-          (out / "probe-results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-          print(json.dumps(results, ensure_ascii=False, indent=2))
+          (root/"probe-results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
+          print(json.dumps(results,ensure_ascii=False,indent=2))
           PY
       - name: Upload extracted source package
         uses: actions/upload-artifact@v4
