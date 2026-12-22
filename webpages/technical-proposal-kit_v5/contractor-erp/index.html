@@ -126,7 +126,7 @@ function setLanguage(next){
  document.querySelectorAll('[data-lang-btn]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-lang-btn')===language));
  try{localStorage.setItem('tpkit-portal-lang',language);}catch(e){}
  }
-window.addEventListener('mmc:lang',e=>setLanguage(e.detail.lang));
+window.addEventListener('mmc:lang',e=>{setLanguage(e.detail.lang);if(typeof renderPlans==='function')renderPlans();});
 async function renderPlans(){
  const host=$('plans');host.replaceChildren();
  try{
