@@ -1,0 +1,34 @@
+name: Egypt EONEPS regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "server/src/lib/egypt-eoneps-public.js"
+      - "server/src/lib/egypt-eoneps-sync.js"
+      - "server/tests/egypt-eoneps-public.test.js"
+      - "server/tests/egypt-eoneps-sync.test.js"
+      - "server/package.json"
+      - "server/package-lock.json"
+      - ".github/workflows/egypt-eoneps-regression.yml"
+
+jobs:
+  egypt-eoneps:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Syntax-check Egypt adapters
+        run: |
+          node --check src/lib/egypt-eoneps-public.js
+          node --check src/lib/egypt-eoneps-sync.js
+      - name: Run Egypt EONEPS regression tests
+        run: node --test tests/egypt-eoneps-public.test.js tests/egypt-eoneps-sync.test.js
