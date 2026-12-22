@@ -446,17 +446,29 @@ function parseJPMC(html,source,today=ammanToday()){
  return items;
 }
 function parseMEMR(html,source,today=ammanToday()){
- const raw=String(html||''),items=[],seen=new Set();
+ const raw=String(html||''),items=[],byTender=new Map();
  for(const a of raw.matchAll(/<a\b[^>]*href=["']([^"']*\/(?:TendersDetails|ArchivedTendersDetails)\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
   const link=allowedUrl(a[1],source.url);if(!link)continue;
   const title=decode(a[2]);if(title.length<8)continue;
   const at=a.index||0,context=decode(raw.slice(Math.max(0,at-1800),Math.min(raw.length,at+900)));
   const numberMatch=(title+' '+context).match(/(?:عطاء|مناقصة|Tender|REOI)\s*(?:رقم|No\.?|#)?\s*[(:：]?\s*([0-9]+\s*[-/][^\s،,؛)]+(?:\s*[-/][^\s،,؛)]+)?)/i);
   const number=numberMatch?numberMatch[1].replace(/\s+/g,'').replace(/[()]+$/g,''):null;
-  const id=source.key+':'+(number||BufferlessHash(link));if(seen.has(id))continue;seen.add(id);
+  const id=source.key+':'+(number||BufferlessHash(link));
   const dates=[...context.matchAll(/(?:20\d{2}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2})/g)].map(m=>dateISO(m[0])).filter(Boolean);
   const cancelled=/ملغ[ىي]|الغاء العطاء|إلغاء العطاء|cancelled/i.test(title+' '+context);
-  items.push({id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:context.slice(0,2500),publishedAt:dates[0]||null,closingAt:null,sourceUrl:link,applicationUrl:null,status:cancelled?'cancelled':'closed',language:/[\u0600-\u06FF]/.test(title)?'ar':'en'});
+  const notice={title:title.slice(0,300),url:link,kind:/تمديد|extension/i.test(title)?'extension':/ملحق|استفسارات|annex/i.test(title)?'annex':'notice'};
+  const existing=byTender.get(id);
+  if(existing){
+   if(!existing.relatedNotices.some(x=>x.url===link))existing.relatedNotices.push(notice);
+   existing.summary=(existing.summary+'\n'+notice.kind+': '+notice.title+' '+notice.url).slice(0,4500);
+   if(notice.kind==='extension'&&existing.primaryNoticeKind!=='extension'){
+    existing.title=notice.title;existing.sourceUrl=link;existing.primaryNoticeKind='extension';
+   }
+   if(cancelled)existing.status='cancelled';
+   continue;
+  }
+  const row={id,title:title.slice(0,300),authority:source.authority,country:'JO',sector:null,tenderNumber:number,summary:context.slice(0,2500),publishedAt:dates[0]||null,closingAt:null,sourceUrl:link,applicationUrl:null,status:cancelled?'cancelled':'closed',language:/[\u0600-\u06FF]/.test(title)?'ar':'en',relatedNotices:[notice],primaryNoticeKind:notice.kind};
+  byTender.set(id,row);items.push(row);
  }
  return items;
 }
