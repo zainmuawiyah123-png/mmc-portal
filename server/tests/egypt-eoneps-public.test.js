@@ -18,7 +18,7 @@ const fixture = `
 </tbody></table>`;
 
 test('parses published Egypt rows with source IDs and dates', () => {
-  const rows = parseEgyptListing(fixture);
+  const rows = parseEgyptListing(fixture, undefined, { today: '2026-11-01' });
   assert.equal(rows.length, 2);
   assert.equal(rows[0].country, 'EG');
   assert.equal(rows[0].externalId, 'PUT/13101900/2026/2027/000023-00');
@@ -42,6 +42,7 @@ test('parses date safely', () => {
 
 test('fetch validates final redirect host and parses public HTML', async () => {
   const rows = await fetchEgyptListing({
+    today: '2026-11-01',
     fetchImpl: async () => ({ ok: true, status: 200, url: 'https://www.eps-gags.gov.eg/', text: async () => fixture })
   });
   assert.equal(rows.length, 2);
