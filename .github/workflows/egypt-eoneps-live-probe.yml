@@ -38,9 +38,11 @@ jobs:
             return m ? m[1] : '';
           }
           function pages(html) {
-            const text = html.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ');
-            const m = text.match(/([\d,]+)\s+results\s*\(\s*\d+\s*\/\s*(\d+)\s*\)/i);
-            return m ? Number(m[2]) : null;
+            const m = html.match(/<div\\s+class=["']pg_info["'][^>]*>[\\s\\S]*?<span>\\s*([\\d,]+)&nbsp;results\\s*<\\/span>\\s*\\(\\s*<span[^>]*>\\s*\\d+\\s*<\\/span>\\s*<span>\\s*\\/\\s*(\\d+)\\s*<\\/span>\\s*\\)/i);
+            if (m) return { totalResults:Number(m[1].replace(/,/g,'')), totalPages:Number(m[2]) };
+            const text = html.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;|\\u00a0/gi,' ').replace(/\\s+/g,' ');
+            const fallback = text.match(/([\\d,]+)\\s*results\\s*\\(\\s*\\d+\\s*\\/\\s*(\\d+)\\s*\\)/i);
+            return fallback ? {totalResults:Number(fallback[1].replace(/,/g,'')),totalPages:Number(fallback[2])} : null;
           }
           function stats(html) {
             return {
@@ -84,13 +86,16 @@ jobs:
                 const html = await response.text();
                 fs.writeFileSync('probe/page-'+String(page).padStart(2,'0')+'.html',html);
                 report.steps.push({name:'search-post-page-'+page,status:response.status,finalUrl:response.url,contentType:response.headers.get('content-type'),stats:stats(html)});
-                const total = pages(html);
-                if (page===1 && total) {
-                  count = Math.min(maxPages,total);
-                  report.totalPages = total;
-                  report.totalResults = Number((html.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').match(/([\\d,]+)\\s+results/i)||[])[1]?.replace(/,/g,'')) || null;
-                  if (total>maxPages) report.pageCountCappedAt20=true;
+                const paging = pages(html);
+                if (page===1 && paging) {
+                  count = Math.min(maxPages,paging.totalPages);
+                  report.totalPages = paging.totalPages;
+                  report.totalResults = paging.totalResults;
+                  if (paging.totalPages>maxPages) report.pageCountCappedAt20=true;
                 }
+                report.steps[report.steps.length-1].pageNumber=page;
+                report.steps[report.steps.length-1].detectedPaging=paging;
+              }
               }
             } else {
               report.note='No CSRF input in initial response; POST pagination was not attempted.';
