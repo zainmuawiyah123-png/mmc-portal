@@ -33,6 +33,7 @@ test('tender titles use a native server-validated official-source link', () => {
 test('JONEPS and Jordan authority cards expose their official source fallback destinations', () => {
   for (const [key, url] of [
     ['joneps','https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do'],
+    ['egypt-eoneps','https://www.eps-gags.gov.eg/pt/anoncemt/selectPtOpNoticeList.do'],
     ['modee','https://modee.gov.jo/AR/Modules/AdvancedTenders'],
     ['ssc','https://www.ssc.gov.jo/إعلانات-وعطاءات/عطاءات/'],
     ['mutah','https://www.mutah.edu.jo/Lists/Tenders/Tenders.aspx'],
@@ -45,6 +46,18 @@ test('JONEPS and Jordan authority cards expose their official source fallback de
     assert.ok(html.includes('data-source-key="'+key+'"'), 'missing source card: '+key);
     assert.ok(html.includes('data-source-url="'+url+'"'), 'missing fallback URL for '+key);
   }
+});
+
+test('Egypt EONEPS is listed as an MMC-synchronized international source', () => {
+  const start = html.indexOf('<a class="authority-card" href="#opp-results" data-source-key="egypt-eoneps"');
+  assert.ok(start >= 0, 'Egypt EONEPS source card must be present');
+  const end = html.indexOf('</a>', start);
+  assert.ok(end > start, 'Egypt EONEPS source card must close');
+  const card = html.slice(start, end + 4);
+  assert.ok(card.includes('data-source-url="https://www.eps-gags.gov.eg/pt/anoncemt/selectPtOpNoticeList.do"'));
+  assert.ok(card.includes('مصر — بوابة التعاقدات الحكومية'));
+  assert.ok(card.includes('Egypt’s e-procurement portal'));
+  assert.ok(html.includes('id="international-sync-grid"'), 'Egypt card belongs in the international MMC sync group');
 });
 
 test('source-card navigation is separated by directory section', () => {
