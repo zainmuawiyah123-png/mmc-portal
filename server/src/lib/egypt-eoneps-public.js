@@ -118,8 +118,20 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 600
   const jar = new Map();
   const baseHeaders = { 'Accept': 'text/html,application/xhtml+xml', 'User-Agent': 'Mozilla/5.0 (compatible; MMC-Egypt-Public-Tender-Reader/1.1)', 'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8' };
   const cookieValue = () => [...jar].map(([k, v]) => k + '=' + v).join('; ');
+  const request = async (url, options, label) => {
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try { return await fetchImpl(url, options); }
+      catch (error) {
+        lastError = error;
+        if (controller.signal.aborted || attempt === 2) break;
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+      }
+    }
+    throw new Error('EONEPS ' + label + ' request failed: ' + (lastError?.message || 'network error'));
+  };
   try {
-    const first = await fetchImpl(LIST_URL, { method: 'GET', redirect: 'follow', headers: baseHeaders, signal: controller.signal });
+    const first = await request(LIST_URL, { method: 'GET', redirect: 'follow', headers: baseHeaders, signal: controller.signal }, 'initial listing');
     collectCookies(first, jar);
     const finalUrl = new URL(first.url || LIST_URL);
     if (!first.ok) throw new Error('EONEPS listing request failed with HTTP ' + first.status);
@@ -137,9 +149,9 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 600
         const body = new URLSearchParams({ _csrf: csrf, currentPageNo: String(pageNo), searchConditions: '', recordCountPerPage: '100', srchSubmDlineFromDt: '', srchSubmDlineToDt: '' });
         const headers = { ...baseHeaders, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Referer': finalUrl.toString(), 'Origin': finalUrl.origin };
         if (cookieValue()) headers.Cookie = cookieValue();
-        const response = await fetchImpl(finalUrl.origin + '/eb/operation/moveAnoncemtSuplrList.do', {
+        const response = await request(finalUrl.origin + '/eb/operation/moveAnoncemtSuplrList.do', {
           method: 'POST', redirect: 'follow', headers, body: body.toString(), signal: controller.signal
-        });
+        }, 'page ' + pageNo);
         collectCookies(response, jar);
         if (!response.ok) throw new Error('EONEPS page ' + pageNo + ' failed with HTTP ' + response.status);
         const pageHtml = await response.text();
@@ -150,14 +162,10 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 600
       const firstResultPage = await postPage(1);
       allHtml.push(firstResultPage);
       const pages = Math.min(readPageCount(firstResultPage), maxPageLimit);
-      // EONEPS responds slowly (~25s/page). Keep the same authenticated session
-      // while fetching later pages in small bounded batches to avoid a 5+ minute serial crawl.
-      const pageNumbers = Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2);
-      const concurrency = 3;
-      for (let offset = 0; offset < pageNumbers.length; offset += concurrency) {
-        const batch = pageNumbers.slice(offset, offset + concurrency);
-        const results = await Promise.all(batch.map(postPage));
-        allHtml.push(...results);
+      // EONEPS is session-backed. Fetch sequentially to avoid racing requests
+      // against the same JSESSIONID; transient network failures are retried above.
+      for (let pageNo = 2; pageNo <= pages; pageNo += 1) {
+        allHtml.push(await postPage(pageNo));
       }
     } else {
       allHtml.push(html);
