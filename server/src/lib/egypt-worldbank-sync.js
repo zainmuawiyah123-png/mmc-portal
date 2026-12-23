@@ -27,6 +27,15 @@ function isoDate(value) {
   return parsed.toISOString().slice(0, 10);
 }
 
+function isEgyptWorldBankNotice(row) {
+  if (!row || typeof row !== 'object') return false;
+  const code = clean(row.project_ctry_code || row.project_country_code, 12).toUpperCase();
+  if (code) return code === 'EG';
+  const name = clean(row.project_ctry_name || row.project_country_name, 120)
+    .toLowerCase().replace(/[^a-z]/g, '');
+  return name === 'egypt' || name === 'egyptarabrepublicof';
+}
+
 function normalizeEgyptWorldBankNotice(row, today = new Date().toISOString().slice(0, 10)) {
   if (!row || typeof row !== 'object') return null;
   const id = clean(row.id || row.notice_id, 160);
@@ -76,7 +85,7 @@ async function fetchEgyptWorldBankNotices({
       os: String(Math.max(0, Number(offset) || 0) + page * pageSize),
       srt: 'submission_date',
       order: 'desc',
-      fl: 'id,notice_type,notice_status,noticedate,submission_deadline_date,submission_deadline_time,project_ctry_name,project_id,project_name,bid_reference_no,bid_description,procurement_group,procurement_method_code,procurement_method_name,contact_organization,notice_text_plain',
+      fl: 'id,notice_type,notice_status,noticedate,submission_deadline_date,submission_deadline_time,project_ctry_code,project_ctry_name,project_id,project_name,bid_reference_no,bid_description,procurement_group,procurement_method_code,procurement_method_name,contact_organization,notice_text_plain',
       project_ctry_code: 'EG'
     });
     const url = API_URL + '?' + params.toString();
@@ -101,13 +110,16 @@ async function fetchEgyptWorldBankNotices({
     if (values.length < pageSize || (total && Number(offset) + all.length >= total)) break;
   }
   const unique = [...new Map(all.map(row => [clean(row.id || row.notice_id, 160), row]).filter(([id]) => id)).values()];
-  const normalized = unique.map(row => normalizeEgyptWorldBankNotice(row, today)).filter(Boolean);
+  // The API country parameter is not trusted as the sole isolation boundary:
+  // enforce Egypt on every returned record before normalization/persistence.
+  const egyptRows = unique.filter(isEgyptWorldBankNotice);
+  const normalized = egyptRows.map(row => normalizeEgyptWorldBankNotice(row, today)).filter(Boolean);
   const noticeTypes = {};
   const typeDeadlineCounts = {};
   const noticeStatuses = {};
   const missingDeadlineSamples = [];
   let withDeadline = 0, futureDeadline = 0, expiredDeadline = 0, missingDeadline = 0;
-  for (const row of unique) {
+  for (const row of egyptRows) {
     const type = clean(row.notice_type, 100) || '(missing)';
     noticeTypes[type] = (noticeTypes[type] || 0) + 1;
     const status = clean(row.notice_status, 100) || '(missing)';
@@ -182,13 +194,13 @@ function persistEgyptWorldBankRows(rows, db = getDB()) {
 async function syncEgyptWorldBank(options = {}) {
   const result = await fetchEgyptWorldBankNotices(options);
   if (!result.rows.length) {
-    return { added: 0, updated: 0, received: result.fetched, normalized: 0, total: result.total, source: SOURCE_KEY };
+    return { added: 0, updated: 0, received: result.fetched, normalized: 0, total: result.total, countryMatched: result.countryMatched, countryRejected: result.countryRejected, diagnostics: result.diagnostics, source: SOURCE_KEY };
   }
-  return { ...persistEgyptWorldBankRows(result.rows), total: result.total, fetched: result.fetched, unique: result.unique };
+  return { ...persistEgyptWorldBankRows(result.rows), total: result.total, fetched: result.fetched, unique: result.unique, countryMatched: result.countryMatched, countryRejected: result.countryRejected, diagnostics: result.diagnostics };
 }
 
 module.exports = {
-  SOURCE_KEY, API_URL, PROCUREMENT_TYPES, isoDate,
+  SOURCE_KEY, API_URL, PROCUREMENT_TYPES, isoDate, isEgyptWorldBankNotice,
   normalizeEgyptWorldBankNotice, fetchEgyptWorldBankNotices,
   persistEgyptWorldBankRows, syncEgyptWorldBank
 };
