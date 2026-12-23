@@ -49,7 +49,7 @@ async function syncWorldBank({rows=100,offset=0,pages=5}={}) {
     if(values.length<pageSize) break;
   }
   const values=all;
-  const mapped=values.map(normalizeWorldBankNotice).filter(Boolean);
+  // Egypt is served by the dedicated, filtered egypt-worldbank adapter; keep it out of this global feed to prevent duplicate country cards.\n  const mapped=values.map(normalizeWorldBankNotice).filter(item=>item && item.country!=='EG');
   const db=getDB();
   const upsert=db.prepare(`INSERT INTO tender_opportunities
     (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language)
