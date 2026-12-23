@@ -37,7 +37,7 @@ function isEgyptWorldBankNotice(row) {
 }
 
 function normalizeEgyptWorldBankNotice(row, today = new Date().toISOString().slice(0, 10)) {
-  if (!row || typeof row !== 'object') return null;
+  if (!isEgyptWorldBankNotice(row)) return null;
   const id = clean(row.id || row.notice_id, 160);
   const title = clean(row.bid_description || row.notice_text || row.title || row.description, 300);
   const type = clean(row.notice_type, 100);
@@ -134,8 +134,8 @@ async function fetchEgyptWorldBankNotices({
     } else if (deadline < today) { expiredDeadline += 1; counts.expired += 1; }
     else { withDeadline += 1; futureDeadline += 1; counts.future += 1; }
   }
-  return { total, fetched: all.length, unique: unique.length, rows: normalized,
-    diagnostics: { today, noticeTypes, noticeStatuses, typeDeadlineCounts, withDeadline, futureDeadline, expiredDeadline, missingDeadline, missingDeadlineSamples,
+  return { total, fetched: all.length, unique: unique.length, countryMatched: egyptRows.length, countryRejected: unique.length - egyptRows.length, rows: normalized,
+    diagnostics: { today, sourceTotal: total, fetched: all.length, unique: unique.length, countryMatched: egyptRows.length, countryRejected: unique.length - egyptRows.length, noticeTypes, noticeStatuses, typeDeadlineCounts, withDeadline, futureDeadline, expiredDeadline, missingDeadline, missingDeadlineSamples,
       acceptedTypes: [...PROCUREMENT_TYPES] } };
 }
 
