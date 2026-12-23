@@ -21,6 +21,10 @@ on:
       - 'server/scripts/egypt-worldbank-live-smoke.js'
       - 'server/src/lib/scheduler.js'
       - 'server/package.json'
+      - 'server/src/config.js'
+      - 'server/src/routes/opportunities.js'
+      - 'server/tests/scheduler.test.js'
+      - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
 jobs:
   egypt-worldbank-test:
     runs-on: ubuntu-latest
