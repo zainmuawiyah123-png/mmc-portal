@@ -38,7 +38,7 @@ jobs:
             return m ? m[1] : '';
           }
           function pages(html) {
-            const text = html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+            const text = html.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ');
             const m = text.match(/([\d,]+)\s+results\s*\(\s*\d+\s*\/\s*(\d+)\s*\)/i);
             return m ? Number(m[2]) : null;
           }
@@ -65,7 +65,8 @@ jobs:
             report.steps.push({name:'initial-get',status:first.status,finalUrl:first.url,contentType:first.headers.get('content-type'),csrfPresent:!!csrf(initial),stats:stats(initial)});
             const token = csrf(initial);
             if (token) {
-              const count = Math.max(1,Math.min(20,pages(initial)||1));
+              const maxPages = 20;
+              let count = 1;
               for (let page=1; page<=count; page++) {
                 const body = new URLSearchParams({
                   _csrf:token, currentPageNo:String(page), searchConditions:'',
@@ -84,8 +85,12 @@ jobs:
                 fs.writeFileSync('probe/page-'+String(page).padStart(2,'0')+'.html',html);
                 report.steps.push({name:'search-post-page-'+page,status:response.status,finalUrl:response.url,contentType:response.headers.get('content-type'),stats:stats(html)});
                 const total = pages(html);
-                if (page===1 && total && total<count) break;
-                if (page===1 && total && total>count) report.pageCountCappedAt20=true;
+                if (page===1 && total) {
+                  count = Math.min(maxPages,total);
+                  report.totalPages = total;
+                  report.totalResults = Number((html.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').match(/([\\d,]+)\\s+results/i)||[])[1]?.replace(/,/g,'')) || null;
+                  if (total>maxPages) report.pageCountCappedAt20=true;
+                }
               }
             } else {
               report.note='No CSRF input in initial response; POST pagination was not attempted.';
