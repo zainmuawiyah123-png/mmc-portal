@@ -105,7 +105,7 @@ function collectCookies(response, jar) {
   }
 }
 
-async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 45000, today = new Date().toISOString().slice(0, 10), maxPages = 20 } = {}) {
+async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 180000, today = new Date().toISOString().slice(0, 10), maxPages = 20 } = {}) {
   if (typeof fetchImpl !== 'function') throw new Error('Fetch API is unavailable.');
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeoutMs);
   const jar = new Map();
