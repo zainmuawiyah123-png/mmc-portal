@@ -15,26 +15,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Query public World Bank procurement notices and filter Egypt locally
+      - name: Query official World Bank procurement notices for Egypt
         run: |
           node <<'NODE'
-          const base = 'https://search.worldbank.org/api/v2/procnotices';
           const params = new URLSearchParams({
             format: 'json',
             rows: '10',
             os: '0',
-            srt: 'noticedate',
+            srt: 'submission_date',
             order: 'desc',
-            minimumCoverage: '90'
+            fl: 'id,notice_type,noticedate,submission_deadline_date,project_ctry_name,project_id,project_name,bid_reference_no,bid_description,procurement_group,procurement_method_code,procurement_method_name,contact_organization',
+            project_ctry_code: 'EG'
           });
-          const url = base + '?' + params.toString();
+          const url = 'https://search.worldbank.org/api/v2/procnotices?' + params.toString();
           const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
           async function fetchJson() {
             let last;
             for (let attempt = 0; attempt < 6; attempt += 1) {
               try {
                 const response = await fetch(url, {
-                  headers: { accept: 'application/json', 'user-agent': 'MMC-Egypt-Procurement-Source-Probe/1.2' },
+                  headers: { accept: 'application/json', 'user-agent': 'MMC-Egypt-Procurement-Source-Probe/1.3' },
                   signal: AbortSignal.timeout(45000)
                 });
                 const raw = await response.text();
@@ -52,31 +52,22 @@ jobs:
           }
           (async () => {
             const data = await fetchJson();
-            const rawNotices = data.procnotices || [];
-            const notices = Array.isArray(rawNotices) ? rawNotices : Object.values(rawNotices);
-            const egypt = notices.filter(row => /egypt/i.test(String(row.project_ctry_name || '')));
-            console.log(JSON.stringify({
-              total: data.total,
-              page: data.page,
-              returned: notices.length,
-              egyptCount: egypt.length,
-              egyptNotices: egypt.map(row => ({
-                id: row.id,
-                title: row.bid_description || row.notice_title || row.noticetitle,
-                type: row.notice_type,
-                status: row.notice_status,
-                country: row.project_ctry_name,
-                project: row.project_name,
-                projectId: row.project_id,
-                reference: row.bid_reference_no,
-                published: row.noticedate,
-                deadline: row.submission_deadline_date,
-                group: row.procurement_group,
-                method: row.procurement_method_name || row.procurement_method_code,
-                organization: row.contact_organization
-              }))
-            }, null, 2));
-            if (!notices.length) throw new Error('World Bank API returned no notice rows.');
-            console.log('PROBE_RESULT', egypt.length ? 'EGYPT_RECORDS_FOUND' : 'API_OK_BUT_NO_EGYPT_IN_LATEST_PAGE');
+            const raw = data.procnotices || [];
+            const notices = Array.isArray(raw) ? raw : Object.values(raw);
+            console.log('TOP_KEYS', Object.keys(data));
+            console.log('TOTAL', data.total, 'RETURNED', notices.length);
+            console.log(JSON.stringify(notices.map(row => ({
+              id: row.id,
+              title: row.bid_description,
+              type: row.notice_type,
+              country: row.project_ctry_name,
+              project: row.project_name,
+              reference: row.bid_reference_no,
+              published: row.noticedate,
+              deadline: row.submission_deadline_date,
+              group: row.procurement_group,
+              organization: row.contact_organization
+            })), null, 2));
+            if (!notices.length) throw new Error('World Bank API returned no notice rows for EG query.');
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
