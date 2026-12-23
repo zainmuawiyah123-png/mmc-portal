@@ -46,19 +46,21 @@ test('enforces Egypt country isolation even when the API returns mixed-country r
   assert.deepEqual(result.rows.map(row => row.externalId), ['OP-1']);
 });
 
-test('normalizes only live Egyptian procurement notices with a real deadline', () => {
+test('normalizes Egyptian procurement notices and classifies open, closed, cancelled, and unknown-deadline records', () => {
   const row = normalizeEgyptWorldBankNotice(notice(), '2026-12-23');
   assert.equal(row.country, 'EG');
   assert.equal(row.externalId, 'OP-1');
   assert.equal(row.closingAt, '2027-01-04');
+  assert.equal(row.status, 'open');
   assert.match(row.sourceUrl, /procurement-detail/);
   assert.equal(normalizeEgyptWorldBankNotice(notice({ project_ctry_name: 'Kenya' }), '2026-12-23'), null);
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'Contract Award' }), '2026-12-23'), null);
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '2026-12-22' }), '2026-12-23'), null);
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23'), null);
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'Contract Award' }), '2026-12-23').status, 'closed');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '2026-12-22' }), '2026-12-23').status, 'closed');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23').status, 'draft');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Cancelled' }), '2026-12-23').status, 'cancelled');
 });
 
-test('fetches offset pages, deduplicates IDs, and filters closed/non-procurement records', async () => {
+test('fetches offset pages, deduplicates IDs, and retains historical Egypt notices with correct statuses', async () => {
   const calls = [];
   const fetchImpl = async url => {
     const offset = Number(new URL(url).searchParams.get('os'));
