@@ -7,6 +7,8 @@ on:
       - 'server/tests/egypt-worldbank-sync.test.js'
       - 'server/scripts/egypt-worldbank-live-smoke.js'
       - 'server/src/lib/scheduler.js'
+      - 'server/src/config.js'
+      - 'server/tests/scheduler.test.js'
       - 'server/package.json'
       - '.github/workflows/egypt-worldbank-isolated.yml'
   push:
@@ -31,6 +33,6 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
-      - run: npm run test:egypt
+      - run: node --test tests/scheduler.test.js tests/egypt-worldbank-sync.test.js
       - name: Live Egypt World Bank API smoke test
         run: node scripts/egypt-worldbank-live-smoke.js
