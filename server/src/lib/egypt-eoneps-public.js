@@ -40,7 +40,7 @@ function dateToIso(value) {
   return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
 }
 
-function parseEgyptListing(html, listingUrl = LIST_URL, { today = new Date().toISOString().slice(0, 10) } = {}) {
+function parseEgyptListing(html, listingUrl = LIST_URL, { today = new Date().toISOString().slice(0, 10), allowEmpty = false } = {}) {
   const page = new URL(listingUrl);
   if (page.protocol !== 'https:' || !OFFICIAL_HOSTS.has(page.hostname)) throw new Error('Blocked non-official EONEPS listing URL.');
   if (typeof html !== 'string' || !html.trim()) throw new Error('EONEPS returned an empty listing.');
@@ -83,7 +83,7 @@ function parseEgyptListing(html, listingUrl = LIST_URL, { today = new Date().toI
     }
   }
   const unique = [...new Map(rowsOut.map(r => [r.externalId, r])).values()];
-  if (!unique.length) throw new Error('No verified open published Egypt rows found; refusing to write empty results.');
+  if (!unique.length && !allowEmpty) throw new Error('No verified open published Egypt rows found; refusing to write empty results.');
   return unique;
 }
 
@@ -171,7 +171,7 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 600
       allHtml.push(html);
     }
     const rows = [];
-    for (const pageHtml of allHtml) rows.push(...parseEgyptListing(pageHtml, finalUrl.toString(), { today }));
+    for (const pageHtml of allHtml) rows.push(...parseEgyptListing(pageHtml, finalUrl.toString(), { today, allowEmpty: true }));
     const unique = [...new Map(rows.map(row => [row.externalId, row])).values()];
     if (!unique.length) throw new Error('EONEPS returned no open published opportunities; no records changed.');
     return unique;
