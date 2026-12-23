@@ -102,14 +102,18 @@ test('persists Egypt notices under an isolated source key without duplicates', (
   const db = makeDb();
   const row = normalizeEgyptWorldBankNotice(notice(), '2026-12-23');
   try {
-    const first = persistEgyptWorldBankRows([row], db);
-    const second = persistEgyptWorldBankRows([row], db);
-    const saved = db.prepare('SELECT * FROM tender_opportunities').get();
+    const draftRow = normalizeEgyptWorldBankNotice(notice({ id: 'OP-DRAFT', notice_type: 'Request for Expression of Interest', submission_deadline_date: '' }), '2026-12-23');
+    const first = persistEgyptWorldBankRows([row, draftRow], db);
+    const second = persistEgyptWorldBankRows([row, draftRow], db);
+    const saved = db.prepare('SELECT * FROM tender_opportunities ORDER BY external_id').all();
     assert.equal(first.added, 2);
-    assert.equal(second.updated, 1);
-    assert.equal(saved.source_key, SOURCE_KEY);
-    assert.equal(saved.country, 'EG');
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM tender_opportunities').get().n, 1);
+    assert.equal(second.updated, 2);
+    assert.equal(saved.length, 2);
+    assert.equal(saved[0].source_key, SOURCE_KEY);
+    assert.equal(saved[0].country, 'EG');
+    assert.equal(saved[0].external_id, 'OP-1');
+    assert.equal(saved[1].external_id, 'OP-DRAFT');
+    assert.equal(saved[1].status, 'draft');
   } finally { db.close(); }
 });
 
@@ -126,8 +130,8 @@ test('syncEgyptWorldBank fetches and persists Egypt-only notices through the rea
     const first = await syncEgyptWorldBank({ fetchImpl, rows: 10, pages: 2, today: '2026-12-23' });
     const second = await syncEgyptWorldBank({ fetchImpl, rows: 10, pages: 2, today: '2026-12-23' });
     const saved = getDB().prepare("SELECT * FROM tender_opportunities WHERE source_key=?").all(SOURCE_KEY);
-    assert.equal(first.added, 1);
-    assert.equal(second.updated, 1);
+    assert.equal(first.added, 2);
+    assert.equal(second.updated, 2);
     assert.equal(saved.length, 2);
     assert.equal(saved[0].country, 'EG');
     assert.equal(saved.find(row => row.external_id === 'OP-1').status, 'open');
