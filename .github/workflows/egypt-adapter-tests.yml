@@ -43,6 +43,7 @@ jobs:
 
   live-source-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     continue-on-error: true
     defaults:
       run:
