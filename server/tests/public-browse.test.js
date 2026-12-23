@@ -92,6 +92,8 @@ test('Egypt World Bank legacy closed rows with future deadlines are shown as ope
   VALUES('egypt-legacy-past','egypt-worldbank','EG-PAST','Egypt past deadline legacy row','https://www.worldbank.org/','closed',?,'EG')`).run(past);
  db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,country)
   VALUES('jordan-closed-control','joneps','JO-CLOSED','Jordan closed control','https://www.joneps.gov.jo/','closed',?,'JO')`).run(future);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,country)
+  VALUES('egypt-draft-future','egypt-worldbank','EG-DRAFT','Egypt draft future row','https://www.worldbank.org/','draft',?,'EG')`).run(future);
  try {
   const all=await get('/api/public/contractor/opportunities?country=EG&source=egypt-worldbank');
   const active=await get('/api/public/contractor/opportunities?country=EG&source=egypt-worldbank&status=open');
@@ -99,12 +101,13 @@ test('Egypt World Bank legacy closed rows with future deadlines are shown as ope
   const allFuture=all.data.opportunities.find(x=>x.id==='egypt-legacy-future');
   assert.equal(allFuture.status,'open');
   assert.equal(active.data.opportunities.some(x=>x.id==='egypt-legacy-future'),true);
+  assert.equal(active.data.opportunities.some(x=>x.id==='egypt-draft-future'),false);
   assert.equal(closed.data.opportunities.some(x=>x.id==='egypt-legacy-future'),false);
   assert.equal(all.data.opportunities.find(x=>x.id==='egypt-legacy-past').status,'closed');
   const jordan=await get('/api/public/contractor/opportunities?source=joneps');
   assert.equal(jordan.data.opportunities.find(x=>x.id==='jordan-closed-control').status,'closed');
  } finally {
-  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('egypt-legacy-future','egypt-legacy-past','jordan-closed-control')").run();
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('egypt-legacy-future','egypt-legacy-past','egypt-draft-future','jordan-closed-control')").run();
  }
 });
 
