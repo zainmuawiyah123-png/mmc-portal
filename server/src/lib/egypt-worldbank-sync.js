@@ -14,6 +14,7 @@ const PROCUREMENT_TYPES = new Set([
   'Request for Expression of Interest',
   'Invitation for Prequalification'
 ]);
+const TRACKED_NOTICE_TYPES = new Set([...PROCUREMENT_TYPES, 'Contract Award', 'General Procurement Notice']);
 
 function clean(value, max = 3000) {
   return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -42,13 +43,17 @@ function normalizeEgyptWorldBankNotice(row, today = new Date().toISOString().sli
   const title = clean(row.bid_description || row.notice_text || row.title || row.description, 300);
   const type = clean(row.notice_type, 100);
   const deadline = isoDate(row.submission_deadline_date || row.deadline_date || row.submission_date);
-  if (!id || !title || !PROCUREMENT_TYPES.has(type) || !deadline || deadline < today) return null;
+  if (!id || !title || !TRACKED_NOTICE_TYPES.has(type)) return null;
+  const sourceStatus = clean(row.notice_status, 100);
+  const isAward = type === 'Contract Award';
+  const isCancelled = /cancel|withdraw/i.test(sourceStatus);
+  const status = isCancelled ? 'cancelled' : (isAward || (deadline && deadline < today) ? 'closed' : (deadline ? 'open' : 'draft'));
   const publishedAt = isoDate(row.noticedate || row.publication_date || row.notice_date);
   const project = clean(row.project_name, 300);
   const reference = clean(row.bid_reference_no, 180);
   const organization = clean(row.contact_organization, 240) || 'World Bank financed project';
-  const summary = [type, reference, project, clean(row.procurement_method_name, 120)]
-    .filter(Boolean).join(' | ');
+  const summary = [type, sourceStatus ? 'Source status: ' + sourceStatus : '', reference, project, clean(row.procurement_method_name, 120),
+    !deadline ? 'No submission deadline published' : ''].filter(Boolean).join(' | ');
   return {
     country: 'EG',
     externalId: id,
@@ -59,6 +64,7 @@ function normalizeEgyptWorldBankNotice(row, today = new Date().toISOString().sli
     summary,
     publishedAt,
     closingAt: deadline,
+    status,
     sourceUrl: DETAIL_URL + encodeURIComponent(id),
     applicationUrl: null,
     language: 'en'
@@ -151,13 +157,13 @@ function persistEgyptWorldBankRows(rows, db = getDB()) {
     VALUES
       (@rowId, '${SOURCE_KEY}', @externalId, @title, @authority, 'EG', @sector,
        @tenderNumber, @summary, @publishedAt, @closingAt, @sourceUrl,
-       @applicationUrl, 'open', 'en')
+       @applicationUrl, @status, 'en')
     ON CONFLICT(source_key, external_id) DO UPDATE SET
       title=excluded.title, authority=excluded.authority, country='EG',
       sector=excluded.sector, tender_number=excluded.tender_number,
       summary=excluded.summary, published_at=excluded.published_at,
       closing_at=excluded.closing_at, source_url=excluded.source_url,
-      application_url=excluded.application_url, status='open',
+      application_url=excluded.application_url, status=excluded.status,
       language='en', updated_at=unixepoch()
     WHERE tender_opportunities.country='EG'
   `);
@@ -181,7 +187,8 @@ function persistEgyptWorldBankRows(rows, db = getDB()) {
         publishedAt: row.publishedAt,
         closingAt: row.closingAt,
         sourceUrl: row.sourceUrl,
-        applicationUrl: row.applicationUrl
+        applicationUrl: row.applicationUrl,
+        status: row.status
       });
       if (existing) updated += 1; else added += 1;
     }
