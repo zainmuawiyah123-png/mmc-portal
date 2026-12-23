@@ -5,6 +5,7 @@ on:
     paths:
       - 'server/src/lib/egypt-worldbank-sync.js'
       - 'server/tests/egypt-worldbank-sync.test.js'
+      - 'server/scripts/egypt-worldbank-live-smoke.js'
       - 'server/src/lib/scheduler.js'
       - 'server/package.json'
       - '.github/workflows/egypt-worldbank-isolated.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'server/src/lib/egypt-worldbank-sync.js'
       - 'server/tests/egypt-worldbank-sync.test.js'
+      - 'server/scripts/egypt-worldbank-live-smoke.js'
       - 'server/src/lib/scheduler.js'
       - 'server/package.json'
 jobs:
@@ -30,3 +32,5 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm run test:egypt
+      - name: Live Egypt World Bank API smoke test
+        run: node scripts/egypt-worldbank-live-smoke.js
