@@ -52,7 +52,8 @@ test('normalizes only live Egyptian procurement notices with a real deadline', (
   assert.equal(row.externalId, 'OP-1');
   assert.equal(row.closingAt, '2027-01-04');
   assert.match(row.sourceUrl, /procurement-detail/);
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ project_ctry_name: 'Kenya' }), '2026-12-23'), null);\n  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'Contract Award' }), '2026-12-23'), null);
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ project_ctry_name: 'Kenya' }), '2026-12-23'), null);
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'Contract Award' }), '2026-12-23'), null);
   assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '2026-12-22' }), '2026-12-23'), null);
   assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23'), null);
 });
