@@ -1,0 +1,58 @@
+name: Egypt MOMP live source probe
+
+on:
+  push:
+    branches:
+      - fix/egypt-eoneps-current-main
+    paths:
+      - ".github/workflows/egypt-momp-live-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe official Ministry of Military Production tender pages
+        run: |
+          node <<'NODE'
+          const urls = [
+            'https://htsdss.momp.gov.eg/Ar/Tenders.aspx',
+            'https://www.momp.gov.eg/Tenders/Index',
+            'https://htsdss.momp.gov.eg/Ar/TenderDetials.aspx?id=aKSJpau9EdRT8fUKWi%2FrmQmAdI4dCPb8yE9NWAJ6oeuKZnSMOj7-%2F2ce05o3Pbl%2F'
+          ];
+          const clip = (s, n=600) => String(s || '').replace(/\\s+/g, ' ').trim().slice(0,n);
+          (async () => {
+            for (const url of urls) {
+              console.log('\\n=== URL ' + url + ' ===');
+              try {
+                const r = await fetch(url, {
+                  redirect: 'follow',
+                  headers: {
+                    'user-agent': 'Mozilla/5.0 (compatible; MMC-Tender-Source-Probe/1.0)',
+                    'accept': 'text/html,application/xhtml+xml'
+                  },
+                  signal: AbortSignal.timeout(25000)
+                });
+                const html = await r.text();
+                console.log(JSON.stringify({
+                  status: r.status,
+                  finalUrl: r.url,
+                  contentType: r.headers.get('content-type'),
+                  bytes: Buffer.byteLength(html),
+                  title: clip((html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1]),
+                  forms: [...html.matchAll(/<form\\b[^>]*>/gi)].slice(0,10).map(m=>clip(m[0],400)),
+                  scripts: [...html.matchAll(/<script\\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].slice(0,25).map(m=>m[1]),
+                  pagination: [...html.matchAll(/<a\\b[^>]*(?:page|pager|next|prev|last|first)[^>]*>/gi)].slice(0,40).map(m=>clip(m[0],350)),
+                  detailLinks: [...html.matchAll(/<a\\b[^>]*href=["']([^"']*(?:TenderDetials|TenderDetails|Tender)[^"']*)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)].slice(0,40).map(m=>({href:m[1],text:clip(m[2],180)})),
+                  aspNetFields: [...html.matchAll(/<input\\b[^>]*(?:__VIEWSTATE|__EVENTVALIDATION|__EVENTTARGET|__VIEWSTATEGENERATOR)[^>]*>/gi)].slice(0,12).map(m=>clip(m[0],500)),
+                  sample: clip(html,1800)
+                }, null, 2));
+              } catch (e) {
+                console.log(JSON.stringify({error:String(e)}));
+              }
+            }
+          })();
+          NODE
