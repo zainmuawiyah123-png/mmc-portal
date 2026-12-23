@@ -40,7 +40,7 @@ function isEgyptWorldBankNotice(row) {
 function normalizeEgyptWorldBankNotice(row, today = new Date().toISOString().slice(0, 10)) {
   if (!isEgyptWorldBankNotice(row)) return null;
   const id = clean(row.id || row.notice_id, 160);
-  const title = clean(row.bid_description || row.notice_text || row.title || row.description, 300);
+  const title = clean(row.bid_description || row.notice_text_plain || row.notice_text || row.title || row.description, 300);
   const type = clean(row.notice_type, 100);
   const deadline = isoDate(row.submission_deadline_date || row.deadline_date || row.submission_date);
   if (!id || !title || !TRACKED_NOTICE_TYPES.has(type)) return null;
@@ -122,6 +122,7 @@ async function fetchEgyptWorldBankNotices({
   // enforce Egypt on every returned record before normalization/persistence.
   const egyptRows = unique.filter(isEgyptWorldBankNotice);
   const normalized = egyptRows.map(row => normalizeEgyptWorldBankNotice(row, today)).filter(Boolean);
+  const normalizedStatusCounts = normalized.reduce((counts, row) => { counts[row.status] = (counts[row.status] || 0) + 1; return counts; }, {});
   const noticeTypes = {};
   const typeDeadlineCounts = {};
   const noticeStatuses = {};
@@ -143,7 +144,7 @@ async function fetchEgyptWorldBankNotices({
     else { withDeadline += 1; futureDeadline += 1; counts.future += 1; }
   }
   return { total, fetched: all.length, unique: unique.length, countryMatched: egyptRows.length, countryRejected: unique.length - egyptRows.length, rows: normalized,
-    diagnostics: { today, sourceTotal: total, fetched: all.length, unique: unique.length, countryMatched: egyptRows.length, countryRejected: unique.length - egyptRows.length, noticeTypes, noticeStatuses, typeDeadlineCounts, withDeadline, futureDeadline, expiredDeadline, missingDeadline, missingDeadlineSamples,
+    diagnostics: { today, sourceTotal: total, fetched: all.length, unique: unique.length, countryMatched: egyptRows.length, countryRejected: unique.length - egyptRows.length, noticeTypes, noticeStatuses, typeDeadlineCounts, normalizedStatusCounts, normalizedCount: normalized.length, withDeadline, futureDeadline, expiredDeadline, missingDeadline, missingDeadlineSamples,
       acceptedTypes: [...TRACKED_NOTICE_TYPES] } };
 }
 
