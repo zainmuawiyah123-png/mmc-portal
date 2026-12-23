@@ -11,7 +11,8 @@ const PROCUREMENT_TYPES = new Set([
   'Invitation for Bids',
   'Request for Bids',
   'Request for Quotations',
-  'Request for Expression of Interest'
+  'Request for Expression of Interest',
+  'Invitation for Prequalification'
 ]);
 
 function clean(value, max = 3000) {
@@ -75,7 +76,7 @@ async function fetchEgyptWorldBankNotices({
       os: String(Math.max(0, Number(offset) || 0) + page * pageSize),
       srt: 'submission_date',
       order: 'desc',
-      fl: 'id,notice_type,noticedate,submission_deadline_date,project_ctry_name,project_id,project_name,bid_reference_no,bid_description,procurement_group,procurement_method_code,procurement_method_name,contact_organization',
+      fl: 'id,notice_type,notice_status,noticedate,submission_deadline_date,submission_deadline_time,project_ctry_name,project_id,project_name,bid_reference_no,bid_description,procurement_group,procurement_method_code,procurement_method_name,contact_organization,notice_text_plain',
       project_ctry_code: 'EG'
     });
     const url = API_URL + '?' + params.toString();
@@ -102,17 +103,27 @@ async function fetchEgyptWorldBankNotices({
   const unique = [...new Map(all.map(row => [clean(row.id || row.notice_id, 160), row]).filter(([id]) => id)).values()];
   const normalized = unique.map(row => normalizeEgyptWorldBankNotice(row, today)).filter(Boolean);
   const noticeTypes = {};
+  const typeDeadlineCounts = {};
+  const noticeStatuses = {};
+  const missingDeadlineSamples = [];
   let withDeadline = 0, futureDeadline = 0, expiredDeadline = 0, missingDeadline = 0;
   for (const row of unique) {
     const type = clean(row.notice_type, 100) || '(missing)';
     noticeTypes[type] = (noticeTypes[type] || 0) + 1;
+    const status = clean(row.notice_status, 100) || '(missing)';
+    noticeStatuses[status] = (noticeStatuses[status] || 0) + 1;
     const deadline = isoDate(row.submission_deadline_date || row.deadline_date || row.submission_date);
-    if (!deadline) missingDeadline += 1;
-    else if (deadline < today) expiredDeadline += 1;
-    else { withDeadline += 1; futureDeadline += 1; }
+    const counts = typeDeadlineCounts[type] || (typeDeadlineCounts[type] = { total: 0, future: 0, expired: 0, missing: 0 });
+    counts.total += 1;
+    if (!deadline) {
+      missingDeadline += 1;
+      counts.missing += 1;
+      if (missingDeadlineSamples.length < 12) missingDeadlineSamples.push({ id: clean(row.id, 40), type, status, title: clean(row.bid_description || row.notice_text_plain, 180), rawDeadline: clean(row.submission_deadline_date, 80) });
+    } else if (deadline < today) { expiredDeadline += 1; counts.expired += 1; }
+    else { withDeadline += 1; futureDeadline += 1; counts.future += 1; }
   }
   return { total, fetched: all.length, unique: unique.length, rows: normalized,
-    diagnostics: { today, noticeTypes, withDeadline, futureDeadline, expiredDeadline, missingDeadline,
+    diagnostics: { today, noticeTypes, noticeStatuses, typeDeadlineCounts, withDeadline, futureDeadline, expiredDeadline, missingDeadline, missingDeadlineSamples,
       acceptedTypes: [...PROCUREMENT_TYPES] } };
 }
 
