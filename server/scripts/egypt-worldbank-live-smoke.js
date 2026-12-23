@@ -35,6 +35,7 @@ const { fetchEgyptWorldBankNotices, persistEgyptWorldBankRows } = require('../sr
     fetched: result.fetched,
     unique: result.unique,
     currentOpenEgyptNotices: result.rows.length,
+    filterDiagnostics: result.diagnostics,
     persistedIntoIsolatedSQLite: stored.length,
     persistence: persisted,
     sample: stored.slice(0, 3).map(row => ({ id: row.external_id, title: row.title, deadline: row.closing_at }))
