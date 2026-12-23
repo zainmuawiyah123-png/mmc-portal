@@ -1,58 +1,32 @@
 name: Egypt official source diagnostics
-
 on:
   push:
-    branches:
-      - feature/egypt-tender-import-isolated
-    paths:
-      - ".github/workflows/egypt-official-source-diagnostics.yml"
+    branches: [feature/egypt-tender-import-isolated]
+    paths: [".github/workflows/egypt-official-source-diagnostics.yml"]
   workflow_dispatch:
-
 jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Probe official public tender endpoints (read-only)
+      - name: Inspect EONEPS listing markup and pagination
         run: |
           node <<'NODE'
-          const targets = [
-            ['MOMP-main', 'https://www.momp.gov.eg/Tenders/Index'],
-            ['MOMP-legacy', 'https://htsdss.momp.gov.eg/Ar/Tenders.aspx'],
-            ['NAT', 'https://www.nat.gov.eg/TendersAr.aspx'],
-            ['EONEPS-root', 'https://www.eps-gags.gov.eg/'],
-            ['EONEPS-public-list', 'https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do?subMenuId=EB01030700']
-          ];
-          const strip = s => s.replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-            .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-            .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ')
-            .replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
-          (async () => {
-            for (const [name, url] of targets) {
-              const controller = new AbortController();
-              const timer = setTimeout(() => controller.abort(), 25000);
-              try {
-                const r = await fetch(url, {redirect:'follow', signal:controller.signal,
-                  headers:{'user-agent':'Mozilla/5.0 (compatible; MMC-public-tender-source-diagnostic/1.2)',
-                    'accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                    'accept-language':'ar,en-US;q=0.9,en;q=0.8'}});
-                const html = await r.text();
-                const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1] || '';
-                const forms = (html.match(/<form\b/gi)||[]).length;
-                const tables = (html.match(/<table\b/gi)||[]).length;
-                const rows = (html.match(/<tr\b/gi)||[]).length;
-                const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
-                  .map(m=>({href:m[1],text:strip(m[2]).slice(0,100)}))
-                  .filter(x=>x.text||/page|next|detail|tender|operation|\.aspx/i.test(x.href)).slice(0,40);
-                const clues = [...new Set((html.match(/(?:__VIEWSTATE|__EVENTTARGET|__EVENTARGUMENT|__VIEWSTATEGENERATOR|__doPostBack|pageNo|pageIndex|totalPages|Total|pagination|pager|nextPage)/gi)||[]))].slice(0,30);
-                console.log(JSON.stringify({name,requested:url,status:r.status,finalUrl:r.url,
-                  contentType:r.headers.get('content-type'),bytes:Buffer.byteLength(html),
-                  title:strip(title),forms,tables,rows,clues,links,
-                  bodyText:strip(html).slice(0,1800),rawHead:html.slice(0,700)},null,2));
-              } catch(e) {
-                console.log(JSON.stringify({name,requested:url,error:e.name+': '+e.message,
-                  cause:e.cause?.code||e.cause?.message||null},null,2));
-              } finally { clearTimeout(timer); }
+          const base='https://www.eps-gags.gov.eg';
+          const url=base+'/eb/operation/moveAnoncemtSuplrList.do?menuId=EB01000000&uperMenuId=EB01030000&subMenuId=EB01030700';
+          (async()=>{
+            const r=await fetch(url,{headers:{'user-agent':'Mozilla/5.0','accept-language':'en-US,en;q=0.9'}});
+            const html=await r.text();
+            const scripts=[...html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(x=>x[1]);
+            const forms=[...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/gi)].map(x=>x[0]);
+            const inputs=[...html.matchAll(/<input\b[^>]*>/gi)].map(x=>x[0]);
+            const selects=[...html.matchAll(/<select\b[^>]*>[\s\S]*?<\/select>/gi)].map(x=>x[0].slice(0,2500));
+            const buttons=[...html.matchAll(/<(?:button|a)\b[^>]*(?:page|next|first|last|move|search)[^>]*>[\s\S]*?<\/(?:button|a)>/gi)].map(x=>x[0].slice(0,800));
+            const table=[...html.matchAll(/<table\b[\s\S]*?<\/table>/gi)].map(x=>x[0].slice(0,10000));
+            const clues=[...new Set((html.match(/.{0,100}(?:pageNo|PageNo|totalCount|totalCnt|total|paging|pagination|fn_search|fn_page|moveAnoncemt|selectAnoncemt|detail|viewDetail|oprtId).{0,180}/gi)||[]))].slice(0,100);
+            console.log(JSON.stringify({status:r.status,bytes:html.length,finalUrl:r.url,scripts,forms:forms.map(x=>x.slice(0,5000)),inputs,selects,buttons,table,clues,tail:html.slice(-6000)},null,2));
+            for(const src of scripts.filter(s=>/common|operation|eb|list|jquery/i.test(s)).slice(0,12)){
+              try{const u=new URL(src,base).href;const q=await fetch(u);const js=await q.text();const matches=[...new Set((js.match(/.{0,100}(?:pageNo|PageNo|totalCount|fn_search|fn_page|moveAnoncemt|selectAnoncemt|oprtId|detailView).{0,180}/gi)||[]))].slice(0,50);console.log(JSON.stringify({script:u,status:q.status,bytes:js.length,matches},null,2));}catch(e){console.log(JSON.stringify({script:src,error:e.message}));}
             }
-          })();
+          })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
