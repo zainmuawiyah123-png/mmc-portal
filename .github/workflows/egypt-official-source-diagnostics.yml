@@ -23,33 +23,32 @@ jobs:
             ['EONEPS-root', 'https://www.eps-gags.gov.eg/'],
             ['EONEPS-public-list', 'https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do?subMenuId=EB01030700']
           ];
-          const strip = s => s.replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ')
-            .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ')
+          const strip = s => s.replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
             .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ')
-            .replace(/&amp;/gi, '&').replace(/\\s+/g, ' ').trim();
+            .replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
           (async () => {
             for (const [name, url] of targets) {
               const controller = new AbortController();
-              const timer = setTimeout(() => controller.abort(), 30000);
+              const timer = setTimeout(() => controller.abort(), 25000);
               try {
                 const r = await fetch(url, {redirect:'follow', signal:controller.signal,
-                  headers:{'user-agent':'Mozilla/5.0 (compatible; MMC-public-tender-source-diagnostic/1.1)',
+                  headers:{'user-agent':'Mozilla/5.0 (compatible; MMC-public-tender-source-diagnostic/1.2)',
                     'accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                     'accept-language':'ar,en-US;q=0.9,en;q=0.8'}});
                 const html = await r.text();
-                const title = (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1] || '';
-                const forms = (html.match(/<form\\b/gi)||[]).length;
-                const tables = (html.match(/<table\\b/gi)||[]).length;
-                const rows = (html.match(/<tr\\b/gi)||[]).length;
-                const links = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+                const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1] || '';
+                const forms = (html.match(/<form\b/gi)||[]).length;
+                const tables = (html.match(/<table\b/gi)||[]).length;
+                const rows = (html.match(/<tr\b/gi)||[]).length;
+                const links = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
                   .map(m=>({href:m[1],text:strip(m[2]).slice(0,100)}))
-                  .filter(x=>x.text||/page|next|detail|tender|operation|\\.aspx/i.test(x.href)).slice(0,40);
+                  .filter(x=>x.text||/page|next|detail|tender|operation|\.aspx/i.test(x.href)).slice(0,40);
                 const clues = [...new Set((html.match(/(?:__VIEWSTATE|__EVENTTARGET|__EVENTARGUMENT|__VIEWSTATEGENERATOR|__doPostBack|pageNo|pageIndex|totalPages|Total|pagination|pager|nextPage)/gi)||[]))].slice(0,30);
                 console.log(JSON.stringify({name,requested:url,status:r.status,finalUrl:r.url,
                   contentType:r.headers.get('content-type'),bytes:Buffer.byteLength(html),
                   title:strip(title),forms,tables,rows,clues,links,
-                  bodyText:strip(html).slice(0,1800),
-                  rawHead:html.slice(0,900)},null,2));
+                  bodyText:strip(html).slice(0,1800),rawHead:html.slice(0,700)},null,2));
               } catch(e) {
                 console.log(JSON.stringify({name,requested:url,error:e.name+': '+e.message,
                   cause:e.cause?.code||e.cause?.message||null},null,2));
