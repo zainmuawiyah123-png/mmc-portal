@@ -109,6 +109,17 @@ async function runOpportunitySyncJob() {
     persistOpportunitySync(name,sourceStarted,results[name]);
     console.log('[scheduler] انتهاء المصدر '+name+' '+(results[name].ok?'OK':'ERROR')+' '+JSON.stringify(results[name])+' '+(Date.now()-sourceStarted)+'ms');
   };
+  // Isolated Egypt preview mode: only the World Bank Egypt adapter is executed.
+  // This deliberately bypasses all Jordan, global World Bank, UK, and other-country feeds.
+  if (config.EGYPT_WORLDBANK_ONLY) {
+    await runSource('egypt-worldbank',()=>require('./egypt-worldbank-sync').syncEgyptWorldBank({rows:100,pages:15}));
+    const failed=Object.entries(results).filter(([,v])=>!v.ok).map(([k])=>k);
+    const v=results['egypt-worldbank'];
+    const summary='egypt-worldbank: '+(v.ok?('+'+(v.added||0)+' / ~'+(v.updated||0)+' (received '+(v.received||0)+')'):('ERROR '+v.error));
+    const ms=Date.now()-started;
+    record({at:new Date().toISOString(),job:'opportunity-sync-egypt-only',ok:failed.length===0,ms,message:summary});
+    return {ok:failed.length===0,partial:failed.length>0,failed,results,ms};
+  }
   // Prioritize the two Jordan feeds requested by MMC. They must not wait behind
   // slower unrelated sources during the first production cycle after deployment.
   const syncJordanSource=(key)=>require('./jordan-public-sources-sync').syncJordanPublicSources({
@@ -194,6 +205,9 @@ async function runOpportunitySyncCycle() {
     // Run general/Jordan sources first; MoDEE is prioritized within that job.
     // Slow UK retries must not delay the Jordan ministry document feed.
     const general = await runOpportunitySyncJob();
+    if (config.EGYPT_WORLDBANK_ONLY) {
+      return { ok: general.ok, partial: general.partial, failed: general.failed || [], general, uk: { skipped: true, reason: 'Egypt World Bank isolated preview mode' } };
+    }
     const uk = await runUKOpportunitySyncJob();
     const failed = [...(general.failed || []), ...(uk.failed || []).map((x) => 'uk:' + x)];
     return { ok: failed.length === 0, partial: failed.length > 0, failed, general, uk };
