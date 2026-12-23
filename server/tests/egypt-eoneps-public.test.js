@@ -18,7 +18,7 @@ const fixture = `
 </tbody></table>`;
 
 test('parses published Egypt rows with source IDs and dates', () => {
-  const rows = parseEgyptListing(fixture, undefined, { today: '2026-11-01' });
+  const rows = parseEgyptListing(fixture, undefined, { today: '2026-10-01' });
   assert.equal(rows.length, 2);
   assert.equal(rows[0].country, 'EG');
   assert.equal(rows[0].externalId, 'PUT/13101900/2026/2027/000023-00');
@@ -32,7 +32,7 @@ test('does not accept a non-official listing host', () => {
 });
 
 test('rejects empty or unrecognized pages rather than syncing zero rows', () => {
-  assert.throws(() => parseEgyptListing('<html>login</html>'), /No verified published/);
+  assert.throws(() => parseEgyptListing('<html>login</html>'), /No verified open published/);
 });
 
 test('parses date safely', () => {
