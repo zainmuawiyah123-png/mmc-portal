@@ -1,0 +1,80 @@
+name: Egypt official source live probe
+
+on:
+  push:
+    branches:
+      - feature/egypt-tender-import-isolated
+    paths:
+      - ".github/workflows/egypt-live-source-probe.yml"
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe official public tender pages
+        shell: bash
+        run: |
+          mkdir -p probe
+          node <<'NODE'
+          const fs = require('node:fs');
+          const targets = [
+            ['momp-main', 'https://www.momp.gov.eg/Tenders/Index'],
+            ['momp-htsdss', 'https://htsdss.momp.gov.eg/Ar/Tenders.aspx'],
+            ['nat-arabic', 'https://www.nat.gov.eg/TendersAr.aspx']
+          ];
+          const sleep = ms => new Promise(r => setTimeout(r, ms));
+          (async () => {
+            const report = [];
+            for (const [name, url] of targets) {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 25000);
+              try {
+                const response = await fetch(url, {
+                  redirect: 'follow',
+                  signal: controller.signal,
+                  headers: {
+                    'user-agent': 'Mozilla/5.0 (compatible; MMC-Egypt-Public-Tender-Probe/1.0)',
+                    'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'accept-language': 'ar,en-US;q=0.9,en;q=0.8'
+                  }
+                });
+                const body = await response.text();
+                fs.writeFileSync(`probe/${name}.html`, body);
+                const title = (body.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1] || '';
+                const scripts = [...body.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(x=>x[1]);
+                const forms = [...body.matchAll(/<form\\b[^>]*>/gi)].map(x=>x[0]);
+                const tables = [...body.matchAll(/<table\\b/gi)].length;
+                const rows = [...body.matchAll(/<tr\\b/gi)].length;
+                const pagerHints = body.match(/.{0,100}(?:pageNo|pageIndex|pageSize|totalCount|__doPostBack|pagination|pager|عرض \\d+\\s*[-–]\\s*\\d+ من \\d+).{0,150}/gi) || [];
+                const record = {
+                  name, requestedUrl: url, finalUrl: response.url, status: response.status,
+                  contentType: response.headers.get('content-type'),
+                  bytes: Buffer.byteLength(body), title: title.replace(/<[^>]+>/g,' ').trim(),
+                  tables, rows, forms, scripts, pagerHints: pagerHints.slice(0,20),
+                  head: body.slice(0,1800)
+                };
+                report.push(record);
+                console.log(JSON.stringify({...record, head: record.head.slice(0,500)}));
+              } catch (error) {
+                const record = {name, requestedUrl:url, error:error.name+': '+error.message, cause:error.cause?.code || null};
+                report.push(record);
+                console.log(JSON.stringify(record));
+              } finally {
+                clearTimeout(timer);
+              }
+              await sleep(1200);
+            }
+            fs.writeFileSync('probe/report.json', JSON.stringify(report,null,2));
+            if (report.every(x => x.error)) process.exitCode = 1;
+          })();
+          NODE
+      - name: Upload raw source responses
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: egypt-official-source-probe
+          path: probe/
+          if-no-files-found: warn
+          retention-days: 3
