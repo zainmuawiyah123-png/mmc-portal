@@ -75,3 +75,36 @@ test('persists Egypt notices under an isolated source key without duplicates', (
     assert.equal(db.prepare('SELECT COUNT(*) n FROM tender_opportunities').get().n, 1);
   } finally { db.close(); }
 });
+
+test('syncEgyptWorldBank fetches and persists Egypt-only notices through the real schema', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-egypt-wb-'));
+  process.env.NODE_ENV = 'test';
+  process.env.DB_PATH = path.join(temp, 'test.db');
+  process.env.UPLOAD_DIR = path.join(temp, 'uploads');
+  process.env.BACKUP_DIR = path.join(temp, 'backups');
+  process.env.JWT_SECRET = 'egypt-worldbank-test-secret';
+  const { migrate } = require('../src/migrate');
+  const { getDB, closeDB } = require('../src/db');
+  migrate(process.env.DB_PATH);
+  try {
+    const fetchImpl = async url => {
+      const offset = Number(new URL(url).searchParams.get('os'));
+      const rows = offset === 0 ? [notice()] : [];
+      return { ok: true, status: 200, json: async () => ({ total: 1, procnotices: rows }) };
+    };
+    const first = await syncEgyptWorldBank({ fetchImpl, rows: 10, pages: 2, today: '2026-12-23' });
+    const second = await syncEgyptWorldBank({ fetchImpl, rows: 10, pages: 2, today: '2026-12-23' });
+    const saved = getDB().prepare("SELECT * FROM tender_opportunities WHERE source_key=?").all(SOURCE_KEY);
+    assert.equal(first.added, 1);
+    assert.equal(second.updated, 1);
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].country, 'EG');
+    assert.equal(saved[0].status, 'open');
+  } finally {
+    closeDB();
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
