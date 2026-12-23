@@ -2,6 +2,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const TEST_TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-egypt-wb-suite-'));
+process.env.NODE_ENV = 'test';
+process.env.DB_PATH = path.join(TEST_TEMP, 'test.db');
+process.env.UPLOAD_DIR = path.join(TEST_TEMP, 'uploads');
+process.env.BACKUP_DIR = path.join(TEST_TEMP, 'backups');
+process.env.JWT_SECRET = 'egypt-worldbank-test-secret';
+fs.mkdirSync(process.env.UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(process.env.BACKUP_DIR, { recursive: true });
 const {
   SOURCE_KEY, normalizeEgyptWorldBankNotice, fetchEgyptWorldBankNotices,
   persistEgyptWorldBankRows, syncEgyptWorldBank
@@ -77,15 +88,6 @@ test('persists Egypt notices under an isolated source key without duplicates', (
 });
 
 test('syncEgyptWorldBank fetches and persists Egypt-only notices through the real schema', async () => {
-  const fs = require('node:fs');
-  const os = require('node:os');
-  const path = require('node:path');
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'mmc-egypt-wb-'));
-  process.env.NODE_ENV = 'test';
-  process.env.DB_PATH = path.join(temp, 'test.db');
-  process.env.UPLOAD_DIR = path.join(temp, 'uploads');
-  process.env.BACKUP_DIR = path.join(temp, 'backups');
-  process.env.JWT_SECRET = 'egypt-worldbank-test-secret';
   const { migrate } = require('../src/migrate');
   const { getDB, closeDB } = require('../src/db');
   migrate(process.env.DB_PATH);
@@ -105,6 +107,6 @@ test('syncEgyptWorldBank fetches and persists Egypt-only notices through the rea
     assert.equal(saved[0].status, 'open');
   } finally {
     closeDB();
-    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(TEST_TEMP, { recursive: true, force: true });
   }
 });
