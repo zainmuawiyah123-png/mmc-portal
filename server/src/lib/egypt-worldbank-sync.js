@@ -46,8 +46,10 @@ function normalizeEgyptWorldBankNotice(row, today = new Date().toISOString().sli
   if (!id || !title || !TRACKED_NOTICE_TYPES.has(type)) return null;
   const sourceStatus = clean(row.notice_status, 100);
   const isAward = type === 'Contract Award';
+  const isGeneralNotice = type === 'General Procurement Notice';
   const isCancelled = /cancel|withdraw/i.test(sourceStatus);
-  const status = isCancelled ? 'cancelled' : (isAward || (deadline && deadline < today) ? 'closed' : (deadline ? 'open' : 'draft'));
+  const isUnpublished = /^draft$/i.test(sourceStatus);
+  const status = isCancelled ? 'cancelled' : (isAward || (deadline && deadline < today) ? 'closed' : (isUnpublished || isGeneralNotice || !deadline ? 'draft' : 'open'));
   const publishedAt = isoDate(row.noticedate || row.publication_date || row.notice_date);
   const project = clean(row.project_name, 300);
   const reference = clean(row.bid_reference_no, 180);
