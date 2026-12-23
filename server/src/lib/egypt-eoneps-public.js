@@ -143,7 +143,15 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 600
       const firstResultPage = await postPage(1);
       allHtml.push(firstResultPage);
       const pages = Math.min(readPageCount(firstResultPage), maxPageLimit);
-      for (let pageNo = 2; pageNo <= pages; pageNo += 1) allHtml.push(await postPage(pageNo));
+      // EONEPS responds slowly (~25s/page). Keep the same authenticated session
+      // while fetching later pages in small bounded batches to avoid a 5+ minute serial crawl.
+      const pageNumbers = Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2);
+      const concurrency = 3;
+      for (let offset = 0; offset < pageNumbers.length; offset += concurrency) {
+        const batch = pageNumbers.slice(offset, offset + concurrency);
+        const results = await Promise.all(batch.map(postPage));
+        allHtml.push(...results);
+      }
     } else {
       allHtml.push(html);
     }
