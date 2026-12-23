@@ -63,6 +63,7 @@ const SOURCE_HOSTS = Object.freeze({
   joneps: ['joneps.gov.jo'],
   ungm: ['ungm.org'],
   worldbank: ['worldbank.org'],
+  'egypt-worldbank': ['projects.worldbank.org','worldbank.org'],
   ted: ['ted.europa.eu','api.ted.europa.eu'],
   findatender: ['find-tender.service.gov.uk'],
   contractsfinder: ['contractsfinder.service.gov.uk'],
