@@ -415,7 +415,45 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    rebuildFacetSelect(source,facets.sources,sourceNames,'كل المصادر','All sources');
    if(dateFrom.value&&dateTo.value&&dateFrom.value>dateTo.value){results.textContent=en?'The start date must be before the end date.':'يجب أن يكون تاريخ البداية قبل تاريخ النهاية.';document.getElementById('opp-count').textContent='';return;}
    const opportunities=allOpportunities.filter(o=>matchesCategory(o)&&matchesClosingDate(o));
-   opportunities.sort((a,b)=>{const av=String(a.closingAt||'').slice(0,10),bv=String(b.closingAt||'').slice(0,10);if(sortSelect.value==='title_asc')return String(a.title||'').localeCompare(String(b.title||''),en?'en':'ar');if(!av)return 1;if(!bv)return -1;return sortSelect.value==='closing_desc'?bv.localeCompare(av):av.localeCompare(bv)});
+   // Closing dates arrive from multiple tender sources: ISO date-only, ISO
+   // timestamps, and some day-first strings. Compare parsed instants/days,
+   // never their display strings, so every source card follows the same order.
+   const closingSortValue=value=>{
+    const raw=String(value||'').trim();
+    if(!raw)return null;
+    // ISO dates and timestamps are unambiguous; validate calendar dates.
+    const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/);
+    if(iso){
+     const year=Number(iso[1]),month=Number(iso[2]),day=Number(iso[3]);
+     const stamp=Date.UTC(year,month-1,day),check=new Date(stamp);
+     if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month-1||check.getUTCDate()!==day)return null;
+     if(raw.length===10)return stamp;
+     const parsed=Date.parse(raw);
+     return Number.isFinite(parsed)?parsed:null;
+    }
+    // Parse day-first dates explicitly before Date.parse to avoid locale ambiguity.
+    const dayFirst=raw.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
+    if(dayFirst){
+     const day=Number(dayFirst[1]),month=Number(dayFirst[2]),year=Number(dayFirst[3]);
+     const stamp=Date.UTC(year,month-1,day),check=new Date(stamp);
+     if(check.getUTCFullYear()===year&&check.getUTCMonth()===month-1&&check.getUTCDate()===day)return stamp;
+     return null;
+    }
+    const parsed=Date.parse(raw);
+    return Number.isFinite(parsed)?parsed:null;
+   };
+   opportunities.sort((a,b)=>{
+    if(sortSelect.value==='title_asc'){
+     const byTitle=String(a.title||'').localeCompare(String(b.title||''),en?'en':'ar');
+     return byTitle||String(a.id||'').localeCompare(String(b.id||''));
+    }
+    const av=closingSortValue(a.closingAt),bv=closingSortValue(b.closingAt);
+    if(av===null&&bv===null)return String(a.id||'').localeCompare(String(b.id||''));
+    if(av===null)return 1;
+    if(bv===null)return -1;
+    const byDate=sortSelect.value==='closing_desc'?bv-av:av-bv;
+    return byDate||String(a.id||'').localeCompare(String(b.id||''));
+   });
    results.innerHTML='';
    if(!opportunities.length){
     const empty=document.createElement('p');empty.className='muted';
