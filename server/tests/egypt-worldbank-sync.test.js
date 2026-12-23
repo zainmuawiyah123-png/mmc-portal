@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const Database = require('better-sqlite3');
 const {
   SOURCE_KEY, normalizeEgyptWorldBankNotice, fetchEgyptWorldBankNotices,
-  persistEgyptWorldBankRows
+  persistEgyptWorldBankRows, syncEgyptWorldBank
 } = require('../src/lib/egypt-worldbank-sync');
 
 const notice = (overrides = {}) => ({
