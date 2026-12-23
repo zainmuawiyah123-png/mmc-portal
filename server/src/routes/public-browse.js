@@ -197,7 +197,7 @@ router.get('/contractor/opportunities', (req,res) => {
     FROM tender_opportunities
     WHERE source_key IS NOT NULL AND source_key!=''
     GROUP BY source_key
-  `).all(today,today,today).map(row=>[row.source_key,{
+  `).all(today,today,today,today).map(row=>[row.source_key,{
     total:Number(row.total)||0,open:Number(row.open)||0,closed:Number(row.closed)||0,
     cancelled:Number(row.cancelled)||0,undated:Number(row.undated)||0
   }]));
