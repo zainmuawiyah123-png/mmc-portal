@@ -101,7 +101,19 @@ async function fetchEgyptWorldBankNotices({
   }
   const unique = [...new Map(all.map(row => [clean(row.id || row.notice_id, 160), row]).filter(([id]) => id)).values()];
   const normalized = unique.map(row => normalizeEgyptWorldBankNotice(row, today)).filter(Boolean);
-  return { total, fetched: all.length, unique: unique.length, rows: normalized };
+  const noticeTypes = {};
+  let withDeadline = 0, futureDeadline = 0, expiredDeadline = 0, missingDeadline = 0;
+  for (const row of unique) {
+    const type = clean(row.notice_type, 100) || '(missing)';
+    noticeTypes[type] = (noticeTypes[type] || 0) + 1;
+    const deadline = isoDate(row.submission_deadline_date || row.deadline_date || row.submission_date);
+    if (!deadline) missingDeadline += 1;
+    else if (deadline < today) expiredDeadline += 1;
+    else { withDeadline += 1; futureDeadline += 1; }
+  }
+  return { total, fetched: all.length, unique: unique.length, rows: normalized,
+    diagnostics: { today, noticeTypes, withDeadline, futureDeadline, expiredDeadline, missingDeadline,
+      acceptedTypes: [...PROCUREMENT_TYPES] } };
 }
 
 function persistEgyptWorldBankRows(rows, db = getDB()) {
