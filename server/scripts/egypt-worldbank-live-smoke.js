@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { fetchEgyptWorldBankNotices } = require('../src/lib/egypt-worldbank-sync');
 
 (async () => {
-  const result = await fetchEgyptWorldBankNotices({ rows: 20, pages: 2, timeoutMs: 30000 });
+  const result = await fetchEgyptWorldBankNotices({ rows: 100, pages: 15, timeoutMs: 45000 });
   assert.ok(result.total > 0, 'World Bank API returned no Egypt notices');
   assert.ok(result.fetched > 0, 'World Bank API returned no notice records');
   assert.ok(result.rows.length > 0, 'No current/open Egyptian procurement notices were normalized');
