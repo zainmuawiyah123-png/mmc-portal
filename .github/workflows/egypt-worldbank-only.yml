@@ -1,0 +1,68 @@
+name: Egypt World Bank only validation
+
+on:
+  push:
+    branches:
+      - feature/egypt-worldbank-only
+    paths:
+      - "server/src/config.js"
+      - "server/src/index.js"
+      - "server/src/lib/scheduler.js"
+      - "server/src/routes/opportunities.js"
+      - "server/src/lib/egypt-worldbank-sync.js"
+      - "server/tests/egypt-worldbank-sync.test.js"
+      - "server/src/lib/opportunity-sync.js"
+      - "server/package.json"
+      - ".github/workflows/egypt-worldbank-only.yml"
+  workflow_dispatch:
+
+jobs:
+  egypt-worldbank-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Test Egypt World Bank persistence and filtering
+        run: |
+          npm run test:egypt
+          node --check src/lib/scheduler.js
+          node --check src/lib/opportunity-sync.js
+  live-source-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - name: Verify live World Bank Egypt pagination
+        run: |
+          node - <<'NODE'
+          const { fetchEgyptWorldBankNotices } = require('./src/lib/egypt-worldbank-sync');
+          fetchEgyptWorldBankNotices({ rows: 10, pages: 15 })
+            .then(result => {
+              console.log(JSON.stringify({
+                ok: true, total: result.total, fetched: result.fetched,
+                unique: result.unique, active: result.rows.length,
+                sample: result.rows.slice(0, 8).map(row => ({
+                  externalId: row.externalId, title: row.title,
+                  closingAt: row.closingAt, sourceUrl: row.sourceUrl
+                }))
+              }, null, 2));
+              if (!result.total || !result.fetched) process.exit(1);
+            })
+            .catch(error => { console.error(error); process.exit(1); });
+          NODE
