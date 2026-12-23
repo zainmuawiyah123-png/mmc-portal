@@ -82,6 +82,32 @@ test('legacy TED notice without saved link restores MMC PDF download and streams
 });
 
 test.after(async()=>{global.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));closeDB();fs.rmSync(TMP,{recursive:true,force:true});});
+test('Egypt World Bank legacy closed rows with future deadlines are shown as open only for Egypt',async()=>{
+ const db=getDB(), today=new Date().toISOString().slice(0,10);
+ const future=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+ const past=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,country)
+  VALUES('egypt-legacy-future','egypt-worldbank','OP00477299','Egypt future deadline legacy row','https://www.worldbank.org/','closed',?,'EG')`).run(future);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,country)
+  VALUES('egypt-legacy-past','egypt-worldbank','EG-PAST','Egypt past deadline legacy row','https://www.worldbank.org/','closed',?,'EG')`).run(past);
+ db.prepare(`INSERT INTO tender_opportunities(id,source_key,external_id,title,source_url,status,closing_at,country)
+  VALUES('jordan-closed-control','joneps','JO-CLOSED','Jordan closed control','https://www.joneps.gov.jo/','closed',?,'JO')`).run(future);
+ try {
+  const all=await get('/api/public/contractor/opportunities?country=EG&source=egypt-worldbank');
+  const active=await get('/api/public/contractor/opportunities?country=EG&source=egypt-worldbank&status=open');
+  const closed=await get('/api/public/contractor/opportunities?country=EG&source=egypt-worldbank&status=closed');
+  const allFuture=all.data.opportunities.find(x=>x.id==='egypt-legacy-future');
+  assert.equal(allFuture.status,'open');
+  assert.equal(active.data.opportunities.some(x=>x.id==='egypt-legacy-future'),true);
+  assert.equal(closed.data.opportunities.some(x=>x.id==='egypt-legacy-future'),false);
+  assert.equal(all.data.opportunities.find(x=>x.id==='egypt-legacy-past').status,'closed');
+  const jordan=await get('/api/public/contractor/opportunities?source=joneps');
+  assert.equal(jordan.data.opportunities.find(x=>x.id==='jordan-closed-control').status,'closed');
+ } finally {
+  db.prepare("DELETE FROM tender_opportunities WHERE id IN ('egypt-legacy-future','egypt-legacy-past','jordan-closed-control')").run();
+ }
+});
+
 test('public browse feeds are readable without a session and return safe collection shapes',async()=>{
  const p=await get('/api/public/procurement/tenders');
  const c=await get('/api/public/contractor/opportunities');
