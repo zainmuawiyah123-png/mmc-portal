@@ -1,0 +1,77 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Database = require('better-sqlite3');
+const {
+  SOURCE_KEY, normalizeEgyptWorldBankNotice, fetchEgyptWorldBankNotices,
+  persistEgyptWorldBankRows
+} = require('../src/lib/egypt-worldbank-sync');
+
+const notice = (overrides = {}) => ({
+  id: 'OP-1', bid_description: 'Construction of public wastewater treatment units',
+  notice_type: 'Invitation for Bids', noticedate: '20-Dec-2026',
+  submission_deadline_date: '2027-01-04T00:00:00Z', project_ctry_name: 'Egypt',
+  project_name: 'Greater Cairo Project', bid_reference_no: 'EG-EEAA-522621-GO-RFB',
+  procurement_group: 'Goods', procurement_method_name: 'Request for Bids',
+  contact_organization: 'Egyptian Environmental Affairs Agency', ...overrides
+});
+
+test('normalizes only live Egyptian procurement notices with a real deadline', () => {
+  const row = normalizeEgyptWorldBankNotice(notice(), '2026-12-23');
+  assert.equal(row.country, 'EG');
+  assert.equal(row.externalId, 'OP-1');
+  assert.equal(row.closingAt, '2027-01-04');
+  assert.match(row.sourceUrl, /procurement-detail/);
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'Contract Award' }), '2026-12-23'), null);
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '2026-12-22' }), '2026-12-23'), null);
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23'), null);
+});
+
+test('fetches offset pages, deduplicates IDs, and filters closed/non-procurement records', async () => {
+  const calls = [];
+  const fetchImpl = async url => {
+    const offset = Number(new URL(url).searchParams.get('os'));
+    calls.push(offset);
+    const rows = offset === 0
+      ? [notice(), notice({ id: 'OP-2', notice_type: 'Contract Award' })]
+      : [notice(), notice({ id: 'OP-3', submission_deadline_date: '2026-12-22' }), notice({ id: 'OP-4', submission_deadline_date: '2027-02-01' })];
+    return { ok: true, status: 200, json: async () => ({ total: 4, procnotices: rows }) };
+  };
+  const result = await fetchEgyptWorldBankNotices({ fetchImpl, rows: 2, pages: 2, today: '2026-12-23' });
+  assert.deepEqual(calls, [0, 2]);
+  assert.equal(result.total, 4);
+  assert.equal(result.fetched, 4);
+  assert.equal(result.unique, 4);
+  assert.deepEqual(result.rows.map(row => row.externalId), ['OP-1', 'OP-4']);
+});
+
+function makeDb() {
+  const db = new Database(':memory:');
+  db.exec(`
+    CREATE TABLE tender_opportunities (
+      id TEXT PRIMARY KEY, source_key TEXT NOT NULL, external_id TEXT NOT NULL,
+      title TEXT NOT NULL, authority TEXT, country TEXT NOT NULL DEFAULT 'JO',
+      sector TEXT, tender_number TEXT, summary TEXT, published_at TEXT,
+      closing_at TEXT, source_url TEXT NOT NULL, application_url TEXT,
+      status TEXT NOT NULL DEFAULT 'open', language TEXT NOT NULL DEFAULT 'ar',
+      imported_at INTEGER DEFAULT (unixepoch()), updated_at INTEGER DEFAULT (unixepoch()),
+      UNIQUE(source_key, external_id)
+    );
+  `);
+  return db;
+}
+
+test('persists Egypt notices under an isolated source key without duplicates', () => {
+  const db = makeDb();
+  const row = normalizeEgyptWorldBankNotice(notice(), '2026-12-23');
+  try {
+    const first = persistEgyptWorldBankRows([row], db);
+    const second = persistEgyptWorldBankRows([row], db);
+    const saved = db.prepare('SELECT * FROM tender_opportunities').get();
+    assert.equal(first.added, 1);
+    assert.equal(second.updated, 1);
+    assert.equal(saved.source_key, SOURCE_KEY);
+    assert.equal(saved.country, 'EG');
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM tender_opportunities').get().n, 1);
+  } finally { db.close(); }
+});
