@@ -14,7 +14,7 @@ process.env.JWT_SECRET = 'egypt-worldbank-test-secret';
 fs.mkdirSync(process.env.UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(process.env.BACKUP_DIR, { recursive: true });
 const {
-  SOURCE_KEY, normalizeEgyptWorldBankNotice, fetchEgyptWorldBankNotices,
+  SOURCE_KEY, isEgyptWorldBankNotice, normalizeEgyptWorldBankNotice, fetchEgyptWorldBankNotices,
   persistEgyptWorldBankRows, syncEgyptWorldBank
 } = require('../src/lib/egypt-worldbank-sync');
 
@@ -25,6 +25,25 @@ const notice = (overrides = {}) => ({
   project_name: 'Greater Cairo Project', bid_reference_no: 'EG-EEAA-522621-GO-RFB',
   procurement_group: 'Goods', procurement_method_name: 'Request for Bids',
   contact_organization: 'Egyptian Environmental Affairs Agency', ...overrides
+});
+
+test('enforces Egypt country isolation even when the API returns mixed-country records', async () => {
+  assert.equal(isEgyptWorldBankNotice(notice()), true);
+  assert.equal(isEgyptWorldBankNotice(notice({ project_ctry_name: 'Kenya' })), false);
+  assert.equal(isEgyptWorldBankNotice(notice({ project_ctry_code: 'KE', project_ctry_name: 'Egypt' })), false);
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({
+    total: 1470,
+    procnotices: [
+      notice(),
+      notice({ id: 'NOT-EG', project_ctry_name: 'Kenya' }),
+      notice({ id: 'NOT-EG-2', project_ctry_code: 'KE', project_ctry_name: 'Egypt' })
+    ]
+  }) });
+  const result = await fetchEgyptWorldBankNotices({ fetchImpl, rows: 10, pages: 1, today: '2026-12-23' });
+  assert.equal(result.total, 1470, 'raw API total remains separately identifiable');
+  assert.equal(result.countryMatched, 1);
+  assert.equal(result.countryRejected, 2);
+  assert.deepEqual(result.rows.map(row => row.externalId), ['OP-1']);
 });
 
 test('normalizes only live Egyptian procurement notices with a real deadline', () => {
