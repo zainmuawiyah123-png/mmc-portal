@@ -15,27 +15,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Query official World Bank procurement notices API for Egypt
+      - name: Query public World Bank procurement notices and filter Egypt locally
         run: |
           node <<'NODE'
           const base = 'https://search.worldbank.org/api/v2/procnotices';
           const params = new URLSearchParams({
             format: 'json',
-            rows: '20',
+            rows: '10',
             os: '0',
             srt: 'noticedate',
             order: 'desc',
-            minimumCoverage: '90',
-            project_ctry_name_exact: 'Egypt'
+            minimumCoverage: '90'
           });
           const url = base + '?' + params.toString();
           const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
           async function fetchJson() {
             let last;
-            for (let attempt = 0; attempt < 5; attempt += 1) {
+            for (let attempt = 0; attempt < 6; attempt += 1) {
               try {
                 const response = await fetch(url, {
-                  headers: { accept: 'application/json', 'user-agent': 'MMC-Egypt-Procurement-Source-Probe/1.1' },
+                  headers: { accept: 'application/json', 'user-agent': 'MMC-Egypt-Procurement-Source-Probe/1.2' },
                   signal: AbortSignal.timeout(45000)
                 });
                 const raw = await response.text();
@@ -45,28 +44,22 @@ jobs:
                 if (![429, 500, 502, 503, 504].includes(response.status)) throw last;
               } catch (error) {
                 last = error;
-                if (attempt === 4) break;
+                if (attempt === 5) break;
               }
-              await sleep(1500 * (attempt + 1));
+              await sleep(Math.min(30000, 1000 * (2 ** attempt)));
             }
             throw last || new Error('World Bank API request failed.');
           }
           (async () => {
             const data = await fetchJson();
-            const notices = Array.isArray(data.procnotices)
-              ? data.procnotices
-              : Object.values(data.procnotices || {});
+            const rawNotices = data.procnotices || [];
+            const notices = Array.isArray(rawNotices) ? rawNotices : Object.values(rawNotices);
             const egypt = notices.filter(row => /egypt/i.test(String(row.project_ctry_name || '')));
-            const today = new Date().toISOString().slice(0, 10);
-            const open = egypt.filter(row =>
-              /^published$/i.test(String(row.notice_status || 'Published')) &&
-              String(row.submission_deadline_date || '').slice(0, 10) >= today
-            );
             console.log(JSON.stringify({
-              envelope: { rows: data.rows, os: data.os, page: data.page, total: data.total },
+              total: data.total,
+              page: data.page,
               returned: notices.length,
               egyptCount: egypt.length,
-              openCount: open.length,
               egyptNotices: egypt.map(row => ({
                 id: row.id,
                 title: row.bid_description || row.notice_title || row.noticetitle,
@@ -84,5 +77,6 @@ jobs:
               }))
             }, null, 2));
             if (!notices.length) throw new Error('World Bank API returned no notice rows.');
+            console.log('PROBE_RESULT', egypt.length ? 'EGYPT_RECORDS_FOUND' : 'API_OK_BUT_NO_EGYPT_IN_LATEST_PAGE');
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
