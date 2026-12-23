@@ -150,7 +150,7 @@ router.get('/contractor/opportunities', (req,res) => {
   // recover those Egypt notices as open without touching any other source.
   const EGYPT_FUTURE_OPEN="source_key='egypt-worldbank' AND status IN ('open','closed') AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
   if(statusFilter==='open'){clauses.push("((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR ("+EGYPT_FUTURE_OPEN+"))");values.push(today,today);}
-  if(statusFilter==='closed'){clauses.push("((status='closed' AND (source_key!='egypt-worldbank' OR closing_at IS NULL OR closing_at='')) OR (status='open' AND source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) OR (source_key='egypt-worldbank' AND status IN ('open','closed') AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today,today);}
+  if(statusFilter==='closed'){clauses.push("((status='closed' AND ((source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND closing_at!='') OR (source_key='egypt-worldbank' AND (closing_at IS NULL OR closing_at='' OR substr(closing_at,1,10)<?)))) OR (status='open' AND source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) OR (source_key='egypt-worldbank' AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today,today,today);}
   if(statusFilter==='cancelled'){clauses.push("status='cancelled'");}
   if(statusFilter==='undated'){clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled' AND (status!='closed' OR source_key!='egypt-worldbank')");}
   if(country){clauses.push('country=?');values.push(country);}
@@ -191,7 +191,7 @@ router.get('/contractor/opportunities', (req,res) => {
     SELECT source_key,
       COUNT(*) AS total,
       SUM(CASE WHEN (status='open' OR (source_key='egypt-worldbank' AND status='closed')) AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN (status='closed' AND (source_key!='egypt-worldbank' OR closing_at IS NULL OR closing_at='')) OR (status='open' AND source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) OR (source_key='egypt-worldbank' AND status!='cancelled' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
+      SUM(CASE WHEN (status='closed' AND ((source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND closing_at!='') OR (source_key='egypt-worldbank' AND (closing_at IS NULL OR closing_at='' OR substr(closing_at,1,10)<?)))) OR (status='open' AND source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) OR (source_key='egypt-worldbank' AND status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
       SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
       SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' AND (status!='closed' OR source_key!='egypt-worldbank') THEN 1 ELSE 0 END) AS undated
     FROM tender_opportunities
