@@ -49,11 +49,14 @@ test('JONEPS and Jordan authority cards expose their official source fallback de
 });
 
 test('Egypt EONEPS is listed as an MMC-synchronized international source', () => {
-  const card = html.match(/<a class="authority-card" href="#opp-results" data-source-key="egypt-eoneps"[\\s\\S]*?<\\/a>/);
-  assert.ok(card, 'Egypt EONEPS source card must be present');
-  assert.ok(card[0].includes('data-source-url="https://www.eps-gags.gov.eg/pt/anoncemt/selectPtOpNoticeList.do"'));
-  assert.ok(card[0].includes('مصر — بوابة التعاقدات الحكومية'));
-  assert.ok(card[0].includes('Egypt — Government Procurement Portal') || card[0].includes('Egypt’s e-procurement portal'));
+  const start = html.indexOf('<a class="authority-card" href="#opp-results" data-source-key="egypt-eoneps"');
+  assert.ok(start >= 0, 'Egypt EONEPS source card must be present');
+  const end = html.indexOf('</a>', start);
+  assert.ok(end > start, 'Egypt EONEPS source card must close');
+  const card = html.slice(start, end + 4);
+  assert.ok(card.includes('data-source-url="https://www.eps-gags.gov.eg/pt/anoncemt/selectPtOpNoticeList.do"'));
+  assert.ok(card.includes('مصر — بوابة التعاقدات الحكومية'));
+  assert.ok(card.includes('Egypt’s e-procurement portal'));
   assert.ok(html.includes('id="international-sync-grid"'), 'Egypt card belongs in the international MMC sync group');
 });
 
