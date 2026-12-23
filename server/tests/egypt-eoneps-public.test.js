@@ -50,3 +50,33 @@ test('fetch validates final redirect host and parses public HTML', async () => {
     fetchImpl: async () => ({ ok: true, status: 200, url: 'https://example.com/', text: async () => fixture })
   }), /redirected outside/);
 });
+
+
+test('fetches every EONEPS page through the same CSRF session', async () => {
+  const csrf = 'csrf-test-token';
+  const firstGet = fixture.replace('<table>', '<input type="hidden" name="_csrf" value="' + csrf + '"><table>');
+  const pageOne = fixture + '<div class="pg_info">2 results ( 1 /2 )</div>';
+  const pageTwo = fixture.replace('PUT/13101900/2026/2027/000023-00', 'PUT/13101900/2026/2027/000024-00')
+    .replace('شراء اجهزة انذار - Noha Taher', 'توريد معدات جديدة') + '<div class="pg_info">2 results ( 2 /2 )</div>';
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, method: options.method || 'GET', body: options.body || '', headers: options.headers || {} });
+    const index = calls.length - 1;
+    const body = index === 0 ? firstGet : index === 1 ? pageOne : pageTwo;
+    return {
+      ok: true, status: 200, url: 'https://www.eps-gags.gov.eg/eb/operation/moveAnoncemtSuplrList.do',
+      headers: { getSetCookie: () => index === 0 ? ['JSESSIONID=session-test; Path=/'] : [] },
+      text: async () => body
+    };
+  };
+  const rows = await fetchEgyptListing({ fetchImpl, today: '2026-10-01' });
+  assert.equal(calls.length, 3);
+  assert.equal(calls[1].method, 'POST');
+  assert.equal(calls[2].method, 'POST');
+  assert.match(calls[1].body, /currentPageNo=1/);
+  assert.match(calls[2].body, /currentPageNo=2/);
+  assert.match(calls[1].body, /_csrf=csrf-test-token/);
+  assert.match(calls[1].headers.Cookie, /JSESSIONID=session-test/);
+  assert.equal(rows.length, 3);
+  assert.ok(rows.some(row => row.externalId === 'PUT/13101900/2026/2027/000024-00'));
+});
