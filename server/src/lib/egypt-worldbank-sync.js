@@ -49,7 +49,7 @@ function normalizeEgyptWorldBankNotice(row, today = new Date().toISOString().sli
   const isGeneralNotice = type === 'General Procurement Notice';
   const isCancelled = /cancel|withdraw/i.test(sourceStatus);
   const isUnpublished = /^draft$/i.test(sourceStatus);
-  const status = isCancelled ? 'cancelled' : (isAward || (deadline && deadline < today) ? 'closed' : (isUnpublished || isGeneralNotice || !deadline ? 'draft' : 'open'));
+  const status = isCancelled ? 'cancelled' : (isAward || (deadline && deadline < today) ? 'closed' : (isUnpublished || isGeneralNotice || !deadline ? 'unknown' : 'open'));
   const publishedAt = isoDate(row.noticedate || row.publication_date || row.notice_date);
   const project = clean(row.project_name, 300);
   const reference = clean(row.bid_reference_no, 180);
@@ -144,7 +144,7 @@ async function fetchEgyptWorldBankNotices({
   }
   return { total, fetched: all.length, unique: unique.length, countryMatched: egyptRows.length, countryRejected: unique.length - egyptRows.length, rows: normalized,
     diagnostics: { today, sourceTotal: total, fetched: all.length, unique: unique.length, countryMatched: egyptRows.length, countryRejected: unique.length - egyptRows.length, noticeTypes, noticeStatuses, typeDeadlineCounts, withDeadline, futureDeadline, expiredDeadline, missingDeadline, missingDeadlineSamples,
-      acceptedTypes: [...PROCUREMENT_TYPES] } };
+      acceptedTypes: [...TRACKED_NOTICE_TYPES] } };
 }
 
 function persistEgyptWorldBankRows(rows, db = getDB()) {
