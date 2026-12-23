@@ -421,21 +421,26 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
    const closingSortValue=value=>{
     const raw=String(value||'').trim();
     if(!raw)return null;
-    const iso=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:$|T|\\s)/);
+    // ISO dates and timestamps are unambiguous; validate calendar dates.
+    const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/);
     if(iso){
      const year=Number(iso[1]),month=Number(iso[2]),day=Number(iso[3]);
-     if(month<1||month>12||day<1||day>31)return null;
-     if(raw.length===10)return Date.UTC(year,month-1,day);
+     const stamp=Date.UTC(year,month-1,day),check=new Date(stamp);
+     if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month-1||check.getUTCDate()!==day)return null;
+     if(raw.length===10)return stamp;
+     const parsed=Date.parse(raw);
+     return Number.isFinite(parsed)?parsed:null;
     }
-    const parsed=Date.parse(raw);
-    if(Number.isFinite(parsed))return parsed;
-    const dayFirst=raw.match(/^(\\d{1,2})[\\/. -](\\d{1,2})[\\/. -](\\d{4})$/);
+    // Parse day-first dates explicitly before Date.parse to avoid locale ambiguity.
+    const dayFirst=raw.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
     if(dayFirst){
      const day=Number(dayFirst[1]),month=Number(dayFirst[2]),year=Number(dayFirst[3]);
      const stamp=Date.UTC(year,month-1,day),check=new Date(stamp);
      if(check.getUTCFullYear()===year&&check.getUTCMonth()===month-1&&check.getUTCDate()===day)return stamp;
+     return null;
     }
-    return null;
+    const parsed=Date.parse(raw);
+    return Number.isFinite(parsed)?parsed:null;
    };
    opportunities.sort((a,b)=>{
     if(sortSelect.value==='title_asc'){
