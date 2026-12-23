@@ -13,6 +13,8 @@ on:
       - "server/src/routes/opportunities.js"
       - "webpages/technical-proposal-kit_v5/tender-opportunities/index.html"
       - "server/tests/egypt-eoneps-sync.test.js"
+      - "server/src/lib/egypt-worldbank-sync.js"
+      - "server/tests/egypt-worldbank-sync.test.js"
       - "server/tests/egypt-eoneps-public.test.js"
       - "server/package.json"
       - ".github/workflows/egypt-adapter-tests.yml"
@@ -57,6 +59,25 @@ jobs:
           node-version: "22"
       - name: Install locked dependencies
         run: npm ci
+      - name: Verify live World Bank Egypt pagination without writing to a database
+        run: |
+          node - <<'NODE'
+          const { fetchEgyptWorldBankNotices } = require('./src/lib/egypt-worldbank-sync');
+          fetchEgyptWorldBankNotices({ rows: 10, pages: 4, today: '2026-12-23' })
+            .then(result => {
+              console.log(JSON.stringify({
+                ok: true, source: 'World Bank Egypt API', total: result.total,
+                fetched: result.fetched, unique: result.unique,
+                active: result.rows.length,
+                sample: result.rows.slice(0, 10).map(row => ({
+                  externalId: row.externalId, title: row.title,
+                  publishedAt: row.publishedAt, closingAt: row.closingAt
+                }))
+              }, null, 2));
+              if (!result.total || !result.fetched) process.exit(1);
+            })
+            .catch(error => { console.error('WORLD_BANK_EGYPT_CHECK_FAILED:', error.message); process.exit(1); });
+          NODE
       - name: Verify live public EONEPS listing without writing to a database
         run: |
           node -e "const {fetchEgyptListing}=require('./src/lib/egypt-eoneps-public'); fetchEgyptListing({maxPages:12}).then(rows => { console.log(JSON.stringify({ok:true,source:'EONEPS public listing',rows:rows.length,sample:rows.slice(0,3).map(r=>({externalId:r.externalId,title:r.title,publishedAt:r.publishedAt,closingAt:r.closingAt}))},null,2)); }).catch(err => { console.error('LIVE_SOURCE_CHECK_FAILED:',err.message); process.exit(1); })"
