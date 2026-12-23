@@ -15,6 +15,8 @@ on:
       - "server/tests/egypt-eoneps-sync.test.js"
       - "server/src/lib/egypt-worldbank-sync.js"
       - "server/tests/egypt-worldbank-sync.test.js"
+      - "server/src/lib/opportunity-sync.js"
+      - "server/tests/opportunities.test.js"
       - "server/tests/egypt-eoneps-public.test.js"
       - "server/package.json"
       - ".github/workflows/egypt-adapter-tests.yml"
@@ -63,7 +65,7 @@ jobs:
         run: |
           node - <<'NODE'
           const { fetchEgyptWorldBankNotices } = require('./src/lib/egypt-worldbank-sync');
-          fetchEgyptWorldBankNotices({ rows: 10, pages: 4, today: '2026-12-23' })
+          fetchEgyptWorldBankNotices({ rows: 10, pages: 15, today: '2026-12-23' })
             .then(result => {
               console.log(JSON.stringify({
                 ok: true, source: 'World Bank Egypt API', total: result.total,
