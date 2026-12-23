@@ -142,6 +142,8 @@ async function runOpportunitySyncJob() {
   else { results['iraq-itp']={ok:false,skipped:true,error:'IRAQ_ITP_SYNC_ENABLED is not configured'}; persistOpportunitySync('iraq-itp',Date.now(),results['iraq-itp']); }
   if(config.EGYPT_EONEPS_SYNC_ENABLED) await runSource('egypt-eoneps',()=>require('./egypt-eoneps-public').syncEgyptEoneps());
   else { results['egypt-eoneps']={ok:false,skipped:true,error:'EGYPT_EONEPS_SYNC_ENABLED is not configured'}; persistOpportunitySync('egypt-eoneps',Date.now(),results['egypt-eoneps']); }
+  // Egypt has a dedicated, country-scoped feed so it is visible and monitored independently.
+  await runSource('egypt-worldbank',()=>require('./egypt-worldbank-sync').syncEgyptWorldBank({rows:10,pages:15}));
   await runSource('worldbank',()=>require('./opportunity-sync').syncWorldBank({rows:100,offset:0,pages:5}));
   await runSource('ted',()=>require('./ted-sync').syncTED({days:45,pages:5,rows:100}));
   if(config.UNGM_ACCESS_TOKEN) await runSource('ungm',()=>require('./ungm-sync').syncUNGM({accessToken:config.UNGM_ACCESS_TOKEN,rows:100,pages:5}));
