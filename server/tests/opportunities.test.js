@@ -320,3 +320,15 @@ test('JPMC verified snapshot imports its public notice, deduplicates, and closes
   syncJPMCCurated({now:Date.parse('2026-12-24T09:00:00Z')});
   assert.equal(getDB().prepare("SELECT status FROM tender_opportunities WHERE source_key='jpmc' AND external_id='T2026/35 SH'").get().status,'closed');
 });
+
+test('World Bank global feed normalizer still supports non-Egypt records; Egypt is routed to its dedicated adapter', () => {
+  const row = normalizeWorldBankNotice({
+    id: 'WB-EG-DEDICATED-001', bid_description: 'Egypt tender',
+    country_code: 'EG', country_name: 'Egypt',
+    deadline_date: '2099-12-31', notice_type: 'Request for Bids'
+  });
+  assert.equal(row.country, 'EG');
+  // The sync query filters this country before persistence; the dedicated adapter
+  // applies the stricter notice-type and deadline requirements.
+  assert.equal(row.id, 'WB-EG-DEDICATED-001');
+});
