@@ -107,6 +107,8 @@ const config = {
   IRAQ_ITP_PAGE_SIZE: Number(v('IRAQ_ITP_PAGE_SIZE', 50)),
   IRAQ_ITP_MAX_PAGES: Number(v('IRAQ_ITP_MAX_PAGES', 3)),
   EGYPT_EONEPS_SYNC_ENABLED: v('EGYPT_EONEPS_SYNC_ENABLED', 'false') === 'true',
+  // Egypt World Bank sync is opt-in and never joins the global cycle by default.
+  EGYPT_WORLDBANK_SYNC_ENABLED: v('EGYPT_WORLDBANK_SYNC_ENABLED', 'false') === 'true',
   OPPORTUNITY_SYNC_CRON: v('OPPORTUNITY_SYNC_CRON', '15 */6 * * *'),
   BACKUP_TZ: v('BACKUP_TZ', 'Asia/Riyadh'),
 

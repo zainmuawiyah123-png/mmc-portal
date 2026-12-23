@@ -12,6 +12,15 @@ process.env.OPPORTUNITY_SYNC_ENABLED = 'true';
 process.env.OPPORTUNITY_SYNC_CRON = '15 */6 * * *';
 const scheduler = require('../src/lib/scheduler');
 
+test('Egypt World Bank sync is opt-in and excluded from global cycles by default', () => {
+  const configSource = fs.readFileSync(path.join(__dirname, '../src/config.js'), 'utf8');
+  const schedulerSource = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
+  assert.ok(configSource.includes("EGYPT_WORLDBANK_SYNC_ENABLED: v('EGYPT_WORLDBANK_SYNC_ENABLED', 'false') === 'true'"));
+  assert.ok(schedulerSource.includes("if(config.EGYPT_WORLDBANK_SYNC_ENABLED) await runSource('egypt-worldbank'"));
+  assert.ok(schedulerSource.includes("EGYPT_WORLDBANK_SYNC_ENABLED is not configured"));
+  assert.ok(schedulerSource.indexOf("if(config.EGYPT_WORLDBANK_SYNC_ENABLED)") > schedulerSource.indexOf("runSource('egypt-eoneps'"));
+});
+
 test('opportunity source sync can run without enabling backup or subscription schedules', () => {
   const started = scheduler.startScheduler();
   assert.equal(started.enabled, true);

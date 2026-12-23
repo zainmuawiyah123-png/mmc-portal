@@ -46,6 +46,7 @@ const OFFICIAL_LISTING_URLS = Object.freeze({
   freetender_jo: 'https://freetender.net/',
   unicef_jo: 'https://www.unicef.org/jordan/supply-and-procurement',
   worldbank: 'https://www.worldbank.org/en/projects-operations/procurement',
+  'egypt-worldbank': 'https://projects.worldbank.org/en/projects-operations/procurement',
   ted: 'https://ted.europa.eu/en/',
   austender: 'https://www.tenders.gov.au/',
   findatender: 'https://www.find-tender.service.gov.uk/Search',
@@ -145,9 +146,9 @@ router.get('/contractor/opportunities', (req,res) => {
   const clauses=['1=1'];
   const values=[];
   if(statusFilter==='open'){clauses.push("status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?");values.push(today);}
-  if(statusFilter==='closed'){clauses.push("((status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today);}
+  if(statusFilter==='closed'){clauses.push("((status='closed' AND (closing_at IS NOT NULL AND closing_at!='' OR source_key='egypt-worldbank')) OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today);}
   if(statusFilter==='cancelled'){clauses.push("status='cancelled'");}
-  if(statusFilter==='undated'){clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled'");}
+  if(statusFilter==='undated'){clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled' AND (status!='closed' OR source_key!='egypt-worldbank')");}
   if(country){clauses.push('country=?');values.push(country);}
   if(source){clauses.push('source_key=?');values.push(source);}
   if(sector){clauses.push('sector=?');values.push(sector);}
@@ -186,9 +187,9 @@ router.get('/contractor/opportunities', (req,res) => {
     SELECT source_key,
       COUNT(*) AS total,
       SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN (status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
+      SUM(CASE WHEN (status='closed' AND (closing_at IS NOT NULL AND closing_at!='' OR source_key='egypt-worldbank')) OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
       SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
-      SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' THEN 1 ELSE 0 END) AS undated
+      SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' AND (status!='closed' OR source_key!='egypt-worldbank') THEN 1 ELSE 0 END) AS undated
     FROM tender_opportunities
     WHERE source_key IS NOT NULL AND source_key!=''
     GROUP BY source_key
@@ -200,7 +201,7 @@ router.get('/contractor/opportunities', (req,res) => {
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
-    status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
+    status:r.status==='cancelled'?'cancelled':(r.status==='closed'?(r.source_key==='egypt-worldbank' || r.closing_at?'closed':'undated'):(!r.closing_at?'undated':(String(r.closing_at).slice(0,10)<today?'closed':r.status))),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
   })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
 });
