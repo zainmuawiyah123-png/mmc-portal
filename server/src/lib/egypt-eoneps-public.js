@@ -53,18 +53,25 @@ function parseEgyptListing(html, listingUrl = LIST_URL, { today = new Date().toI
     const normalized = headerCells.map(x => x.toLowerCase().replace(/\s+/g, ' ').trim());
     const idx = {};
     for (const [key, aliases] of Object.entries(HEADERS)) idx[key] = normalized.findIndex(h => aliases.includes(h));
-    if (idx.name < 0 || idx.number < 0 || idx.published < 0 || idx.closing < 0 || idx.status < 0) continue;
-    for (const tr of rows.slice(1)) {
+    const hasRecognizedHeaders = idx.name >= 0 && idx.number >= 0 && idx.published >= 0 && idx.closing >= 0 && idx.status >= 0;
+    // The live EONEPS public table currently omits a <thead>; its stable row
+    // order is Name, Operation No., Procurement, Operation Type, Method,
+    // Publish Date, Submission Deadline, Status. Detect by operation ID,
+    // rather than assuming the first row is a header.
+    const dataRows = hasRecognizedHeaders ? rows.slice(1) : rows;
+    const columns = hasRecognizedHeaders ? idx : { name: 0, number: 1, procurement: 2, type: 3, method: 4, published: 5, closing: 6, status: 7 };
+    for (const tr of dataRows) {
       const cells = (tr.match(/<td\b[\s\S]*?<\/td>/gi) || []).map(cellText);
-      if (!cells.length || Math.max(idx.name, idx.number, idx.published, idx.closing, idx.status) >= cells.length) continue;
-      if (!/^published$/i.test(cells[idx.status])) continue;
-      const number = cells[idx.number].trim(), title = cells[idx.name].trim();
+      if (!cells.length || cells.length < 8) continue;
+      if (!hasRecognizedHeaders && !/^[A-Z]{3}\/\d{8}\/\d{4}\/\d{4}\/\d{6}-\d{2}$/.test(cells[columns.number] || '')) continue;
+      if (columns.status >= cells.length || !/^published$/i.test(cells[columns.status])) continue;
+      const number = cells[columns.number].trim(), title = cells[columns.name].trim();
       if (!number || !title) continue;
-      const publishedAt = dateToIso(cells[idx.published]), closingAt = dateToIso(cells[idx.closing]);
+      const publishedAt = dateToIso(cells[columns.published]), closingAt = dateToIso(cells[columns.closing]);
       if (!publishedAt || !closingAt || closingAt < today) continue;
-      const operationType = idx.type >= 0 ? cells[idx.type] : '';
-      const procurementType = idx.procurement >= 0 ? cells[idx.procurement] : '';
-      const method = idx.method >= 0 ? cells[idx.method] : '';
+      const operationType = columns.type >= 0 ? cells[columns.type] : '';
+      const procurementType = columns.procurement >= 0 ? cells[columns.procurement] : '';
+      const method = columns.method >= 0 ? cells[columns.method] : '';
       rowsOut.push({
         country: 'EG', externalId: number, tenderNumber: number, title,
         authority: 'Egyptian Government Entity',
