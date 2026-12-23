@@ -1,0 +1,32 @@
+name: Egypt World Bank isolated adapter
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/egypt-worldbank-sync.js'
+      - 'server/tests/egypt-worldbank-sync.test.js'
+      - 'server/src/lib/scheduler.js'
+      - 'server/package.json'
+      - '.github/workflows/egypt-worldbank-isolated.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/src/lib/egypt-worldbank-sync.js'
+      - 'server/tests/egypt-worldbank-sync.test.js'
+      - 'server/src/lib/scheduler.js'
+      - 'server/package.json'
+jobs:
+  egypt-worldbank-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run test:egypt
