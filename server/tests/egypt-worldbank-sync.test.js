@@ -56,10 +56,10 @@ test('normalizes Egyptian procurement notices and classifies open, closed, cance
   assert.equal(normalizeEgyptWorldBankNotice(notice({ project_ctry_name: 'Kenya' }), '2026-12-23'), null);
   assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'Contract Award' }), '2026-12-23').status, 'closed');
   assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '2026-12-22' }), '2026-12-23').status, 'closed');
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23').status, 'draft');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23').status, 'unknown');
   assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Cancelled' }), '2026-12-23').status, 'cancelled');
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Draft' }), '2026-12-23').status, 'draft');
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'General Procurement Notice' }), '2026-12-23').status, 'draft');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Draft' }), '2026-12-23').status, 'unknown');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'General Procurement Notice' }), '2026-12-23').status, 'unknown');
 });
 
 test('fetches offset pages, deduplicates IDs, and retains historical Egypt notices with correct statuses', async () => {
@@ -77,7 +77,8 @@ test('fetches offset pages, deduplicates IDs, and retains historical Egypt notic
   assert.equal(result.total, 4);
   assert.equal(result.fetched, 5);
   assert.equal(result.unique, 4);
-  assert.deepEqual(result.rows.map(row => row.externalId), ['OP-1', 'OP-4']);
+  assert.deepEqual(result.rows.map(row => row.externalId), ['OP-1', 'OP-2', 'OP-3', 'OP-4']);
+  assert.deepEqual(result.rows.map(row => row.status), ['open', 'closed', 'closed', 'open']);
 });
 
 function makeDb() {
