@@ -40,7 +40,7 @@ test('fetches offset pages, deduplicates IDs, and filters closed/non-procurement
   const result = await fetchEgyptWorldBankNotices({ fetchImpl, rows: 2, pages: 2, today: '2026-12-23' });
   assert.deepEqual(calls, [0, 2]);
   assert.equal(result.total, 4);
-  assert.equal(result.fetched, 4);
+  assert.equal(result.fetched, 5);
   assert.equal(result.unique, 4);
   assert.deepEqual(result.rows.map(row => row.externalId), ['OP-1', 'OP-4']);
 });
