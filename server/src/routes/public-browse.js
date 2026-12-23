@@ -46,6 +46,7 @@ const OFFICIAL_LISTING_URLS = Object.freeze({
   freetender_jo: 'https://freetender.net/',
   unicef_jo: 'https://www.unicef.org/jordan/supply-and-procurement',
   worldbank: 'https://www.worldbank.org/en/projects-operations/procurement',
+  'egypt-worldbank': 'https://projects.worldbank.org/en/projects-operations/procurement',
   ted: 'https://ted.europa.eu/en/',
   austender: 'https://www.tenders.gov.au/',
   findatender: 'https://www.find-tender.service.gov.uk/Search',
