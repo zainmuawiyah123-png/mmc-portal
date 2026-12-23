@@ -58,6 +58,8 @@ test('normalizes Egyptian procurement notices and classifies open, closed, cance
   assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '2026-12-22' }), '2026-12-23').status, 'closed');
   assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23').status, 'draft');
   assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Cancelled' }), '2026-12-23').status, 'cancelled');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Draft' }), '2026-12-23').status, 'draft');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'General Procurement Notice' }), '2026-12-23').status, 'draft');
 });
 
 test('fetches offset pages, deduplicates IDs, and retains historical Egypt notices with correct statuses', async () => {
