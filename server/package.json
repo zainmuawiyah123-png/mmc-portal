@@ -20,7 +20,7 @@
     "test:public": "node --test tests/public-browse.test.js",
     "test:jordan-sync": "node --test tests/joneps-sync.test.js tests/jordan-public-sources-sync.test.js",
     "test:erp": "node --test tests/erp-foundation.test.js tests/department-access.test.js tests/contractor-erp-tenant.test.js",
-    "test:egypt": "node --test tests/egypt-eoneps-public.test.js tests/egypt-eoneps-sync.test.js"
+    "test:egypt": "node --test tests/egypt-eoneps-public.test.js tests/egypt-eoneps-sync.test.js tests/egypt-worldbank-sync.test.js"
   },
   "engines": {
     "node": "22.x"
