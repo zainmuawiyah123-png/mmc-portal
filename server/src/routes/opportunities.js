@@ -383,6 +383,12 @@ router.post('/admin/sync/worldbank', wrap(async(req,res)=>{
  res.json({ok:true,...result});
 }));
 
+router.post('/admin/sync/egypt-worldbank', wrap(async(req,res)=>{
+ const result=await runAndRecordSync('egypt-worldbank',()=>require('../lib/egypt-worldbank-sync').syncEgyptWorldBank({rows:100,pages:15}));
+ audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'egypt-worldbank',added:result.added,updated:result.updated,received:result.received}});
+ res.json({ok:true,...result});
+}));
+
 router.post('/admin/sync/findatender', wrap(async(req,res)=>{
  const result=await runAndRecordSync('findatender',()=>require('../lib/uk-public-procurement-sync').syncFindATender({days:14,maxPages:10}));
  audit({action:'opportunity_source_sync',entity:'tender_opportunity',userId:req.user.id,ip:req.ip,detail:{source:'findatender',added:result.added,updated:result.updated,received:result.received}});
