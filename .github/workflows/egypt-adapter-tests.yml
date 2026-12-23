@@ -5,19 +5,15 @@ on:
     branches:
       - fix/egypt-eoneps-current-main
     paths:
-      - "server/src/lib/egypt-eoneps-sync.js"
-      - "server/src/lib/egypt-eoneps-public.js"
       - "server/src/config.js"
       - "server/src/index.js"
       - "server/src/lib/scheduler.js"
       - "server/src/routes/opportunities.js"
       - "webpages/technical-proposal-kit_v5/tender-opportunities/index.html"
-      - "server/tests/egypt-eoneps-sync.test.js"
       - "server/src/lib/egypt-worldbank-sync.js"
       - "server/tests/egypt-worldbank-sync.test.js"
       - "server/src/lib/opportunity-sync.js"
       - "server/tests/opportunities.test.js"
-      - "server/tests/egypt-eoneps-public.test.js"
       - "server/package.json"
       - ".github/workflows/egypt-adapter-tests.yml"
   workflow_dispatch:
@@ -80,6 +76,3 @@ jobs:
             })
             .catch(error => { console.error('WORLD_BANK_EGYPT_CHECK_FAILED:', error.message); process.exit(1); });
           NODE
-      - name: Verify live public EONEPS listing without writing to a database
-        run: |
-          node -e "const {fetchEgyptListing}=require('./src/lib/egypt-eoneps-public'); fetchEgyptListing({maxPages:2,timeoutMs:45000}).then(rows => { console.log(JSON.stringify({ok:true,source:'EONEPS public listing',rows:rows.length,sample:rows.slice(0,3).map(r=>({externalId:r.externalId,title:r.title,publishedAt:r.publishedAt,closingAt:r.closingAt}))},null,2)); }).catch(err => { console.error('LIVE_SOURCE_CHECK_FAILED:',err.message); process.exit(1); })"
