@@ -46,7 +46,7 @@ test('enforces Egypt country isolation even when the API returns mixed-country r
   assert.deepEqual(result.rows.map(row => row.externalId), ['OP-1']);
 });
 
-test('normalizes Egyptian procurement notices and classifies open, closed, cancelled, and unknown-deadline records', () => {
+test('normalizes Egyptian procurement notices and classifies open, closed, cancelled, and draft/unverified records', () => {
   const row = normalizeEgyptWorldBankNotice(notice(), '2026-12-23');
   assert.equal(row.country, 'EG');
   assert.equal(row.externalId, 'OP-1');
@@ -56,10 +56,10 @@ test('normalizes Egyptian procurement notices and classifies open, closed, cance
   assert.equal(normalizeEgyptWorldBankNotice(notice({ project_ctry_name: 'Kenya' }), '2026-12-23'), null);
   assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'Contract Award' }), '2026-12-23').status, 'closed');
   assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '2026-12-22' }), '2026-12-23').status, 'closed');
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23').status, 'unknown');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ submission_deadline_date: '' }), '2026-12-23').status, 'draft');
   assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Cancelled' }), '2026-12-23').status, 'cancelled');
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Draft' }), '2026-12-23').status, 'unknown');
-  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'General Procurement Notice', bid_description: '', notice_text_plain: 'Egypt project general procurement notice' }), '2026-12-23').status, 'unknown');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_status: 'Draft' }), '2026-12-23').status, 'draft');
+  assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'General Procurement Notice', bid_description: '', notice_text_plain: 'Egypt project general procurement notice' }), '2026-12-23').status, 'draft');
   assert.equal(normalizeEgyptWorldBankNotice(notice({ notice_type: 'General Procurement Notice', bid_description: '', notice_text_plain: 'Egypt project general procurement notice' }), '2026-12-23').title, 'Egypt project general procurement notice');
 });
 
@@ -90,7 +90,7 @@ function makeDb() {
       title TEXT NOT NULL, authority TEXT, country TEXT NOT NULL DEFAULT 'JO',
       sector TEXT, tender_number TEXT, summary TEXT, published_at TEXT,
       closing_at TEXT, source_url TEXT NOT NULL, application_url TEXT,
-      status TEXT NOT NULL DEFAULT 'open', language TEXT NOT NULL DEFAULT 'ar',
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed','cancelled','draft')), language TEXT NOT NULL DEFAULT 'ar',
       imported_at INTEGER DEFAULT (unixepoch()), updated_at INTEGER DEFAULT (unixepoch()),
       UNIQUE(source_key, external_id)
     );
@@ -102,14 +102,18 @@ test('persists Egypt notices under an isolated source key without duplicates', (
   const db = makeDb();
   const row = normalizeEgyptWorldBankNotice(notice(), '2026-12-23');
   try {
-    const first = persistEgyptWorldBankRows([row], db);
-    const second = persistEgyptWorldBankRows([row], db);
-    const saved = db.prepare('SELECT * FROM tender_opportunities').get();
-    assert.equal(first.added, 1);
-    assert.equal(second.updated, 1);
-    assert.equal(saved.source_key, SOURCE_KEY);
-    assert.equal(saved.country, 'EG');
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM tender_opportunities').get().n, 1);
+    const draftRow = normalizeEgyptWorldBankNotice(notice({ id: 'OP-DRAFT', notice_type: 'Request for Expression of Interest', submission_deadline_date: '' }), '2026-12-23');
+    const first = persistEgyptWorldBankRows([row, draftRow], db);
+    const second = persistEgyptWorldBankRows([row, draftRow], db);
+    const saved = db.prepare('SELECT * FROM tender_opportunities ORDER BY external_id').all();
+    assert.equal(first.added, 2);
+    assert.equal(second.updated, 2);
+    assert.equal(saved.length, 2);
+    assert.equal(saved[0].source_key, SOURCE_KEY);
+    assert.equal(saved[0].country, 'EG');
+    assert.equal(saved[0].external_id, 'OP-1');
+    assert.equal(saved[1].external_id, 'OP-DRAFT');
+    assert.equal(saved[1].status, 'draft');
   } finally { db.close(); }
 });
 
@@ -120,17 +124,18 @@ test('syncEgyptWorldBank fetches and persists Egypt-only notices through the rea
   try {
     const fetchImpl = async url => {
       const offset = Number(new URL(url).searchParams.get('os'));
-      const rows = offset === 0 ? [notice()] : [];
-      return { ok: true, status: 200, json: async () => ({ total: 1, procnotices: rows }) };
+      const rows = offset === 0 ? [notice(), notice({ id: 'OP-DRAFT', notice_type: 'Request for Expression of Interest', submission_deadline_date: '' })] : [];
+      return { ok: true, status: 200, json: async () => ({ total: 2, procnotices: rows }) };
     };
     const first = await syncEgyptWorldBank({ fetchImpl, rows: 10, pages: 2, today: '2026-12-23' });
     const second = await syncEgyptWorldBank({ fetchImpl, rows: 10, pages: 2, today: '2026-12-23' });
     const saved = getDB().prepare("SELECT * FROM tender_opportunities WHERE source_key=?").all(SOURCE_KEY);
-    assert.equal(first.added, 1);
-    assert.equal(second.updated, 1);
-    assert.equal(saved.length, 1);
+    assert.equal(first.added, 2);
+    assert.equal(second.updated, 2);
+    assert.equal(saved.length, 2);
     assert.equal(saved[0].country, 'EG');
-    assert.equal(saved[0].status, 'open');
+    assert.equal(saved.find(row => row.external_id === 'OP-1').status, 'open');
+    assert.equal(saved.find(row => row.external_id === 'OP-DRAFT').status, 'draft');
   } finally {
     closeDB();
     fs.rmSync(TEST_TEMP, { recursive: true, force: true });
