@@ -127,7 +127,7 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 450
     // Without a CSRF form, preserve single-page fixture compatibility.
     if (csrf) {
       const postPage = async (pageNo) => {
-        const body = new URLSearchParams({ _csrf: csrf, currentPageNo: String(pageNo), searchConditions: '' });
+        const body = new URLSearchParams({ _csrf: csrf, currentPageNo: String(pageNo), searchConditions: '', recordCountPerPage: '100', srchSubmDlineFromDt: '', srchSubmDlineToDt: '' });
         const headers = { ...baseHeaders, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Referer': finalUrl.toString(), 'Origin': finalUrl.origin };
         if (cookieValue()) headers.Cookie = cookieValue();
         const response = await fetchImpl(finalUrl.origin + '/eb/operation/moveAnoncemtSuplrList.do', {
