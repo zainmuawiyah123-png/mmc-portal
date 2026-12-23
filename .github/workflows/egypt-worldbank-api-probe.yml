@@ -15,69 +15,73 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Query official World Bank procurement notices for Egypt
+      - name: Test World Bank pagination and filter Egypt open procurement notices
         run: |
           node <<'NODE'
-          const params = new URLSearchParams({
-            format: 'json',
-            rows: '10',
-            os: '0',
-            srt: 'submission_date',
-            order: 'desc',
-            fl: 'id,notice_type,noticedate,submission_deadline_date,project_ctry_name,project_id,project_name,bid_reference_no,bid_description,procurement_group,procurement_method_code,procurement_method_name,contact_organization',
-            project_ctry_code: 'EG'
-          });
-          const url = 'https://search.worldbank.org/api/v2/procnotices?' + params.toString();
           const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-          async function fetchJson() {
+          async function getPage(offset) {
+            const params = new URLSearchParams({
+              format: 'json', rows: '10', os: String(offset),
+              srt: 'submission_date', order: 'desc',
+              fl: 'id,notice_type,noticedate,submission_deadline_date,project_ctry_name,project_id,project_name,bid_reference_no,bid_description,procurement_group,procurement_method_code,procurement_method_name,contact_organization',
+              project_ctry_code: 'EG'
+            });
+            const url = 'https://search.worldbank.org/api/v2/procnotices?' + params.toString();
             let last;
-            for (let attempt = 0; attempt < 5; attempt += 1) {
+            for (let attempt = 0; attempt < 4; attempt++) {
               try {
                 const response = await fetch(url, {
-                  headers: { accept: 'application/json', 'user-agent': 'MMC-Egypt-Procurement-Source-Probe/1.4' },
+                  headers: { accept: 'application/json', 'user-agent': 'MMC-Egypt-Procurement-Source-Probe/1.5' },
                   signal: AbortSignal.timeout(45000)
                 });
                 const raw = await response.text();
-                console.log('ATTEMPT', attempt + 1, 'HTTP', response.status, 'BYTES', Buffer.byteLength(raw));
-                if (response.ok) return JSON.parse(raw);
-                last = new Error('World Bank API HTTP ' + response.status + ': ' + raw.slice(0, 500));
-                if (![429, 500, 502, 503, 504].includes(response.status)) throw last;
+                console.log('PAGE', offset, 'ATTEMPT', attempt + 1, 'HTTP', response.status, 'BYTES', Buffer.byteLength(raw));
+                if (response.ok) {
+                  const data = JSON.parse(raw);
+                  const list = data.procnotices || [];
+                  return { total: Number(data.total || 0), rows: Array.isArray(list) ? list : Object.values(list) };
+                }
+                last = new Error('HTTP ' + response.status + ': ' + raw.slice(0, 300));
+                if (![429,500,502,503,504].includes(response.status)) throw last;
               } catch (error) {
                 last = error;
-                if (attempt === 4) break;
+                if (attempt === 3) break;
               }
-              await sleep(Math.min(15000, 1000 * (2 ** attempt)));
+              await sleep(1000 * (attempt + 1));
             }
-            throw last || new Error('World Bank API request failed.');
+            throw last;
           }
           (async () => {
-            const data = await fetchJson();
-            const raw = data.procnotices || [];
-            const notices = Array.isArray(raw) ? raw : Object.values(raw);
-            console.log('TOP_KEYS', Object.keys(data));
-            console.log('TOTAL', data.total, 'RETURNED', notices.length);
-            const eligible = notices.filter(row =>
-              ['Invitation for Bids', 'Request for Bids', 'Request for Quotations', 'Request for Expression of Interest'].includes(row.notice_type)
-            );
+            const offsets = [0,10,20,30];
+            const pages = [];
+            for (const offset of offsets) {
+              pages.push(await getPage(offset));
+              await sleep(350);
+            }
+            const all = pages.flatMap(page => page.rows);
+            const unique = [...new Map(all.map(row => [row.id, row])).values()];
+            const procurementTypes = new Set([
+              'Invitation for Bids','Request for Bids','Request for Quotations',
+              'Request for Expression of Interest'
+            ]);
+            const candidates = unique.filter(row => procurementTypes.has(row.notice_type));
             const cutoff = new Date('2026-12-23T00:00:00Z');
-            const open = eligible.filter(row => {
-              if (!row.submission_deadline_date) return true;
-              const deadline = new Date(row.submission_deadline_date);
-              return !Number.isNaN(deadline.getTime()) && deadline >= cutoff;
+            const active = candidates.filter(row => {
+              if (!row.submission_deadline_date) return false;
+              const date = new Date(row.submission_deadline_date);
+              return !Number.isNaN(date.getTime()) && date >= cutoff;
             });
-            console.log('ELIGIBLE', eligible.length, 'NOT_CLOSED', open.length);
-            console.log(JSON.stringify(open.map(row => ({
-              id: row.id,
-              title: row.bid_description,
-              type: row.notice_type,
-              country: row.project_ctry_name,
-              project: row.project_name,
-              reference: row.bid_reference_no,
-              published: row.noticedate,
-              deadline: row.submission_deadline_date,
-              group: row.procurement_group,
+            console.log('TOTAL_EG', pages[0].total, 'PAGES', pages.length,
+              'ROWS_PER_PAGE', pages.map(p => p.rows.length).join(','),
+              'RAW_ROWS', all.length, 'UNIQUE_IDS', unique.length,
+              'PROCUREMENT_NOTICES', candidates.length, 'ACTIVE_WITH_DEADLINE', active.length);
+            console.log(JSON.stringify(active.map(row => ({
+              id: row.id, title: row.bid_description, type: row.notice_type,
+              project: row.project_name, reference: row.bid_reference_no,
+              published: row.noticedate, deadline: row.submission_deadline_date,
               organization: row.contact_organization
             })), null, 2));
-            if (!notices.length) throw new Error('World Bank API returned no notice rows for EG query.');
+            if (pages[0].total < 1 || !pages[0].rows.length) throw new Error('No Egypt notices returned.');
+            if (pages.some(page => !page.rows.length)) throw new Error('Pagination returned an empty page unexpectedly.');
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
