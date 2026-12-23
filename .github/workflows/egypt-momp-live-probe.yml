@@ -6,6 +6,7 @@ on:
       - fix/egypt-eoneps-current-main
     paths:
       - ".github/workflows/egypt-momp-live-probe.yml"
+      - ".github/workflows/egypt-worldbank-api-probe.yml"
 
 permissions:
   contents: read
