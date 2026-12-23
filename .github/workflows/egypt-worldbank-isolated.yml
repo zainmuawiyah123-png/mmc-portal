@@ -8,6 +8,8 @@ on:
       - 'server/scripts/egypt-worldbank-live-smoke.js'
       - 'server/src/lib/scheduler.js'
       - 'server/src/config.js'
+      - 'webpages/technical-proposal-kit_v5/tender-opportunities/index.html'
+      - 'server/src/routes/opportunities.js'
       - 'server/tests/scheduler.test.js'
       - 'server/package.json'
       - '.github/workflows/egypt-worldbank-isolated.yml'
