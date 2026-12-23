@@ -120,12 +120,13 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 450
     let html = await first.text();
     if (html.length > 5 * 1024 * 1024) throw new Error('EONEPS listing exceeded the 5 MB safety limit.');
     const csrf = readCsrf(html);
-    const pages = Math.min(readPageCount(html), Math.max(1, Math.min(20, Number(maxPages) || 20)));
-    const allHtml = [html];
-    // If the server returns a legacy/static fixture without a CSRF form, keep
-    // backward-compatible single-page parsing; never fabricate page requests.
-    if (csrf && pages > 1) {
-      for (let pageNo = 2; pageNo <= pages; pageNo += 1) {
+    const maxPageLimit = Math.max(1, Math.min(20, Number(maxPages) || 20));
+    const allHtml = [];
+    // The site's initial GET is only a one-row preview (1/1). Its real result
+    // count and pager are produced only after the public search POST for page 1.
+    // Without a CSRF form, preserve single-page fixture compatibility.
+    if (csrf) {
+      const postPage = async (pageNo) => {
         const body = new URLSearchParams({ _csrf: csrf, currentPageNo: String(pageNo), searchConditions: '' });
         const headers = { ...baseHeaders, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Referer': finalUrl.toString(), 'Origin': finalUrl.origin };
         if (cookieValue()) headers.Cookie = cookieValue();
@@ -136,9 +137,15 @@ async function fetchEgyptListing({ fetchImpl = globalThis.fetch, timeoutMs = 450
         if (!response.ok) throw new Error('EONEPS page ' + pageNo + ' failed with HTTP ' + response.status);
         const pageHtml = await response.text();
         if (!pageHtml.trim() || pageHtml.length > 5 * 1024 * 1024) throw new Error('EONEPS page ' + pageNo + ' returned invalid content.');
-        if (!readCsrf(pageHtml) && /login|session expired/i.test(cellText(pageHtml).slice(0, 500))) throw new Error('EONEPS session expired during pagination.');
-        allHtml.push(pageHtml);
-      }
+        if (/login|session expired/i.test(cellText(pageHtml).slice(0, 500)) && !readCsrf(pageHtml)) throw new Error('EONEPS session expired during pagination.');
+        return pageHtml;
+      };
+      const firstResultPage = await postPage(1);
+      allHtml.push(firstResultPage);
+      const pages = Math.min(readPageCount(firstResultPage), maxPageLimit);
+      for (let pageNo = 2; pageNo <= pages; pageNo += 1) allHtml.push(await postPage(pageNo));
+    } else {
+      allHtml.push(html);
     }
     const rows = [];
     for (const pageHtml of allHtml) rows.push(...parseEgyptListing(pageHtml, finalUrl.toString(), { today }));
