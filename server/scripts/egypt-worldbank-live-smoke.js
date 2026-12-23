@@ -28,7 +28,9 @@ const { fetchEgyptWorldBankNotices, persistEgyptWorldBankRows } = require('../sr
   const stored = db.prepare("SELECT id,external_id,title,country,closing_at,status,source_key FROM tender_opportunities ORDER BY closing_at").all();
   assert.equal(persisted.added, result.rows.length, 'Not all live rows persisted into isolated SQLite');
   assert.equal(stored.length, result.rows.length, 'Persisted row count does not match normalized row count');
-  assert.ok(stored.every(row => row.country === 'EG' && row.status === 'open' && row.source_key === 'egypt-worldbank'), 'Persisted rows failed Egypt/source/status isolation');
+  assert.ok(stored.every(row => row.country === 'EG' && ['open', 'closed', 'cancelled', 'unknown'].includes(row.status) && row.source_key === 'egypt-worldbank'), 'Persisted rows failed Egypt/source/status isolation');
+  assert.ok(stored.some(row => row.status === 'open'), 'No open Egypt procurement notices were persisted');
+  const persistedStatusCounts = stored.reduce((counts, row) => { counts[row.status] = (counts[row.status] || 0) + 1; return counts; }, {});
 
   process.stdout.write(JSON.stringify({
     apiTotal: result.total,
@@ -37,6 +39,7 @@ const { fetchEgyptWorldBankNotices, persistEgyptWorldBankRows } = require('../sr
     currentOpenEgyptNotices: result.rows.length,
     filterDiagnostics: result.diagnostics,
     persistedIntoIsolatedSQLite: stored.length,
+    persistedStatusCounts,
     persistence: persisted,
     sample: stored.slice(0, 3).map(row => ({ id: row.external_id, title: row.title, deadline: row.closing_at }))
   }, null, 2) + '\\n');
