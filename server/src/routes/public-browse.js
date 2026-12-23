@@ -148,9 +148,9 @@ router.get('/contractor/opportunities', (req,res) => {
   // Egypt rows imported before the status-normalization fix may still be stored as
   // closed. A verified future submission deadline is authoritative for display:
   // recover those Egypt notices as open without touching any other source.
-  const EGYPT_FUTURE_OPEN="source_key='egypt-worldbank' AND status!='cancelled' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
+  const EGYPT_FUTURE_OPEN="source_key='egypt-worldbank' AND status IN ('open','closed') AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?";
   if(statusFilter==='open'){clauses.push("((status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?) OR ("+EGYPT_FUTURE_OPEN+"))");values.push(today,today);}
-  if(statusFilter==='closed'){clauses.push("((status='closed' AND (source_key!='egypt-worldbank' OR closing_at IS NULL OR closing_at='')) OR (status='open' AND source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) OR (source_key='egypt-worldbank' AND status!='cancelled' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today,today);}
+  if(statusFilter==='closed'){clauses.push("((status='closed' AND (source_key!='egypt-worldbank' OR closing_at IS NULL OR closing_at='')) OR (status='open' AND source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) OR (source_key='egypt-worldbank' AND status IN ('open','closed') AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today,today);}
   if(statusFilter==='cancelled'){clauses.push("status='cancelled'");}
   if(statusFilter==='undated'){clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled' AND (status!='closed' OR source_key!='egypt-worldbank')");}
   if(country){clauses.push('country=?');values.push(country);}
@@ -162,7 +162,7 @@ router.get('/contractor/opportunities', (req,res) => {
     SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
            source_url,application_url,status,language,source_key,imported_at
     FROM tender_opportunities WHERE ${where}
-    ORDER BY CASE WHEN status='open' OR (source_key='egypt-worldbank' AND status!='cancelled' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>= '${today}') THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
+    ORDER BY CASE WHEN status='open' OR (source_key='egypt-worldbank' AND status IN ('open','closed') AND closing_at IS NOT NULL AND substr(closing_at,1,10)>= '${today}') THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
     LIMIT 2000
   `).all(...values);
   const facetRows=(column)=>db.prepare(`
@@ -190,7 +190,7 @@ router.get('/contractor/opportunities', (req,res) => {
   const statusCountsBySource=Object.fromEntries(db.prepare(`
     SELECT source_key,
       COUNT(*) AS total,
-      SUM(CASE WHEN (status='open' OR source_key='egypt-worldbank') AND status!='cancelled' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
+      SUM(CASE WHEN (status='open' OR (source_key='egypt-worldbank' AND status='closed')) AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
       SUM(CASE WHEN (status='closed' AND (source_key!='egypt-worldbank' OR closing_at IS NULL OR closing_at='')) OR (status='open' AND source_key!='egypt-worldbank' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) OR (source_key='egypt-worldbank' AND status!='cancelled' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
       SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
       SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' AND (status!='closed' OR source_key!='egypt-worldbank') THEN 1 ELSE 0 END) AS undated
@@ -205,7 +205,7 @@ router.get('/contractor/opportunities', (req,res) => {
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
-    status:r.status==='cancelled'?'cancelled':(r.source_key==='egypt-worldbank' && r.closing_at && String(r.closing_at).slice(0,10)>=today?'open':(r.status==='closed'?(r.source_key==='egypt-worldbank' || r.closing_at?'closed':'undated'):(!r.closing_at?'undated':(String(r.closing_at).slice(0,10)<today?'closed':r.status)))),
+    status:r.status==='cancelled'?'cancelled':(r.source_key==='egypt-worldbank' && ['open','closed'].includes(r.status) && r.closing_at && String(r.closing_at).slice(0,10)>=today?'open':(r.status==='closed'?(r.source_key==='egypt-worldbank' || r.closing_at?'closed':'undated'):(!r.closing_at?'undated':(String(r.closing_at).slice(0,10)<today?'closed':r.status)))),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
   })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
 });
