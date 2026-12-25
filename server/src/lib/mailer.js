@@ -10,10 +10,11 @@ const { getDB, uid } = require('../db');
 const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 let transport = null;
 
-function enabled() { return !!(config.MAIL.resendApiKey || config.MAIL.host); }
+function enabled() { return !config.PREVIEW_SAFE_MODE && !!(config.MAIL.resendApiKey || config.MAIL.host); }
 
 /** إرسال عبر HTTPS API؛ لا يعتمد على منافذ SMTP المحظورة في Render Free. */
 async function sendViaResend(message, apiKey = config.MAIL.resendApiKey, fetchImpl = globalThis.fetch) {
+  if (config.PREVIEW_SAFE_MODE) throw new Error('Email delivery is disabled in preview safe mode.');
   if (!apiKey) throw new Error('RESEND_API_KEY is not configured');
   if (typeof fetchImpl !== 'function') throw new Error('HTTPS fetch is unavailable');
   const response = await fetchImpl('https://api.resend.com/emails', {
@@ -67,6 +68,7 @@ async function notifyNow(to, subject, text) {
 }
 
 async function sendOne(id) {
+  if (config.PREVIEW_SAFE_MODE) return false;
   const db = getDB();
   const row = db.prepare("SELECT * FROM email_outbox WHERE id=? AND status IN ('pending','failed') AND attempts<5").get(id);
   if (!row) return false;
