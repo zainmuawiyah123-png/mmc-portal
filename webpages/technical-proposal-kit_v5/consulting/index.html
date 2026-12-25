@@ -816,14 +816,14 @@ const sections=[...workspace.querySelectorAll('[data-consult-dept]')];
 const label=document.getElementById('consultantSelectedDepartment');
 const feed=document.getElementById('consultTenderResults');
 let tenderRows=null;
-const consultingSector=/consult|design|supervision|engineering service|استشار|تصميم|إشراف|هندسة/i;
+const consultingSector='consulting';
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statusAr={open:'مفتوح',closed:'مغلق',cancelled:'ملغي',undated:'دون موعد إغلاق'};
 function showTenderRows(){
  if(!feed)return;
  const state=document.getElementById('consultTenderStatus')?.value||'all';
  const query=(document.getElementById('consultTenderSearch')?.value||'').trim().toLowerCase();
- const rows=(tenderRows||[]).filter(o=>consultingSector.test(String(o.sector||'')))
+ const rows=(tenderRows||[]).filter(o=>String(o.sector||'').trim().toLowerCase()===consultingSector)
   .filter(o=>state==='all'||o.status===state)
   .filter(o=>!query||[o.title,o.authority,o.tenderNumber,o.sector].some(v=>String(v||'').toLowerCase().includes(query)));
  if(!rows.length){feed.innerHTML='<div class="empty">لا توجد إعلانات حالياً</div>';return;}
@@ -843,7 +843,7 @@ async function loadTenderRows(){
  feed.innerHTML='<div class="empty">جارٍ تحميل عطاءات الاستشاري من دليل العطاءات...</div>';
  try{
   if(!tenderRows){
-   const response=await fetch('/api/public/contractor/opportunities?status=all',{credentials:'same-origin',cache:'no-store'});
+   const response=await fetch('/api/public/contractor/opportunities?status=all&sector=consulting',{credentials:'same-origin',cache:'no-store'});
    const data=await response.json();
    if(!response.ok)throw new Error(data.error?.message||'تعذر تحميل عطاءات الاستشاري.');
    tenderRows=Array.isArray(data.opportunities)?data.opportunities:[];
