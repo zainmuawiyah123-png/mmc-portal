@@ -357,14 +357,18 @@ function start() {
   // bootstrap it separately here: with scheduled sync disabled that would
   // crawl and persist the same official notices twice on every deploy.
 
-  const jpmcSyncStartedAt = Date.now();
-  try {
-    const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
-    require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: true, ...result });
-    console.log(`[JPMC] verified snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
-  } catch (err) {
-    try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
-    console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+  if (!config.PREVIEW_SAFE_MODE) {
+    const jpmcSyncStartedAt = Date.now();
+    try {
+      const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
+      require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: true, ...result });
+      console.log(`[JPMC] verified snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
+    } catch (err) {
+      try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
+      console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+    }
+  } else {
+    console.log('[preview] تم تخطي استيراد بيانات JPMC في وضع المعاينة الآمن.');
   }
 
   const app = createApp();
@@ -395,7 +399,7 @@ function start() {
     // initial cycle (general/Jordan first, then UK). Avoid launching a duplicate
     // startup sync against the same SQLite database. Keep the legacy one-shot
     // fallback only when scheduled opportunity sync is explicitly disabled.
-    if (!config.OPPORTUNITY_SYNC_ENABLED) {
+    if (!config.PREVIEW_SAFE_MODE && !config.OPPORTUNITY_SYNC_ENABLED) {
       setTimeout(async () => {
         const scheduler = require('./lib/scheduler');
         try {
