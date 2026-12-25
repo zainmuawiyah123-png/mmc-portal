@@ -237,6 +237,21 @@ router.get('/consultant-opportunities', async (req,res) => {
   }
 });
 
+router.get('/consultant-opportunities/:id', async (req,res) => {
+  const configured = String(process.env.MMC_TENDER_DIRECTORY_UPSTREAM || '').trim();
+  let upstream;
+  try { upstream = new URL(configured); } catch (_) { return res.status(503).json({error:{code:'UPSTREAM_NOT_CONFIGURED'}}); }
+  if (upstream.protocol !== 'https:' || upstream.hostname !== 'mmc-portal-1.onrender.com') return res.status(503).json({error:{code:'UPSTREAM_NOT_ALLOWED'}});
+  try {
+    const target = new URL('/api/public/contractor/opportunities/'+encodeURIComponent(clean(req.params.id,180)), upstream.origin);
+    const upstreamResponse = await fetch(target,{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
+    const payload = await upstreamResponse.json();
+    res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+    res.setHeader('X-MMC-Data-Source','production-public-read-only');
+    return res.status(upstreamResponse.status).json(payload);
+  } catch (_) { return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر تحميل تفاصيل العطاء من دليل الإنتاج.'}}); }
+});
+
 router.get('/consulting/requests', (req,res) => {
   const db=getDB(), now=Math.floor(Date.now()/1000);
   const q=clean(req.query.q,120), discipline=clean(req.query.discipline,100), country=clean(req.query.country,2).toUpperCase();
