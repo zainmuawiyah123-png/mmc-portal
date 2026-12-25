@@ -25,6 +25,7 @@ function webhookConfigured() {
   return !!(config.PAYPAL.clientId && config.PAYPAL.clientSecret && config.PAYPAL.webhookId);
 }
 async function accessToken() {
+  if (config.PREVIEW_SAFE_MODE) throw new Error('PayPal operations are disabled in preview safe mode.');
   if (!config.PAYPAL.clientId || !config.PAYPAL.clientSecret) throw new Error('PayPal credentials are not configured.');
   const basic = Buffer.from(config.PAYPAL.clientId + ':' + config.PAYPAL.clientSecret).toString('base64');
   const response = await fetch(paypalBase() + '/v1/oauth2/token', {
