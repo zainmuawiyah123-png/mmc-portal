@@ -187,7 +187,7 @@ body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;backgr
 <a  href="#" data-consult-target="firmDocumentsList" data-ar="وثائق العطاء والسجل" data-en="Tender Documents & History">وثائق العطاء والسجل</a>
 <a  href="#" data-consult-target="firmTeam" data-ar="فريق الجهة والأعضاء" data-en="Entity Team & Members">فريق الجهة والأعضاء</a>
 <a  href="#" data-consult-target="firmMemberForm" data-ar="دعوة الأعضاء والصلاحيات" data-en="Invite Members & Permissions">دعوة الأعضاء والصلاحيات</a>
-<section class="module-group"><h3 data-ar="عطاءات الاستشاري" data-en="Consulting Tenders">عطاءات الاستشاري</h3><div class="muted" style="margin-bottom:10px">مصدر مباشر من تصنيف الاستشارات داخل دليل العطاءات · 20 USD شهرياً</div><div class="module-links" style="grid-template-columns:1fr"><label style="margin:0">حالة العطاءات<select id="consultTenderStatus"><option value="all">كل الحالات</option><option value="open">المفتوحة</option><option value="closed">المغلقة</option><option value="cancelled">الملغاة</option><option value="undated">دون موعد إغلاق</option></select></label><label style="margin:0">بحث في العطاءات<input id="consultTenderSearch" type="search" placeholder="ابحث بالعنوان أو الجهة أو رقم العطاء"></label><div id="consultTenderResults" aria-live="polite"><div class="empty">اضغط لعرض عطاءات الاستشاري.</div></div></div></section></div></section>
+</div></section>
 <section class="module-group"><h3 data-ar="إدارة المشتريات والعطاءات" data-en="Procurement & Tender Management">إدارة المشتريات والعطاءات</h3><div class="module-links">
 <a  href="#" data-consult-target="firmTenderMarket" data-ar="لوحة المشتريات" data-en="Procurement Dashboard">لوحة المشتريات</a>
 <a  href="#" data-consult-target="existing" data-ar="توثيق الجهة" data-en="Entity Verification">توثيق الجهة</a>
@@ -224,7 +224,15 @@ body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;backgr
 </div></section></div>
 <div class="notice" data-ar="هذه خريطة تنقل للأقسام والصفحات المتاحة. تظل بيانات التشغيل وتسجيل الدخول والصلاحيات محمية في صفحاتها الأصلية." data-en="This is a navigation map of available modules and pages. Operational data, sign-in, and permissions remain protected on their original pages.">هذه خريطة تنقل للأقسام والصفحات المتاحة. تظل بيانات التشغيل وتسجيل الدخول والصلاحيات محمية في صفحاتها الأصلية.</div>
 </section>
- <div id="consultantWorkspace" class="consult-workspace" hidden><button type="button" class="consult-return" id="consultantBackToDepartments">← العودة إلى الإدارات</button>
+<section class="panel" id="consultantTenderWorkspace" hidden>
+<div class="section-head"><h2>عطاءات الاستشاري</h2><button type="button" class="consult-return" id="consultantTenderBack">← العودة إلى البطاقات</button></div>
+<p class="muted">فرص الاستشارات والتصميم والإشراف من تصنيف الاستشارات في دليل العطاءات.</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+<label>حالة العطاءات<select id="consultTenderStatus"><option value="all">كل الحالات</option><option value="open">المفتوحة</option><option value="closed">المغلقة</option><option value="cancelled">الملغاة</option><option value="undated">دون موعد إغلاق</option></select></label>
+<label>بحث في العطاءات<input id="consultTenderSearch" type="search" placeholder="ابحث بالعنوان أو الجهة أو رقم العطاء"></label>
+</div>
+<div id="consultTenderResults" aria-live="polite"><div class="empty">اضغط لعرض عطاءات الاستشاري.</div></div>
+</section> <div id="consultantWorkspace" class="consult-workspace" hidden><button type="button" class="consult-return" id="consultantBackToDepartments">← العودة إلى الإدارات</button>
  <section id="dashboard" class="statgrid" data-consult-group="overview" data-consult-dept="office"><div class="stat">الفرص الاستشارية المتاحة<b id="statOpen">—</b></div><div class="stat">العروض المقدمة<b id="statProposals">—</b></div><div class="stat">العقود المسندة<b id="statContracts">—</b></div><div class="stat">الاشتراك الاحترافي<b>20 USD / شهر</b></div></section>
  <div id="message" class="status" data-consult-dept="office">جارٍ تحميل بيانات الحساب…</div>
  <section id="existing" data-consult-group="reports" class="panel" hidden data-consult-dept="office"><h2>ملف المكتب الاستشاري</h2><h3 id="firmName"></h3><p id="firmInfo"></p><p id="firmStatus" class="status"></p><p class="muted">خدمة الاطلاع على فرص وعطاءات الاستشارات متاحة ضمن الاشتراك الاحترافي بقيمة 20 دولاراً شهرياً. بوابة الدفع والتفعيل الآلي لم تُشغّل بعد، ولن يتم احتساب رسوم قبل تفعيلهما رسمياً.</p><h3>الوثائق القانونية والمهنية للمكتب</h3><p class="muted">ارفع شهادة التسجيل والرخص المهنية والضريبية والتأمين وسابقة الأعمال. تظهر هذه الوثائق لمدير الإدارة ضمن ملف المراجعة فقط.</p><form id="firmDocumentsForm"><div class="grid"><label>تصنيف الوثيقة<select name="kind"><option value="registration">شهادة التسجيل</option><option value="professional_license">رخصة مهنية</option><option value="tax_certificate">شهادة ضريبية</option><option value="insurance">التأمين المهني</option><option value="portfolio">سابقة الأعمال</option><option value="authorization">تفويض/وكالة</option><option value="other">أخرى</option></select></label><label>الملفات<input name="files" type="file" multiple required></label></div><button class="btn amber" type="submit">رفع الوثائق إلى ملف المراجعة</button></form><div id="firmDocumentsList" class="mine"></div></section>
@@ -843,19 +851,29 @@ async function loadTenderRows(){
   showTenderRows();
  }catch(err){feed.innerHTML='<div class="empty">'+esc(err.message||'تعذر تحميل العطاءات حالياً.')+'</div>';}
 }
+const tenderPanel=document.getElementById('consultantTenderWorkspace');
 function closeWorkspace(){workspace.hidden=true;sections.forEach(s=>s.hidden=true);}
 groups.forEach(g=>g.hidden=true);
 cards.forEach(card=>card.addEventListener('click',()=>{
- const i=Number(card.dataset.focusGroup),target=groups[i];
+ const i=Number(card.dataset.focusGroup);
+ cards.forEach(x=>x.classList.toggle('is-active',x===card));
+ const title=card.querySelector('b');
+ if(i===6){
+  nav.hidden=true;
+  closeWorkspace();
+  tenderPanel.hidden=false;
+  tenderPanel.scrollIntoView({behavior:'smooth',block:'start'});
+  loadTenderRows();
+  return;
+ }
+ const target=groups[i];
  if(!target)return;
+ tenderPanel.hidden=true;
  closeWorkspace();
  groups.forEach(g=>g.hidden=g!==target);
- cards.forEach(x=>x.classList.toggle('is-active',x===card));
  nav.hidden=false;
- const title=card.querySelector('b');
  if(label&&title)label.textContent=title.textContent;
  nav.scrollIntoView({behavior:'smooth',block:'start'});
- if(i===6)loadTenderRows();
 }));
 nav.querySelectorAll('[data-consult-target]').forEach(link=>link.addEventListener('click',e=>{
  e.preventDefault();
@@ -872,6 +890,10 @@ document.getElementById('consultTenderStatus')?.addEventListener('change',showTe
 document.getElementById('consultTenderSearch')?.addEventListener('input',showTenderRows);
 document.getElementById('consultantBackToDepartments')?.addEventListener('click',()=>{
  closeWorkspace();nav.hidden=false;nav.scrollIntoView({behavior:'smooth',block:'start'});
+});
+document.getElementById('consultantTenderBack')?.addEventListener('click',()=>{
+ tenderPanel.hidden=true;cards.forEach(x=>x.classList.remove('is-active'));
+ document.querySelector('.erp-launchpad')?.scrollIntoView({behavior:'smooth',block:'start'});
 });
 })();
 </script></body></html>
