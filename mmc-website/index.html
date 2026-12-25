@@ -234,6 +234,47 @@ body[dir=rtl] .hub-caption{direction:rtl}
 .hub-consultant{background:linear-gradient(135deg,#568fe0 0%,#3156a7 100%) !important}
 .hub-link:hover{filter:brightness(1.08);box-shadow:0 22px 48px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.28) !important}
 
+
+/* Circular portal buttons instead of rectangular cards */
+.hub-link{
+ width:184px !important;height:184px !important;min-width:0 !important;
+ padding:18px !important;border-radius:50% !important;
+ flex-direction:column !important;justify-content:center !important;
+ gap:9px !important;text-align:center !important;
+ border:2px solid rgba(255,255,255,.62) !important;
+ box-shadow:0 16px 38px rgba(0,0,0,.30),inset 0 2px 0 rgba(255,255,255,.25) !important;
+}
+.hub-link i{width:48px !important;height:48px !important;border-radius:50% !important;font-size:23px !important}
+.hub-link span{display:flex !important;flex-direction:column !important;align-items:center !important;gap:5px !important;flex:none !important}
+.hub-link b{font-size:13px !important;line-height:1.25 !important}
+.hub-link small{font-size:10px !important}
+.hub-link em{position:absolute;top:25px;right:31px;font-size:15px !important}
+.hub-tenders{top:3% !important;left:50% !important;transform:translateX(-50%) !important}
+.hub-tenders:hover{transform:translateX(-50%) translateY(-5px) !important}
+.hub-contractor{right:3% !important;top:50% !important;transform:translateY(-50%) !important}
+.hub-contractor:hover{transform:translateY(calc(-50% - 5px)) !important}
+.hub-procurement{bottom:3% !important;left:50% !important;transform:translateX(-50%) !important}
+.hub-procurement:hover{transform:translateX(-50%) translateY(-5px) !important}
+.hub-consultant{left:3% !important;top:50% !important;transform:translateY(-50%) !important}
+.hub-consultant:hover{transform:translateY(calc(-50% - 5px)) !important}
+@media(max-width:760px){
+ .hub-link{width:142px !important;height:142px !important;padding:12px !important;gap:6px !important}
+ .hub-link i{width:36px !important;height:36px !important;font-size:19px !important}
+ .hub-link b{font-size:11px !important}
+ .hub-link small{font-size:9px !important}
+ .hub-link em{top:19px;right:23px;font-size:12px !important}
+ .hub-tenders{top:3% !important}
+ .hub-procurement{bottom:3% !important}
+ .hub-contractor{right:1% !important}
+ .hub-consultant{left:1% !important}
+}
+@media(max-width:390px){
+ .hub-link{width:128px !important;height:128px !important;padding:9px !important;gap:5px !important}
+ .hub-link i{width:32px !important;height:32px !important;font-size:17px !important}
+ .hub-link b{font-size:10px !important}
+ .hub-link small{font-size:8px !important}
+}
+
 </style>
 </head>
 <body>
