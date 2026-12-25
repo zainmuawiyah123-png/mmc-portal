@@ -1,5 +1,6 @@
 'use strict';
 const express = require('express');
+const config = require('../config');
 const { getDB, uid } = require('../db');
 const { E, wrap } = require('../lib/errors');
 const A = require('../lib/auth');
@@ -8,6 +9,13 @@ const { audit } = require('../lib/audit');
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 
 const router = express.Router();
+// Preview safe mode blocks every admin-triggered external tender sync/import endpoint.
+router.use((req, res, next) => {
+ if (config.PREVIEW_SAFE_MODE && /^\\/admin\\/(?:sync|import)\\//.test(req.path)) {
+  return res.status(503).json({ error: 'Tender synchronization is disabled in preview safe mode.' });
+ }
+ next();
+});
 const clean = (v, n=500) => String(v == null ? '' : v).trim().slice(0,n);
 const escapeDownloadHtml = value => String(value == null ? '' : value)
  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
