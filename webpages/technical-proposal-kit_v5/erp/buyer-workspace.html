@@ -82,7 +82,7 @@ body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;backgr
 <button class="launch-card tone-rose" data-focus-group="5"><span class="launch-icon">▦</span><b data-erp-ar="المخزون والأصول والتقارير" data-erp-en="Inventory, Assets & Reports">المخزون والأصول والتقارير</b><small data-erp-ar="المستودعات وحركات المخزون والأصول ومؤشرات الأداء" data-erp-en="Warehouses, stock movements, assets and performance">المستودعات وحركات المخزون والأصول ومؤشرات الأداء</small><span class="launch-arrow" data-erp-ar="استعراض الأقسام ←" data-erp-en="Explore sections ←">استعراض الأقسام ←</span></button>
 </div></section>
 <main>
-<section class="panel"><div class="section-head"><h2>مراكز العمل</h2><span class="muted">الوحدات التشغيلية للجهة المشترية</span></div>
+<section class="panel" id="buyerWorkspacePanel" hidden><div class="section-head"><h2>الأقسام التشغيلية</h2><span class="muted" id="buyerSelectedDepartment"></span></div>
 <div class="module-groups" id="buyerModuleGroups">
 <section class="module-group"><h3 data-ar="إدارة الجهة الطالبة" data-en="Requesting Entity Management">إدارة الجهة الطالبة</h3><div class="module-links">
 <a href="../org/index.html" data-ar="طلبات الجهة وإدارة الطلبات" data-en="Organization Requests & Request Management">طلبات الجهة وإدارة الطلبات</a>
@@ -128,7 +128,7 @@ body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;backgr
 </div></section></div>
 <div class="notice" data-ar="هذه خريطة تنقل للأقسام والصفحات المتاحة. تظل بيانات التشغيل وتسجيل الدخول والصلاحيات محمية في صفحاتها الأصلية." data-en="This is a navigation map of available modules and pages. Operational data, sign-in, and permissions remain protected on their original pages.">هذه خريطة تنقل للأقسام والصفحات المتاحة. تظل بيانات التشغيل وتسجيل الدخول والصلاحيات محمية في صفحاتها الأصلية.</div>
 </section>
-<section class="panel" style="margin-top:16px"><div class="section-head"><h2>ملاحظات المعاينة</h2></div><div class="feed"><div class="feed-item">هذه واجهة مراجعة للتنقل فقط، ولا تعرض سجلات جهة أو بيانات تشغيلية.</div><div class="feed-item">اختر إحدى الدوائر الأربع لفتح الصفحة المقابلة في المنصة الرئيسية.</div><div class="feed-item">تسجيل الدخول والاشتراكات والصلاحيات الفعلية تبقى كما هي في النظام التشغيلي.</div></div></section>
+
 </main></div>
 <script>
 (function(){
@@ -260,5 +260,5 @@ $('logoutERP').addEventListener('click',async()=>{try{await API.logout()}finally
 boot();
 })();
 </script>
-<script>(function(){const cards=[...document.querySelectorAll('[data-focus-group]')],groups=[...document.querySelectorAll('#buyerModuleGroups .module-group')];cards.forEach(card=>card.addEventListener('click',()=>{const i=Number(card.dataset.focusGroup),target=groups[i];if(!target)return;cards.forEach(x=>x.classList.toggle('is-active',x===card));groups.forEach(x=>x.classList.toggle('is-focused',x===target));target.scrollIntoView({behavior:'smooth',block:'center'});}));function lang(){const l=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('[data-erp-ar][data-erp-en]').forEach(x=>{x.textContent=x.getAttribute('data-erp-'+l)});}window.addEventListener('mmc:lang',lang);new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});lang();})();</script>
+<script>(function(){const cards=[...document.querySelectorAll('[data-focus-group]')],groups=[...document.querySelectorAll('#buyerModuleGroups .module-group')],panel=document.getElementById('buyerWorkspacePanel'),label=document.getElementById('buyerSelectedDepartment');groups.forEach(g=>g.hidden=true);cards.forEach(card=>card.addEventListener('click',()=>{const i=Number(card.dataset.focusGroup),target=groups[i];if(!target)return;cards.forEach(x=>x.classList.toggle('is-active',x===card));groups.forEach(x=>{x.hidden=x!==target;x.classList.toggle('is-focused',x===target)});panel.hidden=false;const title=card.querySelector('b');if(label&&title)label.textContent=title.textContent;panel.scrollIntoView({behavior:'smooth',block:'start'});}));function lang(){const l=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('[data-erp-ar][data-erp-en]').forEach(x=>{x.textContent=x.getAttribute('data-erp-'+l)});}window.addEventListener('mmc:lang',lang);new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});lang();})();</script>
 </body></html>
