@@ -808,7 +808,8 @@ function showDepartment(index,card){
  if(!allowed.length)return;
  if(workspace)workspace.hidden=false;
  sections.forEach(section=>{
-  section.hidden=!allowed.includes(section.dataset.consultDept);
+  const visible=allowed.includes(section.dataset.consultDept)&&!(index===5&&section.id==='plans');
+  section.hidden=!visible;
  });
  if(label){
   const title=card?.querySelector('b');
