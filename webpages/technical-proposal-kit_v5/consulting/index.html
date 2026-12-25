@@ -775,21 +775,46 @@ const sections=[...workspace.querySelectorAll('[data-consult-dept]')];
 const label=document.getElementById('consultantSelectedDepartment');
 const feed=document.getElementById('consultTenderResults');
 const tenderPanel=document.getElementById('consultantTenderWorkspace');
+const planPanel=document.getElementById('plans');
 let tenderRows=null;
 const consultingSector='consulting';
+const departmentSections={
+  0:['office'],
+  1:['procurement','opportunities'],
+  2:['awards'],
+  3:['finance'],
+  4:['hr'],
+  5:['assets']
+};
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statusAr={open:'مفتوح',closed:'مغلق',cancelled:'ملغي',undated:'دون موعد إغلاق'};
-function closeWorkspace(){
- workspace.hidden=true;
- sections.forEach(s=>s.hidden=true);
-}
-function showOnlyGroup(index){
- groups.forEach((g,i)=>{
-  const active=i===index;
-  g.hidden=!active;
-  g.classList.toggle('is-active',active);
-  g.setAttribute('aria-hidden',String(!active));
+function setCards(active){
+ cards.forEach(card=>{
+  const selected=card===active;
+  card.classList.toggle('is-active',selected);
+  card.setAttribute('aria-expanded',String(selected));
  });
+}
+function hideDepartmentContent(){
+ if(workspace)workspace.hidden=true;
+ sections.forEach(section=>{section.hidden=true;});
+ if(nav)nav.hidden=true;
+ groups.forEach(group=>{group.hidden=true;group.classList.remove('is-active');group.setAttribute('aria-hidden','true');});
+ if(tenderPanel)tenderPanel.hidden=true;
+}
+function showDepartment(index,card){
+ hideDepartmentContent();
+ const allowed=departmentSections[index]||[];
+ if(!allowed.length)return;
+ if(workspace)workspace.hidden=false;
+ sections.forEach(section=>{
+  section.hidden=!allowed.includes(section.dataset.consultDept);
+ });
+ if(label){
+  const title=card?.querySelector('b');
+  label.textContent=title?title.textContent:'';
+ }
+ workspace?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function showTenderRows(){
  if(!feed)return;
@@ -823,71 +848,34 @@ async function loadTenderRows(){
   showTenderRows();
  }catch(err){feed.innerHTML='<div class="empty">'+esc(err.message||'تعذر تحميل العطاءات حالياً.')+'</div>';}
 }
+hideDepartmentContent();
 cards.forEach(card=>card.setAttribute('aria-expanded','false'));
-groups.forEach(g=>{g.hidden=true;g.classList.remove('is-active');g.setAttribute('aria-hidden','true');});
-closeWorkspace();
-if(nav)nav.hidden=true;
-if(tenderPanel)tenderPanel.hidden=true;
 cards.forEach(card=>card.addEventListener('click',()=>{
  const index=Number(card.dataset.focusGroup);
- cards.forEach(x=>{
-  const active=x===card;
-  x.classList.toggle('is-active',active);
-  x.setAttribute('aria-expanded',String(active));
- });
- closeWorkspace();
+ setCards(card);
  if(index===6){
-  if(nav)nav.hidden=true;
-  showOnlyGroup(-1);
-  tenderPanel.hidden=false;
-  tenderPanel.scrollIntoView({behavior:'smooth',block:'start'});
+  hideDepartmentContent();
+  if(tenderPanel)tenderPanel.hidden=false;
+  tenderPanel?.scrollIntoView({behavior:'smooth',block:'start'});
   loadTenderRows();
   return;
  }
  if(index===7){
-  if(nav)nav.hidden=true;
-  if(tenderPanel)tenderPanel.hidden=true;
-  showOnlyGroup(-1);
-  workspace.hidden=false;
-  const planPanel=document.getElementById('plans');
+  hideDepartmentContent();
+  if(workspace)workspace.hidden=false;
   if(planPanel){planPanel.hidden=false;planPanel.scrollIntoView({behavior:'smooth',block:'start'});}
   return;
  }
- const group=groups[index];
- if(!group)return;
- if(tenderPanel)tenderPanel.hidden=true;
- showOnlyGroup(index);
- nav.hidden=false;
- const title=card.querySelector('b');
- if(label&&title)label.textContent=title.textContent;
- nav.scrollIntoView({behavior:'smooth',block:'start'});
-}));
-nav?.querySelectorAll('[data-consult-target]').forEach(link=>link.addEventListener('click',event=>{
- event.preventDefault();
- const target=document.getElementById(link.dataset.consultTarget);
- if(!target)return;
- const section=target.closest('.panel')||target.closest('[data-consult-dept]')||target;
- if(nav)nav.hidden=true;
- if(tenderPanel)tenderPanel.hidden=true;
- closeWorkspace();
- workspace.hidden=false;
- section.hidden=false;
- target.scrollIntoView({behavior:'smooth',block:'start'});
+ showDepartment(index,card);
 }));
 document.getElementById('consultTenderStatus')?.addEventListener('change',showTenderRows);
 document.getElementById('consultTenderSearch')?.addEventListener('input',showTenderRows);
 document.getElementById('consultantBackToDepartments')?.addEventListener('click',()=>{
- closeWorkspace();
- showOnlyGroup(-1);
- cards.forEach(x=>{x.classList.remove('is-active');x.setAttribute('aria-expanded','false');});
- if(tenderPanel)tenderPanel.hidden=true;
- if(nav)nav.hidden=true;
+ hideDepartmentContent();setCards(null);
  document.querySelector('.erp-launchpad')?.scrollIntoView({behavior:'smooth',block:'start'});
 });
 document.getElementById('consultTenderBack')?.addEventListener('click',()=>{
- if(tenderPanel)tenderPanel.hidden=true;
- cards.forEach(x=>{x.classList.remove('is-active');x.setAttribute('aria-expanded','false');});
- if(nav)nav.hidden=true;
+ hideDepartmentContent();setCards(null);
  document.querySelector('.erp-launchpad')?.scrollIntoView({behavior:'smooth',block:'start'});
 });
 })();
