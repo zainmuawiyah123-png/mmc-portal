@@ -50,7 +50,41 @@ html[dir="ltr"] .consult-side{right:auto;left:18px}
 .consult-menu-backdrop.is-open{display:block}
 .consult-side a{display:block!important}
 @media(max-width:900px){.consult-layout{display:block!important;padding:10px}.consult-side{position:fixed!important;display:none!important;grid-template-columns:none!important;top:68px!important;max-height:calc(100vh - 82px)!important}.consult-side.is-open{display:block!important}.consult-side-title{grid-column:auto!important}}
-</style></head>
+</style>
+<style id="mmc-erp-visual-refresh">
+/* MMC ERP visual refresh — consulting portal */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&display=swap');
+:root{--consult-ink:#12243a;--consult-line:#dce5ef;--consult-gold:#c58d3d}
+body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;background:radial-gradient(ellipse at 8% 0%,#e1ebf8 0,transparent 34%),linear-gradient(145deg,#f5f8fc,#eaf0f7)!important;color:var(--consult-ink)}
+.consult-layout{max-width:1580px!important;padding:20px 22px 50px!important}
+.consult-side{background:linear-gradient(165deg,#10243d,#1b3b5d)!important;border:1px solid #355777!important;border-radius:18px!important;box-shadow:0 16px 36px rgba(15,39,65,.18)!important;padding:15px!important}
+.consult-side-title{color:#fff!important;border-color:#ffffff25!important;font-size:16px!important}
+.consult-side a{color:#d7e3ef!important;border-radius:10px!important;padding:11px 12px!important;font-size:13px!important;transition:.18s}
+.consult-side a:hover,.consult-side a.active{background:#ffffff18!important;color:#fff!important}
+.panel,.request,.plan-card,.stat{border:1px solid #dce5ef!important;border-radius:18px!important;box-shadow:0 12px 30px rgba(18,42,68,.07)!important;background:linear-gradient(150deg,#fff,#f9fbfe)!important}
+.panel{padding:22px!important;margin:16px 0!important}
+.panel h2,.panel h3{font-weight:800!important;color:#173b60!important}
+.panel h2{font-size:21px!important;border-bottom:1px solid #e8eef5;padding-bottom:12px}
+.panel h3{font-size:17px!important}
+.statgrid{gap:14px!important}
+.stat{padding:18px!important}
+.stat b{font-size:30px!important;color:#1b4b72!important}
+.eyebrow{color:#b47a2d!important;font-size:12px!important;letter-spacing:.2px}
+.request{padding:20px!important}
+.request h3{font-size:19px!important;color:#173b60!important}
+.request form{border-color:#e5edf4!important}
+.plan-card{padding:21px!important}
+.plan-price{font-size:30px!important;color:#1b4b72!important}
+.workflow-steps>div{border:1px solid #dce5ef!important;border-radius:13px!important;background:#f4f8fc!important;padding:15px!important}
+input,select,textarea{border-color:#d7e1eb!important;border-radius:10px!important;padding:12px!important;font:inherit!important}
+button,.btn{border-radius:10px!important;font-family:inherit!important}
+.status,.mine{border-radius:11px!important}
+.consult-menu-trigger{border-radius:11px!important;border-color:#cbd8e5!important;box-shadow:0 5px 12px #17365d10}
+@media(max-width:900px){.consult-layout{padding:10px!important}.consult-side{background:linear-gradient(165deg,#10243d,#1b3b5d)!important}.consult-side a{color:#e1eaf3!important}}
+@media(max-width:600px){.panel{padding:15px!important;border-radius:15px!important}.statgrid{gap:9px!important}.stat{padding:13px!important}.stat b{font-size:25px!important}.request{padding:15px!important}}
+
+</style>
+</head>
 <body>
 <header class="p-top"><div class="brand"><span class="mark">M</span><span><span>MMC / TenderWise</span><small>Consulting Office Management Portal</small></span></div><div class="spacer"></div><button class="consult-menu-trigger" id="consultMenuToggle" type="button" aria-label="فتح القائمة / Open menu" aria-controls="consultMenu" aria-expanded="false"><span></span><span></span><span></span></button><a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fconsulting%2F">تسجيل الدخول</a><a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html?role=consultant">تسجيل مكتب استشاري</a><span id="user"></span><button class="btn ghost" id="logout" type="button">خروج</button><div class="consult-lang" role="group" aria-label="Language"><button type="button" data-lang-btn="ar" class="on">AR</button><button type="button" data-lang-btn="en">EN</button></div></header><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script>
 <div class="consult-menu-backdrop" id="consultMenuBackdrop"></div><div class="consult-layout"><aside class="consult-side" id="consultMenu"><div class="consult-side-title">أقسام المكتب الاستشاري</div>
