@@ -699,6 +699,10 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   if(!active.hidden)active.querySelector('span').textContent=(isEn()?'Sector: ':'التصنيف الحالي: ')+(categoryLabels[selectedCategory]?.[isEn()?1:0]||selectedCategory);
   load();
  }));
+ const requestedSector=new URLSearchParams(window.location.search).get('sector');
+ if(requestedSector && document.querySelector('#opp-categories [data-category="'+CSS.escape(requestedSector)+'"]')){
+  document.querySelector('#opp-categories [data-category="'+CSS.escape(requestedSector)+'"]').click();
+ }
  document.getElementById('opp-clear-category').addEventListener('click',()=>document.querySelector('#opp-categories [data-category="all"]').click());
  window.reloadTenderList=load;
  fetch('/api/demo-sso/presenter-status',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(info=>{if(info&&info.demo)markDemoFullAccess()}).catch(()=>{});
