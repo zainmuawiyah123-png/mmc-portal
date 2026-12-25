@@ -20,7 +20,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const r3 = (n) => Math.round(n * 1000) / 1000;
 const f3 = (n) => r3(n).toFixed(3);
 
-const enabled = () => config.EINVOICE.enabled;
+const enabled = () => !config.PREVIEW_SAFE_MODE && config.EINVOICE.enabled;
 function missingConfig() {
   const c = config.EINVOICE, m = [];
   if (!c.clientId) m.push('JOFOTARA_CLIENT_ID');
@@ -87,6 +87,7 @@ function ensureSubmission(invoiceId) {
 }
 
 async function send(xml) {
+  if (config.PREVIEW_SAFE_MODE) throw new Error('JoFotara submission is disabled in preview safe mode.');
   const c = config.EINVOICE, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
   try {
     const res = await fetch(c.url, { method: 'POST', signal: ctl.signal,
@@ -100,6 +101,7 @@ async function send(xml) {
 
 /** يرسل فاتورة واحدة. لا يرمي أخطاء: يسجّل النتيجة في einvoice_submissions. */
 async function submit(invoiceId) {
+  if (!enabled()) return null;
   const db = getDB();
   try {
     const miss = missingConfig();
