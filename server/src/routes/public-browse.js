@@ -5,6 +5,18 @@ const express = require('express');
 const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
+
+// A consultant notice must describe a professional advisory/design/supervision
+// service, not merely mention a consultant or engineering in the buyer/source.
+const isConsultingOpportunity = (item={}) => {
+  const sector = String(item.sector || '').trim();
+  const title = String(item.title || '');
+  const summary = String(item.summary || item.description || item.scope || '');
+  const text = [title, summary, sector].join(' ');
+  const negative = /(?:غير\s*(?:ال)?استشار|non[\s-]*(?:consult|consulting|consultancy)|construction|civil works|building works|road works|supply|supplies|materials|equipment|procurement of|installation|execution|rehabilitation|maintenance|operation|rental|توريد|تزويد|مواد|معدات|إنشاءات|مقاولات|تنفيذ|تركيب|صيانة|تشغيل|تأجير|أعمال\s*(?:مدنية|إنشائية))/i;
+  if (negative.test(text)) return false;
+  return /consult(?:ant|ancy|ing)?\s*(?:services?|firm|assignment)?|architect(?:ural)?\s*(?:design|services)?|engineering\s+(?:design|consult(?:ing|ancy)?|supervision|services)|feasibility\s+(?:study|studies)|technical\s+assistance|project\s+management\s+(?:consult|services)|quantity\s+survey(?:ing)?|environmental\s+(?:study|assessment|consult)|social\s+(?:impact\s+)?assessment|design\s+services|supervision\s+services|استشار|خدمات\s*هندسية|تصميم\s*(?:هندسي|معماري)|إشراف\s*(?:هندسي|على\s*المشاريع)|دراسة\s*جدوى|دراسات\s*جدوى|إدارة\s*المشاريع|مسح\s*(?:كميات|هندسي|طبوغرافي)|تقييم\s*(?:بيئي|اجتماعي)/i.test(text);
+};
 const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename, apcOneDriveFolderDownloadUrl } = require('../lib/public-tender-documents');
 const { AppError } = require('../lib/errors');
 const { getVerifiedJonepsNoticeUrl, isVerifiedJonepsNoticeUrl } = require('../lib/joneps-sync');
@@ -233,17 +245,8 @@ router.get('/consultant-opportunities', async (req,res) => {
       signal:AbortSignal.timeout(12000)
     });
     const payload = await upstreamResponse.json();
-    // Consultant directory must never expose the general contractor tender feed.
-    // Keep only clearly consulting-related notices and explicitly reject
-    // records whose sector labels them as non-consulting.
     if (upstreamResponse.ok && Array.isArray(payload.opportunities)) {
-      const consultingNotice = (item) => {
-        const sector = String(item.sector || '').trim();
-        if (/(?:غير\\s*(?:ال)?استشار|non[\\s-]*(?:consult|consulting|consultancy))/i.test(sector)) return false;
-        const text = [sector, item.title, item.summary].map(value => String(value || '')).join(' ');
-        return /consult(?:ant|ancy|ing)?|architect(?:ural)?|engineering\\s+(?:design|consult|supervision|services)|feasibility\\s+(?:study|studies)|technical\\s+assistance|project\\s+management|survey(?:ing)?|master\\s+plan|design|supervision|استشار|تصميم|إشراف|دراسات?\\s*(?:جدوى|هندسية)|مسح\\s*(?:هندسي|طبوغرافي)|إدارة\\s*المشاريع|خدمات\\s*هندسية/i.test(text);
-      };
-      payload.opportunities = payload.opportunities.filter(consultingNotice);
+      payload.opportunities = payload.opportunities.filter(isConsultingOpportunity);
       payload.count = payload.opportunities.length;
     }
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
@@ -268,6 +271,10 @@ router.get('/consultant-opportunities/:id', async (req,res) => {
     if(req.get('authorization')) headers.authorization=req.get('authorization');
     const upstreamResponse = await fetch(target,{headers,signal:AbortSignal.timeout(12000)});
     const payload = await upstreamResponse.json();
+    const opportunity = payload && (payload.opportunity || payload.data?.opportunity);
+    if (upstreamResponse.ok && (!opportunity || !isConsultingOpportunity(opportunity))) {
+      return res.status(404).json({error:{code:'CONSULTANT_OPPORTUNITY_NOT_FOUND',message:'هذا الإعلان ليس ضمن عطاءات الاستشارات.'}});
+    }
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
     res.setHeader('X-MMC-Data-Source','production-public-read-only');
     return res.status(upstreamResponse.status).json(payload);
@@ -293,12 +300,20 @@ router.get('/consultant-opportunities/:id/official-source', async (req,res) => {
       const value=clean(req.query[key], key==='fallbackUrl'?1200:8);
       if(value) target.searchParams.set(key,value);
     }
-    const headers={accept:req.get('accept')||'application/json'};
-    // Forward only the credentials needed for the upstream's existing
-    // entitlement middleware; never synthesize or bypass subscription access.
+    const headers={accept:'application/json'};
     if(req.get('cookie')) headers.cookie=req.get('cookie');
     if(req.get('authorization')) headers.authorization=req.get('authorization');
-    const upstreamResponse=await fetch(target,{method:'GET',headers,redirect:'manual',signal:AbortSignal.timeout(12000)});
+    // Validate the notice classification before invoking the paid official-source route.
+    const detailTarget=new URL('/api/public/contractor/opportunities/'+id,upstream.origin);
+    const detailResponse=await fetch(detailTarget,{headers,signal:AbortSignal.timeout(12000)});
+    const detailPayload=await detailResponse.json();
+    const opportunity=detailPayload && (detailPayload.opportunity || detailPayload.data?.opportunity);
+    if(!detailResponse.ok) return res.status(detailResponse.status).json(detailPayload);
+    if(!opportunity || !isConsultingOpportunity(opportunity)) {
+      return res.status(404).json({error:{code:'CONSULTANT_OPPORTUNITY_NOT_FOUND',message:'هذا الإعلان ليس ضمن عطاءات الاستشارات.'}});
+    }
+    // The production route remains authoritative for tenders_10 entitlement.
+    const upstreamResponse=await fetch(target,{method:'GET',headers:{...headers,accept:req.get('accept')||'application/json'},redirect:'manual',signal:AbortSignal.timeout(12000)});
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-MMC-Data-Source','production-public-read-only');
     const location=upstreamResponse.headers.get('location');
