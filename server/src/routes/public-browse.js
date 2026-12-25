@@ -206,6 +206,37 @@ router.get('/contractor/opportunities', (req,res) => {
   })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
 });
 
+// Read-only consultant-directory bridge for isolated preview deployments.
+// It proxies only the public sanitized listing; it never writes to the production DB.
+router.get('/consultant-opportunities', async (req,res) => {
+  const configured = String(process.env.MMC_TENDER_DIRECTORY_UPSTREAM || '').trim();
+  let upstream;
+  try { upstream = new URL(configured); } catch (_) {
+    return res.status(503).json({error:{code:'UPSTREAM_NOT_CONFIGURED',message:'مصدر دليل العطاءات غير مربوط في هذه المعاينة.'}});
+  }
+  if (upstream.protocol !== 'https:' || upstream.hostname !== 'mmc-portal-1.onrender.com') {
+    return res.status(503).json({error:{code:'UPSTREAM_NOT_ALLOWED',message:'مصدر دليل العطاءات غير مسموح.'}});
+  }
+  const target = new URL('/api/public/contractor/opportunities', upstream.origin);
+  for (const key of ['q','country','source','status']) {
+    const value = clean(req.query[key], key === 'q' ? 120 : 80);
+    if (value) target.searchParams.set(key, value);
+  }
+  try {
+    const upstreamResponse = await fetch(target, {
+      method:'GET',
+      headers:{accept:'application/json'},
+      signal:AbortSignal.timeout(12000)
+    });
+    const payload = await upstreamResponse.json();
+    res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+    res.setHeader('X-MMC-Data-Source','production-public-read-only');
+    return res.status(upstreamResponse.status).json(payload);
+  } catch (error) {
+    return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر جلب عطاءات دليل الإنتاج حالياً.'}});
+  }
+});
+
 router.get('/consulting/requests', (req,res) => {
   const db=getDB(), now=Math.floor(Date.now()/1000);
   const q=clean(req.query.q,120), discipline=clean(req.query.discipline,100), country=clean(req.query.country,2).toUpperCase();
