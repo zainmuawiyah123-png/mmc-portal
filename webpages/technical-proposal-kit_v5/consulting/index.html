@@ -157,7 +157,9 @@ button,.btn{border-radius:10px!important;font-family:inherit!important}
 <h3>الفواتير والتحصيلات</h3><div id="consultInvoices" class="request"></div>
 <h3>دفتر القيود</h3><div id="consultJournals" class="request"></div>
 <h3>سجل التحصيلات</h3><div id="consultPayments" class="request"></div>
-<h3>المخزون والأصول الثابتة · Inventory & Assets</h3>
+
+</section>
+<section id="consultInventory" data-consult-dept="assets" class="panel" hidden><h2>المخزون والأصول والتقارير</h2><h3>المخزون والأصول الثابتة · Inventory & Assets</h3>
 <div class="grid">
  <article class="request"><h3>إنشاء مستودع</h3><form id="consultWarehouseForm" class="grid"><input name="code" placeholder="رمز المستودع" required><input name="name" placeholder="اسم المستودع" required><input name="address" placeholder="الموقع"><button class="btn amber" type="submit">حفظ المستودع</button></form><div id="consultWarehouses"></div></article>
  <article class="request"><h3>تعريف صنف</h3><form id="consultItemForm" class="grid"><input name="sku" placeholder="رمز الصنف" required><input name="name" placeholder="اسم الصنف" required><select name="itemType"><option value="material">مواد</option><option value="equipment">معدات</option><option value="consumable">مستهلكات</option><option value="spare_part">قطع غيار</option></select><input name="unit" placeholder="الوحدة" value="unit"><input name="reorderLevel" type="number" min="0" step="0.01" value="0"><button class="btn amber" type="submit">حفظ الصنف</button></form><div id="consultItems"></div></article>
