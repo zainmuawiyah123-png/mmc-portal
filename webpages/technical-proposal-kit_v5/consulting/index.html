@@ -880,10 +880,7 @@ cards.forEach(card=>card.addEventListener('click',()=>{
  const index=Number(card.dataset.focusGroup);
  setCards(card);
  if(index===6){
-  hideDepartmentContent();
-  if(tenderPanel)tenderPanel.hidden=false;
-  tenderPanel?.scrollIntoView({behavior:'smooth',block:'start'});
-  loadTenderRows();
+  window.location.assign('../tender-opportunities/index.html?sector=consulting#opp-results');
   return;
  }
  if(index===7){
