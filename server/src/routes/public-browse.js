@@ -252,6 +252,44 @@ router.get('/consultant-opportunities/:id', async (req,res) => {
   } catch (_) { return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر تحميل تفاصيل العطاء من دليل الإنتاج.'}}); }
 });
 
+
+// Consultant bridge for the paid official-source navigation. Keep the
+// production handler authoritative for subscription checks and URL validation.
+router.get('/consultant-opportunities/:id/official-source', async (req,res) => {
+  const configured = String(process.env.MMC_TENDER_DIRECTORY_UPSTREAM || '').trim();
+  let upstream;
+  try { upstream = new URL(configured); } catch (_) {
+    return res.status(503).json({error:{code:'UPSTREAM_NOT_CONFIGURED',message:'مصدر دليل العطاءات غير مربوط في هذه المعاينة.'}});
+  }
+  if (upstream.protocol !== 'https:' || upstream.hostname !== 'mmc-portal-1.onrender.com') {
+    return res.status(503).json({error:{code:'UPSTREAM_NOT_ALLOWED',message:'مصدر دليل العطاءات غير مسموح.'}});
+  }
+  try {
+    const id=encodeURIComponent(clean(req.params.id,180));
+    const target=new URL('/api/public/contractor/opportunities/'+id+'/official-source',upstream.origin);
+    for (const key of ['redirect','fallbackUrl','listing']) {
+      const value=clean(req.query[key], key==='fallbackUrl'?1200:8);
+      if(value) target.searchParams.set(key,value);
+    }
+    const headers={accept:req.get('accept')||'application/json'};
+    // Forward only the credentials needed for the upstream's existing
+    // entitlement middleware; never synthesize or bypass subscription access.
+    if(req.get('cookie')) headers.cookie=req.get('cookie');
+    if(req.get('authorization')) headers.authorization=req.get('authorization');
+    const upstreamResponse=await fetch(target,{method:'GET',headers,redirect:'manual',signal:AbortSignal.timeout(12000)});
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('X-MMC-Data-Source','production-public-read-only');
+    const location=upstreamResponse.headers.get('location');
+    if(location) res.setHeader('Location',location);
+    const contentType=upstreamResponse.headers.get('content-type');
+    if(contentType) res.setHeader('Content-Type',contentType);
+    const body=await upstreamResponse.arrayBuffer();
+    return res.status(upstreamResponse.status).send(Buffer.from(body));
+  } catch (_) {
+    return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر فتح المصدر الرسمي من دليل الإنتاج حالياً.'}});
+  }
+});
+
 router.get('/consulting/requests', (req,res) => {
   const db=getDB(), now=Math.floor(Date.now()/1000);
   const q=clean(req.query.q,120), discipline=clean(req.query.discipline,100), country=clean(req.query.country,2).toUpperCase();
