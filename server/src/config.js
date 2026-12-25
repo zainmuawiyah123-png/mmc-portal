@@ -42,6 +42,8 @@ const v = (k, d) => (process.env[k] === undefined || process.env[k] === '' ? d :
 const config = {
   ROOT,
   NODE_ENV: v('NODE_ENV', 'development'),
+  // Hard isolation switch for non-production preview instances.
+  PREVIEW_SAFE_MODE: v('PREVIEW_SAFE_MODE', 'false') === 'true',
   PORT: Number(v('PORT', 4000)),
   HOST: v('HOST', '0.0.0.0'),
 
@@ -120,7 +122,7 @@ const config = {
 
 /* PayPal — additive payment method; never replaces CliQ or bank transfer. */
 config.PAYPAL = {
-  mode: String(v('PAYPAL_MODE', 'sandbox')).toLowerCase() === 'live' ? 'live' : 'sandbox',
+  mode: !config.PREVIEW_SAFE_MODE && String(v('PAYPAL_MODE', 'sandbox')).toLowerCase() === 'live' ? 'live' : 'sandbox',
   clientId: v('PAYPAL_CLIENT_ID', ''),
   clientSecret: v('PAYPAL_CLIENT_SECRET', ''),
   planTenders10: v('PAYPAL_PLAN_TENDERS_10', ''),
@@ -137,29 +139,29 @@ config.PAYPAL = {
 
 /* بيانات الدفع (تُقرأ من .env وتظهر في كل الصفحات عبر GET /api/payment-info) */
 config.PAYMENT = {
-  bankName: v('PAYMENT_BANK_NAME', ''),
-  accountHolder: v('PAYMENT_ACCOUNT_HOLDER', ''),
-  iban: v('PAYMENT_IBAN', '').replace(/\s+/g, '').toUpperCase(),
-  swift: v('PAYMENT_SWIFT', '').replace(/\s+/g, '').toUpperCase(),
-  cliqAlias: v('PAYMENT_CLIQ_ALIAS', ''),
-  paypalEmail: v('PAYMENT_PAYPAL_EMAIL', ''),
-  contactEmail: v('PAYMENT_CONTACT_EMAIL', '')
+  bankName: config.PREVIEW_SAFE_MODE ? '' : v('PAYMENT_BANK_NAME', ''),
+  accountHolder: config.PREVIEW_SAFE_MODE ? '' : v('PAYMENT_ACCOUNT_HOLDER', ''),
+  iban: config.PREVIEW_SAFE_MODE ? '' : v('PAYMENT_IBAN', '').replace(/\s+/g, '').toUpperCase(),
+  swift: config.PREVIEW_SAFE_MODE ? '' : v('PAYMENT_SWIFT', '').replace(/\s+/g, '').toUpperCase(),
+  cliqAlias: config.PREVIEW_SAFE_MODE ? '' : v('PAYMENT_CLIQ_ALIAS', ''),
+  paypalEmail: config.PREVIEW_SAFE_MODE ? '' : v('PAYMENT_PAYPAL_EMAIL', ''),
+  contactEmail: config.PREVIEW_SAFE_MODE ? '' : v('PAYMENT_CONTACT_EMAIL', '')
 };
 /* البريد الإلكتروني (SMTP). بلا MAIL_HOST تُسجَّل الرسائل في email_outbox بحالة skipped ولا تُرسل. MAIL_HOST=json للاختبار فقط. */
 config.MAIL = {
-  resendApiKey: v('RESEND_API_KEY', ''),
-  host: v('MAIL_HOST', ''),
+  resendApiKey: config.PREVIEW_SAFE_MODE ? '' : v('RESEND_API_KEY', ''),
+  host: config.PREVIEW_SAFE_MODE ? '' : v('MAIL_HOST', ''),
   port: Number(v('MAIL_PORT', 587)),
   secure: String(v('MAIL_SECURE', 'false')).toLowerCase() === 'true',
-  user: v('MAIL_USER', ''),
-  pass: v('MAIL_PASS', ''),
+  user: config.PREVIEW_SAFE_MODE ? '' : v('MAIL_USER', ''),
+  pass: config.PREVIEW_SAFE_MODE ? '' : v('MAIL_PASS', ''),
   from: v('MAIL_FROM', ''),
   adminNotify: v('ADMIN_NOTIFY_EMAIL', ''),
   publicUrl: v('PUBLIC_URL', '').replace(/\/+$/, '')
 };
 /* الفوترة الوطنية الأردنية (JoFotara) — فواتير اشتراكات MMC نفسها. معطّلة افتراضياً. */
 config.EINVOICE = {
-  enabled: String(v('JOFOTARA_ENABLED', 'false')).toLowerCase() === 'true',
+  enabled: !config.PREVIEW_SAFE_MODE && String(v('JOFOTARA_ENABLED', 'false')).toLowerCase() === 'true',
   url: v('JOFOTARA_URL', 'https://backend.jofotara.gov.jo/core/invoices/'),
   clientId: v('JOFOTARA_CLIENT_ID', ''),
   secretKey: v('JOFOTARA_SECRET_KEY', ''),
