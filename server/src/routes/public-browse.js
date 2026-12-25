@@ -248,7 +248,11 @@ router.get('/consultant-opportunities/:id', async (req,res) => {
   if (upstream.protocol !== 'https:' || upstream.hostname !== 'mmc-portal-1.onrender.com') return res.status(503).json({error:{code:'UPSTREAM_NOT_ALLOWED'}});
   try {
     const target = new URL('/api/public/contractor/opportunities/'+encodeURIComponent(clean(req.params.id,180)), upstream.origin);
-    const upstreamResponse = await fetch(target,{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
+    const headers={accept:'application/json'};
+    // Preserve the signed-in subscriber context for the production entitlement check.
+    if(req.get('cookie')) headers.cookie=req.get('cookie');
+    if(req.get('authorization')) headers.authorization=req.get('authorization');
+    const upstreamResponse = await fetch(target,{headers,signal:AbortSignal.timeout(12000)});
     const payload = await upstreamResponse.json();
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
     res.setHeader('X-MMC-Data-Source','production-public-read-only');
