@@ -150,7 +150,11 @@ button,.btn{border-radius:10px!important;font-family:inherit!important}
  <article class="request"><h3>تسجيل حركة مخزون</h3><form id="consultStockForm" class="grid"><select name="warehouseId" id="consultStockWarehouse" required></select><select name="itemId" id="consultStockItem" required></select><select name="movementType"><option value="opening">رصيد افتتاحي</option><option value="receipt">استلام</option><option value="issue">صرف</option><option value="transfer_in">تحويل وارد</option><option value="transfer_out">تحويل صادر</option><option value="adjustment">تسوية</option></select><input name="quantity" type="number" min="0.0001" step="0.0001" placeholder="الكمية" required><input name="unitCost" type="number" min="0" step="0.0001" placeholder="تكلفة الوحدة" value="0"><input name="movementDate" type="date" required><input name="reference" placeholder="المرجع"><button class="btn amber" type="submit">تسجيل الحركة</button></form><div id="consultStockMovements"></div></article>
  <article class="request"><h3>تسجيل أصل ثابت</h3><form id="consultAssetForm" class="grid"><input name="assetCode" placeholder="رمز الأصل" required><input name="name" placeholder="اسم الأصل" required><input name="category" placeholder="التصنيف"><input name="acquisitionDate" type="date" required><input name="acquisitionCost" type="number" min="0.01" step="0.01" placeholder="تكلفة الاقتناء" required><select name="currency"><option>JOD</option><option>USD</option><option>SAR</option><option>AED</option></select><input name="usefulLifeMonths" type="number" min="1" placeholder="العمر بالأشهر" required><input name="residualValue" type="number" min="0" step="0.01" value="0" placeholder="القيمة المتبقية"><input name="location" placeholder="الموقع"><button class="btn amber" type="submit">حفظ الأصل</button></form><div id="consultAssets"></div></article>
 </div>
-<h3>الموارد البشرية والرواتب · HR & Payroll</h3>
+</section>
+<section id="consultHrWorkflow" data-consult-group="team" class="panel" hidden>
+ <h2>الموارد البشرية والرواتب · HR & Payroll</h2>
+ <p class="muted">إدارة فريق المكتب الاستشاري وبيانات الرواتب ومسيراتها. تظهر البيانات لهذا المكتب فقط، وتخضع عمليات التعديل لصلاحيات المالك أو المدير.</p>
+ <h3>الموارد البشرية والرواتب · HR & Payroll</h3>
 <div class="grid">
  <article class="request"><h3>ملفات فريق المكتب</h3><div id="consultEmployees"></div></article>
  <article class="request"><h3>إنشاء مسير رواتب</h3><form id="consultPayrollForm">
@@ -158,6 +162,7 @@ button,.btn{border-radius:10px!important;font-family:inherit!important}
   <button class="btn amber" type="submit">احتساب مسير الرواتب</button>
  </form><div id="consultPayrollRuns"></div></article>
 </div>
+
 </section>
 </div>
 </main>
@@ -321,13 +326,19 @@ button,.btn{border-radius:10px!important;font-family:inherit!important}
   if(me.user.role!=='consultant')throw new Error('هذه البوابة مخصصة لحسابات المكاتب الاستشارية.');
   const d=await api('/consulting/me');
   if(d.firm){
-   $('#existing').hidden=false;$('#myProposals').hidden=false;$('#myContracts').hidden=false;$('#firmName').textContent=d.firm.legalName;$('#firmInfo').textContent=d.firm.country+' · رقم التسجيل: '+d.firm.registrationNumber+' · '+d.firm.contactEmail;
+   $('#existing').hidden=false;$('#existing').dataset.consultAllowed='true';$('#register').hidden=true;$('#register').dataset.consultAllowed='false';$('#plans').hidden=false;$('#plans').dataset.consultAllowed='true';
+   ['market','firmTenderMarket','firmTenderProposalsMine','firmSubcontracts','firmTenders','firmTeam','firmReports','myProposals','myContracts','financeWorkflow','consultHrWorkflow'].forEach(id=>{const x=document.getElementById(id);if(x){x.hidden=true;x.dataset.consultAllowed='false';}});
+   $('#myProposals').hidden=true;$('#myContracts').hidden=true;$('#myProposals').dataset.consultAllowed='false';$('#myContracts').dataset.consultAllowed='false';
+   $('#firmName').textContent=d.firm.legalName;$('#firmInfo').textContent=d.firm.country+' · رقم التسجيل: '+d.firm.registrationNumber+' · '+d.firm.contactEmail;
    $('#firmStatus').textContent='حالة التحقق: '+({pending:'قيد المراجعة',verified:'موثّق',rejected:'مرفوض',suspended:'موقوف'}[d.firm.verificationStatus]||d.firm.verificationStatus)+(d.firm.verificationNote?' — '+d.firm.verificationNote:'');
    currentFirmId=d.firm.id;currentFirmOwner=d.firm.memberRole==='owner';currentFirmManager=currentFirmOwner||d.firm.memberRole==='manager';
    await loadFirmDocuments();
-   if(d.firm.verificationStatus==='verified'&&d.firm.memberStatus==='active'){$('#market').hidden=false;$('#firmTenderMarket').hidden=false;$('#firmTenderProposalsMine').hidden=false;$('#firmSubcontracts').hidden=false;$('#firmTenders').hidden=!currentFirmManager;$('#firmTeam').hidden=!currentFirmManager;$('#firmReports').hidden=!currentFirmManager;msg.textContent='تم التحقق من المكتب. وظائف السوق والعروض والعقود متاحة، وإدارة العطاءات والفريق والتقارير لمالك المكتب ومديره.';const jobs=[loadMarket(),loadFirmTenders(),loadFirmTenderProposalsMine()];if(currentFirmManager)jobs.push(loadFirmOperations());await Promise.all(jobs);}
+   if(d.firm.verificationStatus==='verified'&&d.firm.memberStatus==='active'){
+     ['market','firmTenderMarket','firmTenderProposalsMine','firmSubcontracts','myProposals','myContracts'].forEach(id=>{const x=document.getElementById(id);if(x){x.hidden=false;x.dataset.consultAllowed='true';}});
+     ['firmTenders','firmTeam','firmReports','financeWorkflow','consultHrWorkflow'].forEach(id=>{const x=document.getElementById(id);if(x){x.hidden=!currentFirmManager;x.dataset.consultAllowed=String(currentFirmManager);}});
+     msg.textContent='تم التحقق من المكتب. سوق الخدمات والعروض والعقود متاحة، وإدارة العطاءات والفريق والمالية والموارد البشرية والتقارير لمالك المكتب ومديره.';const jobs=[loadMarket(),loadFirmTenders(),loadFirmTenderProposalsMine()];if(currentFirmManager)jobs.push(loadFirmOperations());await Promise.all(jobs);}
    else msg.textContent=d.firm.verificationStatus==='verified'?'عضوية المكتب موقوفة حالياً. راجع مسؤول المنصة.':'ملف المكتب قيد المراجعة. ستفتح وظائف السوق بعد اعتماد التحقق القانوني.';
-  }else{$('#register').hidden=false;msg.textContent='لا يوجد ملف مكتب مرتبط بهذا الحساب. يمكنك تسجيل مكتبك الآن.';}
+  }else{$('#register').hidden=false;$('#register').dataset.consultAllowed='true';$('#plans').hidden=false;$('#plans').dataset.consultAllowed='true';msg.textContent='لا يوجد ملف مكتب مرتبط بهذا الحساب. يمكنك تسجيل مكتبك الآن.';}
  }
  $('#firmMemberForm').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;try{const out=await api('/consulting/firms/me/members',{method:'POST',body:JSON.stringify({email:form.elements.email.value.trim(),role:form.elements.role.value})});msg.textContent=out.message;form.reset();await loadFirmOperations();}catch(err){showError(err);}});
  $('#firmTenderForm').addEventListener('submit',async e=>{
@@ -363,7 +374,7 @@ button,.btn{border-radius:10px!important;font-family:inherit!important}
    e.querySelectorAll('input,select,textarea,button').forEach(control=>{control.disabled=true;});
    e.querySelectorAll('form').forEach(form=>{form.addEventListener('submit',ev=>ev.preventDefault());});
   });
-  $('#market').hidden=false;$('#firmTenderMarket').hidden=false;
+  $('#market').hidden=false;$('#market').dataset.consultAllowed='true';$('#firmTenderMarket').hidden=false;$('#firmTenderMarket').dataset.consultAllowed='true';['financeWorkflow','consultHrWorkflow'].forEach(id=>{const x=document.getElementById(id);if(x){x.hidden=true;x.dataset.consultAllowed='false';}});$('#plans').hidden=false;$('#plans').dataset.consultAllowed='true';
   try{
    const d=await publicJson('/api/public/consulting/requests');
    const box=$('#requests');box.replaceChildren();
@@ -616,5 +627,5 @@ function closeMenu(){m.classList.remove('is-open');b.classList.remove('is-open')
 function openMenu(){m.classList.add('is-open');b.classList.add('is-open');t.setAttribute('aria-expanded','true')}
 t.addEventListener('click',function(){m.classList.contains('is-open')?closeMenu():openMenu()});b.addEventListener('click',closeMenu);m.addEventListener('click',function(e){if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
 })();
-</script><script>(function(){const cards=[...document.querySelectorAll('.consult-launch-card')],workspace=document.getElementById('consultantWorkspace'),groups=[...document.querySelectorAll('[data-consult-group]')];const allowed={market:'opportunities',firmTenders:'bids',myContracts:'contracts',financeWorkflow:'finance',firmTeam:'team',firmReports:'reports'};groups.forEach(x=>{x.hidden=true;});cards.forEach(card=>card.addEventListener('click',e=>{const id=(card.getAttribute('href')||'').slice(1),group=allowed[id],target=groups.find(x=>x.id===id);e.preventDefault();if(!group||!target){const msg=document.getElementById('message');if(msg)msg.textContent='تعذر فتح مركز العمل. يرجى تحديث الصفحة والمحاولة مجدداً.';return;}groups.forEach(x=>{x.hidden=x.dataset.consultGroup!==group;});workspace.hidden=false;cards.forEach(x=>{const active=x===card;x.classList.toggle('is-active',active);x.setAttribute('aria-current',active?'page':'false');});history.replaceState(null,'','#'+id);target.scrollIntoView({behavior:'smooth',block:'start'});}));function lang(){const l=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('[data-erp-ar][data-erp-en]').forEach(x=>x.textContent=x.getAttribute('data-erp-'+l));}window.addEventListener('mmc:lang',lang);new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});lang();})();</script>
+</script><script>(function(){const cards=[...document.querySelectorAll('.consult-launch-card')],workspace=document.getElementById('consultantWorkspace'),groups=[...document.querySelectorAll('[data-consult-group]')];const allowed={market:'opportunities',firmTenders:'bids',myContracts:'contracts',financeWorkflow:'finance',firmTeam:'team',firmReports:'reports'};groups.forEach(x=>{x.hidden=true;});cards.forEach(card=>card.addEventListener('click',e=>{const id=(card.getAttribute('href')||'').slice(1),group=allowed[id],target=groups.find(x=>x.id===id);e.preventDefault();if(!group||!target){const msg=document.getElementById('message');if(msg)msg.textContent='تعذر فتح مركز العمل. يرجى تحديث الصفحة والمحاولة مجدداً.';return;}if(target.dataset.consultAllowed==='false'){const msg=document.getElementById('message');if(msg)msg.textContent='هذا القسم يتطلب مكتباً استشارياً موثقاً وصلاحية مالك المكتب أو المدير.';return;}groups.forEach(x=>{x.hidden=x.dataset.consultGroup!==group||x.dataset.consultAllowed==='false';});workspace.hidden=false;cards.forEach(x=>{const active=x===card;x.classList.toggle('is-active',active);x.setAttribute('aria-current',active?'page':'false');});history.replaceState(null,'','#'+id);target.scrollIntoView({behavior:'smooth',block:'start'});}));function lang(){const l=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('[data-erp-ar][data-erp-en]').forEach(x=>x.textContent=x.getAttribute('data-erp-'+l));}window.addEventListener('mmc:lang',lang);new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});lang();})();</script>
 </body></html>
