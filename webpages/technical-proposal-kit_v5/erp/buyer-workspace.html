@@ -26,7 +26,49 @@ body{background:var(--erp-bg)}.erp-shell{max-width:1500px;margin:auto;padding:24
 .portal-hub-card small{color:#718096;line-height:1.7}
 .portal-hub-card strong{margin-top:auto;color:#8d652b;font-size:13px}
 @media(max-width:700px){.portal-hub-grid{grid-template-columns:1fr}.portal-hub-card{min-height:unset}}
-</style></head>
+</style>
+<style id="mmc-erp-visual-refresh">
+/* MMC ERP visual refresh — buyer portal */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&display=swap');
+:root{--erp-ink:#12243a;--erp-muted:#63758b;--erp-line:#dce5ef;--erp-bg:#edf3f9;--erp-accent:#d49b45;--erp-shadow:0 16px 40px rgba(17,38,63,.09)}
+body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;background:radial-gradient(ellipse at 8% 0%,#e1ebf8 0,transparent 34%),linear-gradient(145deg,#f5f8fc,#eaf0f7)!important;color:var(--erp-ink)}
+.erp-shell{max-width:1580px!important;padding:22px!important}
+.erp-top{background:linear-gradient(115deg,#10243d 0%,#1d4165 58%,#28577a 100%)!important;border:1px solid #355777;border-radius:22px!important;padding:24px 28px!important;box-shadow:0 18px 38px rgba(15,39,65,.2);position:relative;overflow:hidden}
+.erp-top:after{content:"";position:absolute;width:260px;height:260px;border:1px solid #ffffff20;border-radius:50%;left:-65px;top:-145px;box-shadow:0 0 0 24px #ffffff08,0 0 0 50px #ffffff06}
+.erp-mark{background:linear-gradient(145deg,#f1c879,#c88b34)!important;box-shadow:0 8px 20px #080f1b55}
+.erp-top h1{font-size:clamp(22px,3vw,30px)!important;font-weight:800;letter-spacing:-.4px}
+.erp-top p{font-size:14px!important}
+.erp-grid{gap:13px!important}
+.metric{border:1px solid #dce5ef!important;border-radius:17px!important;box-shadow:var(--erp-shadow);background:linear-gradient(145deg,#fff,#f8fbff)!important}
+.metric strong{font-size:30px!important;color:#173b60!important}
+.panel,.portal-hub{border:1px solid #dce5ef!important;border-radius:20px!important;box-shadow:var(--erp-shadow)!important;background:rgba(255,255,255,.94)!important}
+.section-head{margin-bottom:17px!important}
+.section-head h2{font-size:20px!important;font-weight:800!important}
+.department-circles{gap:18px!important;margin:20px 0!important}
+.department-circle{min-height:218px!important;border:1px solid #dce5ef!important;border-radius:22px!important;background:linear-gradient(150deg,#fff,#f5f8fc)!important;box-shadow:0 10px 26px rgba(18,42,68,.07);transition:transform .2s,box-shadow .2s,border-color .2s!important}
+.department-circle:hover{transform:translateY(-5px);box-shadow:0 18px 34px rgba(18,42,68,.14);border-color:#b9cde0}
+.department-circle .ico{width:70px!important;height:70px!important;font-size:30px!important;color:#fff!important;background:linear-gradient(145deg,#244d73,#163451)!important;box-shadow:0 9px 18px #193a5b35}
+.department-circle:nth-child(2) .ico{background:linear-gradient(145deg,#168c91,#08636d)!important}
+.department-circle:nth-child(3) .ico{background:linear-gradient(145deg,#b77a2b,#89531b)!important}
+.department-circle:nth-child(4) .ico{background:linear-gradient(145deg,#3e78b5,#28538b)!important}
+.department-circle:nth-child(5) .ico{background:linear-gradient(145deg,#8a67b6,#5a408b)!important}
+.department-circle:nth-child(6) .ico{background:linear-gradient(145deg,#36856b,#21634e)!important}
+.department-circle b{font-size:16px!important;font-weight:800!important}
+.department-circle small{font-size:12px!important;color:#657991!important}
+.department-circle.active{border:2px solid #d39a45!important;background:linear-gradient(145deg,#fffaf0,#fff)!important;box-shadow:0 12px 30px #c58b3824}
+.module-groups{gap:16px!important}
+.module-group{border:1px solid #dce5ef!important;border-radius:17px!important;padding:18px!important;background:linear-gradient(150deg,#fff,#f8fbff)!important;box-shadow:0 9px 24px rgba(18,42,68,.06);position:relative;overflow:hidden}
+.module-group:before{content:"";position:absolute;right:0;top:0;bottom:0;width:5px;background:#2b628d}
+.module-group:nth-child(2):before{background:#168b91}.module-group:nth-child(3):before{background:#c18a3e}.module-group:nth-child(4):before{background:#477db5}.module-group:nth-child(5):before{background:#8765ad}.module-group:nth-child(6):before{background:#39816a}
+.module-group h3{font-size:17px!important;font-weight:800!important;margin:0 0 14px!important;padding-bottom:12px;border-bottom:1px solid #e7edf4}
+.module-links{gap:9px!important}
+.module-links a{border:1px solid #e1e8f0!important;border-radius:11px!important;padding:11px 13px!important;background:#f5f8fc!important;font-size:13px!important;font-weight:700!important;transition:.18s}
+.module-links a:hover{background:#eaf2fa!important;border-color:#9bb6ce!important;transform:translateY(-2px)}
+.department-choice{border-radius:13px!important;padding:15px!important;box-shadow:0 6px 16px #1636540b}
+@media(max-width:600px){.erp-shell{padding:10px!important}.erp-top{padding:17px!important;border-radius:17px!important}.department-circles{gap:10px!important}.department-circle{min-height:176px!important;padding:13px 8px!important}.department-circle .ico{width:58px!important;height:58px!important}.module-group{padding:14px!important}.module-links a{font-size:12px!important;padding:10px!important}}
+
+</style>
+</head>
 <body data-page="buyer-erp"><div class="erp-shell">
 <header class="erp-top"><div class="erp-mark">M</div><div><div style="font-size:11px;letter-spacing:1.5px;color:#d4b47e">MMC · BUYER ERP</div><h1>منظومة إدارة المشتريات المؤسسية</h1><p>من تخطيط الاحتياج إلى المنافسة والترسية وإدارة العقود والرقابة</p></div><div class="spacer"></div><span id="orgBadge" style="font-size:13px;color:#d5deea;border:1px solid #52647c;border-radius:9px;padding:9px 13px">جارٍ التحقق من حساب الجهة...</span><button id="logoutERP" type="button" style="color:#fff;border:1px solid #52647c;background:#263b59;border-radius:9px;padding:9px 13px">خروج</button><span class="language-switch" role="group" aria-label="Language"><button type="button" data-lang-btn="ar">AR</button><button type="button" data-lang-btn="en">EN</button></span></header>
 <div id="msg" class="statusline">جارٍ تحميل بيانات الجهة وصلاحيات المستخدم من الخادم...</div><section id="erpMetrics" class="erp-grid" aria-live="polite"><div class="metric"><span>المشاريع</span><strong>—</strong><small>بيانات الجهة</small></div><div class="metric"><span>الموردون والشركاء</span><strong>—</strong><small>بيانات الجهة</small></div><div class="metric"><span>العقود</span><strong>—</strong><small>بيانات الجهة</small></div><div class="metric"><span>الموظفون النشطون</span><strong>—</strong><small>بيانات الجهة</small></div></section><section id="departmentPicker" class="panel" style="display:none;margin-bottom:16px"><div class="section-head"><h2>اختر دائرة العمل</h2><span class="muted">يتم إنشاء جلسة مستقلة للدائرة المصرح بها</span></div><div id="departmentChoices" class="modules"></div></section>
