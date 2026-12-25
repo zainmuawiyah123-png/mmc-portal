@@ -98,6 +98,7 @@ function persistOpportunitySync(source, startedAt, result) {
 }
 
 async function runOpportunitySyncJob() {
+  if (config.PREVIEW_SAFE_MODE) return { ok: true, skipped: true, reason: 'preview-safe-mode', results: {} };
   const started=Date.now(), results={};
   const runSource=async(name,fn)=>{
     const sourceStarted=Date.now();
@@ -173,6 +174,7 @@ async function runOpportunitySyncJob() {
 }
 
 async function runUKOpportunitySyncJob() {
+  if (config.PREVIEW_SAFE_MODE) return { ok: true, skipped: true, reason: 'preview-safe-mode', results: {} };
   const started=Date.now(), results={};
   const runSource=async(name,fn)=>{
     const sourceStarted=Date.now();
@@ -196,6 +198,7 @@ async function runUKOpportunitySyncJob() {
 // general feeds from competing for the same SQLite database at the same cron tick.
 let opportunityCycleRunning = false;
 async function runOpportunitySyncCycle() {
+  if (config.PREVIEW_SAFE_MODE) return { ok: true, skipped: true, reason: 'preview-safe-mode' };
   if (opportunityCycleRunning) {
     console.log('[scheduler] تخطي دورة المزامنة: توجد دورة أخرى قيد التنفيذ.');
     return { ok: false, skipped: true, reason: 'already-running' };
@@ -217,6 +220,10 @@ async function runOpportunitySyncCycle() {
 }
 
 function startScheduler() {
+  if (config.PREVIEW_SAFE_MODE) {
+    console.log('[scheduler] جميع المهام والمزامنات معطّلة في وضع المعاينة الآمن.');
+    return { enabled: false, opportunitySyncEnabled: false, jobs: [], previewSafeMode: true };
+  }
   if (!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED) {
     console.log('[scheduler] معطّل (SCHEDULER_ENABLED=false)');
     return { enabled: false, opportunitySyncEnabled: false, jobs: [] };
@@ -278,7 +285,7 @@ function stopScheduler() {
 }
 
 function schedulerStatus() {
-  return { enabled: config.SCHEDULER_ENABLED, cron: config.BACKUP_CRON,
+  return { enabled: !config.PREVIEW_SAFE_MODE && config.SCHEDULER_ENABLED, cron: config.BACKUP_CRON,
     subscriptionExpiryCron: config.SUBSCRIPTION_EXPIRY_CRON, timezone: config.BACKUP_TZ,
     opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED, jobs: _jobNames.slice(),
     active: _jobs.length > 0, running: _jobs.length, lastRun: _lastRun };
