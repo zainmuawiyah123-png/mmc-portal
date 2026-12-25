@@ -747,6 +747,12 @@ mohe:['وزارة التعليم العالي والبحث العلمي','Minist
   load();
  }));
  document.getElementById('opp-clear-category').addEventListener('click',()=>document.querySelector('#opp-categories [data-category="all"]').click());
+ // Deep links such as ?sector=consulting must activate the matching category,
+ // rather than silently falling back to the all-sectors default.
+ const requestedSector=new URLSearchParams(window.location.search).get('sector');
+ if(requestedSector && document.querySelector('#opp-categories [data-category="'+CSS.escape(requestedSector)+'"]')){
+  document.querySelector('#opp-categories [data-category="'+CSS.escape(requestedSector)+'"]').click();
+ }
  window.reloadTenderList=load;
  fetch('/api/demo-sso/presenter-status',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(info=>{if(info&&info.demo)markDemoFullAccess()}).catch(()=>{});
  document.getElementById('opp-search').addEventListener('click',load);
