@@ -271,6 +271,10 @@ router.get('/consultant-opportunities/:id', async (req,res) => {
     if(req.get('authorization')) headers.authorization=req.get('authorization');
     const upstreamResponse = await fetch(target,{headers,signal:AbortSignal.timeout(12000)});
     const payload = await upstreamResponse.json();
+    const opportunity = payload && (payload.opportunity || payload.data?.opportunity);
+    if (upstreamResponse.ok && (!opportunity || !isConsultingOpportunity(opportunity))) {
+      return res.status(404).json({error:{code:'CONSULTANT_OPPORTUNITY_NOT_FOUND',message:'هذا الإعلان ليس ضمن عطاءات الاستشارات.'}});
+    }
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
     res.setHeader('X-MMC-Data-Source','production-public-read-only');
     return res.status(upstreamResponse.status).json(payload);
@@ -296,12 +300,20 @@ router.get('/consultant-opportunities/:id/official-source', async (req,res) => {
       const value=clean(req.query[key], key==='fallbackUrl'?1200:8);
       if(value) target.searchParams.set(key,value);
     }
-    const headers={accept:req.get('accept')||'application/json'};
-    // Forward only the credentials needed for the upstream's existing
-    // entitlement middleware; never synthesize or bypass subscription access.
+    const headers={accept:'application/json'};
     if(req.get('cookie')) headers.cookie=req.get('cookie');
     if(req.get('authorization')) headers.authorization=req.get('authorization');
-    const upstreamResponse=await fetch(target,{method:'GET',headers,redirect:'manual',signal:AbortSignal.timeout(12000)});
+    // Validate the notice classification before invoking the paid official-source route.
+    const detailTarget=new URL('/api/public/contractor/opportunities/'+id,upstream.origin);
+    const detailResponse=await fetch(detailTarget,{headers,signal:AbortSignal.timeout(12000)});
+    const detailPayload=await detailResponse.json();
+    const opportunity=detailPayload && (detailPayload.opportunity || detailPayload.data?.opportunity);
+    if(!detailResponse.ok) return res.status(detailResponse.status).json(detailPayload);
+    if(!opportunity || !isConsultingOpportunity(opportunity)) {
+      return res.status(404).json({error:{code:'CONSULTANT_OPPORTUNITY_NOT_FOUND',message:'هذا الإعلان ليس ضمن عطاءات الاستشارات.'}});
+    }
+    // The production route remains authoritative for tenders_10 entitlement.
+    const upstreamResponse=await fetch(target,{method:'GET',headers:{...headers,accept:req.get('accept')||'application/json'},redirect:'manual',signal:AbortSignal.timeout(12000)});
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-MMC-Data-Source','production-public-read-only');
     const location=upstreamResponse.headers.get('location');
