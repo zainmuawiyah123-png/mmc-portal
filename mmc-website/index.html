@@ -55,6 +55,244 @@ body[dir=rtl] .hero-inner{direction:rtl}body[dir=rtl] .hero:before{background:li
 
 /* Fine-tune hero image: slightly richer contrast while keeping the light look */
 .hero:before{background:linear-gradient(90deg,rgba(250,252,254,.68) 0%,rgba(250,252,254,.54) 48%,rgba(250,252,254,.34) 100%),url('https://images.unsplash.com/photo-1487958449943-2429e8be8625?auto=format&fit=crop&w=2000&q=90') center center/cover no-repeat !important;opacity:1 !important}
+
+/* MMC homepage visual direction: dark ecosystem hub + four working gateways */
+.hero{background:#081d32!important;color:#fff!important}
+.hero:before{background:radial-gradient(circle at 76% 45%,#146d7890 0,transparent 34%),linear-gradient(115deg,#061426 0%,#0b2946 56%,#104b60 100%)!important;opacity:1!important}
+.hero:after{border-color:#ffffff20;box-shadow:0 0 0 55px #ffffff09,0 0 0 110px #ffffff05}
+.hero h1{color:#fff!important}.hero .hero-copy{color:#d4e2ec!important}.hero .eyebrow{color:#f0c78e!important}.hero .hero-note{color:#d0dce6!important}
+.hero .hero-note i{background:#26b5a5!important}
+.hero-visual{min-height:500px;display:grid;place-items:center}
+.mmc-hub-visual{position:absolute;inset:0;min-height:500px!important;border:0!important;background:radial-gradient(circle,#123d5c 0%,#0a2038 66%,#07182b 100%)!important;border-radius:22px!important;overflow:hidden}
+.mmc-hub-visual .hub-core{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:150px;height:150px;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(145deg,#fff,#dceef0);border:7px solid #2ab2a5;box-shadow:0 0 0 14px #2ab2a522,0 18px 55px #0007;color:#0b2946}
+.hub-core strong{font-size:35px;letter-spacing:.1em}.hub-core small{font-size:9px;letter-spacing:.14em;font-weight:900;color:#367c80}
+.hub-orbit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #7fd4d044;border-radius:50%;pointer-events:none}
+.orbit-one{width:300px;height:300px}.orbit-two{width:440px;height:440px;border-style:dashed;border-color:#ffffff25}
+.hub-node{position:absolute;z-index:4;min-width:145px;padding:13px 15px;border-radius:13px;background:#fff;color:#102b45;display:flex;align-items:center;gap:10px;box-shadow:0 13px 35px #0005;font-size:12px;font-weight:900;transition:transform .2s,box-shadow .2s}
+.hub-node:hover{transform:translateY(-4px) scale(1.03);box-shadow:0 18px 40px #0008}
+.hub-node b{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:19px;background:#edf4f7}
+.node-tenders{top:9%;left:50%;transform:translateX(-50%);border-bottom:3px solid #d97706}.node-tenders:hover{transform:translateX(-50%) translateY(-4px) scale(1.03)}.node-tenders b{color:#d97706;background:#fff2df}
+.node-contractor{right:3%;top:50%;transform:translateY(-50%);border-bottom:3px solid #e17a2b}.node-contractor:hover{transform:translateY(calc(-50% - 4px)) scale(1.03)}.node-contractor b{color:#e17a2b;background:#fff0e5}
+.node-procurement{bottom:9%;left:50%;transform:translateX(-50%);border-bottom:3px solid #15958b}.node-procurement:hover{transform:translateX(-50%) translateY(-4px) scale(1.03)}.node-procurement b{color:#15958b;background:#e6f7f4}
+.node-consultant{left:3%;top:50%;transform:translateY(-50%);border-bottom:3px solid #3979bd}.node-consultant:hover{transform:translateY(calc(-50% - 4px)) scale(1.03)}.node-consultant b{color:#3979bd;background:#edf4fc}
+.hero-video.mmc-hub-visual{box-shadow:0 30px 80px #0006}
+.portal-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:17px}
+.portal-primary{border-radius:15px;border-top:4px solid var(--gateway-color);box-shadow:0 12px 30px #102d4b12}
+.portal-primary .portal-tag,.portal-primary .portal-body>a{color:var(--gateway-color)}
+.gateway-procurement{--gateway-color:#15958b}.gateway-contractor{--gateway-color:#e17a2b}.gateway-consultant{--gateway-color:#3979bd}.gateway-tenders{--gateway-color:#d97706}
+.portal-primary .portal-img{height:155px}
+.portal-primary .portal-body{padding:19px}
+.portal-primary h3{font-size:18px}
+.portal-primary .portal-body>a{padding:10px 12px;border:1px solid currentColor;border-radius:7px;width:max-content;max-width:100%}
+@media(max-width:950px){.portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.hero-visual{min-height:440px}.mmc-hub-visual{min-height:440px!important}.orbit-two{width:360px;height:360px}.orbit-one{width:240px;height:240px}.hub-core{width:116px!important;height:116px!important}.hub-core strong{font-size:28px}.hub-node{min-width:0;padding:10px 11px;font-size:11px}.hub-node b{width:29px;height:29px}.node-tenders{top:7%}.node-procurement{bottom:7%}.node-contractor{right:1%}.node-consultant{left:1%}}
+@media(max-width:520px){.hero-visual{min-height:390px}.mmc-hub-visual{min-height:390px!important}.orbit-two{width:310px;height:310px}.orbit-one{width:205px;height:205px}.hub-node{gap:6px;padding:8px 9px;font-size:10px}.hub-node b{width:25px;height:25px;font-size:15px}.node-tenders{top:5%}.node-procurement{bottom:5%}.node-contractor{right:0}.node-consultant{left:0}.portal-grid{grid-template-columns:1fr}.portal-primary .portal-img{height:175px}}
+body[dir=rtl] .hub-node{direction:rtl}
+
+/* MMC Command Center refinement: dedicated tender discovery feature */
+.tender-feature{display:grid;grid-template-columns:minmax(260px,.88fr) 1.12fr;max-width:100%;margin:0 0 24px;background:linear-gradient(115deg,#0a2038,#123d58);border:1px solid #1b5268;border-radius:18px;overflow:hidden;box-shadow:0 22px 55px #0b294626}
+.tender-feature .portal-img{height:100%;min-height:270px;object-fit:cover;filter:saturate(.82)}
+.tender-feature .portal-body{padding:34px 38px;color:#fff;display:flex;align-items:flex-start;justify-content:center}
+.tender-feature .portal-tag{color:#f0c78e;font-size:11px}
+.tender-feature h3{font-size:clamp(25px,3vw,36px);color:#fff;margin:10px 0 12px}
+.tender-feature p{font-size:15px;line-height:1.9;color:#d2e0e9;max-width:650px}
+.tender-feature .portal-body>a{margin-top:22px;background:#d99a4e;color:#10263b;border:0;border-radius:8px;padding:13px 19px;font-size:13px}
+.tender-feature .portal-body>a:after{content:"↗"}
+.portal-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.portal-primary{border-radius:15px;box-shadow:0 14px 35px #102d4b12}
+.portal-primary .portal-img{height:175px}
+.portal-primary .portal-body{padding:23px}
+.portal-primary h3{font-size:20px}
+.portal-primary .portal-body>a{padding:11px 13px;border-radius:8px;background:#f7fafc}
+.hero-visual{min-height:520px}
+.mmc-hub-visual{min-height:520px!important}
+.hub-core{width:164px!important;height:164px!important}
+.hub-core strong{font-size:39px}
+.hub-node{min-width:160px;padding:14px 16px;font-size:13px}
+@media(max-width:950px){.tender-feature{grid-template-columns:.8fr 1.2fr}.portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-visual,.mmc-hub-visual{min-height:450px}}
+@media(max-width:720px){.tender-feature{grid-template-columns:1fr;margin-bottom:18px}.tender-feature .portal-img{height:175px;min-height:175px}.tender-feature .portal-body{padding:23px}.tender-feature h3{font-size:27px}.tender-feature p{font-size:14px}.portal-grid{grid-template-columns:1fr}.hero-visual{min-height:410px}.mmc-hub-visual{min-height:410px!important}.hub-core{width:112px!important;height:112px!important}.hub-core strong{font-size:27px}.hub-node{min-width:0;padding:9px 10px;font-size:10px}.hub-node b{width:27px;height:27px;font-size:15px}}
+
+
+/* Distinct MMC Command Center homepage */
+.command-center{padding:70px 0 34px;background:#f2f5f7;color:#10283e;position:relative;overflow:hidden}
+.command-center:before{content:"";position:absolute;inset:0 0 auto;height:330px;background:linear-gradient(115deg,#07192b 0%,#0d3149 72%,#145363 100%);z-index:0}
+.cc-wrap{position:relative;z-index:1}
+.cc-intro{color:#fff;max-width:790px;padding:5px 0 38px}
+.cc-eyebrow{font-size:10px;letter-spacing:.2em;font-weight:800;color:#e7b979}
+.cc-intro h1{font-size:clamp(38px,5.2vw,66px);line-height:1.07;letter-spacing:-.04em;margin:18px 0 13px;color:#fff;max-width:760px}
+.cc-intro h1 span{color:#efc58b}
+.cc-intro p{max-width:650px;font-size:16px;line-height:1.8;color:#d3e0e9;margin:0}
+.cc-layout{display:grid;grid-template-columns:1.02fr 1fr;gap:18px;align-items:stretch}
+.cc-tender{min-height:440px;border-radius:18px;padding:25px 28px;background:linear-gradient(145deg,#f2b969,#d88d3d 68%,#bd7132);color:#172b3b;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 24px 55px #081b2c25;position:relative;overflow:hidden;transition:.2s}
+.cc-tender:after{content:"";position:absolute;width:340px;height:340px;border:1px solid #ffffff55;border-radius:50%;right:-100px;bottom:-150px;box-shadow:0 0 0 34px #ffffff16,0 0 0 70px #ffffff12}
+.cc-tender:hover,.cc-gateway:hover{transform:translateY(-4px);box-shadow:0 25px 55px #081b2c2b}
+.cc-tender-top,.cc-tender-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10px;font-weight:900;letter-spacing:.13em}
+.cc-tender-top b{border:1px solid #172b3b55;border-radius:50%;width:38px;height:38px;display:grid;place-items:center}
+.cc-tender-main{display:flex;align-items:flex-start;gap:19px;position:relative;z-index:1}
+.cc-tender-icon{width:62px;height:62px;flex:0 0 62px;border-radius:15px;background:#102b43;color:#f3bd70;display:grid;place-items:center;font-size:35px}
+.cc-tender h2{font-size:clamp(28px,3vw,40px);margin:0 0 12px;line-height:1.1;color:#172b3b}
+.cc-tender p{font-size:15px;line-height:1.8;max-width:440px;margin:0 0 20px;color:#263c4c}
+.cc-action{display:inline-flex;padding:12px 16px;background:#102b43;color:#fff;border-radius:8px;font-size:12px;font-weight:800}
+.cc-tender-foot{border-top:1px solid #172b3b40;padding-top:17px;position:relative;z-index:1}
+.cc-tender-foot strong{font-size:23px}
+.cc-gateways{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cc-gateway{border-radius:16px;padding:21px 20px;background:#fff;border:1px solid #e0e7ec;box-shadow:0 10px 30px #0b294610;display:flex;flex-direction:column;min-height:213px;transition:.2s}
+.cc-number{font-size:9px;letter-spacing:.14em;color:#788a99;font-weight:900}
+.cc-symbol{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;margin:16px 0 11px;font-size:22px;background:#eaf3f5;color:#167f7a}
+.cc-gateway h2{font-size:19px;line-height:1.2;color:#102b45;margin:0 0 8px}
+.cc-gateway p{font-size:12px;line-height:1.65;color:#617487;margin:0 0 16px;flex:1}
+.cc-gateway>b{font-size:11px;color:#167c78}
+.cc-contractor{border-top:4px solid #d9823d}.cc-contractor .cc-symbol{background:#fff0e4;color:#cb7130}.cc-contractor>b{color:#bd682c}
+.cc-procurement{border-top:4px solid #15958b}.cc-consultant{border-top:4px solid #3979bd}.cc-consultant .cc-symbol{background:#edf3fb;color:#3979bd}.cc-consultant>b{color:#3979bd}
+.cc-bottomline{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-top:22px;padding:15px 2px;border-top:1px solid #dce4e9;color:#758797;font-size:9px;font-weight:900;letter-spacing:.13em}
+.ecosystem .portal-primary{display:none}
+@media(max-width:900px){.cc-layout{grid-template-columns:1fr}.cc-tender{min-height:320px}.cc-gateways{grid-template-columns:repeat(3,1fr)}.cc-gateway{min-height:220px}}
+@media(max-width:650px){.command-center{padding:45px 0 24px}.command-center:before{height:390px}.cc-intro{padding-bottom:25px}.cc-intro h1{font-size:40px}.cc-intro p{font-size:14px}.cc-tender{min-height:310px;padding:20px}.cc-tender-main{gap:12px}.cc-tender-icon{width:48px;height:48px;flex-basis:48px;font-size:28px}.cc-tender h2{font-size:27px}.cc-tender p{font-size:13px}.cc-gateways{grid-template-columns:1fr;gap:10px}.cc-gateway{min-height:0;padding:18px}.cc-symbol{margin:11px 0 8px}.cc-bottomline{font-size:8px}}
+body[dir=rtl] .cc-intro,body[dir=rtl] .cc-tender,body[dir=rtl] .cc-gateway{direction:rtl;text-align:right}
+body[dir=rtl] .cc-tender:after{right:auto;left:-100px}
+body[dir=rtl] .cc-tender-foot,body[dir=rtl] .cc-bottomline{direction:rtl}
+
+
+/* Full visual rebuild: radial four-gateway hub */
+.mmc-hub{padding:64px 0 30px;background:linear-gradient(180deg,#07192b 0%,#0d3149 47%,#f1f5f8 47%,#f1f5f8 100%);color:#fff;overflow:hidden}
+.hub-wrap{position:relative}
+.hub-copy{max-width:760px;margin:0 auto 28px;text-align:center}
+.hub-copy h1{font-size:clamp(38px,5vw,62px);line-height:1.08;letter-spacing:-.04em;margin:16px 0;color:#fff}
+.hub-copy h1 span{color:#efc58b}
+.hub-copy p{max-width:680px;margin:0 auto;color:#d3e0e9;font-size:16px;line-height:1.8}
+.hub-pills{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:20px}
+.hub-pills span{font-size:9px;letter-spacing:.12em;border:1px solid #ffffff35;border-radius:30px;padding:8px 12px;color:#d8e6ed}
+.hub-stage{height:530px;max-width:1050px;margin:0 auto;position:relative;border-radius:26px;background:radial-gradient(ellipse at center,#17465c 0%,#0b2942 48%,#071b2e 100%);border:1px solid #ffffff20;box-shadow:0 30px 80px #06152555;overflow:hidden}
+.hub-ring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #73c8c455;border-radius:50%;pointer-events:none}
+.ring-a{width:310px;height:310px;box-shadow:0 0 0 25px #5ebbb011,0 0 0 60px #5ebbb009}
+.ring-b{width:470px;height:470px;border-style:dashed;border-color:#ffffff25}
+.hub-cross{position:absolute;background:#ffffff12}
+.cross-a{height:1px;left:8%;right:8%;top:50%}.cross-b{width:1px;top:8%;bottom:8%;left:50%}
+.hub-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:150px;height:150px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(145deg,#fff,#dcebed);border:7px solid #35b7a6;box-shadow:0 0 0 13px #35b7a622,0 20px 55px #0008;color:#0a2942;z-index:2}
+.hub-center strong{font-size:38px;letter-spacing:.12em}.hub-center small{font-size:9px;letter-spacing:.2em;font-weight:900;color:#287d7c}
+.hub-link{position:absolute;z-index:3;display:flex;align-items:center;gap:12px;min-width:220px;padding:14px 16px;background:#fff;color:#102b45;border-radius:13px;box-shadow:0 14px 36px #0005;border:1px solid #ffffff80;transition:transform .2s,box-shadow .2s}
+.hub-link:hover{transform:translateY(-5px);box-shadow:0 22px 48px #0008}
+.hub-link i{font-style:normal;width:43px;height:43px;display:grid;place-items:center;border-radius:11px;font-size:23px;font-weight:800;background:#edf3f6}
+.hub-link span{display:grid;gap:4px;flex:1}.hub-link b{font-size:13px}.hub-link small{font-size:10px;color:#718196}.hub-link em{font-style:normal;font-size:18px;color:#718196}
+.hub-tenders{top:7%;left:50%;transform:translateX(-50%);border-bottom:3px solid #d88d3d}.hub-tenders:hover{transform:translateX(-50%) translateY(-5px)}.hub-tenders i{color:#c87824;background:#fff2e2}
+.hub-contractor{right:4%;top:50%;transform:translateY(-50%);border-bottom:3px solid #e17a2b}.hub-contractor:hover{transform:translateY(calc(-50% - 5px))}.hub-contractor i{color:#df762a;background:#fff0e5}
+.hub-procurement{bottom:7%;left:50%;transform:translateX(-50%);border-bottom:3px solid #15958b}.hub-procurement:hover{transform:translateX(-50%) translateY(-5px)}.hub-procurement i{color:#15958b;background:#e6f7f4}
+.hub-consultant{left:4%;top:50%;transform:translateY(-50%);border-bottom:3px solid #3979bd}.hub-consultant:hover{transform:translateY(calc(-50% - 5px))}.hub-consultant i{color:#3979bd;background:#edf4fc}
+.hub-caption{max-width:1050px;margin:17px auto 0;display:flex;justify-content:space-between;gap:12px;color:#65788a;font-size:10px;font-weight:900;letter-spacing:.13em}
+@media(max-width:760px){.mmc-hub{padding:44px 0 24px;background:linear-gradient(180deg,#07192b 0%,#0d3149 38%,#f1f5f8 38%,#f1f5f8 100%)}.hub-copy{margin-bottom:20px}.hub-copy h1{font-size:39px}.hub-copy p{font-size:14px}.hub-stage{height:580px;border-radius:18px}.ring-a{width:230px;height:230px}.ring-b{width:350px;height:350px}.hub-center{width:112px;height:112px;border-width:5px}.hub-center strong{font-size:29px}.hub-link{min-width:0;width: min(205px,48%);padding:10px;gap:8px}.hub-link i{width:33px;height:33px;font-size:18px}.hub-link b{font-size:11px}.hub-link small{font-size:9px}.hub-link em{font-size:15px}.hub-tenders{top:5%;left:50%;transform:translateX(-50%)}.hub-tenders:hover{transform:translateX(-50%) translateY(-3px)}.hub-contractor{right:2%;top:50%;transform:translateY(-50%)}.hub-contractor:hover{transform:translateY(calc(-50% - 3px))}.hub-procurement{bottom:5%;left:50%;transform:translateX(-50%)}.hub-procurement:hover{transform:translateX(-50%) translateY(-3px)}.hub-consultant{left:2%;top:50%;transform:translateY(-50%)}.hub-consultant:hover{transform:translateY(calc(-50% - 3px))}.hub-caption{font-size:8px;letter-spacing:.06em}}
+@media(max-width:390px){.hub-stage{height:540px}.hub-link{width:49%;padding:8px 7px;gap:6px}.hub-link b{font-size:10px}.hub-link small{font-size:8px}.hub-link i{width:28px;height:28px}.ring-b{width:310px;height:310px}}
+body[dir=rtl] .hub-link{direction:rtl;text-align:right}
+body[dir=rtl] .hub-caption{direction:rtl}
+
+
+/* Visual refresh: replace the generic network-like backdrop with an architectural atmosphere */
+.hub-stage{
+ background:
+  radial-gradient(ellipse at 18% 18%,rgba(34,139,150,.24) 0,transparent 34%),
+  radial-gradient(ellipse at 82% 82%,rgba(194,145,83,.16) 0,transparent 32%),
+  linear-gradient(132deg,#07192b 0%,#102e45 48%,#0b2638 100%) !important;
+ border:1px solid rgba(220,190,145,.24) !important;
+ box-shadow:0 30px 85px rgba(4,18,31,.42),inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+.hub-stage:before{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:
+  linear-gradient(118deg,transparent 0 28%,rgba(224,190,139,.10) 28.1%,transparent 28.35% 70%,rgba(224,190,139,.08) 70.1%,transparent 70.35%),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 54px),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 54px);
+ mask-image:linear-gradient(135deg,#000 0%,rgba(0,0,0,.7) 55%,transparent 100%);
+}
+.hub-stage:after{
+ content:"";position:absolute;z-index:0;pointer-events:none;
+ width:420px;height:420px;left:50%;top:50%;transform:translate(-50%,-50%);
+ border:1px solid rgba(223,190,145,.10);border-radius:50%;
+ box-shadow:0 0 0 42px rgba(223,190,145,.025),0 0 0 84px rgba(223,190,145,.018);
+}
+.hub-ring,.hub-cross,.hub-center,.hub-link{z-index:2}
+.hub-ring{border-color:rgba(153,207,201,.34)}
+.ring-b{border-color:rgba(230,215,190,.20)}
+.hub-cross{background:rgba(230,215,190,.10)}
+@media(max-width:720px){
+ .hub-stage:before{background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 42px),repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 42px)}
+}
+
+
+/* Four gateways: distinct, vivid card colours so the portals themselves stand out */
+.hub-link{
+ color:#fff !important;
+ border:1px solid rgba(255,255,255,.34) !important;
+ border-bottom:0 !important;
+ border-radius:16px !important;
+ box-shadow:0 16px 38px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.24) !important;
+}
+.hub-link b,.hub-link small,.hub-link em{color:#fff !important}
+.hub-link small{opacity:.88}
+.hub-link i{background:rgba(255,255,255,.19) !important;color:#fff !important;border:1px solid rgba(255,255,255,.22)}
+.hub-tenders{background:linear-gradient(135deg,#f0a23a 0%,#c96b20 100%) !important}
+.hub-contractor{background:linear-gradient(135deg,#e66b45 0%,#a93645 100%) !important}
+.hub-procurement{background:linear-gradient(135deg,#22a99b 0%,#08766f 100%) !important}
+.hub-consultant{background:linear-gradient(135deg,#568fe0 0%,#3156a7 100%) !important}
+.hub-link:hover{filter:brightness(1.08);box-shadow:0 22px 48px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.28) !important}
+
+
+/* Circular portal buttons instead of rectangular cards */
+.hub-link{
+ width:184px !important;height:184px !important;min-width:0 !important;
+ padding:18px !important;border-radius:50% !important;
+ flex-direction:column !important;justify-content:center !important;
+ gap:9px !important;text-align:center !important;
+ border:2px solid rgba(255,255,255,.62) !important;
+ box-shadow:0 16px 38px rgba(0,0,0,.30),inset 0 2px 0 rgba(255,255,255,.25) !important;
+}
+.hub-link i{width:48px !important;height:48px !important;border-radius:50% !important;font-size:23px !important}
+.hub-link span{display:flex !important;flex-direction:column !important;align-items:center !important;gap:5px !important;flex:none !important}
+.hub-link b{font-size:13px !important;line-height:1.25 !important}
+.hub-link small{font-size:10px !important}
+.hub-link em{position:absolute;top:25px;right:31px;font-size:15px !important}
+.hub-tenders{top:3% !important;left:50% !important;transform:translateX(-50%) !important}
+.hub-tenders:hover{transform:translateX(-50%) translateY(-5px) !important}
+.hub-contractor{right:3% !important;top:50% !important;transform:translateY(-50%) !important}
+.hub-contractor:hover{transform:translateY(calc(-50% - 5px)) !important}
+.hub-procurement{bottom:3% !important;left:50% !important;transform:translateX(-50%) !important}
+.hub-procurement:hover{transform:translateX(-50%) translateY(-5px) !important}
+.hub-consultant{left:3% !important;top:50% !important;transform:translateY(-50%) !important}
+.hub-consultant:hover{transform:translateY(calc(-50% - 5px)) !important}
+@media(max-width:760px){
+ .hub-link{width:142px !important;height:142px !important;padding:12px !important;gap:6px !important}
+ .hub-link i{width:36px !important;height:36px !important;font-size:19px !important}
+ .hub-link b{font-size:11px !important}
+ .hub-link small{font-size:9px !important}
+ .hub-link em{top:19px;right:23px;font-size:12px !important}
+ .hub-tenders{top:3% !important}
+ .hub-procurement{bottom:3% !important}
+ .hub-contractor{right:1% !important}
+ .hub-consultant{left:1% !important}
+}
+@media(max-width:390px){
+ .hub-link{width:128px !important;height:128px !important;padding:9px !important;gap:5px !important}
+ .hub-link i{width:32px !important;height:32px !important;font-size:17px !important}
+ .hub-link b{font-size:10px !important}
+ .hub-link small{font-size:8px !important}
+}
+
+
+/* Gateway images: contained inside each existing circular link */
+.hub-stage .hub-link{
+ position:absolute!important;overflow:hidden!important;isolation:isolate!important;
+ background:transparent!important;
+}
+.hub-stage .hub-link::before{
+ content:""!important;position:absolute!important;inset:0!important;
+ background:linear-gradient(180deg,rgba(4,18,31,.16),rgba(4,18,31,.78))!important;
+ border-radius:50%!important;z-index:1!important;pointer-events:none!important;
+}
+.hub-stage .hub-link > i,
+.hub-stage .hub-link > span,
+.hub-stage .hub-link > em{
+ position:relative!important;z-index:2!important;
+}
+.hub-stage .hub-link > em{position:absolute!important;z-index:3!important}
+
 </style>
 </head>
 <body>
@@ -62,26 +300,30 @@ body[dir=rtl] .hero-inner{direction:rtl}body[dir=rtl] .hero:before{background:li
 <header><div class="wrap nav">
 <a class="brand" href="#home"><span class="logo">MMC</span><span>MMC<small>GLOBAL CONSTRUCTION ECOSYSTEM</small></span></a>
 <nav class="navlinks" id="navlinks"><a href="#about" data-en="About" data-ar="عن MMC">About</a><a href="#ecosystem" data-en="Our Ecosystem" data-ar="منظومتنا">Our Ecosystem</a><a href="#global" data-en="Global Reach" data-ar="انتشارنا الدولي">Global Reach</a><a href="#founders" data-en="Leadership" data-ar="الإدارة">Leadership</a><a href="demo.html" data-en="Interactive Demo" data-ar="العرض التجريبي">Interactive Demo</a><a href="#contact" data-en="Contact" data-ar="تواصل معنا">Contact</a></nav>
-<div class="navtools"><button class="lang" id="lang">العربية</button><button class="menu" id="menu" aria-label="Open menu">☰</button><a class="btn" href="https://mmc-portal-1.onrender.com/" target="_blank" rel="noopener" data-en="ENTER MMC PORTAL" data-ar="دخول بوابة MMC">ENTER MMC PORTAL</a></div>
+<div class="navtools"><button class="lang" id="lang">العربية</button><button class="menu" id="menu" aria-label="Open menu">☰</button><a class="btn" href="https://mmc-portal-1.onrender.com/" target="_blank" rel="noopener" data-en="MMC EXPLORER" data-ar="استكشف MMC">MMC EXPLORER</a></div>
 </div></header>
 <main id="home">
-<section class="hero"><div class="wrap hero-inner">
-<div><div class="eyebrow" data-en="A connected world of construction" data-ar="عالم مترابط لقطاع الإنشاءات">A connected world of construction</div>
-<h1 data-en="Connecting the <span>Global Construction</span> Ecosystem." data-ar="نربط <span>منظومة الإنشاءات</span> بالعالم.">Connecting the <span>Global Construction</span> Ecosystem.</h1>
-<p class="hero-copy" data-en="One independent digital ecosystem bringing procurement entities, contractors, consultants, suppliers and construction intelligence closer together — across markets and borders." data-ar="منظومة رقمية مستقلة تجمع جهات المشتريات والمقاولين والاستشاريين والموردين وذكاء الإنشاءات في مساحة واحدة، وتربط الأسواق والفرص عبر الحدود.">One independent digital ecosystem bringing procurement entities, contractors, consultants, suppliers and construction intelligence closer together — across markets and borders.</p>
-<div class="hero-actions"><a class="btn gold" href="#ecosystem" data-en="Discover the ecosystem" data-ar="اكتشف المنظومة">Discover the ecosystem</a><a class="btn light" href="mailto:m.madadha@mrc-jordan.com" data-en="Partner with MMC" data-ar="كن شريكاً مع MMC">Partner with MMC</a><a class="btn light" href="demo.html" data-en="Explore Interactive Demo" data-ar="استكشف العرض التفاعلي">Explore Interactive Demo</a><a class="btn gold" href="demo.html#procurement-workspace" data-en="Live Requests &amp; Team Presentation" data-ar="عرض مباشر للطلبات والفريق">Live Requests &amp; Team Presentation</a></div>
-<div class="hero-note"><span><i></i><span data-en="Independent platform" data-ar="منصة مستقلة">Independent platform</span></span><span><i></i><span data-en="Regional & global markets" data-ar="أسواق إقليمية وعالمية">Regional & global markets</span></span><span><i></i><span data-en="Bilingual experience" data-ar="تجربة ثنائية اللغة">Bilingual experience</span></span></div>
+<section class="command-center mmc-hub" id="home">
+<div class="wrap hub-wrap">
+<div class="hub-copy">
+<div class="cc-eyebrow" data-en="MMC · GLOBAL CONSTRUCTION ECOSYSTEM" data-ar="MMC · منظومة الإنشاءات العالمية">MMC · GLOBAL CONSTRUCTION ECOSYSTEM</div>
+<h1 data-en="One ecosystem. <span>Four gateways.</span>" data-ar="منظومة واحدة. <span>أربع بوابات.</span>">One ecosystem. <span>Four gateways.</span></h1>
+<p data-en="A connected destination for construction opportunities, contracting businesses, procurement entities and engineering consultants." data-ar="وجهة مترابطة لفرص الإنشاءات وشركات المقاولات وجهات المشتريات والمكاتب الاستشارية.">A connected destination for construction opportunities, contracting businesses, procurement entities and engineering consultants.</p>
+<div class="hub-pills"><span>CONSTRUCTION</span><span>PROCUREMENT</span><span>GLOBAL NETWORK</span></div>
 </div>
-<div class="hero-visual"><div class="hero-video"><iframe src="https://www.instagram.com/reel/DWjAiRPDBE4/embed/" title="MMC construction project video" loading="eager" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><div class="visual-chip chip-top"><strong>360°</strong><small data-en="Connected construction ecosystem" data-ar="منظومة إنشاءات مترابطة">Connected construction ecosystem</small></div><div class="visual-chip chip-bottom"><strong><span class="dot"></span>Global</strong><small data-en="Opportunities without borders" data-ar="فرص بلا حدود">Opportunities without borders</small></div></div>
+<div class="hub-stage" aria-label="MMC four connected portals">
+<div class="hub-ring ring-a"></div><div class="hub-ring ring-b"></div><div class="hub-cross cross-a"></div><div class="hub-cross cross-b"></div>
+<div class="hub-center"><strong>MMC</strong><small>ECOSYSTEM</small></div>
+<a class="hub-link hub-tenders" href="https://mmc-portal-1.onrender.com/tender-opportunities/index.html#opp-results" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=700&q=85" alt="Tender opportunities" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>⌕</i><span><b data-en="Tender Opportunities" data-ar="فرص العطاءات">Tender Opportunities</b><small data-en="Find projects" data-ar="اكتشف المشاريع">Find projects</small></span><em>↗</em></a>
+<a class="hub-link hub-contractor" href="https://mmc-portal-1.onrender.com/contractor-erp/" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=85" alt="Contractor portal" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>⌂</i><span><b data-en="Contractor Portal" data-ar="بوابة المقاول">Contractor Portal</b><small data-en="Run your business" data-ar="أدر أعمالك">Run your business</small></span><em>↗</em></a>
+<a class="hub-link hub-procurement" href="https://mmc-portal-1.onrender.com/erp/buyer-workspace.html" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=700&q=85" alt="Procurement portal" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>▤</i><span><b data-en="Procurement Portal" data-ar="بوابة المشتريات">Procurement Portal</b><small data-en="Manage procurement" data-ar="إدارة المشتريات">Manage procurement</small></span><em>↗</em></a>
+<a class="hub-link hub-consultant" href="https://mmc-portal-1.onrender.com/consulting/" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=700&q=85" alt="Consultant portal" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>⌘</i><span><b data-en="Consultant Portal" data-ar="بوابة الاستشاري">Consultant Portal</b><small data-en="Engineering services" data-ar="الخدمات الهندسية">Engineering services</small></span><em>↗</em></a>
+</div>
+<div class="hub-caption"><span data-en="SELECT A GATEWAY TO ENTER" data-ar="اختر بوابتك للدخول">SELECT A GATEWAY TO ENTER</span><span>JORDAN · REGIONAL · GLOBAL</span></div>
 </div></section>
 <div class="trustbar"><div class="wrap trust-inner"><div class="trust-label" data-en="Connecting markets across" data-ar="نربط الأسواق في">Connecting markets across</div><div class="markets"><span>Jordan</span><span>Saudi Arabia</span><span>Qatar</span><span>UAE</span><span>United Kingdom</span><span>Europe</span><span>Australia</span><span data-en="Worldwide" data-ar="العالم">Worldwide</span></div></div></div>
-<section class="ecosystem" id="ecosystem"><div class="wrap"><div class="section-head"><div class="kicker" data-en="The MMC ecosystem" data-ar="منظومة MMC">The MMC ecosystem</div><h2 data-en="One ecosystem. Multiple ways to connect." data-ar="منظومة واحدة. طرق متعددة للتواصل.">One ecosystem. Multiple ways to connect.</h2><p data-en="Purpose-built digital gateways designed around the real needs of the construction and procurement value chain." data-ar="بوابات رقمية متخصصة صُممت لتلبية الاحتياجات الفعلية لسلسلة القيمة في قطاع الإنشاءات والمشتريات.">Purpose-built digital gateways designed around the real needs of the construction and procurement value chain.</p></div>
-<div class="portal-grid">
-<article class="portal"><img class="portal-img" src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1000&q=85" alt="Procurement professionals"><div class="portal-body"><span class="portal-tag" data-en="For public & private entities" data-ar="للجهات الرسمية والخاصة">For public & private entities</span><h3>MMC Procurement</h3><p data-en="A dedicated environment for procurement entities to publish opportunities, manage procurement processes and connect with qualified markets." data-ar="بيئة مخصصة لجهات المشتريات لطرح الفرص وإدارة إجراءات الشراء والتواصل مع الأسواق والشركات المؤهلة.">A dedicated environment for procurement entities to publish opportunities, manage procurement processes and connect with qualified markets.</p><a href="https://mmc-portal-1.onrender.com/erp/buyer-workspace.html" target="_blank" rel="noopener" data-en="Enter Procurement" data-ar="دخول بوابة المشتريات">Enter Procurement</a></div></article>
-<article class="portal"><img class="portal-img" src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1000&q=85" alt="Construction contractor"><div class="portal-body"><span class="portal-tag" data-en="For construction companies" data-ar="لشركات المقاولات">For construction companies</span><h3>MMC Contractor</h3><p data-en="Discover local and international tenders, review requirements, prepare submissions and connect with project opportunities." data-ar="اكتشف العطاءات المحلية والدولية، وراجع الشروط وجهّز العروض وتواصل مع فرص المشاريع.">Discover local and international tenders, review requirements, prepare submissions and connect with project opportunities.</p><a href="https://mmc-portal-1.onrender.com/contractor-erp/" target="_blank" rel="noopener" data-en="Enter Contractor" data-ar="دخول بوابة المقاولين">Enter Contractor</a></div></article>
-<article class="portal"><img class="portal-img" src="https://images.pexels.com/photos/3862132/pexels-photo-3862132.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Consultant reviewing plans"><div class="portal-body"><span class="portal-tag" data-en="For consulting offices" data-ar="للمكاتب الاستشارية">For consulting offices</span><h3>MMC Consultant</h3><p data-en="An independent workspace for consulting offices to manage profiles, complete verification, publish opportunities and build partnerships." data-ar="مساحة مستقلة للمكاتب الاستشارية لإدارة ملفاتها واستكمال التحقق وطرح الفرص وبناء الشراكات.">An independent workspace for consulting offices to manage profiles, complete verification, publish opportunities and build partnerships.</p><a href="https://mmc-portal-1.onrender.com/consulting/" target="_blank" rel="noopener" data-en="Enter Consultant" data-ar="دخول بوابة الاستشاريين">Enter Consultant</a></div></article>
-<article class="portal"><img class="portal-img" src="https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1000&q=85" alt="Tender documents"><div class="portal-body"><span class="portal-tag" data-en="Local & international opportunities" data-ar="فرص محلية ودولية">Local & international opportunities</span><h3 data-en="Tender Directory" data-ar="دليل المناقصات">Tender Directory</h3><p data-en="Explore tender notices with issuing sources, key dates, requirements, fees and official references in one searchable destination." data-ar="استكشف إعلانات العطاءات ومصادرها ومواعيدها وشروطها ورسومها ومراجعها الرسمية في مكان واحد قابل للبحث.">Explore tender notices with issuing sources, key dates, requirements, fees and official references in one searchable destination.</p><a href="https://mmc-portal-1.onrender.com/tender-opportunities/index.html#opp-results" target="_blank" rel="noopener" data-en="Explore tenders" data-ar="استكشف العطاءات">Explore tenders</a></div></article>
-<article class="portal"><img class="portal-img" src="https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Supplier and vendor team"><div class="portal-body"><span class="portal-tag" data-en="One company profile" data-ar="ملف شركة موحد">One company profile</span><h3 data-en="Vendor & Service Provider Registry" data-ar="سجل الموردين ومقدمي الخدمات">Vendor & Service Provider Registry</h3><p data-en="A central registry for contractors, suppliers, manufacturers, consultants, equipment providers and specialist service companies." data-ar="سجل مركزي للمقاولين والموردين والمصنعين والاستشاريين وموردي المعدات وشركات الخدمات المتخصصة.">A central registry for contractors, suppliers, manufacturers, consultants, equipment providers and specialist service companies.</p><a href="https://mmc-vendor-registry-preview.onrender.com/vendor-registry/" target="_blank" rel="noopener" data-en="Open registry" data-ar="افتح السجل">Open registry</a></div></article>
+<section class="ecosystem" id="ecosystem"><div class="wrap"><div class="section-head"><div class="kicker" data-en="The MMC ecosystem" data-ar="منظومة MMC">The MMC ecosystem</div><h2 data-en="More services across the MMC ecosystem." data-ar="خدمات إضافية ضمن منظومة MMC.">One ecosystem. Multiple ways to connect.</h2><p data-en="Explore supporting services, professional directories and construction intelligence." data-ar="استكشف الخدمات المساندة والأدلة المهنية وحلول ذكاء الإنشاءات.">Purpose-built digital gateways designed around the real needs of the construction and procurement value chain.</p></div>
+<div class="portal-grid"><article class="portal"><img class="portal-img" src="https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Supplier and vendor team"><div class="portal-body"><span class="portal-tag" data-en="One company profile" data-ar="ملف شركة موحد">One company profile</span><h3 data-en="Vendor & Service Provider Registry" data-ar="سجل الموردين ومقدمي الخدمات">Vendor & Service Provider Registry</h3><p data-en="A central registry for contractors, suppliers, manufacturers, consultants, equipment providers and specialist service companies." data-ar="سجل مركزي للمقاولين والموردين والمصنعين والاستشاريين وموردي المعدات وشركات الخدمات المتخصصة.">A central registry for contractors, suppliers, manufacturers, consultants, equipment providers and specialist service companies.</p><a href="https://mmc-vendor-registry-preview.onrender.com/vendor-registry/" target="_blank" rel="noopener" data-en="Open registry" data-ar="افتح السجل">Open registry</a></div></article>
 <article class="portal"><img class="portal-img" src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1000&q=85" alt="International buildings"><div class="portal-body"><span class="portal-tag" data-en="Official association sources" data-ar="مصادر النقابات والاتحادات الرسمية">Official association sources</span><h3 data-en="International Contractors Directory" data-ar="دليل المقاولين الدولي">International Contractors Directory</h3><p data-en="Find contractors through national unions, associations and professional member directories across the Middle East, Europe, the UK and Australia." data-ar="ابحث عن المقاولين من خلال النقابات والاتحادات والجمعيات المهنية وأدلة الأعضاء في الشرق الأوسط وأوروبا وبريطانيا وأستراليا.">Find contractors through national unions, associations and professional member directories across the Middle East, Europe, the UK and Australia.</p><a href="https://mmc-international-tenders-preview.onrender.com/international-contractors/index.html" target="_blank" rel="noopener" data-en="Find contractors" data-ar="ابحث عن المقاولين">Find contractors</a></div></article>
 <article class="portal ai"><img class="portal-img" src="https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Engineering technology"><div class="portal-body"><span class="portal-tag" data-en="Construction intelligence" data-ar="ذكاء الإنشاءات">Construction intelligence</span><h3>MMC AI</h3><p data-en="A developing construction intelligence workspace for project information, drawings, quantities, schedules, contracts, claims and risk insights." data-ar="مساحة متطورة لذكاء الإنشاءات ومعلومات المشاريع والمخططات والكميات والبرامج الزمنية والعقود والمطالبات وتحليل المخاطر.">A developing construction intelligence workspace for project information, drawings, quantities, schedules, contracts, claims and risk insights.</p><a href="https://mmc-ai-staging.onrender.com/mmc-ai/index.html?page=dashboard" target="_blank" rel="noopener" data-en="Explore MMC AI" data-ar="استكشف MMC AI">Explore MMC AI</a></div></article>
 <article class="portal"><img class="portal-img" src="https://images.pexels.com/photos/1181406/pexels-photo-1181406.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Business partnership meeting"><div class="portal-body"><span class="portal-tag" data-en="Strategic collaboration" data-ar="تعاون استراتيجي">Strategic collaboration</span><h3 data-en="Partnerships & Business" data-ar="الشراكات والأعمال">Partnerships & Business</h3><p data-en="Explore pilots, technology integration and strategic business partnerships with the MMC ecosystem." data-ar="استكشف التجارب المشتركة والتكامل التقني وفرص الشراكة وتطوير الأعمال ضمن منظومة MMC.">Explore pilots, technology integration and strategic business partnerships with the MMC ecosystem.</p><a href="mailto:m.madadha@mrc-jordan.com" data-en="Discuss partnership" data-ar="ناقش شراكة">Discuss partnership</a></div></article>
