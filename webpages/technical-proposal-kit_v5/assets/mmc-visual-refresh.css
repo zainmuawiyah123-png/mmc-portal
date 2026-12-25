@@ -45,3 +45,26 @@ body:has(.intro) .wrap{max-width:1240px;margin:28px auto}
 .date-filter-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:11px;border-top:1px solid #edf1f4}
 .date-filter-actions .btn{min-height:38px;border-radius:10px;white-space:nowrap}
 @media(max-width:560px){.date-filter-actions{align-items:stretch;flex-direction:column}.date-filter-actions .btn{width:100%}}
+
+/* Four real MMC gateway cards — navigation remains ordinary accessible links. */
+.gateway-section{padding:66px 0 8px}
+.gateway-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:22px}
+.gateway-kicker{display:inline-block;color:#0d817c;font-size:11px;font-weight:900;letter-spacing:.12em;margin-bottom:8px}
+.gateway-heading h2{margin:0 0 7px;font-size:clamp(25px,3vw,34px);color:#102a43}
+.gateway-heading p{margin:0;color:#61758a;line-height:1.8}
+.gateway-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.gateway-card{display:flex;flex-direction:column;align-items:flex-start;min-height:265px;padding:22px;border-radius:19px;background:#fff;border:1px solid #dce6ed;box-shadow:0 9px 26px rgba(11,32,53,.06);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;position:relative;overflow:hidden}
+.gateway-card:before{content:"";position:absolute;inset:0 0 auto;height:5px;background:var(--gateway-color)}
+.gateway-card:hover{transform:translateY(-5px);box-shadow:0 18px 36px rgba(11,32,53,.13);border-color:var(--gateway-color)}
+.gateway-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:color-mix(in srgb,var(--gateway-color) 13%,white);color:var(--gateway-color);font-size:25px;margin-bottom:18px}
+.gateway-tag{font-size:10px;font-weight:900;letter-spacing:.08em;color:var(--gateway-color);margin-bottom:8px}
+.gateway-card h3{font-size:19px;color:#102a43;margin:0 0 9px}
+.gateway-card p{font-size:13px;color:#61758a;line-height:1.8;margin:0 0 18px}
+.gateway-link{display:flex;align-items:center;gap:8px;margin-top:auto;color:var(--gateway-color);font-size:13px;font-weight:900}
+.gateway-tenders{--gateway-color:#d97706;background:linear-gradient(155deg,#fff 58%,#fff5e8)}
+.gateway-contractor{--gateway-color:#df7a28;background:linear-gradient(155deg,#fff 58%,#fff2e7)}
+.gateway-procurement{--gateway-color:#0d817c;background:linear-gradient(155deg,#fff 58%,#eaf7f5)}
+.gateway-consultant{--gateway-color:#3974b8;background:linear-gradient(155deg,#fff 58%,#eef4fc)}
+.gateway-card:focus-visible{outline:3px solid #0d817c;outline-offset:3px}
+@media(max-width:900px){.gateway-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.gateway-section{padding:46px 0 4px}.gateway-grid{grid-template-columns:1fr;gap:12px}.gateway-card{min-height:0;padding:20px}.gateway-card p{margin-bottom:15px}.gateway-heading{display:block}}
