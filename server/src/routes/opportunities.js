@@ -11,7 +11,7 @@ const { isAllowedPublicDocumentUrl, downloadPublicDocument, safeDocumentFilename
 const router = express.Router();
 // Preview safe mode blocks every admin-triggered external tender sync/import endpoint.
 router.use((req, res, next) => {
- if (config.PREVIEW_SAFE_MODE && /^\\/admin\\/(?:sync|import)\\//.test(req.path)) {
+ if (config.PREVIEW_SAFE_MODE && /^\/admin\/(?:sync|import)\//.test(req.path)) {
   return res.status(503).json({ error: 'Tender synchronization is disabled in preview safe mode.' });
  }
  next();
