@@ -233,8 +233,22 @@ router.get('/consultant-opportunities', async (req,res) => {
       signal:AbortSignal.timeout(12000)
     });
     const payload = await upstreamResponse.json();
+    // Consultant directory must never expose the general contractor tender feed.
+    // Keep only clearly consulting-related notices and explicitly reject
+    // records whose sector labels them as non-consulting.
+    if (upstreamResponse.ok && Array.isArray(payload.opportunities)) {
+      const consultingNotice = (item) => {
+        const sector = String(item.sector || '').trim();
+        if (/(?:غير\\s*(?:ال)?استشار|non[\\s-]*(?:consult|consulting|consultancy))/i.test(sector)) return false;
+        const text = [sector, item.title, item.summary].map(value => String(value || '')).join(' ');
+        return /consult(?:ant|ancy|ing)?|architect(?:ural)?|engineering\\s+(?:design|consult|supervision|services)|feasibility\\s+(?:study|studies)|technical\\s+assistance|project\\s+management|survey(?:ing)?|master\\s+plan|design|supervision|استشار|تصميم|إشراف|دراسات?\\s*(?:جدوى|هندسية)|مسح\\s*(?:هندسي|طبوغرافي)|إدارة\\s*المشاريع|خدمات\\s*هندسية/i.test(text);
+      };
+      payload.opportunities = payload.opportunities.filter(consultingNotice);
+      payload.count = payload.opportunities.length;
+    }
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
     res.setHeader('X-MMC-Data-Source','production-public-read-only');
+    res.setHeader('X-MMC-Consultant-Filter','strict-consulting-only');
     return res.status(upstreamResponse.status).json(payload);
   } catch (error) {
     return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر جلب عطاءات دليل الإنتاج حالياً.'}});
