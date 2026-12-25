@@ -156,7 +156,7 @@ body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;backgr
 <style>.erp-launchpad{margin:22px 0 24px;padding:25px;border-radius:26px;background:linear-gradient(135deg,#10263f 0%,#183d5e 55%,#225b70 100%);color:#fff;box-shadow:0 22px 50px #102b4728;position:relative;overflow:hidden}.erp-launchpad:after{content:"";position:absolute;width:360px;height:360px;border:1px solid #ffffff1c;border-radius:50%;left:-120px;top:-230px;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff06;pointer-events:none}.launchpad-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:20px;position:relative;z-index:1}.launch-kicker{font-size:10px;letter-spacing:2px;color:#d9b978;font-weight:800}.launchpad-heading h2{font-size:25px;font-weight:800;margin:6px 0}.launchpad-heading p{margin:0;color:#c8d7e6;font-size:13px}.launch-count{border:1px solid #ffffff35;background:#ffffff12;border-radius:30px;padding:9px 15px;font-size:12px;color:#f3d49a;white-space:nowrap}.launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;position:relative;z-index:1}.launch-card{min-height:164px;text-align:right;border:1px solid #ffffff22;border-radius:19px;padding:18px;background:linear-gradient(145deg,#ffffff18,#ffffff0a);color:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:8px;cursor:pointer;font:inherit;transition:transform .2s,background .2s,border-color .2s;backdrop-filter:blur(8px)}.launch-card:hover,.launch-card.is-active{transform:translateY(-4px);background:#ffffff25;border-color:#f1c879;box-shadow:0 14px 26px #081b2e38}.launch-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:#ffffff20;font-size:23px;color:#fff}.launch-card b{font-size:16px;font-weight:800}.launch-card small{font-size:11px;color:#d2deea;line-height:1.7}.launch-arrow{margin-top:auto;color:#f0c979;font-size:11px;font-weight:800}.tone-teal .launch-icon{background:#0f9b9780}.tone-gold .launch-icon{background:#b9823680}.tone-violet .launch-icon{background:#8a70c080}.tone-green .launch-icon{background:#398b6b80}.tone-rose .launch-icon{background:#b85e7180}#buyerModuleGroups{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}#buyerModuleGroups .module-group{border-radius:20px;padding:21px;background:linear-gradient(145deg,#fff,#f7faff);box-shadow:0 12px 30px #183b5d10;transition:.2s}#buyerModuleGroups .module-group.is-focused{outline:3px solid #d5a64e;box-shadow:0 16px 35px #c18a3c25;transform:translateY(-3px)}#buyerModuleGroups .module-group h3{font-size:18px;font-weight:800;padding-bottom:13px;border-bottom:1px solid #e8eef5}#buyerModuleGroups .module-links a{border-radius:12px;padding:12px 14px;background:#f1f6fb;border-color:#e0e9f2;font-size:13px}#buyerModuleGroups .module-links a:hover{background:#e5f0f9;border-color:#a7c2d9}@media(max-width:800px){.launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.erp-launchpad{padding:18px}.launch-card{min-height:150px}}@media(max-width:560px){.launch-grid,#buyerModuleGroups{grid-template-columns:1fr}.launchpad-heading{align-items:flex-start}.launch-count{font-size:10px;padding:7px 10px}.launch-card{min-height:unset}.erp-launchpad{border-radius:19px;padding:15px}.launchpad-heading h2{font-size:21px}}</style>
 <style id="consultant-buyer-clone-adjustments">
 #consultantWorkspaceNav[hidden],#consultantWorkspace[hidden],#consultantWorkspace [hidden]{display:none!important}
-#consultingModuleGroups .module-group[hidden]{display:none!important}
+#consultingModuleGroups .module-group[hidden],#consultingModuleGroups .module-group:not(.is-active){display:none!important}#consultingModuleGroups .module-group.is-active{display:block!important}
 #consultTenderResults{grid-column:1/-1}
 .consult-tender-card{border:1px solid #dce5ef;border-radius:12px;background:#fff;padding:13px;margin:9px 0}
 .consult-tender-card h4{margin:0 0 8px;color:#173b60;font-size:15px}
@@ -171,7 +171,7 @@ body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif!important;backgr
 <main class="wrap">
  <div class="p-head"><div class="eyebrow">بوابة مستقلة لإدارة المكاتب الاستشارية</div><h1>منظومة إدارة المكتب الاستشاري</h1><p class="muted">نفس مراكز وأقسام منظومة المشتريات، مع إضافة قسم عطاءات الاستشاري المرتبط مباشرة بتصنيف الاستشارات في دليل العطاءات.</p></div>
  
-<section class="erp-launchpad" aria-label="التنقل بين إدارات المكتب الاستشاري"><div class="launchpad-heading"><div><span class="launch-kicker">MMC · ENTERPRISE WORKSPACE</span><h2 data-erp-ar="مركز الإدارات والأقسام" data-erp-en="Departments & Workspaces">مركز الإدارات والأقسام</h2><p data-erp-ar="اختر الإدارة لعرض خدماتها وأقسامها التشغيلية." data-erp-en="Choose a department to explore its operational sections and services.">اختر الإدارة لعرض خدماتها وأقسامها التشغيلية.</p></div><span class="launch-count">07 إدارات</span></div><div class="launch-grid">
+<section class="erp-launchpad" aria-label="التنقل بين إدارات المكتب الاستشاري"><div class="launchpad-heading"><div><span class="launch-kicker">MMC · ENTERPRISE WORKSPACE</span><h2 data-erp-ar="مركز الإدارات والأقسام" data-erp-en="Departments & Workspaces">مركز الإدارات والأقسام</h2><p data-erp-ar="اختر الإدارة لعرض خدماتها وأقسامها التشغيلية." data-erp-en="Choose a department to explore its operational sections and services.">اختر الإدارة لعرض خدماتها وأقسامها التشغيلية.</p></div><span class="launch-count">06 إدارات + عطاءات الاستشاري</span></div><div class="launch-grid">
 <button class="launch-card tone-blue" data-focus-group="0"><span class="launch-icon">⌂</span><b data-erp-ar="إدارة الجهة الطالبة" data-erp-en="Requesting Entity">إدارة الجهة الطالبة</b><small data-erp-ar="الاحتياجات وطلبات الشراء والاعتمادات وفريق الجهة" data-erp-en="Needs, purchase requests, approvals and entity team">الاحتياجات وطلبات الشراء والاعتمادات وفريق الجهة</small><span class="launch-arrow" data-erp-ar="استعراض الأقسام ←" data-erp-en="Explore sections ←">استعراض الأقسام ←</span></button>
 <button class="launch-card tone-teal" data-focus-group="1"><span class="launch-icon">▤</span><b data-erp-ar="إدارة المشتريات والعطاءات" data-erp-en="Procurement & Tenders">إدارة المشتريات والعطاءات</b><small data-erp-ar="إعداد العطاءات ونشرها والموردون ولجان التقييم" data-erp-en="Tender preparation, publishing, suppliers and evaluation">إعداد العطاءات ونشرها والموردون ولجان التقييم</small><span class="launch-arrow" data-erp-ar="استعراض الأقسام ←" data-erp-en="Explore sections ←">استعراض الأقسام ←</span></button>
 <button class="launch-card tone-gold" data-focus-group="2"><span class="launch-icon">▣</span><b data-erp-ar="الترسيات والعقود" data-erp-en="Awards & Contracts">الترسيات والعقود</b><small data-erp-ar="قرارات الإحالة وأوامر الشراء والفواتير والمشاريع" data-erp-en="Awards, purchase orders, invoices and projects">قرارات الإحالة وأوامر الشراء والفواتير والمشاريع</small><span class="launch-arrow" data-erp-ar="استعراض الأقسام ←" data-erp-en="Explore sections ←">استعراض الأقسام ←</span></button>
@@ -808,17 +808,30 @@ lang();
 <script id="mmc-consultant-procurement-clone-controller">
 (function(){
 'use strict';
-const cards=[...document.querySelectorAll('[data-focus-group]')];
-const groups=[...document.querySelectorAll('#consultingModuleGroups .module-group')];
+const cards=[...document.querySelectorAll('.erp-launchpad .launch-card[data-focus-group]')];
+const groups=[...document.querySelectorAll('#consultingModuleGroups > .module-group')];
 const nav=document.getElementById('consultantWorkspaceNav');
 const workspace=document.getElementById('consultantWorkspace');
 const sections=[...workspace.querySelectorAll('[data-consult-dept]')];
 const label=document.getElementById('consultantSelectedDepartment');
 const feed=document.getElementById('consultTenderResults');
+const tenderPanel=document.getElementById('consultantTenderWorkspace');
 let tenderRows=null;
 const consultingSector='consulting';
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statusAr={open:'مفتوح',closed:'مغلق',cancelled:'ملغي',undated:'دون موعد إغلاق'};
+function closeWorkspace(){
+ workspace.hidden=true;
+ sections.forEach(s=>s.hidden=true);
+}
+function showOnlyGroup(index){
+ groups.forEach((g,i)=>{
+  const active=i===index;
+  g.hidden=!active;
+  g.classList.toggle('is-active',active);
+  g.setAttribute('aria-hidden',String(!active));
+ });
+}
 function showTenderRows(){
  if(!feed)return;
  const state=document.getElementById('consultTenderStatus')?.value||'all';
@@ -836,7 +849,7 @@ function showTenderRows(){
    (o.closingAt?'<span>الإغلاق: '+esc(o.closingAt)+'</span>':'')+
    '<span class="consult-tender-pill">'+esc(status)+'</span></div>'+
    (o.summary?'<p class="muted">'+esc(o.summary)+'</p>':'')+'</article>';
- }).join('')+(rows.length>100?'<div class="muted">يتم عرض أول 100 نتيجة من أصل '+rows.length+'. استخدم البحث لتحديد العطاء.</div>':'');
+ }).join('');
 }
 async function loadTenderRows(){
  if(!feed)return;
@@ -851,36 +864,43 @@ async function loadTenderRows(){
   showTenderRows();
  }catch(err){feed.innerHTML='<div class="empty">'+esc(err.message||'تعذر تحميل العطاءات حالياً.')+'</div>';}
 }
-const tenderPanel=document.getElementById('consultantTenderWorkspace');
-function closeWorkspace(){workspace.hidden=true;sections.forEach(s=>s.hidden=true);}
-groups.forEach(g=>g.hidden=true);
+cards.forEach(card=>card.setAttribute('aria-expanded','false'));
+groups.forEach(g=>{g.hidden=true;g.classList.remove('is-active');g.setAttribute('aria-hidden','true');});
+closeWorkspace();
+if(nav)nav.hidden=true;
+if(tenderPanel)tenderPanel.hidden=true;
 cards.forEach(card=>card.addEventListener('click',()=>{
- const i=Number(card.dataset.focusGroup);
- cards.forEach(x=>x.classList.toggle('is-active',x===card));
- const title=card.querySelector('b');
- if(i===6){
-  nav.hidden=true;
-  closeWorkspace();
+ const index=Number(card.dataset.focusGroup);
+ cards.forEach(x=>{
+  const active=x===card;
+  x.classList.toggle('is-active',active);
+  x.setAttribute('aria-expanded',String(active));
+ });
+ closeWorkspace();
+ if(index===6){
+  if(nav)nav.hidden=true;
+  showOnlyGroup(-1);
   tenderPanel.hidden=false;
   tenderPanel.scrollIntoView({behavior:'smooth',block:'start'});
   loadTenderRows();
   return;
  }
- const target=groups[i];
- if(!target)return;
- tenderPanel.hidden=true;
- closeWorkspace();
- groups.forEach(g=>g.hidden=g!==target);
+ const group=groups[index];
+ if(!group)return;
+ if(tenderPanel)tenderPanel.hidden=true;
+ showOnlyGroup(index);
  nav.hidden=false;
+ const title=card.querySelector('b');
  if(label&&title)label.textContent=title.textContent;
  nav.scrollIntoView({behavior:'smooth',block:'start'});
 }));
-nav.querySelectorAll('[data-consult-target]').forEach(link=>link.addEventListener('click',e=>{
- e.preventDefault();
+nav?.querySelectorAll('[data-consult-target]').forEach(link=>link.addEventListener('click',event=>{
+ event.preventDefault();
  const target=document.getElementById(link.dataset.consultTarget);
  if(!target)return;
- const section=target.closest('[data-consult-dept]')||target.closest('.panel')||target;
- nav.hidden=true;
+ const section=target.closest('.panel')||target.closest('[data-consult-dept]')||target;
+ if(nav)nav.hidden=true;
+ if(tenderPanel)tenderPanel.hidden=true;
  closeWorkspace();
  workspace.hidden=false;
  section.hidden=false;
@@ -889,10 +909,17 @@ nav.querySelectorAll('[data-consult-target]').forEach(link=>link.addEventListene
 document.getElementById('consultTenderStatus')?.addEventListener('change',showTenderRows);
 document.getElementById('consultTenderSearch')?.addEventListener('input',showTenderRows);
 document.getElementById('consultantBackToDepartments')?.addEventListener('click',()=>{
- closeWorkspace();nav.hidden=false;nav.scrollIntoView({behavior:'smooth',block:'start'});
+ closeWorkspace();
+ showOnlyGroup(-1);
+ cards.forEach(x=>{x.classList.remove('is-active');x.setAttribute('aria-expanded','false');});
+ if(tenderPanel)tenderPanel.hidden=true;
+ if(nav)nav.hidden=true;
+ document.querySelector('.erp-launchpad')?.scrollIntoView({behavior:'smooth',block:'start'});
 });
-document.getElementById('consultantTenderBack')?.addEventListener('click',()=>{
- tenderPanel.hidden=true;cards.forEach(x=>x.classList.remove('is-active'));
+document.getElementById('consultTenderBack')?.addEventListener('click',()=>{
+ if(tenderPanel)tenderPanel.hidden=true;
+ cards.forEach(x=>{x.classList.remove('is-active');x.setAttribute('aria-expanded','false');});
+ if(nav)nav.hidden=true;
  document.querySelector('.erp-launchpad')?.scrollIntoView({behavior:'smooth',block:'start'});
 });
 })();
