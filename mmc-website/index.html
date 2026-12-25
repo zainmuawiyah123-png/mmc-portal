@@ -112,6 +112,46 @@ body[dir=rtl] .hub-node{direction:rtl}
 @media(max-width:950px){.tender-feature{grid-template-columns:.8fr 1.2fr}.portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-visual,.mmc-hub-visual{min-height:450px}}
 @media(max-width:720px){.tender-feature{grid-template-columns:1fr;margin-bottom:18px}.tender-feature .portal-img{height:175px;min-height:175px}.tender-feature .portal-body{padding:23px}.tender-feature h3{font-size:27px}.tender-feature p{font-size:14px}.portal-grid{grid-template-columns:1fr}.hero-visual{min-height:410px}.mmc-hub-visual{min-height:410px!important}.hub-core{width:112px!important;height:112px!important}.hub-core strong{font-size:27px}.hub-node{min-width:0;padding:9px 10px;font-size:10px}.hub-node b{width:27px;height:27px;font-size:15px}}
 
+
+/* Distinct MMC Command Center homepage */
+.command-center{padding:70px 0 34px;background:#f2f5f7;color:#10283e;position:relative;overflow:hidden}
+.command-center:before{content:"";position:absolute;inset:0 0 auto;height:330px;background:linear-gradient(115deg,#07192b 0%,#0d3149 72%,#145363 100%);z-index:0}
+.cc-wrap{position:relative;z-index:1}
+.cc-intro{color:#fff;max-width:790px;padding:5px 0 38px}
+.cc-eyebrow{font-size:10px;letter-spacing:.2em;font-weight:800;color:#e7b979}
+.cc-intro h1{font-size:clamp(38px,5.2vw,66px);line-height:1.07;letter-spacing:-.04em;margin:18px 0 13px;color:#fff;max-width:760px}
+.cc-intro h1 span{color:#efc58b}
+.cc-intro p{max-width:650px;font-size:16px;line-height:1.8;color:#d3e0e9;margin:0}
+.cc-layout{display:grid;grid-template-columns:1.02fr 1fr;gap:18px;align-items:stretch}
+.cc-tender{min-height:440px;border-radius:18px;padding:25px 28px;background:linear-gradient(145deg,#f2b969,#d88d3d 68%,#bd7132);color:#172b3b;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 24px 55px #081b2c25;position:relative;overflow:hidden;transition:.2s}
+.cc-tender:after{content:"";position:absolute;width:340px;height:340px;border:1px solid #ffffff55;border-radius:50%;right:-100px;bottom:-150px;box-shadow:0 0 0 34px #ffffff16,0 0 0 70px #ffffff12}
+.cc-tender:hover,.cc-gateway:hover{transform:translateY(-4px);box-shadow:0 25px 55px #081b2c2b}
+.cc-tender-top,.cc-tender-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10px;font-weight:900;letter-spacing:.13em}
+.cc-tender-top b{border:1px solid #172b3b55;border-radius:50%;width:38px;height:38px;display:grid;place-items:center}
+.cc-tender-main{display:flex;align-items:flex-start;gap:19px;position:relative;z-index:1}
+.cc-tender-icon{width:62px;height:62px;flex:0 0 62px;border-radius:15px;background:#102b43;color:#f3bd70;display:grid;place-items:center;font-size:35px}
+.cc-tender h2{font-size:clamp(28px,3vw,40px);margin:0 0 12px;line-height:1.1;color:#172b3b}
+.cc-tender p{font-size:15px;line-height:1.8;max-width:440px;margin:0 0 20px;color:#263c4c}
+.cc-action{display:inline-flex;padding:12px 16px;background:#102b43;color:#fff;border-radius:8px;font-size:12px;font-weight:800}
+.cc-tender-foot{border-top:1px solid #172b3b40;padding-top:17px;position:relative;z-index:1}
+.cc-tender-foot strong{font-size:23px}
+.cc-gateways{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cc-gateway{border-radius:16px;padding:21px 20px;background:#fff;border:1px solid #e0e7ec;box-shadow:0 10px 30px #0b294610;display:flex;flex-direction:column;min-height:213px;transition:.2s}
+.cc-number{font-size:9px;letter-spacing:.14em;color:#788a99;font-weight:900}
+.cc-symbol{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;margin:16px 0 11px;font-size:22px;background:#eaf3f5;color:#167f7a}
+.cc-gateway h2{font-size:19px;line-height:1.2;color:#102b45;margin:0 0 8px}
+.cc-gateway p{font-size:12px;line-height:1.65;color:#617487;margin:0 0 16px;flex:1}
+.cc-gateway>b{font-size:11px;color:#167c78}
+.cc-contractor{border-top:4px solid #d9823d}.cc-contractor .cc-symbol{background:#fff0e4;color:#cb7130}.cc-contractor>b{color:#bd682c}
+.cc-procurement{border-top:4px solid #15958b}.cc-consultant{border-top:4px solid #3979bd}.cc-consultant .cc-symbol{background:#edf3fb;color:#3979bd}.cc-consultant>b{color:#3979bd}
+.cc-bottomline{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-top:22px;padding:15px 2px;border-top:1px solid #dce4e9;color:#758797;font-size:9px;font-weight:900;letter-spacing:.13em}
+.ecosystem .portal-primary{display:none}
+@media(max-width:900px){.cc-layout{grid-template-columns:1fr}.cc-tender{min-height:320px}.cc-gateways{grid-template-columns:repeat(3,1fr)}.cc-gateway{min-height:220px}}
+@media(max-width:650px){.command-center{padding:45px 0 24px}.command-center:before{height:390px}.cc-intro{padding-bottom:25px}.cc-intro h1{font-size:40px}.cc-intro p{font-size:14px}.cc-tender{min-height:310px;padding:20px}.cc-tender-main{gap:12px}.cc-tender-icon{width:48px;height:48px;flex-basis:48px;font-size:28px}.cc-tender h2{font-size:27px}.cc-tender p{font-size:13px}.cc-gateways{grid-template-columns:1fr;gap:10px}.cc-gateway{min-height:0;padding:18px}.cc-symbol{margin:11px 0 8px}.cc-bottomline{font-size:8px}}
+body[dir=rtl] .cc-intro,body[dir=rtl] .cc-tender,body[dir=rtl] .cc-gateway{direction:rtl;text-align:right}
+body[dir=rtl] .cc-tender:after{right:auto;left:-100px}
+body[dir=rtl] .cc-tender-foot,body[dir=rtl] .cc-bottomline{direction:rtl}
+
 </style>
 </head>
 <body>
@@ -122,24 +162,28 @@ body[dir=rtl] .hub-node{direction:rtl}
 <div class="navtools"><button class="lang" id="lang">العربية</button><button class="menu" id="menu" aria-label="Open menu">☰</button><a class="btn" href="https://mmc-portal-1.onrender.com/" target="_blank" rel="noopener" data-en="MMC EXPLORER" data-ar="استكشف MMC">MMC EXPLORER</a></div>
 </div></header>
 <main id="home">
-<section class="hero"><div class="wrap hero-inner">
-<div><div class="eyebrow" data-en="A connected world of construction" data-ar="عالم مترابط لقطاع الإنشاءات">A connected world of construction</div>
-<h1 data-en="Connecting the <span>Global Construction</span> Ecosystem." data-ar="نربط <span>منظومة الإنشاءات</span> بالعالم.">Connecting the <span>Global Construction</span> Ecosystem.</h1>
-<p class="hero-copy" data-en="One independent digital ecosystem bringing procurement entities, contractors, consultants, suppliers and construction intelligence closer together — across markets and borders." data-ar="منظومة رقمية مستقلة تجمع جهات المشتريات والمقاولين والاستشاريين والموردين وذكاء الإنشاءات في مساحة واحدة، وتربط الأسواق والفرص عبر الحدود.">One independent digital ecosystem bringing procurement entities, contractors, consultants, suppliers and construction intelligence closer together — across markets and borders.</p>
-<div class="hero-actions"><a class="btn gold" href="#ecosystem" data-en="Discover the ecosystem" data-ar="اكتشف المنظومة">Discover the ecosystem</a><a class="btn light" href="mailto:m.madadha@mrc-jordan.com" data-en="Partner with MMC" data-ar="كن شريكاً مع MMC">Partner with MMC</a><a class="btn light" href="demo.html" data-en="Explore Interactive Demo" data-ar="استكشف العرض التفاعلي">Explore Interactive Demo</a><a class="btn gold" href="demo.html#procurement-workspace" data-en="Live Requests &amp; Team Presentation" data-ar="عرض مباشر للطلبات والفريق">Live Requests &amp; Team Presentation</a></div>
-<div class="hero-note"><span><i></i><span data-en="Independent platform" data-ar="منصة مستقلة">Independent platform</span></span><span><i></i><span data-en="Regional & global markets" data-ar="أسواق إقليمية وعالمية">Regional & global markets</span></span><span><i></i><span data-en="Bilingual experience" data-ar="تجربة ثنائية اللغة">Bilingual experience</span></span></div>
+<section class="command-center" id="home">
+<div class="wrap cc-wrap">
+<div class="cc-intro">
+<div class="cc-eyebrow" data-en="MMC · GLOBAL CONSTRUCTION ECOSYSTEM" data-ar="MMC · منظومة الإنشاءات العالمية">MMC · GLOBAL CONSTRUCTION ECOSYSTEM</div>
+<h1 data-en="Your gateway to the <span>construction market.</span>" data-ar="بوابتك إلى <span>سوق الإنشاءات.</span>">Your gateway to the <span>construction market.</span></h1>
+<p data-en="Find opportunities, manage your business and connect with the organisations shaping the built environment." data-ar="اكتشف الفرص، وأدر أعمالك، وتواصل مع الجهات والشركات التي تصنع مستقبل قطاع الإنشاءات.">Find opportunities, manage your business and connect with the organisations shaping the built environment.</p>
 </div>
-<div class="hero-visual"><div class="hero-video mmc-hub-visual" aria-label="MMC gateways diagram">
-<div class="hub-orbit orbit-one"></div><div class="hub-orbit orbit-two"></div>
-<div class="hub-core"><strong>MMC</strong><small data-en="ONE ECOSYSTEM" data-ar="منظومة واحدة">ONE ECOSYSTEM</small></div>
-<a class="hub-node node-tenders" href="https://mmc-portal-preview.onrender.com/tender-opportunities/index.html#opp-results"><b>⌕</b><span data-en="Tender Opportunities" data-ar="فرص العطاءات">Tender Opportunities</span></a>
-<a class="hub-node node-contractor" href="https://mmc-portal-preview.onrender.com/bid/"><b>⌂</b><span data-en="Contractor" data-ar="المقاول">Contractor</span></a>
-<a class="hub-node node-procurement" href="https://mmc-portal-preview.onrender.com/procurement/"><b>▤</b><span data-en="Procurement" data-ar="المشتريات">Procurement</span></a>
-<a class="hub-node node-consultant" href="https://mmc-portal-preview.onrender.com/consulting/"><b>⌘</b><span data-en="Consultant" data-ar="الاستشاري">Consultant</span></a>
-</div><div class="visual-chip chip-top"><strong>360°</strong><small data-en="Connected construction ecosystem" data-ar="منظومة إنشاءات مترابطة">Connected construction ecosystem</small></div><div class="visual-chip chip-bottom"><strong><span class="dot"></span>Global</strong><small data-en="Opportunities without borders" data-ar="فرص بلا حدود">Opportunities without borders</small></div></div>
+<div class="cc-layout">
+<a class="cc-tender" href="https://mmc-portal-preview.onrender.com/tender-opportunities/index.html#opp-results" target="_blank" rel="noopener">
+<div class="cc-tender-top"><span data-en="START HERE · MARKET OPPORTUNITIES" data-ar="ابدأ من هنا · فرص السوق">START HERE · MARKET OPPORTUNITIES</span><b>01</b></div>
+<div class="cc-tender-main"><div class="cc-tender-icon">⌕</div><div><h2 data-en="Tender Opportunities" data-ar="فرص العطاءات">Tender Opportunities</h2><p data-en="Search local and international tenders, review issuing sources and discover your next project." data-ar="ابحث عن العطاءات المحلية والدولية، وراجع مصادرها، واكتشف مشروعك القادم.">Search local and international tenders, review issuing sources and discover your next project.</p><span class="cc-action" data-en="Explore available tenders" data-ar="استكشف العطاءات المتاحة">Explore available tenders</span></div></div>
+<div class="cc-tender-foot"><span data-en="LOCAL · INTERNATIONAL" data-ar="محلي · دولي">LOCAL · INTERNATIONAL</span><strong>↗</strong></div>
+</a>
+<div class="cc-gateways">
+<a class="cc-gateway cc-contractor" href="https://mmc-portal-preview.onrender.com/bid/" target="_blank" rel="noopener"><span class="cc-number">02 / BUSINESS</span><span class="cc-symbol">⌂</span><h2 data-en="Contractor Portal" data-ar="بوابة المقاول">Contractor Portal</h2><p data-en="Manage your contracting business, bids and projects." data-ar="أدر شركة المقاولات والعطاءات والمشاريع الخاصة بك.">Manage your contracting business, bids and projects.</p><b data-en="Enter portal ↗" data-ar="دخول البوابة ↗">Enter portal ↗</b></a>
+<a class="cc-gateway cc-procurement" href="https://mmc-portal-preview.onrender.com/procurement/" target="_blank" rel="noopener"><span class="cc-number">03 / ENTITIES</span><span class="cc-symbol">▤</span><h2 data-en="Procurement Portal" data-ar="بوابة المشتريات">Procurement Portal</h2><p data-en="Publish requirements and manage procurement workflows." data-ar="اطرح الاحتياجات وأدر إجراءات وعمليات المشتريات.">Publish requirements and manage procurement workflows.</p><b data-en="Enter portal ↗" data-ar="دخول البوابة ↗">Enter portal ↗</b></a>
+<a class="cc-gateway cc-consultant" href="https://mmc-portal-preview.onrender.com/consulting/" target="_blank" rel="noopener"><span class="cc-number">04 / PROFESSIONALS</span><span class="cc-symbol">⌘</span><h2 data-en="Consultant Portal" data-ar="بوابة الاستشاري">Consultant Portal</h2><p data-en="Connect your consultancy with projects and partners." data-ar="اربط مكتبك الاستشاري بالمشاريع والشركاء.">Connect your consultancy with projects and partners.</p><b data-en="Enter portal ↗" data-ar="دخول البوابة ↗">Enter portal ↗</b></a>
+</div></div>
+<div class="cc-bottomline"><span data-en="ONE PLATFORM · FOUR CLEAR DESTINATIONS" data-ar="منصة واحدة · أربع وجهات واضحة">ONE PLATFORM · FOUR CLEAR DESTINATIONS</span><span>JORDAN&nbsp;&nbsp; / &nbsp;&nbsp;REGIONAL&nbsp;&nbsp; / &nbsp;&nbsp;GLOBAL</span></div>
 </div></section>
 <div class="trustbar"><div class="wrap trust-inner"><div class="trust-label" data-en="Connecting markets across" data-ar="نربط الأسواق في">Connecting markets across</div><div class="markets"><span>Jordan</span><span>Saudi Arabia</span><span>Qatar</span><span>UAE</span><span>United Kingdom</span><span>Europe</span><span>Australia</span><span data-en="Worldwide" data-ar="العالم">Worldwide</span></div></div></div>
-<section class="ecosystem" id="ecosystem"><div class="wrap"><div class="section-head"><div class="kicker" data-en="The MMC ecosystem" data-ar="منظومة MMC">The MMC ecosystem</div><h2 data-en="One ecosystem. Multiple ways to connect." data-ar="منظومة واحدة. طرق متعددة للتواصل.">One ecosystem. Multiple ways to connect.</h2><p data-en="Purpose-built digital gateways designed around the real needs of the construction and procurement value chain." data-ar="بوابات رقمية متخصصة صُممت لتلبية الاحتياجات الفعلية لسلسلة القيمة في قطاع الإنشاءات والمشتريات.">Purpose-built digital gateways designed around the real needs of the construction and procurement value chain.</p></div>
+<section class="ecosystem" id="ecosystem"><div class="wrap"><div class="section-head"><div class="kicker" data-en="The MMC ecosystem" data-ar="منظومة MMC">The MMC ecosystem</div><h2 data-en="More services across the MMC ecosystem." data-ar="خدمات إضافية ضمن منظومة MMC.">One ecosystem. Multiple ways to connect.</h2><p data-en="Explore supporting services, professional directories and construction intelligence." data-ar="استكشف الخدمات المساندة والأدلة المهنية وحلول ذكاء الإنشاءات.">Purpose-built digital gateways designed around the real needs of the construction and procurement value chain.</p></div>
 <article class="tender-feature"><img class="portal-img" src="https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1000&q=85" alt="Tender documents"><div class="portal-body"><span class="portal-tag" data-en="Local & international opportunities" data-ar="فرص محلية ودولية">Local & international opportunities</span><h3 data-en="Tender Directory" data-ar="دليل المناقصات">Tender Directory</h3><p data-en="Explore tender notices with issuing sources, key dates, requirements, fees and official references in one searchable destination." data-ar="استكشف إعلانات العطاءات ومصادرها ومواعيدها وشروطها ورسومها ومراجعها الرسمية في مكان واحد قابل للبحث.">Explore tender notices with issuing sources, key dates, requirements, fees and official references in one searchable destination.</p><a href="https://mmc-portal-preview.onrender.com/tender-opportunities/index.html#opp-results" target="_blank" rel="noopener" data-en="Explore tenders" data-ar="استكشف العطاءات">Explore tenders</a></div></article>
 <div class="portal-grid">
 <article class="portal portal-primary gateway-procurement"><img class="portal-img" src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1000&q=85" alt="Procurement professionals"><div class="portal-body"><span class="portal-tag" data-en="For public & private entities" data-ar="للجهات الرسمية والخاصة">For public & private entities</span><h3>MMC Procurement</h3><p data-en="A dedicated environment for procurement entities to publish opportunities, manage procurement processes and connect with qualified markets." data-ar="بيئة مخصصة لجهات المشتريات لطرح الفرص وإدارة إجراءات الشراء والتواصل مع الأسواق والشركات المؤهلة.">A dedicated environment for procurement entities to publish opportunities, manage procurement processes and connect with qualified markets.</p><a href="https://mmc-portal-preview.onrender.com/procurement/" target="_blank" rel="noopener" data-en="Enter Procurement" data-ar="دخول بوابة المشتريات">Enter Procurement</a></div></article>
