@@ -381,3 +381,8 @@ let current='en';const lang=document.getElementById('lang');function setLang(v){
 }
 .hub-link:before{z-index:0!important}
 .hub-link i,.hub-link span,.hub-link em{z-index:2!important}
+
+/* Ensure photos sit above the circle background and below readable content */
+.hub-link .hub-photo{z-index:0!important}
+.hub-link:before{z-index:1!important}
+.hub-link i,.hub-link span,.hub-link em{position:relative!important;z-index:2!important}
