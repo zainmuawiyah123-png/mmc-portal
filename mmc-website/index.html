@@ -184,6 +184,38 @@ body[dir=rtl] .cc-tender-foot,body[dir=rtl] .cc-bottomline{direction:rtl}
 body[dir=rtl] .hub-link{direction:rtl;text-align:right}
 body[dir=rtl] .hub-caption{direction:rtl}
 
+
+/* Visual refresh: replace the generic network-like backdrop with an architectural atmosphere */
+.hub-stage{
+ background:
+  radial-gradient(ellipse at 18% 18%,rgba(34,139,150,.24) 0,transparent 34%),
+  radial-gradient(ellipse at 82% 82%,rgba(194,145,83,.16) 0,transparent 32%),
+  linear-gradient(132deg,#07192b 0%,#102e45 48%,#0b2638 100%) !important;
+ border:1px solid rgba(220,190,145,.24) !important;
+ box-shadow:0 30px 85px rgba(4,18,31,.42),inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+.hub-stage:before{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:
+  linear-gradient(118deg,transparent 0 28%,rgba(224,190,139,.10) 28.1%,transparent 28.35% 70%,rgba(224,190,139,.08) 70.1%,transparent 70.35%),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 54px),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 54px);
+ mask-image:linear-gradient(135deg,#000 0%,rgba(0,0,0,.7) 55%,transparent 100%);
+}
+.hub-stage:after{
+ content:"";position:absolute;z-index:0;pointer-events:none;
+ width:420px;height:420px;left:50%;top:50%;transform:translate(-50%,-50%);
+ border:1px solid rgba(223,190,145,.10);border-radius:50%;
+ box-shadow:0 0 0 42px rgba(223,190,145,.025),0 0 0 84px rgba(223,190,145,.018);
+}
+.hub-ring,.hub-cross,.hub-center,.hub-link{z-index:2}
+.hub-ring{border-color:rgba(153,207,201,.34)}
+.ring-b{border-color:rgba(230,215,190,.20)}
+.hub-cross{background:rgba(230,215,190,.10)}
+@media(max-width:720px){
+ .hub-stage:before{background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 42px),repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 42px)}
+}
+
 </style>
 </head>
 <body>
