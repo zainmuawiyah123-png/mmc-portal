@@ -85,7 +85,7 @@ button,.btn{border-radius:10px!important;font-family:inherit!important}
 
 </style>
 <style id="mmc-consulting-department-system">.consult-launchpad{margin:20px 0 22px;padding:25px;border-radius:25px;background:linear-gradient(125deg,#14243c,#254b68 55%,#315e67);color:#fff;box-shadow:0 22px 48px #102b4728;position:relative;overflow:hidden}.consult-launchpad:after{content:"";position:absolute;width:340px;height:340px;border:1px solid #ffffff20;border-radius:50%;left:-120px;top:-220px;box-shadow:0 0 0 36px #ffffff08,0 0 0 74px #ffffff05;pointer-events:none}.consult-launch-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px;position:relative;z-index:1}.consult-launch-head>div>span{font-size:10px;letter-spacing:2px;color:#e5bd77;font-weight:800}.consult-launch-head h2{font-size:24px;margin:6px 0;font-weight:800;color:#fff}.consult-launch-head p{font-size:13px;color:#d0dce8;margin:0}.consult-launch-mark{width:64px;height:64px;border-radius:20px;background:linear-gradient(145deg,#e8bd72,#b77b36);color:#172d46;display:grid;place-content:center;text-align:center;font-weight:900;font-size:19px;box-shadow:0 10px 24px #081b2e55;flex:0 0 auto}.consult-launch-mark small{font-size:8px;letter-spacing:1px}.consult-launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;position:relative;z-index:1}.consult-launch-card{min-height:140px;display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:18px;border-radius:18px;text-decoration:none;color:#fff;border:1px solid #ffffff25;background:#ffffff12;transition:.2s}.consult-launch-card:hover,.consult-launch-card.is-active{transform:translateY(-4px);background:#ffffff23;border-color:#f0ca80;box-shadow:0 14px 26px #071a2c42}.consult-launch-card>span{font-size:11px;font-weight:900;color:#f2cd88;letter-spacing:1px}.consult-launch-card b{font-size:16px;font-weight:800}.consult-launch-card small{font-size:11px;color:#d0dce8;line-height:1.7}.c-finance{background:linear-gradient(145deg,#286e79aa,#ffffff12)}.c-team{background:linear-gradient(145deg,#397d69aa,#ffffff12)}.c-reports{background:linear-gradient(145deg,#79629aaa,#ffffff12)}.consult-side{width:min(360px,calc(100vw - 32px))!important;border-radius:18px!important}.consult-side a{font-size:13px!important;padding:12px 13px!important;border-bottom:1px solid #ffffff0c}.p-head{padding:24px 27px!important;border-radius:22px!important;background:linear-gradient(125deg,#fff,#edf4fa)!important;border:1px solid #dce5ef!important;box-shadow:0 12px 30px #173b5d0d}.p-head h1{font-size:clamp(23px,3vw,31px)!important;font-weight:800!important;color:#173b60!important}.panel{border-radius:18px!important;box-shadow:0 10px 28px #173b5d0c!important}.request{border-radius:15px!important;box-shadow:0 8px 20px #173b5d0a!important}@media(max-width:800px){.consult-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.consult-launchpad{padding:18px}}@media(max-width:560px){.consult-launch-grid{grid-template-columns:1fr}.consult-launch-head{align-items:flex-start}.consult-launch-head h2{font-size:21px}.consult-launch-mark{width:54px;height:54px}.consult-launch-card{min-height:unset;padding:15px}.consult-launchpad{padding:15px;border-radius:19px}.p-head{padding:17px!important}}</style>
-<style id="mmc-consultant-single-navigation">.consult-layout{display:block!important;max-width:1500px;margin:auto}.wrap{max-width:1500px!important}.consult-launchpad{margin-top:18px}.consult-launch-card{cursor:pointer}.consult-launch-grid button.consult-launch-card{font:inherit;text-align:right;width:100%;appearance:none}</style><style id="mmc-consult-workspace-single-view">.consult-workspace[hidden],.consult-workspace [hidden]{display:none!important}.consult-workspace{margin-top:18px}.consult-workspace>[data-consult-group]{scroll-margin-top:18px}.consult-workspace>[data-consult-group]:not([hidden]){display:block}</style></head>
+<style id="mmc-consultant-single-navigation">.consult-layout{display:block!important;max-width:1500px;margin:auto}.wrap{max-width:1500px!important}.consult-launchpad{margin-top:18px}.consult-launch-card{cursor:pointer}.consult-launch-grid button.consult-launch-card{font:inherit;text-align:right;width:100%;appearance:none}</style><style id="mmc-consult-workspace-single-view">.consult-workspace[hidden],.consult-workspace [hidden]{display:none!important}.consult-workspace{margin-top:18px}.consult-workspace>[data-consult-group]{scroll-margin-top:18px}</style></head>
 <body>
 <header class="p-top"><div class="brand"><span class="mark">M</span><span><span>MMC / TenderWise</span><small>Consulting Office Management Portal</small></span></div><div class="spacer"></div><a class="btn ghost" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fconsulting%2F">تسجيل الدخول</a><a class="btn amber" href="/portal/pt-9f3c7a1e5b2d/register.html?role=consultant">تسجيل مكتب استشاري</a><span id="user"></span><button class="btn ghost" id="logout" type="button">خروج</button><div class="consult-lang" role="group" aria-label="Language"><button type="button" data-lang-btn="ar" class="on">AR</button><button type="button" data-lang-btn="en">EN</button></div></header><script src="../portal/pt-9f3c7a1e5b2d/assets/i18n.js"></script>
 <main class="wrap">
@@ -631,5 +631,46 @@ function closeMenu(){m.classList.remove('is-open');b.classList.remove('is-open')
 function openMenu(){m.classList.add('is-open');b.classList.add('is-open');t.setAttribute('aria-expanded','true')}
 t.addEventListener('click',function(){m.classList.contains('is-open')?closeMenu():openMenu()});b.addEventListener('click',closeMenu);m.addEventListener('click',function(e){if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
 })();
-</script><script>(function(){const cards=[...document.querySelectorAll('[data-consult-dept-card]')],workspace=document.getElementById('consultantWorkspace'),sections=[...document.querySelectorAll('[data-consult-dept]')];sections.forEach(x=>{x.hidden=true;});cards.forEach(card=>card.addEventListener('click',()=>{const dept=card.dataset.consultDeptCard,visible=sections.filter(x=>x.dataset.consultDept===dept&&x.dataset.consultAllowed!=='false');if(!visible.length){const msg=document.getElementById('message');if(msg)msg.textContent='هذا القسم يتطلب تسجيل المكتب وتوفر الصلاحية المناسبة.';return;}sections.forEach(x=>{x.hidden=!visible.includes(x);});workspace.hidden=false;cards.forEach(x=>{const active=x===card;x.classList.toggle('is-active',active);x.setAttribute('aria-current',active?'page':'false');});history.replaceState(null,'','#dept-'+dept);visible[0].scrollIntoView({behavior:'smooth',block:'start'});}));function lang(){const l=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('[data-erp-ar][data-erp-en]').forEach(x=>{x.textContent=x.getAttribute('data-erp-'+l)});}window.addEventListener('mmc:lang',lang);new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});lang();})();</script>
+</script><script>(function(){
+'use strict';
+const cards=[...document.querySelectorAll('[data-consult-dept-card]')];
+const workspace=document.getElementById('consultantWorkspace');
+const message=document.getElementById('message');
+const groups={
+ office:['dashboard','existing','register'],
+ procurement:['firmTenderProposalsMine','firmTenders','myProposals'],
+ awards:['firmSubcontracts','myContracts'],
+ finance:['financeWorkflow'],
+ hr:['firmTeam'],
+ assets:['firmReports','plans','consultInventory'],
+ opportunities:['market','firmTenderMarket']
+};
+const sections=[...workspace.querySelectorAll(':scope > section')];
+function hideAll(){sections.forEach(section=>{section.hidden=true;});}
+hideAll();
+cards.forEach(card=>card.addEventListener('click',()=>{
+ const key=card.dataset.consultDeptCard;
+ const ids=groups[key]||[];
+ const visible=ids.map(id=>document.getElementById(id)).filter(Boolean);
+ if(!visible.length){if(message)message.textContent='لا توجد أقسام مرتبطة بهذه البطاقة حالياً.';return;}
+ hideAll();
+ visible.forEach(section=>{section.hidden=false;});
+ workspace.hidden=false;
+ cards.forEach(item=>{
+  const active=item===card;
+  item.classList.toggle('is-active',active);
+  item.setAttribute('aria-current',active?'page':'false');
+  item.setAttribute('aria-expanded',active?'true':'false');
+ });
+ history.replaceState(null,'','#dept-'+key);
+ visible[0].scrollIntoView({behavior:'smooth',block:'start'});
+}));
+function lang(){
+ const language=document.documentElement.lang==='en'?'en':'ar';
+ document.querySelectorAll('[data-erp-ar][data-erp-en]').forEach(el=>{el.textContent=el.getAttribute('data-erp-'+language);});
+}
+window.addEventListener('mmc:lang',lang);
+new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+lang();
+})();</script>
 </body></html>
