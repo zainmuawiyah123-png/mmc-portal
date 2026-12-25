@@ -323,9 +323,11 @@ body{background:#f8f9fa!important}
  const matchesCategory=o=>{
   if(selectedCategory==='all')return true;
   const sector=String(o.sector||'').trim();
-  // Exclude explicitly non-consulting classifications before testing positive
-  // keywords: Arabic "غير استشارية" contains the substring "استشارية".
-  if(selectedCategory==='consulting'&&/(?:غير\\s*(?:ال)?استشار|non[\\s-]*(?:consult|consulting|consultancy))/i.test(sector))return false;
+  if(selectedCategory==='consulting'){
+   if(/(?:غير\s*(?:ال)?استشار|non[\s-]*(?:consult|consulting|consultancy))/i.test(sector))return false;
+   const haystack=[sector,o.title,o.summary].map(v=>String(v||'')).join(' ');
+   return /consult(?:ant|ancy|ing)?|architect(?:ural)?|engineering\s+(?:design|consult|supervision|services)|feasibility\s+(?:study|studies)|technical\s+assistance|project\s+management|survey(?:ing)?|master\s+plan|design|supervision|استشار|تصميم|إشراف|دراسات?\s*(?:جدوى|هندسية)|مسح\s*(?:هندسي|طبوغرافي)|إدارة\s*المشاريع|خدمات\s*هندسية/i.test(haystack);
+  }
   return !!categoryRules[selectedCategory]?.test(sector);
  };
  const matchesClosingDate=o=>{if(!dateFrom.value&&!dateTo.value)return true;const closing=String(o.closingAt||'').slice(0,10);if(!closing)return false;return (!dateFrom.value||closing>=dateFrom.value)&&(!dateTo.value||closing<=dateTo.value)};
