@@ -320,7 +320,14 @@ body{background:#f8f9fa!important}
  let selectedCategory='all';
  const categoryRules={buildings:/build|building|construction|civil works|مبان|أبنية|إنشاء|مدني/i,roads:/road|infrastructure|highway|شبك|طرق|بنية تحتية/i,energy:/energy|electric|power|utility|utilities|petroleum|fuel|طاقة|كهرباء|نفط|مشتقات/i,water:/water|wastewater|sewer|sanitation|مياه|صرف صحي/i,mep:/mechanical|electrical|hvac|plumbing|mep|كهروميكانيك|ميكانيك|تكييف/i,supplies:/supply|supplies|goods|equipment|materials|لوازم|توريد|مواد|معدات/i,consulting:/consult|design|supervision|engineering service|استشار|تصميم|إشراف|هندسة/i,it:/software|information technology|digital|telecom|systems|تقنية|برمجيات|أنظمة|اتصالات/i,maintenance:/maintenance|operation|cleaning|security|صيانة|تشغيل|نظافة|حراسة/i};
  const categoryLabels={all:['كل المجالات','All sectors'],buildings:['الأبنية والإنشاءات','Buildings & construction'],roads:['الطرق والبنية التحتية','Roads & infrastructure'],energy:['الطاقة والكهرباء','Energy & electricity'],water:['المياه والصرف الصحي','Water & wastewater'],mep:['الميكانيك والتكييف','MEP & HVAC'],supplies:['المواد والتوريدات','Supplies & materials'],consulting:['الاستشارات والتصميم','Consulting & design'],it:['تقنية المعلومات','IT & digital'],maintenance:['الخدمات والصيانة','Services & maintenance']};
- const matchesCategory=o=>selectedCategory==='all'||categoryRules[selectedCategory]?.test(String(o.sector||''));
+ const matchesCategory=o=>{
+  if(selectedCategory==='all')return true;
+  const sector=String(o.sector||'').trim();
+  // Exclude explicitly non-consulting classifications before testing positive
+  // keywords: Arabic "غير استشارية" contains the substring "استشارية".
+  if(selectedCategory==='consulting'&&/(?:غير\\s*(?:ال)?استشار|non[\\s-]*(?:consult|consulting|consultancy))/i.test(sector))return false;
+  return !!categoryRules[selectedCategory]?.test(sector);
+ };
  const matchesClosingDate=o=>{if(!dateFrom.value&&!dateTo.value)return true;const closing=String(o.closingAt||'').slice(0,10);if(!closing)return false;return (!dateFrom.value||closing>=dateFrom.value)&&(!dateTo.value||closing<=dateTo.value)};
  const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const isEn=()=>document.documentElement.lang==='en';
