@@ -821,7 +821,7 @@ function showTenderRows(){
  if(!feed)return;
  const state=document.getElementById('consultTenderStatus')?.value||'all';
  const query=(document.getElementById('consultTenderSearch')?.value||'').trim().toLowerCase();
- const rows=(tenderRows||[]).filter(o=>String(o.sector||'').trim().toLowerCase()===consultingSector)
+ const rows=(tenderRows||[]).filter(o=>/consult|design|supervision|engineering service|استشار|تصميم|إشراف|هندسة/i.test(String(o.sector||'')))
   .filter(o=>state==='all'||o.status===state)
   .filter(o=>!query||[o.title,o.authority,o.tenderNumber,o.sector].some(v=>String(v||'').toLowerCase().includes(query)));
  if(!rows.length){feed.innerHTML='<div class="empty">لا توجد إعلانات حالياً</div>';return;}
@@ -833,15 +833,40 @@ function showTenderRows(){
    (o.tenderNumber?'<span>رقم العطاء: '+esc(o.tenderNumber)+'</span>':'')+
    (o.closingAt?'<span>الإغلاق: '+esc(o.closingAt)+'</span>':'')+
    '<span class="consult-tender-pill">'+esc(status)+'</span></div>'+
-   (o.summary?'<p class="muted">'+esc(o.summary)+'</p>':'')+'</article>';
+   (o.summary?'<p class="muted">'+esc(o.summary)+'</p>':'')+'<button type="button" class="btn sm amber" data-consult-tender-detail="'+esc(o.id)+'">فتح تفاصيل العطاء</button><div class="consult-tender-detail" data-consult-tender-detail-box="'+esc(o.id)+'" hidden></div></article>';
  }).join('');
+ feed.querySelectorAll('[data-consult-tender-detail]').forEach(button=>button.addEventListener('click',async()=>{
+  const id=button.getAttribute('data-consult-tender-detail'),box=feed.querySelector('[data-consult-tender-detail-box="'+CSS.escape(id)+'"]');
+  if(!box)return;
+  if(!box.hidden){box.hidden=true;button.textContent='فتح تفاصيل العطاء';return;}
+  button.disabled=true;button.textContent='جارٍ فتح التفاصيل…';
+  try{
+   const response=await fetch('/api/public/contractor/opportunities/'+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error?.message||'تعذر فتح تفاصيل العطاء.');
+   const o=data.opportunity||{};
+   box.replaceChildren();
+   const heading=document.createElement('h4');heading.textContent=o.title||'تفاصيل العطاء';box.append(heading);
+   const meta=document.createElement('p');meta.className='muted';meta.textContent=[o.authority,o.country,o.tenderNumber,o.closingAt].filter(Boolean).join(' · ');box.append(meta);
+   const summary=document.createElement('p');summary.textContent=o.summary||'لا يوجد ملخص إضافي.';box.append(summary);
+   const details=data.details&&typeof data.details==='object'?data.details:{};
+   Object.entries(details).forEach(([key,value])=>{
+    if(value==null||typeof value==='object')return;
+    const row=document.createElement('p');row.textContent=String(value);box.append(row);
+   });
+   if(o.sourceUrl){const link=document.createElement('a');link.href=o.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='فتح الإعلان لدى المصدر الرسمي ↗';box.append(link);}
+   else if(data.requiresSubscription){const note=document.createElement('p');note.className='muted';note.textContent='تم عرض التفاصيل العامة. فتح الإعلان الرسمي والوثائق يخضع لصلاحية اشتراك دليل العطاءات.';box.append(note);}
+   box.hidden=false;button.textContent='إغلاق التفاصيل';
+  }catch(err){box.replaceChildren();const note=document.createElement('p');note.className='muted';note.textContent=err.message||'تعذر فتح التفاصيل.';box.append(note);box.hidden=false;button.textContent='إغلاق التفاصيل';}
+  finally{button.disabled=false;}
+ }));
 }
 async function loadTenderRows(){
  if(!feed)return;
  feed.innerHTML='<div class="empty">جارٍ تحميل عطاءات الاستشاري من دليل العطاءات...</div>';
  try{
   if(!tenderRows){
-   const response=await fetch('/api/public/contractor/opportunities?status=all&sector=consulting',{credentials:'same-origin',cache:'no-store'});
+   const response=await fetch('/api/public/contractor/opportunities?status=all',{credentials:'same-origin',cache:'no-store'});
    const data=await response.json();
    if(!response.ok)throw new Error(data.error?.message||'تعذر تحميل عطاءات الاستشاري.');
    tenderRows=Array.isArray(data.opportunities)?data.opportunities:[];
