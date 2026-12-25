@@ -275,6 +275,24 @@ body[dir=rtl] .hub-caption{direction:rtl}
  .hub-link small{font-size:8px !important}
 }
 
+
+/* Gateway images: contained inside each existing circular link */
+.hub-stage .hub-link{
+ position:absolute!important;overflow:hidden!important;isolation:isolate!important;
+ background:transparent!important;
+}
+.hub-stage .hub-link::before{
+ content:""!important;position:absolute!important;inset:0!important;
+ background:linear-gradient(180deg,rgba(4,18,31,.16),rgba(4,18,31,.78))!important;
+ border-radius:50%!important;z-index:1!important;pointer-events:none!important;
+}
+.hub-stage .hub-link > i,
+.hub-stage .hub-link > span,
+.hub-stage .hub-link > em{
+ position:relative!important;z-index:2!important;
+}
+.hub-stage .hub-link > em{position:absolute!important;z-index:3!important}
+
 </style>
 </head>
 <body>
@@ -296,10 +314,10 @@ body[dir=rtl] .hub-caption{direction:rtl}
 <div class="hub-stage" aria-label="MMC four connected portals">
 <div class="hub-ring ring-a"></div><div class="hub-ring ring-b"></div><div class="hub-cross cross-a"></div><div class="hub-cross cross-b"></div>
 <div class="hub-center"><strong>MMC</strong><small>ECOSYSTEM</small></div>
-<a class="hub-link hub-tenders" href="https://mmc-portal-preview.onrender.com/tender-opportunities/index.html#opp-results" target="_blank" rel="noopener"><i>⌕</i><span><b data-en="Tender Opportunities" data-ar="فرص العطاءات">Tender Opportunities</b><small data-en="Find projects" data-ar="اكتشف المشاريع">Find projects</small></span><em>↗</em></a>
-<a class="hub-link hub-contractor" href="https://mmc-portal-preview.onrender.com/bid/" target="_blank" rel="noopener"><i>⌂</i><span><b data-en="Contractor Portal" data-ar="بوابة المقاول">Contractor Portal</b><small data-en="Run your business" data-ar="أدر أعمالك">Run your business</small></span><em>↗</em></a>
-<a class="hub-link hub-procurement" href="https://mmc-portal-preview.onrender.com/procurement/" target="_blank" rel="noopener"><i>▤</i><span><b data-en="Procurement Portal" data-ar="بوابة المشتريات">Procurement Portal</b><small data-en="Manage procurement" data-ar="إدارة المشتريات">Manage procurement</small></span><em>↗</em></a>
-<a class="hub-link hub-consultant" href="https://mmc-portal-preview.onrender.com/consulting/" target="_blank" rel="noopener"><i>⌘</i><span><b data-en="Consultant Portal" data-ar="بوابة الاستشاري">Consultant Portal</b><small data-en="Engineering services" data-ar="الخدمات الهندسية">Engineering services</small></span><em>↗</em></a>
+<a class="hub-link hub-tenders" href="https://mmc-portal-preview.onrender.com/tender-opportunities/index.html#opp-results" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=700&q=85" alt="Tender opportunities" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>⌕</i><span><b data-en="Tender Opportunities" data-ar="فرص العطاءات">Tender Opportunities</b><small data-en="Find projects" data-ar="اكتشف المشاريع">Find projects</small></span><em>↗</em></a>
+<a class="hub-link hub-contractor" href="https://mmc-portal-preview.onrender.com/bid/" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=700&q=85" alt="Contractor portal" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>⌂</i><span><b data-en="Contractor Portal" data-ar="بوابة المقاول">Contractor Portal</b><small data-en="Run your business" data-ar="أدر أعمالك">Run your business</small></span><em>↗</em></a>
+<a class="hub-link hub-procurement" href="https://mmc-portal-preview.onrender.com/procurement/" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=700&q=85" alt="Procurement portal" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>▤</i><span><b data-en="Procurement Portal" data-ar="بوابة المشتريات">Procurement Portal</b><small data-en="Manage procurement" data-ar="إدارة المشتريات">Manage procurement</small></span><em>↗</em></a>
+<a class="hub-link hub-consultant" href="https://mmc-portal-preview.onrender.com/consulting/" target="_blank" rel="noopener"><img class="gateway-photo" src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=700&q=85" alt="Consultant portal" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;z-index:0;display:block;"><i>⌘</i><span><b data-en="Consultant Portal" data-ar="بوابة الاستشاري">Consultant Portal</b><small data-en="Engineering services" data-ar="الخدمات الهندسية">Engineering services</small></span><em>↗</em></a>
 </div>
 <div class="hub-caption"><span data-en="SELECT A GATEWAY TO ENTER" data-ar="اختر بوابتك للدخول">SELECT A GATEWAY TO ENTER</span><span>JORDAN · REGIONAL · GLOBAL</span></div>
 </div></section>
