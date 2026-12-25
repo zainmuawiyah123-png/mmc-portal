@@ -763,48 +763,7 @@ function closeMenu(){m.classList.remove('is-open');b.classList.remove('is-open')
 function openMenu(){m.classList.add('is-open');b.classList.add('is-open');t.setAttribute('aria-expanded','true')}
 t.addEventListener('click',function(){m.classList.contains('is-open')?closeMenu():openMenu()});b.addEventListener('click',closeMenu);m.addEventListener('click',function(e){if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
 })();
-</script><script>(function(){
-'use strict';
-const cards=[...document.querySelectorAll('[data-consult-dept-card]')];
-const workspace=document.getElementById('consultantWorkspace');
-const message=document.getElementById('message');
-const departments=['office','procurement','awards','finance','hr','assets','opportunities'];
-const sections=[...workspace.querySelectorAll('[data-consult-dept]')];
-function closeAll(){
- sections.forEach(section=>{section.hidden=true;});
- workspace.hidden=true;
- cards.forEach(card=>{
-  card.classList.remove('is-active');
-  card.setAttribute('aria-expanded','false');
-  card.removeAttribute('aria-current');
- });
-}
-closeAll();
-cards.forEach(card=>card.addEventListener('click',()=>{
- const key=card.dataset.consultDeptCard;
- if(!departments.includes(key))return;
- sections.forEach(section=>{section.hidden=section.dataset.consultDept!==key;});
- workspace.hidden=false;
- cards.forEach(item=>{
-  const active=item===card;
-  item.classList.toggle('is-active',active);
-  item.setAttribute('aria-current',active?'page':'false');
-  item.setAttribute('aria-expanded',active?'true':'false');
- });
- if(message&&key!=='office')message.hidden=true;
- if(message&&key==='office')message.hidden=false;
- history.replaceState(null,'','#dept-'+key);
- const first=sections.find(section=>section.dataset.consultDept===key&&!section.hidden);
- if(first)first.scrollIntoView({behavior:'smooth',block:'start'});
-}));
-function lang(){
- const language=document.documentElement.lang==='en'?'en':'ar';
- document.querySelectorAll('[data-erp-ar][data-erp-en]').forEach(el=>{el.textContent=el.getAttribute('data-erp-'+language);});
-}
-window.addEventListener('mmc:lang',lang);
-new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-lang();
-})();</script>
+</script><script>/* Legacy consultant card handler removed: the unified seven-card workspace handler below is the single owner of card navigation. */</script>
 <script id="mmc-consultant-procurement-clone-controller">
 (function(){
 'use strict';
