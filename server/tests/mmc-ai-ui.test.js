@@ -193,6 +193,6 @@ test('MMC AI subscription status exposes independent configured tiers and Profes
  assert.match(paypal,/activePlan/);
  assert.match(index,/function requireMmcAiProfessional/);
  assert.match(index,/MMC_AI_PROFESSIONAL_REQUIRED/);
- assert.match(index,/projects:\/\:projectId\/bim/);
+ assert.match(index,/projects\/:projectId\/bim/);
  assert.match(index,/mmc_ai_professional/);
 });
