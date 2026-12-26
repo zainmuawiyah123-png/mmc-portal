@@ -167,6 +167,53 @@ function parseDXF(text){
  }
  return{rows:Object.values(rows),units:{code:unitsCode,name:unitNames[unitsCode]||'غير معروفة',metresPerUnit:unitToM[unitsCode]||null},unsupported,entityCount:expanded.length,blockDefinitions:Object.keys(blocks).length,hatchBoundaryLoops:Object.values(hatchCount).reduce((a,b)=>a+b,0),hatchAreaCalculated:false};
 }
+
+function renderMmcBoqPanel(rows,parsed){
+ const defs=[
+ ['exc','إنشائي','حفر / ردم / خرسانة','areaFactor','م³','العمق أو السماكة بالمتر',1],
+ ['form','إنشائي','شدات','lengthFactor','م²','ارتفاع × عدد الأوجه',1],
+ ['reb','إنشائي','حديد التسليح — جدول BBS','schedule','كغ','',0],
+ ['masonry','معماري','مباني','area','م²','',1],['plaster','معماري','لياسة','area','م²','',1],['paint','معماري','دهان','area','م²','',1],['floor','معماري','أرضيات','area','م²','',1],['waterproof','معماري','عزل','area','م²','',1],['doors','معماري','أبواب ونوافذ','count','عدد','',1],
+ ['cable','الكهرباء','كابلات','length','م','',1],['conduit','الكهرباء','مواسير كهرباء','length','م','',1],['lights','الكهرباء','نقاط إنارة','count','نقطة','',1],
+ ['duct','الميكانيك','مجاري هواء','length','م','',1],['pipe','الميكانيك','أنابيب','length','م','',1],['equip','الميكانيك','معدات','count','وحدة','',1]
+ ];
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const p=document.createElement('section');p.className='card wide';p.id='mmc-unified-boq';
+ p.innerHTML='<h2>محرك جدول الكميات الموحد — BOQ</h2><p class="muted">عيّن كل طبقة إلى تخصص وبند بعد مراجعتها. مجموعات PDF-COLOR ليست تصنيفاً هندسياً. الحساب أولي وقابل للمراجعة.</p><div class="actions"><button type="button" id="boqCalc" class="primary">احتساب جدول الكميات</button><button type="button" id="boqCsv">تصدير CSV</button></div><div id="boqMap"></div><div id="boqOut" class="state">اختر بنداً للطبقات المراد قياسها.</div><div class="notice">الحديد يتطلب جدول قص وثني BBS؛ لا يستنتج من أطوال طبقة عامة. الحفر والخرسانة والشدات تتطلب أبعاداً إضافية. لا يخصم هذا الإصدار الفتحات والتقاطعات ولا يزيل التكرارات تلقائياً.</div>';
+ document.getElementById('result').appendChild(p);
+ p.querySelector('#boqMap').innerHTML='<table><thead><tr><th>الطبقة</th><th>التخصص</th><th>بند الكميات</th><th>المعامل</th><th>مصدر الهندسة الخام</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr data-i="'+i+'"><td>'+esc(r.layer)+'</td><td><select class="boq-d"><option value="">اختر</option>'+['إنشائي','معماري','الكهرباء','الميكانيك'].map(x=>'<option>'+x+'</option>').join('')+'</select></td><td><select class="boq-item"><option value="">اختر البند</option>'+defs.map(d=>'<option value="'+d[0]+'">'+d[1]+' — '+d[2]+'</option>').join('')+'</select></td><td><input class="boq-factor" type="number" min="0" step=".001" value="1" style="width:85px"></td><td>'+r.count+' عناصر؛ طول '+Number(r.length).toFixed(3)+'؛ مساحة '+Number(r.area).toFixed(3)+'</td></tr>').join('')+'</tbody></table>';
+ const results=[];
+ p.addEventListener('change',e=>{if(!e.target.matches('.boq-item'))return;const d=defs.find(x=>x[0]===e.target.value),inp=e.target.closest('tr').querySelector('.boq-factor');inp.disabled=!(d&&d[3].includes('Factor'));if(d&&d[3].includes('Factor'))inp.value=d[6]});
+ p.querySelector('#boqCalc').addEventListener('click',()=>{
+  results.length=0;const m=parsed.units.metresPerUnit;
+  p.querySelectorAll('#boqMap tbody tr').forEach(tr=>{
+   const i=Number(tr.dataset.i),r=rows[i],d=defs.find(x=>x[0]===tr.querySelector('.boq-item').value),discipline=tr.querySelector('.boq-d').value,factor=Number(tr.querySelector('.boq-factor').value);
+   if(!d)return;
+   let qty=null,status='مبدئي — مراجعة هندسية',basis='';
+   if(discipline!==d[1])status='التخصص لا يطابق البند';
+   else if(d[3]==='schedule')status='يتطلب جدول BBS؛ لا يحسب من طبقة هندسية';
+   else if(!m)status='وحدة DXF غير معروفة';
+   else if(d[3].includes('Factor')&&(!Number.isFinite(factor)||factor<=0))status='أدخل معامل قياس صحيحاً';
+   else{
+    if(d[3]==='length'){qty=r.length*m;basis='طول هندسي × تحويل الوحدة'}
+    if(d[3]==='area'){qty=r.area*m*m;basis='مساحات مغلقة × تحويل الوحدة²'}
+    if(d[3]==='count'){qty=r.count;basis='عدد الكيانات في الطبقة'}
+    if(d[3]==='areaFactor'){qty=r.area*m*m*factor;basis='مساحة × عمق/سماكة'}
+    if(d[3]==='lengthFactor'){qty=r.length*m*factor;basis='طول × ارتفاع/أوجه'}
+   }
+   results.push({discipline:d[1],item:d[2],layer:r.layer,qty,unit:d[4],basis,status});
+  });
+  const valid=results.filter(x=>Number.isFinite(x.qty)),sum=new Map();valid.forEach(x=>{const k=x.discipline+'|'+x.item+'|'+x.unit;sum.set(k,(sum.get(k)||0)+x.qty)});
+  p.querySelector('#boqOut').innerHTML='<b>'+valid.length+' بنداً محسوباً أولياً؛ '+(results.length-valid.length)+' بنداً يحتاج بيانات إضافية أو تصحيحاً.</b><table><thead><tr><th>التخصص</th><th>البند</th><th>طبقة المصدر</th><th>الكمية</th><th>الوحدة</th><th>الأساس</th><th>الحالة</th></tr></thead><tbody>'+results.map(x=>'<tr><td>'+x.discipline+'</td><td>'+x.item+'</td><td>'+x.layer+'</td><td>'+(Number.isFinite(x.qty)?x.qty.toLocaleString('en-US',{maximumFractionDigits:3}):'—')+'</td><td>'+x.unit+'</td><td>'+basisSafe(x.basis)+'</td><td>'+x.status+'</td></tr>').join('')+'</tbody></table><h3>ملخص البنود</h3><table><thead><tr><th>التخصص / البند</th><th>الإجمالي</th><th>الوحدة</th></tr></thead><tbody>'+[...sum.entries()].map(([k,v])=>{const a=k.split('|');return '<tr><td>'+a[0]+' — '+a[1]+'</td><td>'+v.toLocaleString('en-US',{maximumFractionDigits:3})+'</td><td>'+a[2]+'</td></tr>'}).join('')+'</tbody></table><p class="muted">الكميات مشتقة من مجاميع الطبقات بعد اختيار المستخدم للبند والمعامل؛ ليست قيماً تعاقدية أو مستخرجة من تعريف العنصر الإنشائي.</p>';
+ });
+ function basisSafe(v){return String(v||'—')}
+ p.querySelector('#boqCsv').addEventListener('click',()=>{
+  if(!results.length){p.querySelector('#boqOut').textContent='احتسب جدول الكميات أولاً.';return}
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',csv=['التخصص,البند,طبقة المصدر,الكمية,الوحدة,الأساس,الحالة',...results.map(x=>[x.discipline,x.item,x.layer,x.qty,x.unit,x.basis,x.status].map(q).join(','))].join('\r\n');
+  const u=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='MMC-Preliminary-BOQ.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);
+ });
+}
+
 async function processDXF(text,benchmark=false){
  run.disabled=true;sample.disabled=true;state.textContent='جارٍ تحليل كيانات DXF محليًا…';
  try{
@@ -200,6 +247,7 @@ async function processDXF(text,benchmark=false){
   mmcCurrentRows=rows;mmcCurrentParsed=parsed;
   result.querySelectorAll('#layerResultsBody tr').forEach((tr,i)=>{tr.dataset.discipline=rows[i].discipline;tr.dataset.layer=rows[i].layer});
   mmcApplyDisciplineFilter();
+  renderMmcBoqPanel(rows,parsed);
   state.textContent='اكتملت قراءة '+parsed.entityCount.toLocaleString()+' كيان. تم قياس LINE وPOLYLINE وLWPOLYLINE وCIRCLE وARC وELLIPSE وقياس حدود HATCH المغلقة المتاحة. الكتل INSERT تُفك عند توفر تعريفها؛ راجع قائمة غير المدعوم.';
  }catch(e){state.textContent='تعذر التحليل: '+e.message;result.innerHTML=''}
  finally{run.disabled=!(fileInput.files&&fileInput.files[0]);sample.disabled=false}
