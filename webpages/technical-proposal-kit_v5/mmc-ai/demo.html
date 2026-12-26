@@ -581,11 +581,20 @@ function updateRegionCount(){
  const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
  const groupRows=[...groups.values()].sort((a,b)=>b.count-a.count).slice(0,12);
  const closed=measured.filter(v=>v.row.closed&&v.insideArea>0).sort((a,b)=>b.insideArea-a.insideArea).slice(0,12);
+ const labels=(lastVectorData.pages||[]).find(p=>p.pageNumber===1)?.textLabels||[];
+ const textClue=v=>{
+  const pts=v.row.geometry?.vertices||[];
+  if(!pts.length)return {text:'—',distance:Infinity};
+  const cx=pts.reduce((n,p)=>n+p.x,0)/pts.length,cy=pts.reduce((n,p)=>n+p.y,0)/pts.length;
+  let best=null;
+  for(const label of labels){const d=Math.hypot(cx-label.xM,cy-label.yM);if(!best||d<best.distance)best={text:label.text,distance:d};}
+  return best||{text:'—',distance:Infinity};
+ };
  summary.innerHTML='<p><b>ملخص الهندسة المقصوصة داخل المنطقة — ليس BOQ</b><br><small>الخطوط تُقص حسابياً عند حدود المستطيل، والمضلعات المغلقة تُقص بمستطيل التحديد لحساب مساحة الجزء الداخلي. تبقى معايرة المقياس غير متحققة.</small></p>'+
  '<div style="overflow-x:auto"><table><thead><tr><th>الطبقة / اللون</th><th>العناصر داخل المنطقة</th><th>منها مقصوص عند الحد</th><th>الطول داخل المنطقة (م)</th><th>المساحة المغلقة داخل المنطقة (م²)</th></tr></thead><tbody>'+
  (groupRows.map(g=>'<tr><td>'+esc(g.layer)+'</td><td>'+fmt(g.count)+'</td><td>'+fmt(g.partial)+'</td><td>'+fmt(g.length)+'</td><td>'+fmt(g.area)+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد هندسة داخل المنطقة.</td></tr>')+
  '</tbody></table></div>'+
- (closed.length?'<p><b>أكبر 12 شكلاً مغلقاً — المساحة الواقعة داخل المنطقة</b></p><div style="overflow-x:auto"><table><thead><tr><th>معرّف العنصر</th><th>الطبقة / اللون</th><th>محيط العنصر داخل المنطقة (م)</th><th>المساحة داخل المنطقة (م²)</th><th>الحالة</th></tr></thead><tbody>'+closed.map(v=>'<tr><td>'+v.row.entityIndex+'</td><td>'+esc(v.row.layer)+'</td><td>'+fmt(v.insideLength)+'</td><td>'+fmt(v.insideArea)+'</td><td>'+(v.fullyInside?'كامل':'مقصوص')+'</td></tr>').join('')+'</tbody></table></div>':'')+
+ (closed.length?'<p><b>أكبر 12 شكلاً مغلقاً — المساحة الواقعة داخل المنطقة</b><br><small>أُضيف أقرب نص ظاهر كمؤشر مراجعة فقط؛ لا يثبت ارتباط النص بالشكل.</small></p><div style="overflow-x:auto"><table><thead><tr><th>معرّف العنصر</th><th>الطبقة / اللون</th><th>محيط العنصر داخل المنطقة (م)</th><th>المساحة داخل المنطقة (م²)</th><th>أقرب نص مرشح</th><th>بعد النص (م)</th><th>الحالة</th></tr></thead><tbody>'+closed.map(v=>{const clue=textClue(v);return '<tr><td>'+v.row.entityIndex+'</td><td>'+esc(v.row.layer)+'</td><td>'+fmt(v.insideLength)+'</td><td>'+fmt(v.insideArea)+'</td><td>'+ (clue.distance<=2.5?esc(clue.text):'لا يوجد نص قريب')+'</td><td>'+ (Number.isFinite(clue.distance)?fmt(clue.distance):'—')+'</td><td>'+(v.fullyInside?'كامل':'مقصوص')+'</td></tr>';}).join('')+'</tbody></table></div>':'')+
  '<p><b>إجمالي الطول الهندسي داخل المنطقة: '+fmt(totalLength)+' م؛ المساحات المغلقة المقصوصة: '+fmt(totalArea)+' م².</b></p>'+
  '<p class="muted">قص الخطوط والمضلعات يتم على هندسة PDF المسطحة. المساحات تمثل مضلعات الرسم فقط، ولا تثبت أنها خرسانة أو بلاطات. اللون لا يحدد التخصص، ولا تُنتج هذه الأرقام BOQ.</p>';
 }
