@@ -140,3 +140,16 @@ test('plans modal is beside the language switch and preserves approved subscript
  assert.match(html,/\$30/);
  assert.match(html,/payment collection, account entitlement enforcement and automatic activation are not connected yet/i);
 });
+
+test('public MMC AI preview entry is isolated from authenticated project APIs',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ const demo=fs.readFileSync(path.join(__dirname,'../../webpages/mmc-ai/demo.html'),'utf8');
+ assert.match(index,/app\\.get\\(\\['\\/mmc-ai\\/demo', '\\/mmc-ai\\/demo\\/'\\], \\(req, res, next\\) => sendFromWeb\\('mmc-ai\\/demo\\.html', res, next\\)\\)/);
+ assert.match(demo,/معاينة مستقلة — دون تسجيل دخول/);
+ assert.match(demo,/الإنشائي/);
+ assert.match(demo,/المعماري/);
+ assert.match(demo,/الكهرباء/);
+ assert.match(demo,/الميكانيك/);
+ assert.match(demo,/لا تعرض هذه المعاينة كميات وهمية/);
+ assert.doesNotMatch(demo,/fetch\\(['"]\\/api\\/mmc-ai/);
+});
