@@ -526,17 +526,29 @@ const file=document.getElementById('vectorPdfFile'),scale=document.getElementByI
 let lastBytes=null,lastPdfjs=null;let lastVectorData=null;
 let previewMeta=null, selectedPlanRegion=null, dragStart=null;
 const regionInfo=document.createElement('div');regionInfo.className='notice';regionInfo.style.marginTop='10px';
-regionInfo.innerHTML='<b>فصل منطقة الرسم</b><p>اسحب مستطيلاً حول منطقة المخطط فقط، مع استبعاد إطار الورقة وجدول العنوان. سيُحسب عدد العناصر داخل التحديد دون تحويلها إلى كميات.</p><div id="planRegionStatus">لم يتم تحديد منطقة بعد.</div><button type="button" id="clearPlanRegion" style="margin-top:8px">إلغاء التحديد</button>';
+regionInfo.innerHTML='<b>فصل منطقة الرسم</b><p>اسحب مستطيلاً حول منطقة المخطط فقط، مع استبعاد إطار الورقة وجدول العنوان. سيُعرض ملخص هندسي مستقل للعناصر داخل التحديد، دون تحويلها إلى كميات تنفيذية.</p><div id="planRegionStatus">لم يتم تحديد منطقة بعد.</div><div id="planRegionSummary"></div><button type="button" id="clearPlanRegion" style="margin-top:8px">إلغاء التحديد</button>';
 const canvasWrap=document.createElement('div');canvasWrap.style.cssText='position:relative;width:100%;margin-top:10px;touch-action:none;cursor:crosshair;';
 canvas.parentNode.insertBefore(canvasWrap,canvas);canvasWrap.appendChild(canvas);canvas.style.marginTop='0';
 const regionOverlay=document.createElement('div');regionOverlay.style.cssText='position:absolute;inset:0;pointer-events:none;box-sizing:border-box;';canvasWrap.appendChild(regionOverlay);canvasWrap.after(regionInfo);
 const regionBox=document.createElement('div');regionBox.style.cssText='position:absolute;display:none;border:2px solid #e87524;background:rgba(232,117,36,.12);pointer-events:none;';regionOverlay.appendChild(regionBox);
 function updateRegionCount(){
- if(!selectedPlanRegion||!lastVectorData){document.getElementById('planRegionStatus').textContent='لم يتم تحديد منطقة بعد.';return;}
+ const status=document.getElementById('planRegionStatus'),summary=document.getElementById('planRegionSummary');
+ if(!selectedPlanRegion||!lastVectorData){status.textContent='لم يتم تحديد منطقة بعد.';summary.innerHTML='';return;}
  const [x1,y1,x2,y2]=selectedPlanRegion;
  const rows=(lastVectorData.rows||[]).filter(row=>row.page===1);
  const inside=rows.filter(row=>{const pts=row.geometry?.vertices||[row.geometry?.start,row.geometry?.end].filter(Boolean);if(!pts.length)return false;const cx=pts.reduce((a,q)=>a+q.x,0)/pts.length,cy=pts.reduce((a,q)=>a+q.y,0)/pts.length;return cx>=x1&&cx<=x2&&cy>=y1&&cy<=y2;});
- document.getElementById('planRegionStatus').textContent='داخل المنطقة المحددة: '+inside.length.toLocaleString()+' من '+rows.length.toLocaleString()+' عنصر. أبعاد التحديد '+(x2-x1).toFixed(2)+' × '+(y2-y1).toFixed(2)+' م. لم تُحذف العناصر خارج التحديد.';
+ status.textContent='داخل المنطقة المحددة: '+inside.length.toLocaleString()+' من '+rows.length.toLocaleString()+' عنصر. أبعاد التحديد '+(x2-x1).toFixed(2)+' × '+(y2-y1).toFixed(2)+' م. لم تُحذف العناصر خارج التحديد.';
+ const groups=new Map();
+ for(const row of inside){const key=row.layer||'غير معروف';const g=groups.get(key)||{layer:key,count:0,length:0,area:0,closed:0};g.count++;g.length+=Number(row.quantity)||0;g.area+=Number(row.area_m2)||0;if(row.closed&&Number(row.area_m2)>0)g.closed++;groups.set(key,g);}
+ const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+ const groupRows=[...groups.values()].sort((a,b)=>b.count-a.count).slice(0,8);
+ const closed=inside.filter(r=>r.closed&&Number(r.area_m2)>0).sort((a,b)=>(b.area_m2||0)-(a.area_m2||0)).slice(0,12);
+ summary.innerHTML='<p><b>ملخص هندسي داخل المنطقة — ليس BOQ</b><br><small>الأطوال والمساحات محسوبة بالمقياس المدخل، وهو غير متحقق منه بعد.</small></p>'+
+ '<div style="overflow-x:auto"><table><thead><tr><th>الطبقة / اللون</th><th>العناصر</th><th>مجموع الأطوال (م)</th><th>المساحات المغلقة (م²)</th></tr></thead><tbody>'+
+ (groupRows.map(g=>'<tr><td>'+esc(g.layer)+'</td><td>'+fmt(g.count)+'</td><td>'+fmt(g.length)+'</td><td>'+fmt(g.area)+'</td></tr>').join('')||'<tr><td colspan="4">لا توجد عناصر في المنطقة.</td></tr>')+
+ '</tbody></table></div>'+
+ (closed.length?'<p><b>أكبر 12 شكلاً مغلقاً داخل المنطقة (للمراجعة)</b></p><div style="overflow-x:auto"><table><thead><tr><th>معرّف العنصر</th><th>الطبقة / اللون</th><th>المحيط (م)</th><th>المساحة (م²)</th></tr></thead><tbody>'+closed.map(r=>'<tr><td>'+r.entityIndex+'</td><td>'+esc(r.layer)+'</td><td>'+fmt(r.quantity)+'</td><td>'+fmt(r.area_m2)+'</td></tr>').join('')+'</tbody></table></div>':'')+
+ '<p class="muted">هذا الفرز يعتمد مركز العنصر داخل المستطيل؛ العناصر التي تعبر حدوده قد لا تظهر. الألوان العامة لا تحدد التخصص، والأشكال المغلقة ليست دليلاً على بلاطات أو جدران.</p>';
 }
 function setRegionBox(a,b){const r=canvas.getBoundingClientRect(),x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);regionBox.style.display='block';Object.assign(regionBox.style,{left:(x/r.width*100)+'%',top:(y/r.height*100)+'%',width:(w/r.width*100)+'%',height:(h/r.height*100)+'%'});return{x1:x*canvas.width/r.width,y1:y*canvas.height/r.height,x2:(x+w)*canvas.width/r.width,y2:(y+h)*canvas.height/r.height};}
 canvasWrap.addEventListener('pointerdown',e=>{if(!previewMeta||!lastVectorData)return;const r=canvas.getBoundingClientRect();dragStart={x:e.clientX-r.left,y:e.clientY-r.top};canvasWrap.setPointerCapture(e.pointerId);});
