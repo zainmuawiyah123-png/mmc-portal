@@ -603,6 +603,22 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
     actions.appendChild(btn);
     if(d.file_ext==='.pdf'){
+      const drawingAnalysis=document.createElement('button');drawingAnalysis.type='button';drawingAnalysis.textContent='Analyze Drawing Text + Locations';drawingAnalysis.style.cssText='border:1px solid #c8d7e8;border-radius:7px;padding:7px 10px;background:#f0f5fb;color:#31536f;font-size:10px;cursor:pointer';
+      drawingAnalysis.addEventListener('click',async()=>{drawingAnalysis.disabled=true;drawingAnalysis.textContent='Analyzing page text...';try{
+       const response=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(d.id)+'/analyze/drawing-text',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+       const data=await response.json();if(!response.ok)throw new Error(data.message||data.error||'Drawing text analysis failed.');
+       const report=data.report,meta=report.metadata||{},output=document.getElementById('takeoffResult');output.replaceChildren();
+       const heading=document.createElement('strong');heading.textContent='Drawing text & page-location analysis — evidence only';heading.style.cssText='display:block;color:#31536f;margin-bottom:8px';
+       const summary=document.createElement('p');summary.textContent='Status: '+report.status+' · Text engine: '+(meta.extractionEngine||'—')+' · OCR: '+(meta.ocrPerformed?'yes':'no')+' · First-page words: '+(meta.nativeSpatialLines||[]).reduce((n,line)=>n+(line.words||0),0);
+       const dims=meta.nativeSpatialDimensionCandidates||[],elements=meta.nativeSpatialElementCandidates||[];
+       const stats=document.createElement('p');stats.textContent='Located dimension callouts: '+dims.length+' · Element-label candidates: '+elements.length+' · Sheet refs: '+(meta.textualSheetNumberCandidates||[]).join(', ')+' · Scale clues: '+(meta.textualScaleCandidates||[]).join(', ');
+       const list=document.createElement('div');list.style.cssText='max-height:320px;overflow:auto;font-size:11px;line-height:1.7';
+       for(const item of [...elements,...dims].slice(0,80)){const row=document.createElement('p');row.style.cssText='padding:6px;border-bottom:1px solid #edf1f5;margin:0';row.textContent=(item.page?'Page '+item.page+' · ':'')+(item.rawLabel||item.raw||'Candidate')+' · '+(item.associationStatus||item.status||'unverified')+' · '+(item.coordinateSpace||'page coordinates');list.appendChild(row);}
+       const warnings=document.createElement('p');warnings.textContent=(report.unresolved||[]).join(' ');
+       output.append(heading,summary,stats,list,warnings);notify('Drawing text evidence extracted; no quantities were invented.');
+      }catch(err){notify(err.message);}finally{drawingAnalysis.disabled=false;drawingAnalysis.textContent='Analyze Drawing Text + Locations';}});
+      actions.appendChild(drawingAnalysis);
+
      const check=document.createElement('button');check.type='button';check.textContent='PDF Preflight';check.style.cssText='border:1px solid #c8d7e8;border-radius:7px;padding:7px 10px;background:#f0f5fb;color:#31536f;font-size:10px;cursor:pointer';
      check.addEventListener('click',async()=>{check.disabled=true;check.textContent='Inspecting...';try{
       const response=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(d.id)+'/preflight/pdf',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
