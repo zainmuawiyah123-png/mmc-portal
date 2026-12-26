@@ -238,7 +238,18 @@ function renderResult(data){
   return {r,w,h,shape:r.closed?'مضلع مغلق':(r.entity||'عنصر'),flag:(r.reviewFlags||[]).join('، ')};
  }).filter(Boolean);
  const inventory=individual.slice().sort((a,b)=>(b.r.area_m2||0)-(a.r.area_m2||0)).slice(0,300);
- result.innerHTML+='<h3>فصل العناصر الهندسية المفردة — أول 300 عنصر</h3><div class="notice"><b>'+individual.length.toLocaleString()+' عنصر مفرد قابل للفحص.</b> هذه قائمة هندسية لكل مسار/شكل وليست تصنيفاً إنشائياً؛ لا تُحوّل المساحات تلقائياً إلى خرسانة. العناصر التي تحمل إشارة إطار الورقة تبقى مستبعدة من الحصر حتى مراجعتها.</div><div style="overflow:auto"><table><thead><tr><th>رقم</th><th>صفحة</th><th>الطبقة/اللون</th><th>الشكل</th><th>الطول (م)</th><th>المساحة (م²)</th><th>امتداد X × Y (م)</th><th>ملاحظة المراجعة</th></tr></thead><tbody>'+inventory.map(x=>'<tr><td>'+x.r.entityIndex+'</td><td>'+x.r.page+'</td><td>'+esc(x.r.layer)+'</td><td>'+x.shape+'</td><td>'+Number(x.r.quantity||0).toFixed(3)+'</td><td>'+Number(x.r.area_m2||0).toFixed(3)+'</td><td>'+x.w.toFixed(3)+' × '+x.h.toFixed(3)+'</td><td>'+esc(x.flag||'يحتاج تصنيفاً')+'</td></tr>').join('')+'</tbody></table></div><p class="muted">الجدول يعرض حتى 300 عنصر مرتبة حسب المساحة؛ العدد الإجمالي ظاهر أعلاه. الخطوة التالية هي تجميع العناصر المتجاورة مكانياً وربطها بأبعاد النصوص، لا تصنيفها من اللون وحده.</p>';
+ // Associate nearby positioned PDF text with each displayed geometry as a review hint only.
+ inventory.forEach(x=>{
+  const pts=x.r.geometry?.vertices||[x.r.geometry?.start,x.r.geometry?.end].filter(Boolean);
+  const cx=pts.reduce((n,p)=>n+Number(p.x),0)/pts.length,cy=pts.reduce((n,p)=>n+Number(p.y),0)/pts.length;
+  const labels=(data.pages.find(p=>p.pageNumber===x.r.page)?.textLabels||[]);
+  let best=null,dist=Infinity;
+  for(const label of labels){const d=Math.hypot(label.xM-cx,label.yM-cy);if(d<dist){dist=d;best=label;}}
+  const page=data.pages.find(p=>p.pageNumber===x.r.page),limit=Math.max(0.75,Math.hypot(page?.extent?.widthM||0,page?.extent?.heightM||0)*0.012);
+  x.textHint=best&&dist<=limit?best.text:'';x.textDistance=best&&dist<=limit?dist:null;
+ });
+ const linked=inventory.filter(x=>x.textHint).length;
+ result.innerHTML+='<h3>فصل العناصر الهندسية المفردة — أول 300 عنصر</h3><div class="notice"><b>'+individual.length.toLocaleString()+' عنصر مفرد قابل للفحص.</b> أضيف ربط مكاني تقريبي مع النصوص القريبة: '+linked+' من العناصر المعروضة لها نص مجاور مرشح. هذا ليس إثباتاً أن النص يصف العنصر؛ راجع الرسم ومقياسه قبل أي قياس تنفيذي. لا تُحوّل المساحات تلقائياً إلى خرسانة.</div><div style="overflow:auto"><table><thead><tr><th>رقم</th><th>صفحة</th><th>الطبقة/اللون</th><th>الشكل</th><th>الطول (م)</th><th>المساحة (م²)</th><th>امتداد X × Y (م)</th><th>أقرب نص مرشح</th><th>المراجعة</th></tr></thead><tbody>'+inventory.map(x=>'<tr><td>'+x.r.entityIndex+'</td><td>'+x.r.page+'</td><td>'+esc(x.r.layer)+'</td><td>'+x.shape+'</td><td>'+Number(x.r.quantity||0).toFixed(3)+'</td><td>'+Number(x.r.area_m2||0).toFixed(3)+'</td><td>'+x.w.toFixed(3)+' × '+x.h.toFixed(3)+'</td><td>'+esc(x.textHint||'لا يوجد نص قريب')+(x.textDistance!==null?' ('+x.textDistance.toFixed(2)+'م)':'')+'</td><td>'+esc(x.flag||'يحتاج تصنيفاً')+'</td></tr>').join('')+'</tbody></table></div><p class="muted">النص القريب مرشح آلي بحسب المسافة من مركز الشكل فقط، وليس ربط أبعاد معتمداً. ما زالت الطبقات اللونية العامة ومقياس الرسم غير المتحقق يمنعان اعتماد BOQ.</p>';
  renderScaleInputs(data.pages);
 }
 async function calculate(pageScales){
