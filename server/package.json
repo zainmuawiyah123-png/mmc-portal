@@ -21,7 +21,8 @@
     "test:jordan-sync": "node --test tests/joneps-sync.test.js tests/jordan-public-sources-sync.test.js",
     "test:erp": "node --test tests/erp-foundation.test.js tests/department-access.test.js tests/contractor-erp-tenant.test.js",
     "test:egypt": "node --test tests/egypt-worldbank-sync.test.js",
-    "test:egypt:live": "node scripts/egypt-worldbank-live-smoke.js"
+    "test:egypt:live": "node scripts/egypt-worldbank-live-smoke.js",
+    "test:mmc-ai-pdf-vector-evidence": "node --test tests/mmc-ai-pdf-vector-evidence.test.js"
   },
   "engines": {
     "node": "22.x"
