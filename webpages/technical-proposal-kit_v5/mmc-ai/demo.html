@@ -582,6 +582,9 @@ function updateRegionCount(){
  const groupRows=[...groups.values()].sort((a,b)=>b.count-a.count).slice(0,12);
  const closed=measured.filter(v=>v.row.closed&&v.insideArea>0).sort((a,b)=>b.insideArea-a.insideArea).slice(0,12);
  const labels=(lastVectorData.pages||[]).find(p=>p.pageNumber===1)?.textLabels||[];
+ const regionLabels=labels.filter(t=>t.xM>=x1&&t.xM<=x2&&t.yM>=y1&&t.yM<=y2)
+  .map(t=>({...t,isDimension:/\\d(?:[.,]\\d)?\\s*(?:mm|cm|m|ø|Ø|±|°)|\\d\\s*[x×]\\s*\\d/i.test(t.text)||/^\\s*\\d+(?:[.,]\\d+)?\\s*$/.test(t.text)}))
+  .sort((a,b)=>(b.isDimension-a.isDimension)||a.yM-b.yM);
  const textClue=v=>{
   const pts=v.row.geometry?.vertices||[];
   if(!pts.length)return {text:'—',distance:Infinity};
@@ -590,7 +593,10 @@ function updateRegionCount(){
   for(const label of labels){const d=Math.hypot(cx-label.xM,cy-label.yM);if(!best||d<best.distance)best={text:label.text,distance:d};}
   return best||{text:'—',distance:Infinity};
  };
- summary.innerHTML='<p><b>ملخص الهندسة المقصوصة داخل المنطقة — ليس BOQ</b><br><small>الخطوط تُقص حسابياً عند حدود المستطيل، والمضلعات المغلقة تُقص بمستطيل التحديد لحساب مساحة الجزء الداخلي. تبقى معايرة المقياس غير متحققة.</small></p>'+
+ summary.innerHTML='<p><b>النصوص والأبعاد المكتشفة داخل المنطقة — للمراجعة</b><br><small>هذه نصوص PDF الموجودة مكانياً داخل المستطيل؛ تمييز الأرقام مرشح أولي ولا يربطها تلقائياً بعنصر محدد.</small></p>'+
+ '<p>نصوص داخل المنطقة: <b>'+fmt(regionLabels.length)+'</b>؛ مرشحات رقمية/أبعاد: <b>'+fmt(regionLabels.filter(t=>t.isDimension).length)+'</b>.</p>'+
+ (regionLabels.length?'<div style="overflow-x:auto;max-height:260px"><table><thead><tr><th>النص كما في الرسم</th><th>الموضع X (م)</th><th>الموضع Y (م)</th><th>نوع المرشح</th></tr></thead><tbody>'+regionLabels.slice(0,40).map(t=>'<tr><td>'+esc(t.text)+'</td><td>'+fmt(t.xM)+'</td><td>'+fmt(t.yM)+'</td><td>'+(t.isDimension?'رقم/بُعد محتمل':'نص')+'</td></tr>').join('')+'</tbody></table></div>':'<p>لا توجد نصوص PDF مستخرجة داخل منطقة التحديد. قد تكون التسميات مرسومة كمسارات أو داخل صورة ممسوحة.</p>')+
+ '<p><b>ملخص الهندسة المقصوصة داخل المنطقة — ليس BOQ</b><br><small>الخطوط تُقص حسابياً عند حدود المستطيل، والمضلعات المغلقة تُقص بمستطيل التحديد لحساب مساحة الجزء الداخلي. تبقى معايرة المقياس غير متحققة.</small></p>'+
  '<div style="overflow-x:auto"><table><thead><tr><th>الطبقة / اللون</th><th>العناصر داخل المنطقة</th><th>منها مقصوص عند الحد</th><th>الطول داخل المنطقة (م)</th><th>المساحة المغلقة داخل المنطقة (م²)</th></tr></thead><tbody>'+
  (groupRows.map(g=>'<tr><td>'+esc(g.layer)+'</td><td>'+fmt(g.count)+'</td><td>'+fmt(g.partial)+'</td><td>'+fmt(g.length)+'</td><td>'+fmt(g.area)+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد هندسة داخل المنطقة.</td></tr>')+
  '</tbody></table></div>'+
