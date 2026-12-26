@@ -18,7 +18,12 @@ function quantityRecordFromMeasurement({
   if (typeof measurement.ruleId !== 'string' || !measurement.ruleId.trim()) throw new TypeError('measurement.ruleId is required');
   if (typeof measurement.ruleVersion !== 'string' || !measurement.ruleVersion.trim()) throw new TypeError('measurement.ruleVersion is required');
   if (typeof measurement.formula !== 'string' || !measurement.formula.trim()) throw new TypeError('measurement.formula is required');
-  const inputs = Array.isArray(measurement.inputs) ? measurement.inputs : [];
+  const rawInputs = measurement.inputs;
+  const inputs = Array.isArray(rawInputs)
+    ? rawInputs.map((input, index) => ({ name: 'input_' + (index + 1), value: input }))
+    : rawInputs && typeof rawInputs === 'object'
+      ? Object.entries(rawInputs).map(([name, value]) => ({ name, value }))
+      : [];
   if (!inputs.length) throw new TypeError('measurement must retain its explicit calculation inputs');
   return createQuantityRecord({
     id, projectId, discipline, system, description, unit, quantity, reviewState,
