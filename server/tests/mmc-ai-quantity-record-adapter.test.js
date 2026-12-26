@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { quantityRecordFromMeasurement } = require('../src/lib/mmc-ai/quantity-record-adapter');
+const { calculatePrismoidalVolume } = require('../src/lib/mmc-ai/measurement-kernels');
 
 test('converts a measured result into a traceable quantity record', () => {
   const record = quantityRecordFromMeasurement({
@@ -37,4 +38,21 @@ test('rejects an unknown measurement method instead of silently downgrading it',
     measurement: { method: 'invented_method', ruleId: 'X-1', ruleVersion: '1', formula: 'x', inputs: [{ value: 1 }] },
     sources: [{ documentId: 'E-02', revision: 'A', sheetOrPage: 'E-102' }]
   }), /unsupported measurement.method/);
+});
+
+test('preserves named inputs returned by a real engineering measurement kernel', () => {
+  const measurement = calculatePrismoidalVolume({
+    endArea1M2: 10, midAreaM2: 12, endArea2M2: 14, lengthM: 20
+  });
+  const record = quantityRecordFromMeasurement({
+    id: 'Q-103', projectId: 'P-100', discipline: 'earthworks', system: 'embankment',
+    description: 'Prismoidal fill volume', unit: 'm3', quantity: measurement.volumeM3,
+    measurement,
+    sources: [{ documentId: 'CIV-02', revision: 'A', sheetOrPage: 'C-202' }]
+  });
+  assert.equal(record.quantity, 240);
+  assert.deepEqual(record.derivation.inputs.map(input => input.name), [
+    'endArea1M2', 'midAreaM2', 'endArea2M2', 'lengthM'
+  ]);
+  assert.deepEqual(record.derivation.inputs.map(input => input.value), [10, 12, 14, 20]);
 });
