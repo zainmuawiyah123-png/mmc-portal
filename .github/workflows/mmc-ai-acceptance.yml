@@ -1,39 +1,45 @@
-name: MMC AI acceptance tests
+name: MMC AI engineering acceptance
+
 on:
   push:
     branches:
-      - feature/mmc-ai-construction-intelligence
+      - work/mmc-ai-mainline-safe-port-2026-12-26
+  pull_request:
+    branches:
+      - main
     paths:
-      - 'server/**'
-      - 'webpages/mmc-ai/**'
+      - 'server/src/lib/mmc-ai/**'
+      - 'server/src/routes/mmc-ai-*.js'
+      - 'server/tests/mmc-ai-*.test.js'
+      - 'server/package.json'
+      - 'server/package-lock.json'
       - '.github/workflows/mmc-ai-acceptance.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   mmc-ai-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: server
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Node.js 22
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - name: Install locked dependencies
+      - name: Install PDF text extraction runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Install locked server dependencies
         run: npm ci
-      - name: Run MMC AI acceptance suite
-        run: >-
-          node --test
-          tests/mmc-ai-ui.test.js
-          tests/mmc-ai-dxf-takeoff.test.js
-          tests/mmc-ai-projects.test.js
-          tests/mmc-ai-schedule-engine.test.js
-          tests/mmc-ai-ifc-inspector.test.js
-          tests/mmc-ai-pdf-preflight.test.js
-          tests/mmc-ai-pdf-text-extract.test.js
+      - name: Run complete MMC AI acceptance suite
+        run: npm run test:mmc-ai
