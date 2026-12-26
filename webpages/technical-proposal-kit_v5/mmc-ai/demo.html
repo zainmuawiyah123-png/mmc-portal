@@ -132,13 +132,34 @@ async function processDXF(text){
   const parsed=parseDXF(text),rows=parsed.rows;
   if(!rows.length)throw new Error('لم نعثر على كيانات هندسية مدعومة. الأنواع غير المدعومة موضحة أدناه.');
   const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3}),safe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  result.innerHTML='<div class="grid"><div class="card"><b>الكيانات المقروءة</b><h2>'+parsed.entityCount.toLocaleString()+'</h2></div><div class="card"><b>تعريفات الكتل</b><h2>'+parsed.blockDefinitions+'</h2></div><div class="card"><b>حدود HATCH المكتشفة</b><h2>'+parsed.hatchBoundaryLoops+'</h2></div><div class="card"><b>الطبقات</b><h2>'+rows.length+'</h2></div><div class="card"><b>وحدات الملف</b><h2>'+safe(parsed.units.name)+'</h2></div><div class="card"><b>التحويل إلى متر</b><h2>'+(parsed.units.metresPerUnit?'متاح':'غير محدد')+'</h2></div></div><table><thead><tr><th>الطبقة</th><th>التخصص المرشح</th><th>العناصر</th><th>LINE</th><th>POLYLINE</th><th>CIRCLE</th><th>ARC</th><th>ELLIPSE</th><th>إجمالي الطول (وحدة رسم)</th><th>المساحة (وحدة²)</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r.layer)+'</td><td>'+r.discipline+'</td><td>'+r.count+'</td><td>'+(r.lines||0)+'</td><td>'+(r.polylines||0)+'</td><td>'+(r.circles||0)+'</td><td>'+(r.arcs||0)+'</td><td>'+(r.ellipses||0)+'</td><td>'+fmt(r.length)+'</td><td>'+fmt(r.area)+'</td></tr>').join('')+'</tbody></table><h3>كيانات لم يشملها هذا الإصدار</h3><pre>'+safe(JSON.stringify(parsed.unsupported,null,2))+'</pre><p class="muted">DXF $INSUNITS='+parsed.units.code+'. حدود HATCH معروضة كعدد فقط؛ لم تُحتسب مساحاتها لأن خصم الفتحات الداخلية واتجاه الحلقات لم يُتحقق منه. لا تحول النتائج إلى أمتار إلا عندما تكون وحدة الملف معروفة ومؤكدة. لا يتم احتساب كميات الخرسانة أو الحديد من هذه الأطوال والمساحات الخام.</p>';
+  result.innerHTML='<div class="grid"><div class="card"><b>الكيانات المقروءة</b><h2>'+parsed.entityCount.toLocaleString()+'</h2></div><div class="card"><b>تعريفات الكتل</b><h2>'+parsed.blockDefinitions+'</h2></div><div class="card"><b>حدود HATCH المكتشفة</b><h2>'+parsed.hatchBoundaryLoops+'</h2></div><div class="card"><b>الطبقات</b><h2>'+rows.length+'</h2></div><div class="card"><b>وحدات الملف</b><h2>'+safe(parsed.units.name)+'</h2></div><div class="card"><b>التحويل إلى متر</b><h2>'+(parsed.units.metresPerUnit?'متاح':'غير محدد')+'</h2></div></div><table><thead><tr><th>الطبقة</th><th>التخصص المرشح</th><th>العناصر</th><th>LINE</th><th>POLYLINE</th><th>CIRCLE</th><th>ARC</th><th>ELLIPSE</th><th>HATCH</th><th>إجمالي الطول (وحدة رسم)</th><th>المساحة (وحدة²)</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r.layer)+'</td><td>'+r.discipline+'</td><td>'+r.count+'</td><td>'+(r.lines||0)+'</td><td>'+(r.polylines||0)+'</td><td>'+(r.circles||0)+'</td><td>'+(r.arcs||0)+'</td><td>'+(r.ellipses||0)+'</td><td>'+(r.hatches||0)+'</td><td>'+fmt(r.length)+'</td><td>'+fmt(r.area)+'</td></tr>').join('')+'</tbody></table><h3>كيانات لم يشملها هذا الإصدار</h3><pre>'+safe(JSON.stringify(parsed.unsupported,null,2))+'</pre><p class="muted">DXF $INSUNITS='+parsed.units.code+'. حدود HATCH معروضة كعدد فقط؛ لم تُحتسب مساحاتها لأن خصم الفتحات الداخلية واتجاه الحلقات لم يُتحقق منه. لا تحول النتائج إلى أمتار إلا عندما تكون وحدة الملف معروفة ومؤكدة. لا يتم احتساب كميات الخرسانة أو الحديد من هذه الأطوال والمساحات الخام.</p>';
   state.textContent='اكتملت قراءة '+parsed.entityCount.toLocaleString()+' كيان. تم قياس LINE وPOLYLINE وLWPOLYLINE وCIRCLE وARC وELLIPSE وقياس حدود HATCH المغلقة المتاحة. الكتل INSERT تُفك عند توفر تعريفها؛ راجع قائمة غير المدعوم.';
  }catch(e){state.textContent='تعذر التحليل: '+e.message;result.innerHTML=''}
  finally{run.disabled=!(fileInput.files&&fileInput.files[0]);sample.disabled=false}
 }
 run.addEventListener('click',async()=>{const f=fileInput.files?.[0];if(f)processDXF(await f.text())});
-sample.addEventListener('click',()=>{const fixture=['0','SECTION','2','HEADER','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','ENTITIES','0','LINE','8','S-FOUNDATION','10','0','20','0','11','5000','21','0','0','LINE','8','S-FOUNDATION','10','0','20','300','11','5000','21','300','0','LWPOLYLINE','8','A-WALL','90','4','70','1','10','0','20','0','10','5000','20','0','10','5000','20','300','10','0','20','300','0','CIRCLE','8','E-LIGHT','10','2500','20','150','40','100','0','ARC','8','M-DUCT','10','1000','20','1000','40','500','50','0','51','90','0','ELLIPSE','8','M-DUCT','10','2000','20','2000','11','800','21','0','40','0.5','41','0','42','6.283185307','0','POLYLINE','8','S-BEAM','70','1','0','VERTEX','10','0','20','0','0','VERTEX','10','1000','20','0','0','VERTEX','10','1000','20','200','0','VERTEX','10','0','20','200','0','SEQEND','0','ENDSEC','0','EOF'].join('\\n');fileInput.value='';processDXF(fixture)});
+sample.addEventListener('click',()=>{
+ const fixture=[
+ '0','SECTION','2','HEADER','9','$INSUNITS','70','4','0','ENDSEC',
+ '0','SECTION','2','BLOCKS',
+ '0','BLOCK','8','0','2','B-LINE','70','0','10','0','20','0','3','B-LINE','1','',
+ '0','LINE','8','0','10','0','20','0','11','1000','21','0',
+ '0','ENDBLK','0','ENDSEC',
+ '0','SECTION','2','ENTITIES',
+ '0','LINE','8','S-FOUNDATION','10','0','20','0','11','5000','21','0',
+ '0','LINE','8','S-FOUNDATION','10','0','20','300','11','5000','21','300',
+ '0','LWPOLYLINE','8','A-WALL','90','4','70','1','10','0','20','0','10','5000','20','0','10','5000','20','300','10','0','20','300',
+ '0','CIRCLE','8','E-LIGHT','10','2500','20','150','40','100',
+ '0','ARC','8','M-DUCT','10','1000','20','1000','40','500','50','0','51','90',
+ '0','ELLIPSE','8','M-DUCT','10','2000','20','2000','11','800','21','0','40','0.5','41','0','42','6.283185307',
+ '0','POLYLINE','8','S-BEAM','70','1','0','VERTEX','10','0','20','0','0','VERTEX','10','1000','20','0','0','VERTEX','10','1000','20','200','0','VERTEX','10','0','20','200','0','SEQEND',
+ '0','INSERT','8','S-BLOCK-TEST','2','B-LINE','10','1000','20','1000','41','2','42','2','50','0',
+ '0','HATCH','8','A-FLOOR','2','SOLID','70','1','71','0','91','1','92','2','72','0','73','1','93','4','10','0','20','0','10','1000','20','0','10','1000','20','500','10','0','20','500','97','0',
+ '0','ENDSEC','0','EOF'
+ ].join('\\n');
+ fileInput.value='';
+ processDXF(fixture);
+});
 
 const pdfFile=document.getElementById('pdfFile'),pdfRun=document.getElementById('pdfRun'),pdfState=document.getElementById('pdfState'),pdfResult=document.getElementById('pdfResult');
 pdfFile.addEventListener('change',()=>{pdfRun.disabled=!(pdfFile.files&&pdfFile.files[0]);pdfResult.innerHTML='';pdfState.textContent=pdfFile.files?.[0]?'تم اختيار: '+pdfFile.files[0].name:'اختر ملف PDF للبدء.'});
