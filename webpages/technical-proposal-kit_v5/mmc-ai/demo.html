@@ -563,6 +563,20 @@ function renderResult(data){
   const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
   return {r,w,h,shape:r.closed?'مضلع مغلق':(r.entity||'عنصر'),flag:(r.reviewFlags||[]).join('، ')};
  }).filter(Boolean);
+ // Heuristic triage only: identify very thin strokes, compact details and repeated size families.
+ const familyCounts=new Map();
+ individual.forEach(x=>{
+  const key=[x.w,x.h].map(v=>Math.round(v*100)/100).sort((a,b)=>a-b).join('x');
+  familyCounts.set(key,(familyCounts.get(key)||0)+1);
+ });
+ individual.forEach(x=>{
+  const short=Math.min(x.w,x.h),long=Math.max(x.w,x.h),ratio=long/Math.max(short,0.0001);
+  const key=[x.w,x.h].map(v=>Math.round(v*100)/100).sort((a,b)=>a-b).join('x');
+  x.familyCount=familyCounts.get(key)||1;
+  x.triage=short<=0.08&&long>=1?'خط/شريط رفيع — راجع إن كان بعداً أو خطاً مساعداً':(long<=0.60?'تفصيل أو رمز صغير — يحتاج تعرفاً':'شكل مغلق/مساحة مرشحة — ليس بند حصر بحد ذاته');
+  if(x.familyCount>=4)x.triage+='؛ عائلة أبعاد متكررة ('+x.familyCount+')';
+ });
+ const triageCounts=individual.reduce((o,x)=>{const k=x.triage.startsWith('خط/شريط')?'thin':x.triage.startsWith('تفصيل')?'detail':'area';o[k]=(o[k]||0)+1;return o;},{});
  const inventory=individual.slice().sort((a,b)=>(b.r.area_m2||0)-(a.r.area_m2||0)).slice(0,300);
  // Associate nearby positioned PDF text with each displayed geometry as a review hint only.
  inventory.forEach(x=>{
@@ -575,7 +589,8 @@ function renderResult(data){
   x.textHint=best&&dist<=limit?best.text:'';x.textDistance=best&&dist<=limit?dist:null;
  });
  const linked=inventory.filter(x=>x.textHint).length;
- result.innerHTML+='<h3>فصل العناصر الهندسية المفردة — أول 300 عنصر</h3><div class="notice"><b>'+individual.length.toLocaleString()+' عنصر مفرد قابل للفحص.</b> أضيف ربط مكاني تقريبي مع النصوص القريبة: '+linked+' من العناصر المعروضة لها نص مجاور مرشح. هذا ليس إثباتاً أن النص يصف العنصر؛ راجع الرسم ومقياسه قبل أي قياس تنفيذي. لا تُحوّل المساحات تلقائياً إلى خرسانة.</div><div style="overflow:auto"><table><thead><tr><th>رقم</th><th>صفحة</th><th>الطبقة/اللون</th><th>الشكل</th><th>الطول (م)</th><th>المساحة (م²)</th><th>امتداد X × Y (م)</th><th>أقرب نص مرشح</th><th>المراجعة</th></tr></thead><tbody>'+inventory.map(x=>'<tr><td>'+x.r.entityIndex+'</td><td>'+x.r.page+'</td><td>'+esc(x.r.layer)+'</td><td>'+x.shape+'</td><td>'+Number(x.r.quantity||0).toFixed(3)+'</td><td>'+Number(x.r.area_m2||0).toFixed(3)+'</td><td>'+x.w.toFixed(3)+' × '+x.h.toFixed(3)+'</td><td>'+esc(x.textHint||'لا يوجد نص قريب')+(x.textDistance!==null?' ('+x.textDistance.toFixed(2)+'م)':'')+'</td><td>'+esc(x.flag||'يحتاج تصنيفاً')+'</td></tr>').join('')+'</tbody></table></div><p class="muted">النص القريب مرشح آلي بحسب المسافة من مركز الشكل فقط، وليس ربط أبعاد معتمداً. ما زالت الطبقات اللونية العامة ومقياس الرسم غير المتحقق يمنعان اعتماد BOQ.</p>';
+ result.innerHTML+='<h3>فرز هندسي أولي — دون حذف أي عنصر</h3><div class="grid"><div class="card"><b>خطوط/أشرطة رفيعة مرشحة</b><h2>'+Number(triageCounts.thin||0).toLocaleString()+'</h2><p class="muted">قد تكون خطوط أبعاد أو حدوداً مزدوجة أو عناصر حقيقية؛ لا تُستبعد تلقائياً.</p></div><div class="card"><b>تفاصيل ورموز صغيرة</b><h2>'+Number(triageCounts.detail||0).toLocaleString()+'</h2><p class="muted">تحتاج ربطاً برمز/جدول أو موضعها في اللوحة.</p></div><div class="card"><b>أشكال مغلقة/مساحات مرشحة</b><h2>'+Number(triageCounts.area||0).toLocaleString()+'</h2><p class="muted">ليست دليلاً كافياً على بلاطة أو خرسانة.</p></div><div class="card"><b>عائلات هندسية متكررة</b><h2>'+individual.filter(x=>x.familyCount>=4).length.toLocaleString()+'</h2><p class="muted">تكرار أبعاد الشكل مؤشر للمراجعة وليس إثبات تكرار عنصر إنشائي.</p></div></div>';
+ result.innerHTML+='<h3>فصل العناصر الهندسية المفردة — أول 300 عنصر</h3><div class="notice"><b>'+individual.length.toLocaleString()+' عنصر مفرد قابل للفحص.</b> أضيف ربط مكاني تقريبي مع النصوص القريبة: '+linked+' من العناصر المعروضة لها نص مجاور مرشح. هذا ليس إثباتاً أن النص يصف العنصر؛ راجع الرسم ومقياسه قبل أي قياس تنفيذي. لا تُحوّل المساحات تلقائياً إلى خرسانة.</div><div style="overflow:auto"><table><thead><tr><th>رقم</th><th>صفحة</th><th>الطبقة/اللون</th><th>الشكل</th><th>الطول (م)</th><th>المساحة (م²)</th><th>امتداد X × Y (م)</th><th>فرز أولي</th><th>أقرب نص مرشح</th><th>المراجعة</th></tr></thead><tbody>'+inventory.map(x=>'<tr><td>'+x.r.entityIndex+'</td><td>'+x.r.page+'</td><td>'+esc(x.r.layer)+'</td><td>'+x.shape+'</td><td>'+Number(x.r.quantity||0).toFixed(3)+'</td><td>'+Number(x.r.area_m2||0).toFixed(3)+'</td><td>'+x.w.toFixed(3)+' × '+x.h.toFixed(3)+'</td><td>'+esc(x.triage)+'</td><td>'+esc(x.textHint||'لا يوجد نص قريب')+(x.textDistance!==null?' ('+x.textDistance.toFixed(2)+'م)':'')+'</td><td>'+esc(x.flag||'يحتاج تصنيفاً')+'</td></tr>').join('')+'</tbody></table></div><p class="muted">الفرز يعتمد على أبعاد صندوق الاحتواء وتكرار المقاسات فقط. لا يصنف التخصص، ولا يحذف العناصر، ولا يحولها إلى كميات. النص القريب مرشح آلي بحسب المسافة من مركز الشكل فقط، وليس ربط أبعاد معتمداً.</p>';
  renderScaleInputs(data.pages);
 }
 async function calculate(pageScales){
