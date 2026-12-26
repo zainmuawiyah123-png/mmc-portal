@@ -162,6 +162,7 @@ test('MMC AI demo is a single verified account with DXF integrated in drawings',
  assert.match(html,/data-src="\/mmc-ai\/demo\//);
  assert.match(demo,/req\.user\.access_purpose!=='mmc_ai_demo'/);
  assert.match(demo,/router\.get\('\/status',A\.requireAuth/);
+ assert.match(html,/fetch\('\/api\/mmc-ai-demo\/start',\{method:'POST'/);
  assert.doesNotMatch(html,/id="mmcDemoGate"/);
 });
 
