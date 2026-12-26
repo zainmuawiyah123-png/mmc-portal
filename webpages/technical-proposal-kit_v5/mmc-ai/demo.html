@@ -615,7 +615,8 @@ function renderResult(data){
 }
 async function calculate(pageScales){
  const data=await window.MmcPdf.readPdfDrawing(lastBytes,{pdfjsLib:lastPdfjs,scaleDenominator:Number(scale.value)||null,pageScales,maxRows:250000,maxPaths:400000,onProgress:p=>{state.textContent='قراءة الصفحة '+p.page+' من '+p.of+'…'}});
- if(data.pages.length) previewMeta=await window.MmcPdf.renderPagePreview(lastBytes,1,canvas,1200,lastPdfjs);\n lastVectorData=data;selectedPlanRegion=null;regionBox.style.display='none';updateRegionCount();
+ if(data.pages.length) previewMeta=await window.MmcPdf.renderPagePreview(lastBytes,1,canvas,1200,lastPdfjs);
+ lastVectorData=data;selectedPlanRegion=null;regionBox.style.display='none';updateRegionCount();
  renderResult(data);
  const missing=data.pages.filter(p=>!p.scale.used).length,unverified=data.pages.filter(p=>p.scale.used&&p.scale.source!=='detected').length;
  state.textContent='اكتمل استخراج الهندسة. '+data.rows.length.toLocaleString()+' عنصر هندسي خام؛ '+missing+' صفحة بلا مقام مقياس، و'+unverified+' صفحة بمقياس مدخل غير متحقق منه. لا توجد كميات تنفيذية معتمدة.';
