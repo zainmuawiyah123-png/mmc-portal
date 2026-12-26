@@ -176,7 +176,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  <div class="sidebottom">MMC / TenderWise<br>Independent portal within MMC ecosystem<br>© MMC Construction Intelligence</div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="crumb">MMC / <b>Construction Intelligence</b> / Dashboard</div><div class="topright"><a class="plans-top-button" href="/mmc-ai/client-demo-preview/" style="text-decoration:none;display:inline-flex;align-items:center;background:#087f91;color:#fff;border:1px solid #36a6b7">Demo Account</a><a class="plans-top-button" href="/portal/pt-9f3c7a1e5b2d/register.html" style="text-decoration:none;display:inline-flex;align-items:center;background:#2876c7;color:#fff;border:1px solid #438edb">Register</a><button type="button" class="plans-top-button" id="openPlans" aria-haspopup="dialog" aria-controls="plansDialog">✦ Plans & Pricing</button><button type="button" class="lang-toggle" id="languageToggle" aria-label="Switch language">العربية</button><span class="status">● Preview Environment</span><div class="avatar">MM</div></div></header>
+ <header class="topbar"><div class="crumb">MMC / <b>Construction Intelligence</b> / Dashboard</div><div class="topright"><a class="plans-top-button" href="/portal/pt-9f3c7a1e5b2d/register.html?purpose=mmc_ai_demo" style="text-decoration:none;display:inline-flex;align-items:center;background:#087f91;color:#fff;border:1px solid #36a6b7">Demo Account</a><a class="plans-top-button" href="/portal/pt-9f3c7a1e5b2d/register.html" style="text-decoration:none;display:inline-flex;align-items:center;background:#2876c7;color:#fff;border:1px solid #438edb">Register</a><button type="button" class="plans-top-button" id="openPlans" aria-haspopup="dialog" aria-controls="plansDialog">✦ Plans & Pricing</button><button type="button" class="lang-toggle" id="languageToggle" aria-label="Switch language">العربية</button><span class="status">● Preview Environment</span><div class="avatar">MM</div></div></header>
  <section class="content" id="overview">
   <div class="welcome"><div><div class="eyebrow">CONSTRUCTION INTELLIGENCE</div><h1>Welcome to MMC AI</h1><p>AI-powered workspace for projects, drawings, quantities and engineering decisions.</p></div><div class="actions"><a class="btn" id="mmcAiLogin" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fmmc-ai%2Findex.html">Sign in / تسجيل الدخول</a><button class="btn primary" id="newProject">＋ New Project</button></div></div><section class="cockpit" aria-label="Project control center">
   <div class="cockpit-heading"><div><span class="eyebrow">MMC AI WORKSPACE</span><h2>Project Control Center</h2><p>One place to monitor engineering, delivery, cost and project risk.</p></div><span class="cockpit-tag">LIVE PROJECT DATA · SIGN-IN REQUIRED</span></div>
@@ -221,7 +221,19 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <section class="panel" id="drawings"><div class="panelhead"><h2>Engineering Drawing Viewer</h2><span>PROJECT DRAWING · FITTED IMAGE</span></div>
     <div class="planwrap" style="padding:0;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="assets/drawing-review-floor-plan.webp" alt="Floor plan drawing with room layout and dimensions" style="display:block;width:100%;height:auto;max-height:560px;object-fit:contain;object-position:center;background:#fff" loading="lazy" decoding="async"></div>
     <div class="planfoot"><span>Drawing image fitted inside the viewer without cropping</span><a href="assets/diagram-v1.pdf" target="_blank" rel="noopener" style="color:#8de3f2;text-decoration:underline">Open compact PDF in a new tab</a></div>
-    <div class="planfoot" style="justify-content:flex-start;gap:12px;flex-wrap:wrap"><span>Test your own DXF drawing without signing in:</span><a class="btn primary" href="/mmc-ai/demo/" style="display:inline-flex;align-items:center;text-decoration:none">Try DXF Drawing Reader · Free Demo</a></div>
+    <div id="mmcDemoGate" style="margin:16px 0;padding:18px;border:1px solid #3d718b;border-radius:12px;background:#102a42;color:#f4f8fc">
+      <div style="font-weight:800;font-size:16px;margin-bottom:6px">MMC AI · Demo Account / حساب ديمو</div>
+      <p id="mmcDemoMessage" style="margin:0 0 12px;color:#c5d7e8">تجربة واحدة لمدة 7 أيام بعد إنشاء الحساب وتأكيد البريد الإلكتروني. تشمل قارئ DXF وقراءة الطبقات والحصر الأولي.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+       <a id="mmcDemoRegister" class="btn primary" href="/portal/pt-9f3c7a1e5b2d/register.html?purpose=mmc_ai_demo">إنشاء حساب ديمو</a>
+       <a id="mmcDemoLogin" class="btn" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fmmc-ai%2Findex.html">تسجيل الدخول</a>
+       <button id="mmcDemoStart" class="btn primary" type="button" hidden>ابدأ تجربة 7 أيام</button>
+       <span id="mmcDemoRemaining" style="font-size:12px;color:#8ee2c4"></span>
+      </div>
+      <div id="mmcDxfReader" hidden style="margin-top:16px;border:1px solid #3b5872;border-radius:10px;overflow:hidden;background:#081523">
+       <iframe title="MMC AI DXF Drawing Reader" src="about:blank" data-src="/mmc-ai/demo/" style="width:100%;height:920px;border:0;background:#081523" loading="lazy"></iframe>
+      </div>
+    </div>
    </section>
    <section class="panel"><div class="panelhead"><h2>MMC AI Assistant</h2><span>AI PROJECT ASSISTANT</span></div><div class="ai-panel">
     <div class="aihero"><small>YOUR ENGINEERING COPILOT</small><h3>Engineering intelligence for better decisions</h3><p>Ask about your current project. The assistant uses registered BOQ, schedule, risk, contract event and document records.</p></div>
@@ -852,6 +864,43 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  document.querySelectorAll('.nav a[href="#plans"]').forEach(a=>a.addEventListener('click',show));
  const lang=document.getElementById('languageToggle');
  if(lang){const observer=new MutationObserver(()=>{title.textContent=document.documentElement.lang==='ar'?'الباقات والأسعار':'Plans & Pricing';close.textContent=document.documentElement.lang==='ar'?'✕ إغلاق':'✕ Close';});observer.observe(lang,{childList:true,characterData:true,subtree:true});}
+})();
+</script>
+<script id="mmc-ai-demo-trial-ui">
+(function(){
+ const gate=document.getElementById('mmcDemoGate'); if(!gate)return;
+ const msg=document.getElementById('mmcDemoMessage'),start=document.getElementById('mmcDemoStart');
+ const reg=document.getElementById('mmcDemoRegister'),login=document.getElementById('mmcDemoLogin');
+ const remaining=document.getElementById('mmcDemoRemaining'),reader=document.getElementById('mmcDxfReader');
+ const frame=reader.querySelector('iframe');
+ function showReader(trial){
+   start.hidden=true;reg.hidden=true;login.hidden=true;reader.hidden=false;
+   remaining.textContent='متبقي '+trial.daysRemaining+' يوم تقريباً';
+   msg.textContent='حساب الديمو فعال. قارئ DXF يعمل داخل البوابة الرئيسية.';
+   if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
+ }
+ fetch('/api/mmc-ai-demo/status',{credentials:'same-origin'}).then(async r=>({status:r.status,data:await r.json()})).then(x=>{
+   if(x.status===401){msg.textContent='لإنشاء حساب ديمو، أنشئ حساباً وأكد بريدك الإلكتروني ثم سجّل الدخول.';return;}
+   if(x.data.active){showReader(x.data.trial);return;}
+   if(x.data.reason==='not_started'){
+     reg.hidden=true;login.hidden=true;start.hidden=false;
+     msg.textContent='تم التحقق من الحساب. ابدأ الآن تجربتك الوحيدة لمدة 7 أيام.';
+   }else if(x.data.reason==='email_unverified'){
+     msg.textContent='يجب تأكيد البريد الإلكتروني أولاً قبل بدء التجربة.';
+   }else{
+     msg.textContent=x.data.message||'انتهت التجربة أو سبق استخدامها لهذا البريد.';
+     reg.hidden=true;start.hidden=true;
+   }
+ }).catch(()=>{msg.textContent='سجّل الدخول أو أنشئ حساب ديمو لعرض قارئ المخططات.';});
+ start.addEventListener('click',async()=>{
+   start.disabled=true;start.textContent='جارٍ تفعيل التجربة…';
+   try{
+     const r=await fetch('/api/mmc-ai-demo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+     const data=await r.json();
+     if(!r.ok||!data.active)throw new Error(data.message||'تعذر بدء التجربة.');
+     showReader(data.trial);
+   }catch(e){msg.textContent=e.message;start.disabled=false;start.textContent='ابدأ تجربة 7 أيام';}
+ });
 })();
 </script>
 </body></html>
