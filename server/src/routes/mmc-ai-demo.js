@@ -14,5 +14,5 @@ function response(res,result){
   return res.json({active:true,trial:trialSummary(result.trial),existing:!!result.existing});
 }
 router.post('/start',A.requireAuth,(req,res,next)=>{try{return response(res,startTrial(req.user,req));}catch(e){next(e);}});
-router.get('/status',A.requireAuth,(req,res,next)=>{try{return response(res,checkTrial(req.user,req));}catch(e){next(e);}});
+router.get('/status',A.requireAuth,(req,res,next)=>{try{if(req.user.role==='admin'||A.hasActivePaidSubscription(req.user.id,'contractor')){res.setHeader('Cache-Control','no-store');return res.json({active:true,paid:true});}return response(res,checkTrial(req.user,req));}catch(e){next(e);}});
 module.exports=router;
