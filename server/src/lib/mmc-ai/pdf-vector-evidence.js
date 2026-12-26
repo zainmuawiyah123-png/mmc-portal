@@ -16,24 +16,23 @@ function countMatches(text, regex) {
 }
 
 function inspectSvg(svg, pageNumber) {
-  if (!/<svg\\b/i.test(svg)) throw new Error('Poppler returned an invalid SVG page.');
-  const viewBox = svg.match(/\\bviewBox=["']\\s*([\\d.+-]+)[ ,]+([\\d.+-]+)[ ,]+([\\d.+-]+)[ ,]+([\\d.+-]+)\\s*["']/i);
-  const width = svg.match(/\\bwidth=["']([\\d.]+)(pt|mm|cm|in)?["']/i);
-  const height = svg.match(/\\bheight=["']([\\d.]+)(pt|mm|cm|in)?["']/i);
-  const defsStart = svg.search(/<defs\\b/i);
-  const defsEndAt = defsStart >= 0 ? svg.search(/<\\/defs\\s*>/i) : -1;
-  const defsEnd = defsEndAt >= 0 ? defsEndAt + svg.slice(defsEndAt).match(/^<\\/defs\\s*>/i)[0].length : defsStart;
+  if (!/<svg\b/i.test(svg)) throw new Error('Poppler returned an invalid SVG page.');
+  const viewBox = svg.match(/\bviewBox=["']\s*([\d.+-]+)[ ,]+([\d.+-]+)[ ,]+([\d.+-]+)[ ,]+([\d.+-]+)\s*["']/i);
+  const width = svg.match(/\bwidth=["']([\d.]+)(pt|mm|cm|in)?["']/i);
+  const height = svg.match(/\bheight=["']([\d.]+)(pt|mm|cm|in)?["']/i);
+  const defsStart = svg.search(/<defs\b/i);
+  const defsEndAt = defsStart >= 0 ? svg.search(/<\/defs\s*>/i) : -1;
+  const defsEnd = defsEndAt >= 0 ? defsEndAt + svg.slice(defsEndAt).match(/^<\/defs\s*>/i)[0].length : defsStart;
   const definitionText = defsStart >= 0 && defsEnd > defsStart ? svg.slice(defsStart, defsEnd) : '';
   const drawingText = defsStart >= 0 && defsEnd > defsStart
     ? svg.slice(0, defsStart) + svg.slice(defsEnd)
     : svg;
-  const pathCount = countMatches(drawingText, /<path\\b/gi);
-  const definitionPathCount = countMatches(definitionText, /<path\\b/gi);
+  const pathCount = countMatches(drawingText, /<path\b/gi);
+  const definitionPathCount = countMatches(definitionText, /<path\b/gi);
   const commandCounts = {};
-  const pathData = [...drawingText.matchAll(/<path\\b[^>]*?\\bd=["']([^"']*)["'][^>]*>/gi)].map(match => match[1]);
+  const pathData = [...drawingText.matchAll(/<path\b[^>]*?\bd=["']([^"']*)["'][^>]*>/gi)].map(match => match[1]);
   // SVG permits compact command boundaries (for example M0 0L10 0)
   // and lowercase relative commands. Count command letters, not whitespace tokens.
-  const commandLetters = 'MmLlHhVvCcSsQqTtAaZz';
   for (const command of ['M', 'L', 'H', 'V', 'C', 'S', 'Q', 'T', 'A', 'Z']) {
     const pattern = new RegExp('[' + command + command.toLowerCase() + ']', 'g');
     commandCounts[command] = pathData.reduce((sum, data) => sum + countMatches(data, pattern), 0);
@@ -45,12 +44,12 @@ function inspectSvg(svg, pageNumber) {
     pageSize: width && height ? { width: Number(width[1]), height: Number(height[1]), unit: width[2] || height[2] || 'unspecified' } : null,
     drawingPathCount: pathCount,
     reusableGlyphOrSymbolPathDefinitions: definitionPathCount,
-    useReferenceCount: countMatches(svg, /<use\\b/gi),
-    textElementCount: countMatches(svg, /<text\\b/gi),
-    lineElementCount: countMatches(svg, /<line\\b/gi),
-    polylineElementCount: countMatches(svg, /<polyline\\b/gi),
-    polygonElementCount: countMatches(svg, /<polygon\\b/gi),
-    rectangleElementCount: countMatches(svg, /<rect\\b/gi),
+    useReferenceCount: countMatches(svg, /<use\b/gi),
+    textElementCount: countMatches(svg, /<text\b/gi),
+    lineElementCount: countMatches(svg, /<line\b/gi),
+    polylineElementCount: countMatches(svg, /<polyline\b/gi),
+    polygonElementCount: countMatches(svg, /<polygon\b/gi),
+    rectangleElementCount: countMatches(svg, /<rect\b/gi),
     pathCommandCounts: commandCounts
   };
 }
@@ -66,7 +65,7 @@ async function extractPdfVectorEvidence(input, options = {}) {
     throw new Error('Invalid PDF header');
   }
   if (bytes.length > MAX_PDF_BYTES) throw new Error('PDF exceeds vector extraction size limit');
-  if (/\\/Encrypt\\b/.test(bytes.toString('latin1'))) throw new Error('Encrypted PDFs are not supported');
+  if (/\/Encrypt\b/.test(bytes.toString('latin1'))) throw new Error('Encrypted PDFs are not supported');
 
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'mmc-pdf-vector-'));
   const inputPath = path.join(tmp, 'source.pdf');
@@ -91,10 +90,10 @@ async function extractPdfVectorEvidence(input, options = {}) {
     }
 
     const names = (await fs.readdir(tmp))
-      .filter(name => /^page(?:-\\d+)?$/.test(name))
+      .filter(name => /^page(?:-\d+)?$/.test(name))
       .sort((a, b) => {
-        const pageA = Number((a.match(/-(\\d+)$/) || [0, 1])[1]);
-        const pageB = Number((b.match(/-(\\d+)$/) || [0, 1])[1]);
+        const pageA = Number((a.match(/-(\d+)$/) || [0, 1])[1]);
+        const pageB = Number((b.match(/-(\d+)$/) || [0, 1])[1]);
         return pageA - pageB;
       });
     if (!names.length) throw new Error('Poppler produced no SVG pages.');
