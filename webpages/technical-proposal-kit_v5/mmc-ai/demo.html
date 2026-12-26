@@ -33,7 +33,7 @@
 <section class="card wide"><h2>قارئ PDF الهندسي — استخراج هندسة المخطط</h2>
 <p class="muted">يقرأ صفحات PDF المتجهي المصدّرة من CAD/BIM، ويستخرج المسارات والخطوط والمضلعات آلياً. يكتشف مقياس الرسم المدوّن أو أدخله يدوياً؛ لن يحسب أمتاراً عند غياب المقياس. الملفات الممسوحة ضوئياً تحتاج OCR ورؤية حاسوبية، ولا تُعامل كأنها مخطط متجهي.</p>
 <div class="actions"><input id="vectorPdfFile" type="file" accept=".pdf,application/pdf"><label>مقياس الرسم 1:<input id="vectorScale" type="number" min="1" max="5000" step="1" placeholder="مثال 100" style="width:110px;margin-right:8px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><button id="vectorRun" class="primary" disabled>قراءة هندسة المخطط وحساب الأطوال والمساحات</button></div>
-<div id="vectorState" class="state" aria-live="polite">اختر ملف PDF متجهي للبدء.</div><div id="pageScalePanel" class="card" style="display:none;margin-top:12px"><h3>معايرة مقياس الرسم لكل صفحة</h3><p class="muted">يمكن أن يختلف المقياس بين اللوحات والتفاصيل. أدخل مقام المقياس لكل صفحة ثم أعد الحساب؛ ترك الخانة فارغة يستخدم الاكتشاف النصي فقط.</p><div id="pageScaleInputs" class="grid"></div><button id="applyPageScales" class="primary" style="margin-top:12px">إعادة الحساب بمقاييس الصفحات</button></div><canvas id="vectorCanvas" style="width:100%;max-height:620px;object-fit:contain;background:white;border-radius:9px;margin-top:10px"></canvas><div id="vectorResult" class="result"></div>
+<div id="vectorState" class="state" aria-live="polite">اختر ملف PDF متجهي للبدء.</div><div id="pageScalePanel" class="card" style="display:none;margin-top:12px"><h3>معايرة مقياس الرسم لكل صفحة</h3><p class="muted">يمكن أن يختلف المقياس بين اللوحات والتفاصيل. أدخل مقام المقياس لكل صفحة ثم أعد الحساب؛ ترك الخانة فارغة يستخدم الاكتشاف النصي فقط.</p><div id="pageScaleInputs" class="grid"></div><button id="applyPageScales" class="primary" style="margin-top:12px">إعادة الحساب بمقاييس الصفحات</button></div><canvas id="vectorCanvas" style="width:100%;max-height:620px;object-fit:contain;background:white;border-radius:9px;margin-top:10px"></canvas><div id="vectorResult" class="result"></div><section id="pdfTakeoffPanel" class="card" style="display:none;margin-top:14px"><h3>ربط هندسة PDF بحصر أولي</h3><p class="muted">اختر وظيفة الطبقة وحدد السماكة أو الارتفاع من اللوحة. المساحات والأطوال تأتي من الهندسة المقروءة فعلياً؛ لا تُحتسب طبقة قبل تحديد أبعادها. راجع عدم تكرار الطبقات أو تداخل العناصر.</p><div id="pdfTakeoffMappings"></div><button id="pdfTakeoffCalc" class="primary" type="button" style="margin-top:12px">احسب الكميات من هندسة PDF</button><div id="pdfTakeoffOutput" class="state" aria-live="polite">لم يتم إنشاء حصر بعد.</div></section>
 <div class="notice"><b>حدود القياس:</b> النتائج هندسة مستخرجة من المسارات وليست تصنيفاً نهائياً للعناصر. تُعرض حسب طبقات PDF أو لون الخط، وتبقى بحاجة لمراجعة وربط كل عنصر بنوعه. لا تُستنتج سماكات أو ارتفاعات أو حديد تسليح من فراغ، ولا يُنتج حصر تعاقدي قبل التحقق الهندسي.</div></section>
 <section class="card wide"><h2>اختبار PDF — قراءة المخطط الفعلي</h2><p class="muted">ارفع نسخة PDF من المخطط. ستُقرأ النصوص والمسارات المتجهية داخل خدمة المعاينة المؤقتة دون حفظ الملف أو إنشاء مشروع. النتيجة دليل أولي وليست كميات معتمدة.</p><div class="actions"><input id="pdfFile" type="file" accept=".pdf,application/pdf"><button id="pdfRun" class="primary" disabled>تحليل ملف PDF</button></div><div id="pdfState" class="state" aria-live="polite">اختر ملف PDF للبدء.</div><div id="pdfResult" class="result"></div><div class="notice">الاختبار يعرض عدد المسارات المتجهية والنصوص ومرشحات الأبعاد والتسليح. لا يربط الأبعاد بعناصر الرسم ولا يحسب كميات الخرسانة أو الحديد حتى الآن.</div></section>
 <p class="foot">Preview only · Local file processing · No customer or production data · DXF text entities · LINE / POLYLINE / CIRCLE / ARC / ELLIPSE</p>
@@ -197,7 +197,7 @@ pdfRun.addEventListener('click',async()=>{const file=pdfFile.files?.[0];if(!file
 <script>
 (()=>{
 const file=document.getElementById('vectorPdfFile'),scale=document.getElementById('vectorScale'),run=document.getElementById('vectorRun'),state=document.getElementById('vectorState'),result=document.getElementById('vectorResult'),canvas=document.getElementById('vectorCanvas'),panel=document.getElementById('pageScalePanel'),inputs=document.getElementById('pageScaleInputs'),apply=document.getElementById('applyPageScales');
-let lastBytes=null,lastPdfjs=null;
+let lastBytes=null,lastPdfjs=null;let lastVectorData=null;
 file.addEventListener('change',()=>{run.disabled=!(file.files&&file.files[0]);state.textContent=file.files?.[0]?'تم اختيار: '+file.files[0].name:'اختر ملف PDF متجهي.';result.innerHTML='';canvas.width=0;canvas.height=0;panel.style.display='none';lastBytes=null});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const discipline=s=>/struct|conc|rebar|steel|beam|column|slab|found|خرس|إنش|حديد/i.test(s)?'إنشائي':/arch|wall|door|window|floor|finish|معمار|جدار|باب/i.test(s)?'معماري':/elec|power|light|cable|socket|كهرب|إنارة/i.test(s)?'الكهرباء':/mech|hvac|duct|pipe|plumb|fire|ميكاني|مواسير/i.test(s)?'الميكانيك':'غير مصنف / لون PDF';
@@ -206,7 +206,18 @@ function renderScaleInputs(pages){
  inputs.innerHTML=pages.map(p=>'<label class="card" style="padding:10px">صفحة '+p.pageNumber+' — '+(p.scale.source==='detected'?'مكتشف نصياً':p.scale.source==='page_override'?'مقياس خاص':'غير متحقق')+'<input data-page="'+p.pageNumber+'" type="number" min="1" max="5000" step="1" placeholder="مقام المقياس" value="'+(p.scale.source==='detected'||p.scale.source==='page_override'?p.scale.used:'')+'" style="display:block;width:100%;margin-top:6px;padding:8px;background:#091a29;color:white;border:1px solid #29445e;border-radius:7px"></label>').join('');
 }
 function renderResult(data){
+ lastVectorData=data;
  const layers=data.layers||[];
+ const roleFor=layer=>/slab|floor|roof|بلاط|سقف/i.test(layer)?'slab':/column|col-|عمود|اعمدة/i.test(layer)?'column':/wall|جدار|حائط/i.test(layer)?'wall':'ignore';
+ const mapPanel=document.getElementById('pdfTakeoffPanel'),mapHost=document.getElementById('pdfTakeoffMappings');
+ mapPanel.style.display='block';
+ mapHost.innerHTML='<table><thead><tr><th>الطبقة</th><th>الوظيفة</th><th>الهندسة المكتشفة</th><th>الارتفاع (م)</th><th>السماكة (م)</th></tr></thead><tbody>'+layers.map((l,i)=>{
+  const items=data.rows.filter(r=>r.layer===l.layer),closed=items.filter(r=>r.closed&&r.area_m2>0),line=items.filter(r=>r.entity==='LINE');
+  const area=closed.reduce((n,r)=>n+(r.area_m2||0),0),length=line.reduce((n,r)=>n+(r.quantity||0),0);
+  return '<tr><td>'+esc(l.layer)+'</td><td><select data-role-layer="'+i+'" data-layer="'+esc(l.layer)+'"><option value="ignore">غير محدد / تجاهل</option><option value="slab" '+(roleFor(l.layer)==='slab'?'selected':'')+'>بلاطة — مساحة مغلقة × سماكة</option><option value="column" '+(roleFor(l.layer)==='column'?'selected':'')+'>عمود — مساحة مقطع × ارتفاع</option><option value="wall" '+(roleFor(l.layer)==='wall'?'selected':'')+'>جدار — محور LINE × ارتفاع × سماكة</option></select></td><td>'+closed.length+' مضلع مغلق · '+area.toFixed(3)+' م² · '+line.length+' خط · '+length.toFixed(3)+' م</td><td><input data-height-layer="'+i+'" type="number" min="0" step="0.01" placeholder="مثلاً 3.00" style="width:95px"></td><td><input data-thickness-layer="'+i+'" type="number" min="0" step="0.01" placeholder="مثلاً 0.20" style="width:95px"></td></tr>';
+ }).join('')+'</tbody></table>';
+ document.getElementById('pdfTakeoffOutput').textContent='تم تجهيز '+layers.length+' طبقة للربط. حدد الوظيفة والأبعاد من اللوحة ثم احسب.';
+
  result.innerHTML='<div class="grid"><div class="card"><b>صفحات الملف</b><h2>'+data.pageCount+'</h2></div><div class="card"><b>مسارات مقروءة</b><h2>'+data.pages.reduce((n,p)=>n+(p.pathsRead||0),0).toLocaleString()+'</h2></div><div class="card"><b>عناصر هندسية</b><h2>'+data.rows.length.toLocaleString()+'</h2></div><div class="card"><b>طبقات / ألوان</b><h2>'+layers.length+'</h2></div></div><h3>القياس حسب الطبقة — هندسة خام وليست BOQ</h3><table><thead><tr><th>الطبقة / اللون</th><th>التخصص المرشح</th><th>العناصر</th><th>إجمالي الأطوال (م)</th><th>المساحات المغلقة (م²)</th></tr></thead><tbody>'+layers.map(x=>'<tr><td>'+esc(x.layer)+'</td><td>'+discipline(x.layer)+'</td><td>'+x.count+'</td><td>'+Number(x.length_m||0).toLocaleString('en-US',{maximumFractionDigits:3})+'</td><td>'+Number(x.area_m2||0).toLocaleString('en-US',{maximumFractionDigits:3})+'</td></tr>').join('')+'</tbody></table><h3>تفاصيل كل صفحة</h3><table><thead><tr><th>الصفحة</th><th>مقياس الرسم</th><th>مصدر المقياس</th><th>المسارات</th><th>العناصر</th><th>مرشحات إطار الورقة</th><th>المدى الهندسي (م) — تحقق من حدود الورقة</th><th>الحالة</th></tr></thead><tbody>'+data.pages.map(p=>'<tr><td>'+p.pageNumber+'</td><td>'+(p.scale.used?'1:'+p.scale.used:'—')+'</td><td>'+esc(p.scale.source)+'</td><td>'+Number(p.pathsRead||0).toLocaleString()+'</td><td>'+Number(p.rows||0).toLocaleString()+'</td><td>'+Number(p.sheetFrameCandidates||0).toLocaleString()+'</td><td>'+(p.extent?Number(p.extent.widthM).toFixed(2)+' × '+Number(p.extent.heightM).toFixed(2)+(p.extentLikelySheetBounds?' — ⚠ يطابق أبعاد الورقة المتوقعة':''):'—')+'</td><td>'+(p.skipped||'مقروءة')+'</td></tr>').join('')+'</tbody></table><h3>تحذيرات وحدود الاستخراج</h3><pre style="white-space:pre-wrap;direction:ltr;text-align:left;background:#091a29;padding:14px;border-radius:9px">'+esc(JSON.stringify({warnings:data.warnings,limitations:data.limitations},null,2))+'</pre>';
  renderScaleInputs(data.pages);
 }
@@ -218,6 +229,36 @@ async function calculate(pageScales){
  state.textContent='اكتمل استخراج الهندسة. '+data.rows.length.toLocaleString()+' عنصر هندسي خام؛ '+missing+' صفحة بلا مقياس. لا توجد كميات تنفيذية معتمدة.';
 }
 run.addEventListener('click',async()=>{const f=file.files?.[0];if(!f)return;run.disabled=true;state.textContent='تحميل قارئ PDF وقراءة المسارات…';result.innerHTML='';try{lastBytes=new Uint8Array(await f.arrayBuffer());lastPdfjs=await window.MmcPdf.loadPdfJs();await calculate({})}catch(e){state.textContent='تعذر تحليل PDF: '+e.message;result.innerHTML=''}finally{run.disabled=false}});
+
+document.getElementById('pdfTakeoffCalc').addEventListener('click',()=>{
+ const out=document.getElementById('pdfTakeoffOutput');
+ if(!lastVectorData){out.textContent='اقرأ ملف PDF أولاً.';return}
+ const rows=lastVectorData.rows||[],layers=lastVectorData.layers||[],results=[];let total=0,errors=[];
+ layers.forEach((layer,i)=>{
+  const roleEl=document.querySelector('[data-role-layer="'+i+'"]'),role=roleEl?.value||'ignore';
+  if(role==='ignore')return;
+  const height=Number(document.querySelector('[data-height-layer="'+i+'"]')?.value||0);
+  const thickness=Number(document.querySelector('[data-thickness-layer="'+i+'"]')?.value||0);
+  const lr=rows.filter(r=>r.layer===layer.layer);
+  let quantity=0,formula='',unit='م³',evidence='';
+  if(role==='slab'){
+   const area=lr.filter(r=>r.closed&&r.area_m2>0).reduce((n,r)=>n+r.area_m2,0);
+   if(!(area>0)||!(thickness>0)){errors.push(layer.layer+': البلاطة تحتاج مساحة مغلقة وسماكة موجبة.');return}
+   quantity=area*thickness;formula='مساحة المضلعات المغلقة × السماكة';evidence=area.toFixed(3)+' م²';
+  }else if(role==='column'){
+   const area=lr.filter(r=>r.closed&&r.area_m2>0).reduce((n,r)=>n+r.area_m2,0);
+   if(!(area>0)||!(height>0)){errors.push(layer.layer+': العمود يحتاج مساحة مقطع مغلقة وارتفاعاً موجباً.');return}
+   quantity=area*height;formula='مجموع مساحات المقاطع المغلقة × الارتفاع';evidence=area.toFixed(3)+' م² مقاطع';
+  }else if(role==='wall'){
+   const length=lr.filter(r=>r.entity==='LINE').reduce((n,r)=>n+(r.quantity||0),0);
+   if(!(length>0)||!(height>0)||!(thickness>0)){errors.push(layer.layer+': الجدار يحتاج عناصر LINE لمحور الجدار وارتفاعاً وسماكة موجبين.');return}
+   quantity=length*height*thickness;formula='طول محاور LINE × الارتفاع × السماكة';evidence=length.toFixed(3)+' م محاور';
+  }
+  total+=quantity;results.push({layer:layer.layer,quantity,formula,evidence});
+ });
+ if(!results.length){out.textContent=errors.join(' ')||'لم يتم اختيار طبقة صالحة للحصر.';return}
+ out.innerHTML='<b>حصر أولي مرتبط بهندسة PDF — يحتاج مراجعة هندسية</b><table><thead><tr><th>الطبقة</th><th>أساس القياس المستخرج</th><th>المعادلة</th><th>خرسانة (م³)</th></tr></thead><tbody>'+results.map(r=>'<tr><td>'+esc(r.layer)+'</td><td>'+r.evidence+'</td><td>'+r.formula+'</td><td>'+r.quantity.toFixed(3)+'</td></tr>').join('')+'<tr><th colspan="3">الإجمالي للأدوار المحددة فقط</th><th>'+total.toFixed(3)+'</th></tr></tbody></table><p>لم تدخل طبقات غير محددة في الإجمالي. '+(errors.length?'تعذر احتساب بعض الاختيارات: '+esc(errors.join(' ')):'')+'</p><p class="muted">لا يشمل الحديد أو الشدات أو خصم الفتحات أو التداخلات. صلاحية اختيار الطبقة والهندسة والأبعاد مسؤولية المراجع الهندسي؛ النتائج غير معتمدة تعاقدياً.</p>';
+});
 apply.addEventListener('click',async()=>{if(!lastBytes||!lastPdfjs)return;const pageScales={};inputs.querySelectorAll('input[data-page]').forEach(el=>{const n=Number(el.value);if(n>0)pageScales[el.dataset.page]=n});apply.disabled=true;run.disabled=true;try{await calculate(pageScales)}catch(e){state.textContent='تعذر إعادة الحساب: '+e.message}finally{apply.disabled=false;run.disabled=false}});
 })();
 const qIds=['q-col-count','q-col-w','q-col-d','q-col-h','q-wall-l','q-wall-h','q-wall-t','q-wall-open','q-slab-a','q-slab-t'];
