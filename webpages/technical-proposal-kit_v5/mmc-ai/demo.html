@@ -31,7 +31,59 @@ const fileInput=document.getElementById('dxfFile'),run=document.getElementById('
 fileInput.addEventListener('change',()=>{run.disabled=!(fileInput.files&&fileInput.files[0]);result.innerHTML='';state.textContent=fileInput.files?.[0]?'تم اختيار: '+fileInput.files[0].name:'لم يتم اختيار ملف بعد.'});
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
 function classify(layer){const s=layer.toLowerCase();if(/struct|conc|rebar|steel|found|beam|column|slab|footing|إنش|خرس|حديد/.test(s))return'إنشائي';if(/arch|wall|door|window|finish|floor|tile|معمار|جدار|باب|تشطيب/.test(s))return'معماري';if(/elec|power|light|cable|socket|electric|كهرب|إنارة/.test(s))return'الكهرباء';if(/mech|hvac|duct|pipe|plumb|fire|مكي|ميكاني|مواسير/.test(s))return'الميكانيك';return'غير مصنف'}
-function parseDXF(text){const lines=text.replace(/\r/g,'').split('\n');const pairs=[];for(let i=0;i+1<lines.length;i+=2)pairs.push([num(lines[i].trim()),lines[i+1].trim()]);let inEntities=false,cur=null,entities=[];for(const [code,val] of pairs){if(code===2&&val==='ENTITIES'){inEntities=true;continue}if(inEntities&&code===0&&val==='ENDSEC'){if(cur)entities.push(cur);break}if(!inEntities)continue;if(code===0){if(cur)entities.push(cur);cur={type:val,values:[]}}else if(cur)cur.values.push([code,val])}const rows={};for(const e of entities){if(!['LINE','LWPOLYLINE','CIRCLE'].includes(e.type))continue;const v=e.values,one=c=>v.find(x=>x[0]===c)?.[1],all=c=>v.filter(x=>x[0]===c).map(x=>num(x[1]));const layer=one(8)||'0';if(!rows[layer])rows[layer]={layer,count:0,lines:0,polylines:0,circles:0,length:0,area:0,discipline:classify(layer)};const r=rows[layer];r.count++;if(e.type==='LINE'){r.lines++;r.length+=Math.hypot(num(one(11))-num(one(10)),num(one(21))-num(one(20)))}else if(e.type==='CIRCLE'){const rad=num(one(40));r.circles++;r.length+=2*Math.PI*rad;r.area+=Math.PI*rad*rad}else{const xs=all(10),ys=all(20),pts=xs.map((x,i)=>[x,ys[i]??0]);r.polylines++;for(let i=1;i<pts.length;i++)r.length+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if((num(one(70))&1)&&pts.length>2){r.length+=Math.hypot(pts[0][0]-pts.at(-1)[0],pts[0][1]-pts.at(-1)[1]);let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1]}r.area+=Math.abs(a)/2}}}return Object.values(rows)}
+function parseDXF(text){
+ const lines=text.replace(/\r/g,'').split('\n'),pairs=[];
+ for(let i=0;i+1<lines.length;i+=2)pairs.push([num(lines[i].trim()),lines[i+1].trim()]);
+ const header={};let section='',headerVar=null,entities=[],cur=null,poly=null,unitsCode=0;
+ const finishPoly=()=>{if(poly){entities.push(poly);poly=null}};
+ for(const [code,val] of pairs){
+  if(code===0){
+   if(val==='SECTION'){section='';finishPoly();if(cur){entities.push(cur);cur=null}continue}
+   if(val==='ENDSEC'){finishPoly();if(cur){entities.push(cur);cur=null}section='';continue}
+   if(section==='ENTITIES'){
+    if(val==='SEQEND'){finishPoly();continue}
+    if(val==='VERTEX'&&poly){poly.vertices.push({x:0,y:0,bulge:0});cur={type:'VERTEX',values:[],vertex:poly.vertices.at(-1)};continue}
+    if(cur){entities.push(cur);cur=null}
+    if(val==='POLYLINE'){finishPoly();poly={type:'POLYLINE',values:[],vertices:[]};continue}
+    if(poly&&val!=='VERTEX'){finishPoly()}
+    cur={type:val,values:[]};continue;
+   }
+   continue;
+  }
+  if(section==='HEADER'){
+   if(code===9){headerVar=val;continue}
+   if(headerVar){if(code===70&&headerVar==='$INSUNITS')unitsCode=num(val);header[headerVar]=header[headerVar]||[];header[headerVar].push([code,val])}
+  } else if(section==='ENTITIES'){
+   if(cur){if(cur.type==='VERTEX'){if(code===10)cur.vertex.x=num(val);else if(code===20)cur.vertex.y=num(val);else if(code===42)cur.vertex.bulge=num(val);else cur.values.push([code,val])}else cur.values.push([code,val])}
+   else if(poly){if(code===70)poly.values.push([code,val]);else if(code===8)poly.values.push([code,val])}
+  }
+ }
+ finishPoly();if(cur)entities.push(cur);
+ const unitNames={0:'غير محددة',1:'بوصة',2:'قدم',4:'مم',5:'سم',6:'متر',7:'كم',8:'ميكروبوصة',9:'ميل',10:'ياردة',11:'أنجستروم',12:'نانومتر',13:'ميكرون',14:'ديسيمتر',15:'دكامتر',16:'هكتومتر',17:'جيجامتر',18:'وحدة فلكية',19:'فرسخ ضوئي',20:'Parsec'};
+ const unitToM={1:0.0254,2:0.3048,4:0.001,5:0.01,6:1,7:1000,10:0.9144,14:0.1,15:10,16:100};
+ const rows={},unsupported={};
+ const add=(layer,type,len,area=0)=>{const r=rows[layer]||(rows[layer]={layer,count:0,lines:0,polylines:0,circles:0,arcs:0,ellipses:0,length:0,area:0,discipline:classify(layer),entityTypes:{}});r.count++;r[type]=(r[type]||0)+1;r.entityTypes[type]=(r.entityTypes[type]||0)+1;r.length+=len;r.area+=area};
+ const get=(e,code)=>e.values.filter(x=>x[0]===code).map(x=>x[1]),one=(e,code)=>get(e,code)[0];
+ const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+ const bulgeMetrics=(a,b,bulge)=>{const chord=dist(a,b);if(!bulge||chord===0)return{length:chord,area:0};const theta=4*Math.atan(bulge),radius=chord/(2*Math.sin(Math.abs(theta)/2));return{length:Math.abs(radius*theta),area:0.5*radius*radius*(theta-Math.sin(theta))}};
+ const polyMetrics=(pts,closed)=>{let length=0,area=0;for(let i=0;i<pts.length-(closed?0:1);i++){const a=pts[i],b=pts[(i+1)%pts.length],m=bulgeMetrics(a,b,a.bulge||0);length+=m.length;area+=a.x*b.y-b.x*a.y+m.area*2}return{length,area:closed?Math.abs(area)/2:0}};
+ const approximateEllipse=(cx,cy,ux,uy,ratio,start,end)=>{const major=Math.hypot(ux,uy),angle=Math.atan2(uy,ux),span=end-start,n=Math.max(24,Math.ceil(Math.abs(span)*48/Math.PI)),pts=[];for(let i=0;i<=n;i++){const t=start+span*i/n;pts.push({x:cx+major*Math.cos(t)*Math.cos(angle)-major*ratio*Math.sin(t)*Math.sin(angle),y:cy+major*Math.cos(t)*Math.sin(angle)+major*ratio*Math.sin(t)*Math.cos(angle)})}return pts};
+ for(const e of entities){
+  const layer=one(e,8)||'0';
+  if(e.type==='LINE'){const p={x:num(one(e,10)),y:num(one(e,20))},q={x:num(one(e,11)),y:num(one(e,21))};add(layer,'lines',dist(p,q))}
+  else if(e.type==='CIRCLE'){const r=Math.abs(num(one(e,40)));add(layer,'circles',2*Math.PI*r,Math.PI*r*r)}
+  else if(e.type==='ARC'){const r=Math.abs(num(one(e,40))),a=num(one(e,50))*Math.PI/180,b=num(one(e,51))*Math.PI/180,span=(b-a+Math.PI*2)%(Math.PI*2);add(layer,'arcs',r*span)}
+  else if(e.type==='LWPOLYLINE'||e.type==='POLYLINE'){
+   let pts=[];
+   if(e.type==='LWPOLYLINE'){const v=e.values;let p=null;for(const [code,value] of v){if(code===10){if(p)pts.push(p);p={x:num(value),y:0,bulge:0}}else if(p&&code===20)p.y=num(value);else if(p&&code===42)p.bulge=num(value)}if(p)pts.push(p)}
+   else pts=e.vertices;
+   const closed=(num(one(e,70))&1)!==0,m=polyMetrics(pts,closed);add(layer,'polylines',m.length,m.area)
+  } else if(e.type==='ELLIPSE'){
+   const cx=num(one(e,10)),cy=num(one(e,20)),ux=num(one(e,11)),uy=num(one(e,21)),ratio=Math.abs(num(one(e,40)))||1,start=num(one(e,41)),end=num(one(e,42))||Math.PI*2,pts=approximateEllipse(cx,cy,ux,uy,ratio,start,end),closed=Math.abs(Math.abs(end-start)-Math.PI*2)<1e-4,m=polyMetrics(pts,closed);add(layer,'ellipses',m.length,m.area)
+  } else unsupported[e.type]=(unsupported[e.type]||0)+1;
+ }
+ return{rows:Object.values(rows),units:{code:unitsCode,name:unitNames[unitsCode]||'غير معروفة',metresPerUnit:unitToM[unitsCode]||null},unsupported,entityCount:entities.length};
+}
 async function processDXF(text){run.disabled=true;sample.disabled=true;state.textContent='جارٍ قراءة كيانات DXF محليًا…';try{if(!/SECTION[\s\S]*ENTITIES/i.test(text))throw new Error('لم يتم العثور على قسم ENTITIES في ملف DXF النصي.');const rows=parseDXF(text);if(!rows.length)throw new Error('لم نعثر على كيانات LINE أو LWPOLYLINE أو CIRCLE مدعومة.');const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3});result.innerHTML='<table><thead><tr><th>الطبقة</th><th>التخصص المرشح</th><th>عدد العناصر</th><th>خطوط</th><th>متعدد الخطوط</th><th>دوائر</th><th>إجمالي الطول</th><th>المساحة المغلقة</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.layer.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</td><td>'+r.discipline+'</td><td>'+r.count+'</td><td>'+r.lines+'</td><td>'+r.polylines+'</td><td>'+r.circles+'</td><td>'+fmt(r.length)+'</td><td>'+fmt(r.area)+'</td></tr>').join('')+'</tbody></table>';state.textContent='اكتملت القراءة: '+rows.reduce((s,r)=>s+r.count,0)+' عنصرًا ضمن '+rows.length+' طبقة. الوحدات كما وردت في الرسم ولم تتم معايرتها.'}catch(e){state.textContent='تعذر التحليل: '+e.message;result.innerHTML=''}finally{run.disabled=!(fileInput.files&&fileInput.files[0]);sample.disabled=false}}
 run.addEventListener('click',async()=>{const f=fileInput.files?.[0];if(f)processDXF(await f.text())});
 sample.addEventListener('click',()=>{const fixture=['0','SECTION','2','ENTITIES','0','LINE','8','S-FOUNDATION','10','0','20','0','11','5000','21','0','0','LINE','8','S-FOUNDATION','10','0','20','300','11','5000','21','300','0','LWPOLYLINE','8','A-WALL','90','4','70','1','10','0','20','0','10','5000','20','0','10','5000','20','300','10','0','20','300','0','CIRCLE','8','E-LIGHT','10','2500','20','150','40','100','0','LWPOLYLINE','8','M-PIPE','90','2','70','0','10','1000','20','1000','10','1000','20','7000','0','ENDSEC','0','EOF'].join('\n');fileInput.value='';processDXF(fixture)});
