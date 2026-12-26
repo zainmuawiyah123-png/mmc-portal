@@ -204,6 +204,9 @@ function createApp() {
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
   app.get(['/mmc-ai/demo', '/mmc-ai/demo/'], (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
 
+  // Isolated, project-linked drawing takeoff workspace. Existing MMC AI page and upload routes remain unchanged.
+  app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
+
   app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // The isolated construction preview must serve its own branch build, not redirect to the older staging branch.
     return sendFromWeb('mmc-ai/index.html', res, next);
