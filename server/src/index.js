@@ -100,6 +100,22 @@ function createApp() {
     });
   }
 
+  // Standard excludes engineering drawing takeoff and BIM; demo and Professional retain these tools.
+  function requireMmcAiProfessional(req,res,next){
+    const A=require('./lib/auth');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
+      try {
+        if(req.user.role==='admin') return next();
+        const {checkTrial}=require('./lib/mmc-ai-demo');
+        if(checkTrial(req.user,req).allowed) return next();
+        const plan=require('./db').getDB().prepare("SELECT p.key FROM subscriptions s JOIN plans p ON p.key=s.plan_key WHERE s.user_id=? AND s.status='active' AND p.audience='mmc_ai' AND (s.ends_at IS NULL OR s.ends_at>unixepoch()) ORDER BY s.started_at DESC LIMIT 1").get(req.user.id);
+        if(plan && plan.key==='mmc_ai_professional') return next();
+        return res.status(403).json({error:{code:'MMC_AI_PROFESSIONAL_REQUIRED',message:'هذه الأداة متاحة لحساب الديمو أو باقة Professional فقط.'}});
+      } catch(e){return next(e);}
+    });
+  }
+
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
   app.use('/api/public', publicBrowseRoutes);
@@ -159,6 +175,7 @@ function createApp() {
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
   app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
+  app.use(['/api/mmc-ai/projects/:projectId/documents/:documentId/takeoff','/api/mmc-ai/projects/:projectId/bim'], requireMmcAiProfessional);
   app.use('/api/mmc-ai', requireMmcAiApiAccess);
   app.use('/api/mmc-ai', mmcAiPublicPreviewRoutes);
   app.use('/api/mmc-ai', mmcAiRoutes);
