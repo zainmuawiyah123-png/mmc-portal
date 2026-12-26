@@ -141,15 +141,19 @@ test('plans modal is beside the language switch and preserves approved subscript
  assert.match(html,/payment collection, account entitlement enforcement and automatic activation are not connected yet/i);
 });
 
-test('public MMC AI preview entry is isolated from authenticated project APIs',()=>{
+test('MMC AI demo is a single verified account with DXF integrated in drawings',()=>{
  const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
- const demo=fs.readFileSync(path.join(__dirname,'../../webpages/mmc-ai/demo.html'),'utf8');
- assert.match(index,/app\\.get\\(\\['\\/mmc-ai\\/demo', '\\/mmc-ai\\/demo\\/'\\], \\(req, res, next\\) => sendFromWeb\\('mmc-ai\\/demo\\.html', res, next\\)\\)/);
- assert.match(demo,/معاينة مستقلة — دون تسجيل دخول/);
- assert.match(demo,/الإنشائي/);
- assert.match(demo,/المعماري/);
- assert.match(demo,/الكهرباء/);
- assert.match(demo,/الميكانيك/);
- assert.match(demo,/لا تعرض هذه المعاينة كميات وهمية/);
- assert.doesNotMatch(demo,/fetch\\(['"]\\/api\\/mmc-ai/);
+ const demo=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-demo.js'),'utf8');
+ assert.match(index,/requireMmcAiAccess/);
+ assert.match(index,/app\.use\('\/api\/mmc-ai', requireMmcAiApiAccess\)/);
+ assert.match(index,/app\.get\(\['\/mmc-ai\/demo', '\/mmc-ai\/demo\/', '\/mmc-ai\/demo\.html'\], requireMmcAiAccess/);
+ assert.doesNotMatch(index,/client-demo-preview|takeoff-workspace\.html/);
+ assert.match(html,/href="\/portal\/pt-9f3c7a1e5b2d\/register\.html\?purpose=mmc_ai_demo"/);
+ assert.equal((html.match(/purpose=mmc_ai_demo/g)||[]).length,1);
+ assert.match(html,/id="mmcDxfLocked"/);
+ assert.match(html,/Integrated in Engineering Drawings/);
+ assert.match(html,/data-src="\/mmc-ai\/demo\//);
+ assert.match(demo,/req\.user\.access_purpose!=='mmc_ai_demo'/);
+ assert.match(demo,/router\.get\('\/status',A\.requireAuth/);
+ assert.doesNotMatch(html,/id="mmcDemoGate"/);
 });
