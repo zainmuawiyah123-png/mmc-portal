@@ -85,6 +85,21 @@ function createApp() {
 
   const WEB_ROOT_HEALTH = config.WEB_ROOT || path.resolve(config.ROOT, '..', 'webpages', 'technical-proposal-kit_v5');
 
+  // API-level MMC AI entitlement: every engineering API requires a live demo or paid contractor subscription.
+  function requireMmcAiApiAccess(req,res,next){
+    const A=require('./lib/auth');
+    const {checkTrial}=require('./lib/mmc-ai-demo');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
+      try {
+        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'contractor')) return next();
+        const access=checkTrial(req.user,req);
+        if(access.allowed) return next();
+        return res.status(403).json({error:{code:'MMC_AI_ENTITLEMENT_REQUIRED',reason:access.reason,message:'يلزم تفعيل حساب الديمو أو اشتراك MMC AI مدفوع وفعّال.'}});
+      } catch(e){ return next(e); }
+    });
+  }
+
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
   app.use('/api/public', publicBrowseRoutes);
@@ -144,6 +159,7 @@ function createApp() {
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
   app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
+  app.use('/api/mmc-ai', requireMmcAiApiAccess);
   app.use('/api/mmc-ai', mmcAiPublicPreviewRoutes);
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
