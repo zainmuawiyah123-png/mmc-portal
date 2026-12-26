@@ -256,7 +256,7 @@ function createApp() {
   });
   // Prevent direct static-HTML URLs from bypassing the shared MMC AI entitlement check.
   app.use('/mmc-ai', (req,res,next) => {
-    if (/\\.html$/i.test(req.path) && !/^\\/?index\\.html$/i.test(req.path)) return requireMmcAiAccess(req,res,next);
+    if (req.path.toLowerCase().endsWith('.html') && req.path.toLowerCase() !== '/index.html') return requireMmcAiAccess(req,res,next);
     return next();
   });
 
