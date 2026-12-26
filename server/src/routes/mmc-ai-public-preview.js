@@ -48,9 +48,9 @@ router.post('/public-preview/pdf-evidence', limiter, upload.single('file'), asyn
       filename: String(file.originalname || 'drawing.pdf').slice(0, 180),
       bytes: bytes.length,
       status: vectors ? 'evidence_only' : 'partial_text_only',
-      pages: vectors.pageCount,
-      vectorEvidence: vectors.totals,
-      pageEvidence: vectors.pages,
+      pages: vectors ? vectors.pageCount : null,
+      vectorEvidence: vectors ? vectors.totals : { drawingPathCount: 0, reusableGlyphOrSymbolPathDefinitions: 0, useReferenceCount: 0, textElementCount: 0 },
+      pageEvidence: vectors ? vectors.pages : [],
       textEvidence: {
         engine: textResult.engine,
         status: textResult.status,
