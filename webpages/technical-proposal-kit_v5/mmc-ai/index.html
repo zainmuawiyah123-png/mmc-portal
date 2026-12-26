@@ -226,11 +226,16 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <section class="panel" id="drawings"><div class="panelhead"><h2>Engineering Drawing Viewer</h2><span>PROJECT DRAWING · FITTED IMAGE</span></div>
     <div class="planwrap" style="padding:0;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="assets/drawing-review-floor-plan.webp" alt="Floor plan drawing with room layout and dimensions" style="display:block;width:100%;height:auto;max-height:560px;object-fit:contain;object-position:center;background:#fff" loading="lazy" decoding="async"></div>
     <div class="planfoot"><span>Drawing image fitted inside the viewer without cropping</span><a href="assets/diagram-v1.pdf" target="_blank" rel="noopener" style="color:#8de3f2;text-decoration:underline">Open compact PDF in a new tab</a></div>
-    <div class="drawing-workspace" hidden style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
+    <div class="drawing-workspace" style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
      <div style="padding:13px 16px;background:#132b43;border-bottom:1px solid #34516e;color:#eaf2fb;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated Engineering Drawings workspace</span>
+      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span>
      </div>
-     <iframe title="MMC AI DXF Drawing Reader and Quantity Takeoff" src="about:blank" data-src="/mmc-ai/demo/" style="display:block;width:100%;height:980px;border:0;background:#081523" loading="lazy"></iframe>
+     <div id="mmcDxfLocked" style="min-height:170px;padding:28px 20px;text-align:center;color:#eaf2fb;background:#081523">
+      <h3 style="margin:0 0 10px;font-size:18px">DXF Drawing Reader &amp; Quantity Takeoff</h3>
+      <p style="margin:0 auto 12px;max-width:680px;color:#b9c9d8;line-height:1.8">قارئ المخططات واستخراج الكميات جزء من قسم المخططات نفسه، ويعمل ضمن حساب ديمو MMC AI الموحد أو حساب الدخول الرسمي. استخدم زر حساب ديمو أعلى الصفحة لتفعيل جميع الأقسام.</p>
+      <span style="font-size:12px;color:#8de3f2">DXF · Layers · Measurement · BOQ</span>
+     </div>
+     <iframe title="MMC AI DXF Drawing Reader and Quantity Takeoff" src="about:blank" data-src="/mmc-ai/demo/" style="display:none;width:100%;height:980px;border:0;background:#081523" loading="lazy"></iframe>
     </div>
    </section>
    <section class="panel"><div class="panelhead"><h2>MMC AI Assistant</h2><span>AI PROJECT ASSISTANT</span></div><div class="ai-panel">
@@ -870,12 +875,12 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  const msg=document.getElementById('mmcDemoMessage'),start=document.getElementById('mmcDemoStart');
  const reg=document.getElementById('mmcDemoRegister'),login=document.getElementById('mmcDemoLogin');
  const remaining=document.getElementById('mmcDemoRemaining');
- const reader=document.querySelector('.drawing-workspace'),frame=reader&&reader.querySelector('iframe');
+ const reader=document.querySelector('.drawing-workspace'),frame=reader&&reader.querySelector('iframe'),locked=document.getElementById('mmcDxfLocked');
  function showReader(data){
    gate.hidden=true;
-   reader.hidden=false;
+   if(locked)locked.hidden=true;
+   if(frame){frame.style.display='block';if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;}
    if(data.trial) remaining.textContent='متبقي '+data.trial.daysRemaining+' يوم تقريباً';
-   if(frame&&frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
  }
  fetch('/api/mmc-ai-demo/status',{credentials:'same-origin'}).then(async r=>({status:r.status,data:await r.json()})).then(x=>{
    if(x.status===401){msg.textContent='يمكنك استكشاف أقسام MMC AI أولاً. اختر حساب ديمو من أعلى الصفحة للتسجيل وبدء تجربة واحدة لمدة 7 أيام.';start.hidden=true;return;}
