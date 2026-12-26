@@ -423,7 +423,7 @@ pdfRun.addEventListener('click',async()=>{const file=pdfFile.files?.[0];if(!file
       const paths = await extractPagePaths(page, pdfjsLib, { maxPaths });
       info.pathsRead = paths.length;
       if (paths.length >= maxPaths) result.warnings.push('Page ' + pn + ': path limit reached (' + maxPaths + ') — drawing is very dense; results are partial.');
-      const mPerPt = PT_TO_MM * denominator / 1000;
+      // Reuse mPerPt computed above for positioned PDF text labels.
 
       // split: loops from stray 2-point segments, per layer
       const segsByLayer = new Map(), items = [];
