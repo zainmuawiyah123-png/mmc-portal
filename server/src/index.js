@@ -445,7 +445,9 @@ function start() {
     // initial cycle (general/Jordan first, then UK). Avoid launching a duplicate
     // startup sync against the same SQLite database. Keep the legacy one-shot
     // fallback only when scheduled opportunity sync is explicitly disabled.
-    if (!config.OPPORTUNITY_SYNC_ENABLED) {
+    // Isolated MMC AI preview must never run tender ingestion, even as a one-shot startup fallback.
+    // Its temporary database is for MMC AI acceptance only; production sync remains on its own service.
+    if (!config.OPPORTUNITY_SYNC_ENABLED && !process.env.MMC_AI_PREVIEW_PUBLIC) {
       setTimeout(async () => {
         const scheduler = require('./lib/scheduler');
         try {
