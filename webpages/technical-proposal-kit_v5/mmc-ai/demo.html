@@ -65,7 +65,9 @@ document.addEventListener('change',event=>{
  const sel=event.target.closest('.layer-discipline');if(!sel)return;
  const row=mmcCurrentRows.find(x=>x.layer===sel.dataset.layer);if(!row)return;
  row.discipline=sel.value;
- const tr=sel.closest('tr');if(tr){tr.dataset.discipline=row.discipline;tr.querySelector('.current-discipline').textContent=row.discipline;}
+ const tr=sel.closest('tr');if(tr){tr.dataset.discipline=row.discipline;const label=tr.querySelector('.current-discipline');if(label)label.textContent=row.discipline;}
+ const boqRow=result.querySelector('#mmc-unified-boq tbody tr[data-i="'+mmcCurrentRows.indexOf(row)+'"]');
+ if(boqRow){const d=boqRow.querySelector('.boq-d');if(d){d.value=row.discipline;d.dispatchEvent(new Event('change',{bubbles:true}))}}
  const rebar=result.querySelector('#rebarLayer option[value="'+CSS.escape(row.layer)+'"]');if(rebar)rebar.textContent=row.layer+' — '+(row.discipline==='غير مصنف'?'يحتاج تعييناً':row.discipline);
  mmcApplyDisciplineFilter();
 });
@@ -194,18 +196,16 @@ function renderMmcBoqPanel(rows,parsed){
  document.getElementById('mmc-unified-boq')?.remove();
  document.getElementById('result').appendChild(p);
  const layerHint=layer=>{const n=String(layer||'').toUpperCase();if(/^(S-|STR|STRUCT|C-)/.test(n))return 'إنشائي';if(/^(A-|AR-|ARCH)/.test(n))return 'معماري';if(/^(E-|EL-|ELEC)/.test(n))return 'الكهرباء';if(/^(M-|ME-|MECH|HVAC)/.test(n))return 'الميكانيك';return ''};
- p.querySelector('#boqMap').innerHTML='<table><thead><tr><th>الطبقة</th><th>التخصص</th><th>بند الكميات</th><th>المعامل</th><th>مصدر الهندسة الخام</th></tr></thead><tbody>'+rows.map((r,i)=>{const hint=layerHint(r.layer);return '<tr data-i="'+i+'" data-layer-hint="'+esc(hint)+'"><td>'+esc(r.layer)+'</td><td><select class="boq-d"><option value="">اختر</option>'+['إنشائي','معماري','الكهرباء','الميكانيك'].map(x=>'<option '+(x===hint?'selected':'')+'>'+x+'</option>').join('')+'</select></td><td><select class="boq-item"><option value="">اختر البند</option>'+defs.map(d=>'<option value="'+d[0]+'">'+d[1]+' — '+d[2]+'</option>').join('')+'</select></td><td><input class="boq-factor" type="number" min="0" step=".001" value="1" style="width:85px"></td><td>'+r.count+' عناصر؛ طول '+Number(r.length).toFixed(3)+'؛ مساحة '+Number(r.area).toFixed(3)+'</td></tr>'}).join('')+'</tbody></table>';
+ p.querySelector('#boqMap').innerHTML='<table><thead><tr><th>اسم الطبقة الأصلي (ثابت من DXF)</th><th>التخصص المعيّن</th><th>بند الكميات</th><th>المعامل</th><th>مصدر الهندسة الخام</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr data-i="'+i+'"><td>'+esc(r.layer)+'</td><td><select class="boq-d">'+['إنشائي','معماري','الكهرباء','الميكانيك'].map(x=>'<option '+(x===r.discipline?'selected':'')+'>'+x+'</option>').join('')+'</select></td><td><select class="boq-item"><option value="">اختر البند</option>'+defs.filter(d=>d[1]===r.discipline).map(d=>'<option value="'+d[0]+'">'+d[1]+' — '+d[2]+'</option>').join('')+'</select></td><td><input class="boq-factor" type="number" min="0" step=".001" value="1" style="width:85px"></td><td>'+r.count+' عناصر؛ طول '+Number(r.length).toFixed(3)+'؛ مساحة '+Number(r.area).toFixed(3)+'</td></tr>').join('')+'</tbody></table>';
  const results=[];
- p.addEventListener('change',e=>{if(!e.target.matches('.boq-item'))return;const d=defs.find(x=>x[0]===e.target.value),inp=e.target.closest('tr').querySelector('.boq-factor');inp.disabled=!(d&&d[3].includes('Factor'));if(d&&d[3].includes('Factor'))inp.value=d[6]});
+ p.addEventListener('change',e=>{const tr=e.target.closest('tr');if(!tr)return;if(e.target.matches('.boq-d')){const discipline=e.target.value,item=tr.querySelector('.boq-item');item.innerHTML='<option value="">اختر البند</option>'+defs.filter(d=>d[1]===discipline).map(d=>'<option value="'+d[0]+'">'+d[1]+' — '+d[2]+'</option>').join('');tr.querySelector('.boq-factor').disabled=true;return}if(e.target.matches('.boq-item')){const d=defs.find(x=>x[0]===e.target.value),inp=tr.querySelector('.boq-factor');inp.disabled=!(d&&d[3].includes('Factor'));if(d&&d[3].includes('Factor'))inp.value=d[6]}});
  p.querySelector('#boqCalc').addEventListener('click',()=>{
   results.length=0;const m=parsed.units.metresPerUnit;
   p.querySelectorAll('#boqMap tbody tr').forEach(tr=>{
    const i=Number(tr.dataset.i),r=rows[i],d=defs.find(x=>x[0]===tr.querySelector('.boq-item').value),discipline=tr.querySelector('.boq-d').value,factor=Number(tr.querySelector('.boq-factor').value);
    if(!d)return;
    let qty=null,status='مبدئي — مراجعة هندسية',basis='';
-   const hint=tr.dataset.layerHint||'';
-   if(hint&&discipline!==hint)status='تعارض مع بادئة الطبقة: '+hint+'؛ راجع اسم الطبقة قبل التجاوز';
-   else if(discipline!==d[1])status='التخصص لا يطابق البند';
+   if(discipline!==d[1])status='التخصص المعيّن لا يطابق تخصص بند الكميات';
    else if(d[3]==='schedule')status='يتطلب جدول تفصيلي؛ لا يُستنتج من عدد أو طول الكيانات';
    else if(!m)status='وحدة DXF غير معروفة';
    else if(d[3].includes('Factor')&&(!Number.isFinite(factor)||factor<=0))status='أدخل معامل قياس صحيحاً';
