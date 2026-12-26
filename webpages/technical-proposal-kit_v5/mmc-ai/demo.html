@@ -34,11 +34,11 @@ function classify(layer){const s=layer.toLowerCase();if(/struct|conc|rebar|steel
 function parseDXF(text){
  const lines=text.replace(/\r/g,'').split('\n'),pairs=[];
  for(let i=0;i+1<lines.length;i+=2)pairs.push([num(lines[i].trim()),lines[i+1].trim()]);
- const header={};let section='',headerVar=null,entities=[],cur=null,poly=null,unitsCode=0;
+ const header={};let section='',expectSection=false,headerVar=null,entities=[],cur=null,poly=null,unitsCode=0;
  const finishPoly=()=>{if(poly){entities.push(poly);poly=null}};
  for(const [code,val] of pairs){
   if(code===0){
-   if(val==='SECTION'){section='';finishPoly();if(cur){entities.push(cur);cur=null}continue}
+   if(val==='SECTION'){section='';expectSection=true;finishPoly();if(cur){entities.push(cur);cur=null}continue}
    if(val==='ENDSEC'){finishPoly();if(cur){entities.push(cur);cur=null}section='';continue}
    if(section==='ENTITIES'){
     if(val==='SEQEND'){finishPoly();continue}
@@ -50,6 +50,7 @@ function parseDXF(text){
    }
    continue;
   }
+  if(expectSection&&code===2){section=val;expectSection=false;continue;}
   if(section==='HEADER'){
    if(code===9){headerVar=val;continue}
    if(headerVar){if(code===70&&headerVar==='$INSUNITS')unitsCode=num(val);header[headerVar]=header[headerVar]||[];header[headerVar].push([code,val])}
@@ -84,7 +85,18 @@ function parseDXF(text){
  }
  return{rows:Object.values(rows),units:{code:unitsCode,name:unitNames[unitsCode]||'غير معروفة',metresPerUnit:unitToM[unitsCode]||null},unsupported,entityCount:entities.length};
 }
-async function processDXF(text){run.disabled=true;sample.disabled=true;state.textContent='جارٍ قراءة كيانات DXF محليًا…';try{if(!/SECTION[\s\S]*ENTITIES/i.test(text))throw new Error('لم يتم العثور على قسم ENTITIES في ملف DXF النصي.');const rows=parseDXF(text);if(!rows.length)throw new Error('لم نعثر على كيانات LINE أو LWPOLYLINE أو CIRCLE مدعومة.');const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3});result.innerHTML='<table><thead><tr><th>الطبقة</th><th>التخصص المرشح</th><th>عدد العناصر</th><th>خطوط</th><th>متعدد الخطوط</th><th>دوائر</th><th>إجمالي الطول</th><th>المساحة المغلقة</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.layer.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</td><td>'+r.discipline+'</td><td>'+r.count+'</td><td>'+r.lines+'</td><td>'+r.polylines+'</td><td>'+r.circles+'</td><td>'+fmt(r.length)+'</td><td>'+fmt(r.area)+'</td></tr>').join('')+'</tbody></table>';state.textContent='اكتملت القراءة: '+rows.reduce((s,r)=>s+r.count,0)+' عنصرًا ضمن '+rows.length+' طبقة. الوحدات كما وردت في الرسم ولم تتم معايرتها.'}catch(e){state.textContent='تعذر التحليل: '+e.message;result.innerHTML=''}finally{run.disabled=!(fileInput.files&&fileInput.files[0]);sample.disabled=false}}
+async function processDXF(text){
+ run.disabled=true;sample.disabled=true;state.textContent='جارٍ تحليل كيانات DXF محليًا…';
+ try{
+  if(!/SECTION[\\s\\S]*ENTITIES/i.test(text))throw new Error('لم يتم العثور على قسم ENTITIES في ملف DXF النصي.');
+  const parsed=parseDXF(text),rows=parsed.rows;
+  if(!rows.length)throw new Error('لم نعثر على كيانات هندسية مدعومة. الأنواع غير المدعومة موضحة أدناه.');
+  const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3}),safe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  result.innerHTML='<div class="grid"><div class="card"><b>الكيانات المقروءة</b><h2>'+parsed.entityCount.toLocaleString()+'</h2></div><div class="card"><b>الطبقات</b><h2>'+rows.length+'</h2></div><div class="card"><b>وحدات الملف</b><h2>'+safe(parsed.units.name)+'</h2></div><div class="card"><b>التحويل إلى متر</b><h2>'+(parsed.units.metresPerUnit?'متاح':'غير محدد')+'</h2></div></div><table><thead><tr><th>الطبقة</th><th>التخصص المرشح</th><th>العناصر</th><th>LINE</th><th>POLYLINE</th><th>CIRCLE</th><th>ARC</th><th>ELLIPSE</th><th>إجمالي الطول (وحدة رسم)</th><th>المساحة (وحدة²)</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r.layer)+'</td><td>'+r.discipline+'</td><td>'+r.count+'</td><td>'+(r.lines||0)+'</td><td>'+(r.polylines||0)+'</td><td>'+(r.circles||0)+'</td><td>'+(r.arcs||0)+'</td><td>'+(r.ellipses||0)+'</td><td>'+fmt(r.length)+'</td><td>'+fmt(r.area)+'</td></tr>').join('')+'</tbody></table><h3>كيانات لم يشملها هذا الإصدار</h3><pre>'+safe(JSON.stringify(parsed.unsupported,null,2))+'</pre><p class="muted">DXF $INSUNITS='+parsed.units.code+'. لا تحول النتائج إلى أمتار إلا عندما تكون وحدة الملف معروفة ومؤكدة. لا يتم احتساب كميات الخرسانة أو الحديد من هذه الأطوال والمساحات الخام.</p>';
+  state.textContent='اكتملت قراءة '+parsed.entityCount.toLocaleString()+' كيان. تم قياس LINE وPOLYLINE وLWPOLYLINE وCIRCLE وARC وELLIPSE؛ يلزم فحص الوحدات والطبقات قبل أي حصر.';
+ }catch(e){state.textContent='تعذر التحليل: '+e.message;result.innerHTML=''}
+ finally{run.disabled=!(fileInput.files&&fileInput.files[0]);sample.disabled=false}
+}
 run.addEventListener('click',async()=>{const f=fileInput.files?.[0];if(f)processDXF(await f.text())});
 sample.addEventListener('click',()=>{const fixture=['0','SECTION','2','ENTITIES','0','LINE','8','S-FOUNDATION','10','0','20','0','11','5000','21','0','0','LINE','8','S-FOUNDATION','10','0','20','300','11','5000','21','300','0','LWPOLYLINE','8','A-WALL','90','4','70','1','10','0','20','0','10','5000','20','0','10','5000','20','300','10','0','20','300','0','CIRCLE','8','E-LIGHT','10','2500','20','150','40','100','0','LWPOLYLINE','8','M-PIPE','90','2','70','0','10','1000','20','1000','10','1000','20','7000','0','ENDSEC','0','EOF'].join('\n');fileInput.value='';processDXF(fixture)});
 
