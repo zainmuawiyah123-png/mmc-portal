@@ -21,7 +21,7 @@ a{color:#9dd7c6}.small{font-size:12px}.hidden{display:none}
 <h2>1 · اختر المشروع</h2><div class="row"><select id="project" style="min-width:260px"><option value="">جارٍ تحميل المشاريع...</option></select><button id="refresh">تحديث</button></div><div id="projectMsg" class="msg">يتم تحميل مشاريع حسابك.</div>
 </section>
 <section class="panel">
-<h2>2 · رفع المخطط إلى المشروع</h2><div class="row"><input id="file" type="file" accept=".dxf,application/dxf"><button id="upload" class="primary" disabled>رفع ملف DXF</button></div><p class="note small">في هذه المرحلة، مسار الحصر الهندسي المباشر يدعم DXF النصي فقط. يمكن أن توجد ملفات PDF والصور في مساحة المستندات، لكن لا نشغّل عليها هذا المحرك.</p><div id="uploadMsg" class="msg">اختر مشروعاً أولاً.</div>
+<h2>2 · رفع المخطط إلى المشروع</h2><div class="row"><input id="file" type="file" accept=".pdf,.dxf,application/pdf,application/dxf"><button id="upload" class="primary" disabled>رفع PDF أو DXF</button></div><p class="note small">يمكن تحويل PDF المتجهي إلى DXF داخل مساحة المشروع. الملفات الممسوحة ضوئياً أو التي تحتوي منحنيات/رموزاً غير مدعومة تُرفض بأمان؛ ولا تُعتمد وحدات الرسم أو المقياس تلقائياً.</p><div id="uploadMsg" class="msg">اختر مشروعاً أولاً.</div>
 </section>
 <section class="panel">
 <h2>3 · مخططات المشروع</h2><div id="documents" class="muted">اختر مشروعاً لعرض ملفاته.</div>
@@ -48,17 +48,28 @@ a{color:#9dd7c6}.small{font-size:12px}.hidden{display:none}
    if(!documents.length){host.textContent='لا توجد مخططات مرفوعة لهذا المشروع.';return;}
    const table=document.createElement('table'),thead=document.createElement('thead'),tr=document.createElement('tr');['اسم الملف','الصيغة','الحجم','الإجراء'].forEach(x=>{const th=document.createElement('th');th.textContent=x;tr.append(th)});thead.append(tr);table.append(thead);const body=document.createElement('tbody');
    for(const doc of documents){const row=document.createElement('tr');for(const v of [doc.original_name,doc.file_ext.toUpperCase(),(doc.size_bytes/1048576).toFixed(2)+' MB']){const td=document.createElement('td');td.textContent=v;row.append(td)}
-    const td=document.createElement('td');if(doc.file_ext==='.dxf'){const b=document.createElement('button');b.textContent='تشغيل الحصر';b.addEventListener('click',()=>runTakeoff(doc));td.append(b)}else{td.textContent='الحصر غير متاح لهذه الصيغة حالياً'}row.append(td);body.append(row);
+    const td=document.createElement('td');if(doc.file_ext==='.dxf'){const b=document.createElement('button');b.textContent='تشغيل الحصر';b.addEventListener('click',()=>runTakeoff(doc));td.append(b)}else if(doc.file_ext==='.pdf'){const b=document.createElement('button');b.textContent='تحويل PDF إلى DXF';b.className='primary';b.addEventListener('click',()=>convertPdf(doc,b));td.append(b)}else{td.textContent='الصيغة غير مدعومة'}row.append(td);body.append(row);
    }table.append(body);host.append(table);
   }catch(e){msg('documents',e.message)}
  }
  $('project').addEventListener('change',async()=>{projectId=$('project').value;setEnabled(!!projectId);activeRun=null;items=[];$('result').replaceChildren();$('approve').disabled=$('reject').disabled=$('csv').disabled=true;msg('runMsg','اختر مخططاً لتشغيل الحصر.');await loadDocuments();});
  $('refresh').addEventListener('click',loadProjects);
- $('upload').addEventListener('click',async()=>{const f=$('file').files?.[0];if(!projectId||!f){msg('uploadMsg','اختر مشروعاً وملف DXF.');return;}if(f.size>25*1024*1024){msg('uploadMsg','الحد الأقصى 25 ميغابايت.');return;}
+ $('upload').addEventListener('click',async()=>{const f=$('file').files?.[0];if(!projectId||!f){msg('uploadMsg','اختر مشروعاً وملف PDF أو DXF.');return;}\n  const ext=f.name.toLowerCase().split('.').pop();if(!['pdf','dxf'].includes(ext)){msg('uploadMsg','هذه الوحدة تقبل PDF وDXF فقط.');return;}if(f.size>25*1024*1024){msg('uploadMsg','الحد الأقصى 25 ميغابايت.');return;}
   const fd=new FormData();fd.append('file',f);$('upload').disabled=true;msg('uploadMsg','جارٍ رفع الملف إلى مساحة المشروع الآمنة...');
-  try{await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents',{method:'POST',body:fd});msg('uploadMsg','تم حفظ الملف في المشروع. لم يبدأ التحليل تلقائياً؛ اختر تشغيل الحصر من قائمة المخططات.');$('file').value='';await loadDocuments();}
+  try{await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents',{method:'POST',body:fd});msg('uploadMsg','تم حفظ الملف في المشروع. إذا كان PDF، اختر تحويل PDF إلى DXF من قائمة المخططات.');$('file').value='';await loadDocuments();}
   catch(e){msg('uploadMsg',e.message)}finally{$('upload').disabled=false;}
  });
+ async function convertPdf(doc,button){
+  button.disabled=true;const original=button.textContent;button.textContent='جارٍ التحويل...';
+  msg('runMsg','يجري تحويل PDF المتجهي إلى DXF وحفظه كمستند مستقل. قد يُرفض الملف إذا احتوى عناصر لا يمكن تحويلها بأمان.');
+  try{
+   const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents/'+encodeURIComponent(doc.id)+'/convert/pdf-to-dxf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   const layers=(d.conversion?.layers||[]).map(x=>x.name+' ('+x.entityCount+' عنصر)').join('، ');
+   msg('runMsg','تم إنشاء DXF مستقل: '+d.document.original_name+'\nالعناصر المحوّلة: '+d.conversion.entityCount+' · الصفحات: '+d.conversion.pageCount+'\nالطبقات: '+layers+'\nالوحدات: غير محددة؛ يلزم ضبط المقياس قبل اعتماد الكميات.\nالقيود: '+(d.conversion.limitations||[]).join(' | '));
+   await loadDocuments();
+  }catch(e){msg('runMsg','لم يتم إنشاء DXF: '+e.message+'\nملف PDF الأصلي لم يتغير.');}
+  finally{button.disabled=false;button.textContent=original;}
+ }
  async function runTakeoff(doc){
   msg('runMsg','جارٍ تشغيل محرك DXF وحفظ النتيجة في سجل المشروع...');
   try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents/'+encodeURIComponent(doc.id)+'/takeoff/dxf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
