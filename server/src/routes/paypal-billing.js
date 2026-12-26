@@ -206,6 +206,18 @@ const PAYPAL_PLAN_MAP = {
   mmc_ai_professional: { audience: 'mmc_ai', roles: ['contractor','consultant'], configKey: 'mmcAiProfessional' },
 };
 
+router.get('/mmc-ai-plans', auth, wrap(async (req,res)=>{
+  const account=getDB().prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id);
+  const eligible=!!account && ['mmc_ai','mmc_ai_demo'].includes(account.access_purpose);
+  const standardConfigured=webhookConfigured() && !!config.PAYPAL.plans.mmcAiStandard;
+  const professionalConfigured=webhookConfigured() && !!config.PAYPAL.plans.mmcAiProfessional;
+  const active=A.hasActivePaidSubscription(req.user.id,'mmc_ai');
+  const activePlan=active ? getDB().prepare("SELECT p.key FROM subscriptions s JOIN plans p ON p.key=s.plan_key WHERE s.user_id=? AND s.status='active' AND p.audience='mmc_ai' AND (s.ends_at IS NULL OR s.ends_at>unixepoch()) ORDER BY s.started_at DESC LIMIT 1").get(req.user.id)?.key||null : null;
+  res.setHeader('Cache-Control','no-store');
+  res.json({eligible,configured:standardConfigured||professionalConfigured,active,activePlan,
+    plans:{mmc_ai_standard:standardConfigured,mmc_ai_professional:professionalConfigured}});
+}));
+
 router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
   const planKey = String(req.body && req.body.planKey || '');
   const mapping = PAYPAL_PLAN_MAP[planKey];
