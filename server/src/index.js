@@ -224,7 +224,7 @@ function createApp() {
     A.requireAuth(req,res,(err)=>{
       if(err) return res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl));
       try {
-        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'contractor')) return next();
+        if(req.user.role==='admin') return next();
         const access=checkTrial(req.user,req);
         if(access.allowed) return next();
         return res.redirect(302,'/mmc-ai/?demoGate='+encodeURIComponent(access.reason||'not_started'));
@@ -249,14 +249,14 @@ function createApp() {
   // Project-linked drawing takeoff workspace is also protected by the same verified-account and active-trial gate.
   app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
 
-  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], requireMmcAiLogin, (req, res, next) => {
+  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // The workspace shell is available to signed-in users so they can activate their single demo;
     // every executable tool page below still requires a demo or paid entitlement.
     return sendFromWeb('mmc-ai/index.html', res, next);
   });
   // Prevent direct static-HTML URLs from bypassing the shared MMC AI entitlement check.
   app.use('/mmc-ai', (req,res,next) => {
-    if (/\\.html$/i.test(req.path)) return requireMmcAiAccess(req,res,next);
+    if (/\\.html$/i.test(req.path) && !/^\\/?index\\.html$/i.test(req.path)) return requireMmcAiAccess(req,res,next);
     return next();
   });
 
