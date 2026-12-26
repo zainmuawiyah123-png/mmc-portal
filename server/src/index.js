@@ -201,34 +201,47 @@ function createApp() {
     return sendFromWeb('tender-opportunities/index.html', res, next);
   });
 
-  // MMC AI demo routes are gated by verified account + one-time seven-day trial.
-  function requireMmcAiDemo(req,res,next){
+  // MMC AI: one shared entitlement for every tool — active seven-day demo OR paid contractor workspace subscription.
+  function requireMmcAiAccess(req,res,next){
     const A=require('./lib/auth');
     const {checkTrial}=require('./lib/mmc-ai-demo');
     A.requireAuth(req,res,(err)=>{
       if(err) return res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl));
       try {
+        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'contractor')) return next();
         const access=checkTrial(req.user,req);
-        if(!access.allowed) return res.redirect(302,'/mmc-ai/?demoGate='+encodeURIComponent(access.reason));
-        return next();
+        if(access.allowed) return next();
+        return res.redirect(302,'/mmc-ai/?demoGate='+encodeURIComponent(access.reason||'not_started'));
       } catch(e){ return next(e); }
     });
+  }
+  function requireMmcAiLogin(req,res,next){
+    const A=require('./lib/auth');
+    return A.requireAuth(req,res,(err)=>err
+      ? res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl))
+      : next());
   }
 
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
 // DXF reader is part of the MMC AI demo workspace: require a verified account and active one-time seven-day trial.
-  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
 
   // Full MMC AI client-demo interface preview; separate from the owner's DXF pilot and all live project data.
-  app.get(['/mmc-ai/client-demo-preview', '/mmc-ai/client-demo-preview/', '/mmc-ai/client-demo-preview.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/client-demo-preview.html', res, next));
+  app.get(['/mmc-ai/client-demo-preview', '/mmc-ai/client-demo-preview/', '/mmc-ai/client-demo-preview.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/client-demo-preview.html', res, next));
 
   // Project-linked drawing takeoff workspace is also protected by the same verified-account and active-trial gate.
-  app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
+  app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
 
-  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
-    // The isolated construction preview must serve its own branch build, not redirect to the older staging branch.
+  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], requireMmcAiLogin, (req, res, next) => {
+    // The workspace shell is available to signed-in users so they can activate their single demo;
+    // every executable tool page below still requires a demo or paid entitlement.
     return sendFromWeb('mmc-ai/index.html', res, next);
+  });
+  // Prevent direct static-HTML URLs from bypassing the shared MMC AI entitlement check.
+  app.use('/mmc-ai', (req,res,next) => {
+    if (/\\.html$/i.test(req.path)) return requireMmcAiAccess(req,res,next);
+    return next();
   });
 
 
