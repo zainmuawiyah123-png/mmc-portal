@@ -217,14 +217,14 @@ function createApp() {
 
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
-// Public DXF reader: local file inspection is independent of the authenticated seven-day client demo.
-  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
+// DXF reader is part of the MMC AI demo workspace: require a verified account and active one-time seven-day trial.
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
 
   // Full MMC AI client-demo interface preview; separate from the owner's DXF pilot and all live project data.
   app.get(['/mmc-ai/client-demo-preview', '/mmc-ai/client-demo-preview/', '/mmc-ai/client-demo-preview.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/client-demo-preview.html', res, next));
 
-  // Isolated, project-linked drawing takeoff workspace. Existing MMC AI page and upload routes remain unchanged.
-  app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
+  // Project-linked drawing takeoff workspace is also protected by the same verified-account and active-trial gate.
+  app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
 
   app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // The isolated construction preview must serve its own branch build, not redirect to the older staging branch.
