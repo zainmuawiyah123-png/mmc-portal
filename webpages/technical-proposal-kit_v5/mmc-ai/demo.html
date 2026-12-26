@@ -170,16 +170,28 @@ function parseDXF(text){
 
 function renderMmcBoqPanel(rows,parsed){
  const defs=[
- ['exc','إنشائي','حفر / ردم / خرسانة','areaFactor','م³','العمق أو السماكة بالمتر',1],
- ['form','إنشائي','شدات','lengthFactor','م²','ارتفاع × عدد الأوجه',1],
- ['reb','إنشائي','حديد التسليح — جدول BBS','schedule','كغ','',0],
- ['masonry','معماري','مباني','area','م²','',1],['plaster','معماري','لياسة','area','م²','',1],['paint','معماري','دهان','area','م²','',1],['floor','معماري','أرضيات','area','م²','',1],['waterproof','معماري','عزل','area','م²','',1],['doors','معماري','أبواب ونوافذ','count','عدد','',1],
- ['cable','الكهرباء','كابلات','length','م','',1],['conduit','الكهرباء','مواسير كهرباء','length','م','',1],['lights','الكهرباء','نقاط إنارة','count','نقطة','',1],
- ['duct','الميكانيك','مجاري هواء','length','م','',1],['pipe','الميكانيك','أنابيب','length','م','',1],['equip','الميكانيك','معدات','count','وحدة','',1]
+ ['exc','إنشائي','حفر','areaFactor','م³','مساحة أفقية مؤكدة × عمق الحفر بالمتر',1],
+ ['backfill','إنشائي','ردم','areaFactor','م³','مساحة ردم مؤكدة × سماكة الردم بالمتر',1],
+ ['concrete','إنشائي','خرسانة','areaFactor','م³','مساحة عنصر خرسانة مؤكدة × السماكة بالمتر',1],
+ ['form','إنشائي','شدات','lengthFactor','م²','طول مؤكد × ارتفاع الشدة وعدد الأوجه',1],
+ ['reb','إنشائي','حديد التسليح — جدول BBS','schedule','كغ','جدول قص وثني معتمد',0],
+ ['masonry','معماري','مباني','area','م²','مساحة جدران مغلقة ومصنفة',1],
+ ['plaster','معماري','لياسة','area','م²','مساحة أسطح لياسة مصنفة',1],
+ ['paint','معماري','دهان','area','م²','مساحة أسطح دهان مصنفة',1],
+ ['floor','معماري','أرضيات','area','م²','مساحة أرضيات مصنفة',1],
+ ['waterproof','معماري','عزل','area','م²','مساحة عزل مصنفة',1],
+ ['doors','معماري','أبواب ونوافذ — جدول فتحات','schedule','عدد','جدول الأبواب والنوافذ',0],
+ ['cable','الكهرباء','كابلات','length','م','مسارات كابلات مصنفة',1],
+ ['conduit','الكهرباء','مواسير كهرباء','length','م','مسارات مواسير مصنفة',1],
+ ['lights','الكهرباء','نقاط إنارة — جدول أجهزة','schedule','نقطة','جدول الإنارة/الأجهزة',0],
+ ['duct','الميكانيك','مجاري هواء','length','م','مسارات دكت مصنفة',1],
+ ['pipe','الميكانيك','أنابيب','length','م','مسارات أنابيب مصنفة',1],
+ ['equip','الميكانيك','معدات — جدول معدات','schedule','وحدة','جدول المعدات',0]
  ];
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const p=document.createElement('section');p.className='card wide';p.id='mmc-unified-boq';
  p.innerHTML='<h2>محرك جدول الكميات الموحد — BOQ</h2><p class="muted">عيّن كل طبقة إلى تخصص وبند بعد مراجعتها. مجموعات PDF-COLOR ليست تصنيفاً هندسياً. الحساب أولي وقابل للمراجعة.</p><div class="actions"><button type="button" id="boqCalc" class="primary">احتساب جدول الكميات</button><button type="button" id="boqCsv">تصدير CSV</button></div><div id="boqMap"></div><div id="boqOut" class="state">اختر بنداً للطبقات المراد قياسها.</div><div class="notice">الحديد يتطلب جدول قص وثني BBS؛ لا يستنتج من أطوال طبقة عامة. الحفر والخرسانة والشدات تتطلب أبعاداً إضافية. لا يخصم هذا الإصدار الفتحات والتقاطعات ولا يزيل التكرارات تلقائياً.</div>';
+ document.getElementById('mmc-unified-boq')?.remove();
  document.getElementById('result').appendChild(p);
  p.querySelector('#boqMap').innerHTML='<table><thead><tr><th>الطبقة</th><th>التخصص</th><th>بند الكميات</th><th>المعامل</th><th>مصدر الهندسة الخام</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr data-i="'+i+'"><td>'+esc(r.layer)+'</td><td><select class="boq-d"><option value="">اختر</option>'+['إنشائي','معماري','الكهرباء','الميكانيك'].map(x=>'<option>'+x+'</option>').join('')+'</select></td><td><select class="boq-item"><option value="">اختر البند</option>'+defs.map(d=>'<option value="'+d[0]+'">'+d[1]+' — '+d[2]+'</option>').join('')+'</select></td><td><input class="boq-factor" type="number" min="0" step=".001" value="1" style="width:85px"></td><td>'+r.count+' عناصر؛ طول '+Number(r.length).toFixed(3)+'؛ مساحة '+Number(r.area).toFixed(3)+'</td></tr>').join('')+'</tbody></table>';
  const results=[];
@@ -191,20 +203,24 @@ function renderMmcBoqPanel(rows,parsed){
    if(!d)return;
    let qty=null,status='مبدئي — مراجعة هندسية',basis='';
    if(discipline!==d[1])status='التخصص لا يطابق البند';
-   else if(d[3]==='schedule')status='يتطلب جدول BBS؛ لا يحسب من طبقة هندسية';
+   else if(d[3]==='schedule')status='يتطلب جدول تفصيلي؛ لا يُستنتج من عدد أو طول الكيانات';
    else if(!m)status='وحدة DXF غير معروفة';
    else if(d[3].includes('Factor')&&(!Number.isFinite(factor)||factor<=0))status='أدخل معامل قياس صحيحاً';
+   else if(d[3]==='length'&&!(r.length>0))status='لا يوجد طول موجب قابل للقياس في هذه الطبقة';
+   else if(d[3]==='area'&&!(r.area>0))status='لا توجد مساحة مغلقة موجبة قابلة للقياس في هذه الطبقة';
+   else if(d[3]==='areaFactor'&&!(r.area>0))status='تحتاج مساحة أفقية/مسقطاً مغلقاً مؤكداً قبل تطبيق العمق أو السماكة';
+   else if(d[3]==='lengthFactor'&&!(r.length>0))status='تحتاج طولاً موجباً مؤكداً قبل تطبيق ارتفاع الشدة/الأوجه';
    else{
-    if(d[3]==='length'){qty=r.length*m;basis='طول هندسي × تحويل الوحدة'}
-    if(d[3]==='area'){qty=r.area*m*m;basis='مساحات مغلقة × تحويل الوحدة²'}
-    if(d[3]==='count'){qty=r.count;basis='عدد الكيانات في الطبقة'}
-    if(d[3]==='areaFactor'){qty=r.area*m*m*factor;basis='مساحة × عمق/سماكة'}
-    if(d[3]==='lengthFactor'){qty=r.length*m*factor;basis='طول × ارتفاع/أوجه'}
+    if(d[3]==='length'){qty=r.length*m;basis='طول هندسي خام × تحويل الوحدة'}
+    if(d[3]==='area'){qty=r.area*m*m;basis='مساحات مغلقة خام × تحويل الوحدة²'}
+    if(d[3]==='areaFactor'){qty=r.area*m*m*factor;basis='مساحة مغلقة × عمق/سماكة مدخلة'}
+    if(d[3]==='lengthFactor'){qty=r.length*m*factor;basis='طول خام × ارتفاع/أوجه مدخلة'}
+    if(!(Number.isFinite(qty)&&qty>0)){qty=null;basis='';status='الناتج صفر أو غير صالح؛ لم يُسجّل كبند محسوب'}
    }
    results.push({discipline:d[1],item:d[2],layer:r.layer,qty,unit:d[4],basis,status});
   });
-  const valid=results.filter(x=>Number.isFinite(x.qty)),sum=new Map();valid.forEach(x=>{const k=x.discipline+'|'+x.item+'|'+x.unit;sum.set(k,(sum.get(k)||0)+x.qty)});
-  p.querySelector('#boqOut').innerHTML='<b>'+valid.length+' بنداً محسوباً أولياً؛ '+(results.length-valid.length)+' بنداً يحتاج بيانات إضافية أو تصحيحاً.</b><table><thead><tr><th>التخصص</th><th>البند</th><th>طبقة المصدر</th><th>الكمية</th><th>الوحدة</th><th>الأساس</th><th>الحالة</th></tr></thead><tbody>'+results.map(x=>'<tr><td>'+x.discipline+'</td><td>'+x.item+'</td><td>'+x.layer+'</td><td>'+(Number.isFinite(x.qty)?x.qty.toLocaleString('en-US',{maximumFractionDigits:3}):'—')+'</td><td>'+x.unit+'</td><td>'+basisSafe(x.basis)+'</td><td>'+x.status+'</td></tr>').join('')+'</tbody></table><h3>ملخص البنود</h3><table><thead><tr><th>التخصص / البند</th><th>الإجمالي</th><th>الوحدة</th></tr></thead><tbody>'+[...sum.entries()].map(([k,v])=>{const a=k.split('|');return '<tr><td>'+a[0]+' — '+a[1]+'</td><td>'+v.toLocaleString('en-US',{maximumFractionDigits:3})+'</td><td>'+a[2]+'</td></tr>'}).join('')+'</tbody></table><p class="muted">الكميات مشتقة من مجاميع الطبقات بعد اختيار المستخدم للبند والمعامل؛ ليست قيماً تعاقدية أو مستخرجة من تعريف العنصر الإنشائي.</p>';
+  const valid=results.filter(x=>Number.isFinite(x.qty)&&x.qty>0),sum=new Map();valid.forEach(x=>{const k=x.discipline+'|'+x.item+'|'+x.unit;sum.set(k,(sum.get(k)||0)+x.qty)});
+  p.querySelector('#boqOut').innerHTML='<b>'+valid.length+' بنداً ذا كمية موجبة أولية؛ '+(results.length-valid.length)+' بنداً يحتاج بيانات إضافية أو تصحيحاً.</b><table><thead><tr><th>التخصص</th><th>البند</th><th>طبقة المصدر</th><th>الكمية</th><th>الوحدة</th><th>الأساس</th><th>الحالة</th></tr></thead><tbody>'+results.map(x=>'<tr><td>'+x.discipline+'</td><td>'+x.item+'</td><td>'+x.layer+'</td><td>'+(Number.isFinite(x.qty)?x.qty.toLocaleString('en-US',{maximumFractionDigits:3}):'—')+'</td><td>'+x.unit+'</td><td>'+basisSafe(x.basis)+'</td><td>'+x.status+'</td></tr>').join('')+'</tbody></table><h3>ملخص البنود</h3><table><thead><tr><th>التخصص / البند</th><th>الإجمالي</th><th>الوحدة</th></tr></thead><tbody>'+[...sum.entries()].map(([k,v])=>{const a=k.split('|');return '<tr><td>'+a[0]+' — '+a[1]+'</td><td>'+v.toLocaleString('en-US',{maximumFractionDigits:3})+'</td><td>'+a[2]+'</td></tr>'}).join('')+'</tbody></table><p class="muted">الكميات مشتقة من مجاميع الطبقات بعد اختيار المستخدم للبند والمعامل؛ ليست قيماً تعاقدية أو مستخرجة من تعريف العنصر الإنشائي.</p>';
  });
  function basisSafe(v){return String(v||'—')}
  p.querySelector('#boqCsv').addEventListener('click',()=>{
