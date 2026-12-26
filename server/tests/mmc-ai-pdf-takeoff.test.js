@@ -18,6 +18,8 @@ const {createApp}=require('../src/index');
 const {closeDB,getDB}=require('../src/db');
 const {extractPdfTextPoppler}=require('../src/lib/mmc-ai/pdf-poppler-text');
 const {parseStructuralScheduleText}=require('../src/lib/mmc-ai/pdf-structural-takeoff');
+const {structuralPdfRowsToQuantityRecords}=require('../src/lib/mmc-ai/structural-pdf-quantity-bridge');
+const {compileBoq}=require('../src/lib/mmc-ai/boq-compiler');
 const fixturePath=path.join(__dirname,'fixtures/MMC_AI_Structural_Takeoff_Test.pdf');
 const fixture=fs.readFileSync(fixturePath);
 let server,base;
@@ -75,6 +77,17 @@ test('Poppler extracts the actual two-page synthetic structural PDF and the pars
  assert.deepEqual(result.summary.rebar_kg_by_diameter,{D8:114.25,D12:434.67,D16:343.86});
  assert.equal(result.summary.bar_schedule_marks,8);assert.equal(result.rows.length,7);
  assert.match(result.rows[2].detail.formula,/450 - 150/);assert.equal(result.rows[0].detail.sourcePage,1);assert.equal(result.rows[4].detail.marks[0].sourcePage,2);
+ const quantityRecords=structuralPdfRowsToQuantityRecords({
+  result,projectId:'P-GOLDEN',documentId:'DOC-GOLDEN',revision:'A'
+ });
+ assert.equal(quantityRecords.length,7);
+ assert.ok(quantityRecords.every(record=>record.reviewState==='measured_ready_for_review'));
+ assert.ok(quantityRecords.every(record=>record.sources.length>0&&record.derivation.inputs.length>0));
+ const boqDraft=compileBoq(quantityRecords);
+ assert.equal(boqDraft.status,'boq_draft');
+ assert.equal(boqDraft.includedRecordCount,7);
+ assert.ok(boqDraft.items.every(item=>item.approvalState==='draft_requires_review'));
+ assert.equal(boqDraft.items.reduce((sum,item)=>sum+item.sourceCount,0),7);
 });
 
 test('parser fails closed when a required dimension or bar schedule total is missing or inconsistent',async()=>{
