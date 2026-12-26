@@ -517,7 +517,8 @@ pdfRun.addEventListener('click',async()=>{const file=pdfFile.files?.[0];if(!file
   }
 
   return { PDFJS_VERSION, loadPdfJs, readPdfDrawing, renderPagePreview, detectScales, detectHints, closeLoops };
-});\n</script>
+});
+</script>
 <script>
 (()=>{
 const file=document.getElementById('vectorPdfFile'),scale=document.getElementById('vectorScale'),run=document.getElementById('vectorRun'),state=document.getElementById('vectorState'),result=document.getElementById('vectorResult'),canvas=document.getElementById('vectorCanvas'),panel=document.getElementById('pageScalePanel'),inputs=document.getElementById('pageScaleInputs'),apply=document.getElementById('applyPageScales');
