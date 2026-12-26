@@ -544,10 +544,18 @@ button.addEventListener('click',async()=>{const f=input.files&&input.files[0];if
  const data=await window.MmcPdf.readPdfDrawing(bytes,{pdfjsLib:pdfjs,scaleDenominator:denominator,pages:[pageNumber],maxRows:250000,maxPaths:400000});
  if(!data.rows||!data.rows.length)throw new Error('لم تُستخرج هندسة متجهية؛ قد يكون الملف ممسوحاً ضوئياً أو الصفحة غير مدعومة.');
  const d=makeDxf(data.rows);if(!d.exported)throw new Error('لا توجد عناصر قابلة للتصدير.');
- const blob=new Blob([d.content],{type:'application/dxf;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download=(f.name.replace(/\.pdf$/i,'').replace(/[^A-Za-z0-9_-]/g,'_')||'drawing')+'_page_'+pageNumber+'.dxf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
- result.innerHTML='<div class="grid"><div class="card"><b>كيانات DXF</b><h2>'+d.exported.toLocaleString()+'</h2></div><div class="card"><b>الطبقات</b><h2>'+d.layers+'</h2></div><div class="card"><b>عناصر متجاوزة</b><h2>'+d.skipped+'</h2></div></div><p>تم إنشاء DXF هندسي أولي للصفحة '+pageNumber+' بمقياس 1:'+denominator+'. راجع المقياس والطبقات في قارئ DXF قبل الحصر.</p><p class="muted">لا يستعيد هذا التحويل النصوص أو الأبعاد الذكية أو خصائص CAD الأصلية. المنحنيات مسطحة وفق هندسة PDF.</p>';
- status.textContent='اكتمل إنشاء DXF وبدأ تنزيل الملف.';
+ const verified=parseDXF(d.content);
+ if(verified.entityCount!==d.exported)throw new Error('فشل فحص DXF: عدد الكيانات بعد إعادة القراءة لا يطابق عدد الكيانات المصدّرة ('+verified.entityCount+' / '+d.exported+').');
+ if(verified.units.code!==6)throw new Error('وحدة DXF الناتج ليست المتر كما هو متوقع.');
+ const blob=new Blob([d.content],{type:'application/dxf;charset=utf-8'}),url=URL.createObjectURL(blob);
+ const download=document.createElement('a');download.href=url;download.download=(f.name.replace(/\.pdf$/i,'').replace(/[^A-Za-z0-9_-]/g,'_')||'drawing')+'_page_'+pageNumber+'.dxf';download.textContent='تنزيل نسخة DXF';download.className='primary';download.style.display='inline-block';download.style.padding='10px 14px';download.style.borderRadius='9px';download.style.marginTop='10px';
+ result.innerHTML='<div class="grid"><div class="card"><b>كيانات DXF المصدّرة والمتحقق منها</b><h2>'+verified.entityCount.toLocaleString()+'</h2></div><div class="card"><b>الطبقات</b><h2>'+d.layers+'</h2></div><div class="card"><b>عناصر متجاوزة</b><h2>'+d.skipped+'</h2></div><div class="card"><b>وحدة الملف</b><h2>متر</h2></div></div><p>أُعيد فتح DXF برمجياً ونجح فحص عدد الكيانات ووحدة المتر. جارٍ تمريره إلى قارئ DXF الموجود أعلى الصفحة.</p><p class="muted">لا يستعيد هذا التحويل النصوص أو الأبعاد الذكية أو خصائص CAD الأصلية. المنحنيات مسطحة وفق هندسة PDF.</p>';
+ result.appendChild(download);
+ fileInput.value='';
+ await processDXF(d.content,false);
+ document.getElementById('dxfFile').scrollIntoView({behavior:'smooth',block:'start'});
+ status.textContent='اكتمل التحويل والتحقق، وعُرضت نتائج DXF في قارئ MMC. يمكنك تنزيل النسخة عند الحاجة.';
+ setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
  }catch(e){status.textContent='تعذر التحويل: '+e.message}finally{button.disabled=false}
 });
 })();
