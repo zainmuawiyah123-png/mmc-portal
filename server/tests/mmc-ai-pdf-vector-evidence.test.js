@@ -48,3 +48,28 @@ test('counts compact SVG command boundaries and lowercase relative commands', ()
   assert.equal(page.pathCommandCounts.A, 1);
   assert.equal(page.pathCommandCounts.Z, 1);
 });
+
+
+test('parses Poppler bbox-layout words with page coordinates and XML entities', () => {
+  const { parseBboxLayout } = require('../src/lib/mmc-ai/pdf-poppler-text');
+  const xml = `<doc><page width="1684" height="2384"><flow><block><line xMin="10" yMin="20" xMax="90" yMax="35"><word xMin="10" yMin="20" xMax="40" yMax="35">SECTION</word><word xMin="45" yMin="20" xMax="90" yMax="35">A&amp;A</word></line></block></flow></page></doc>`;
+  const result = parseBboxLayout(xml);
+  assert.equal(result.pageCount, 1);
+  assert.equal(result.wordCount, 2);
+  assert.equal(result.pages[0].width, 1684);
+  assert.equal(result.pages[0].height, 2384);
+  assert.equal(result.pages[0].lines[0].text, 'SECTION A&A');
+  assert.deepEqual(result.pages[0].words[0], {
+    text: 'SECTION', xMin: 10, yMin: 20, xMax: 40, yMax: 35
+  });
+  assert.equal(result.truncated, false);
+});
+
+test('bounds Poppler bbox-layout word collection', () => {
+  const { parseBboxLayout } = require('../src/lib/mmc-ai/pdf-poppler-text');
+  const xml = `<doc><page width="100" height="100"><line><word xMin="0" yMin="0" xMax="5" yMax="5">one</word><word xMin="6" yMin="0" xMax="10" yMax="5">two</word></line></page></doc>`;
+  const result = parseBboxLayout(xml, { maxWords: 1 });
+  assert.equal(result.wordCount, 1);
+  assert.equal(result.truncated, true);
+  assert.equal(result.pages[0].lines[0].text, 'one');
+});
