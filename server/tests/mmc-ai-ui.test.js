@@ -10,6 +10,13 @@ const html=fs.readFileSync(path.join(webRoot,'mmc-ai/index.html'),'utf8');
 const homeAr=fs.readFileSync(path.join(webRoot,'index-ar.html'),'utf8');
 const homeEn=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
 
+test('MMC AI entry serves the local branch workspace instead of redirecting to staging',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ assert.match(index,/app\.get\(\['\/mmc-ai', '\/mmc-ai\/', '\/mmc-ai\/index\.html'\], \(req, res, next\) =>/);
+ assert.match(index,/sendFromWeb\('mmc-ai\/index\.html', res, next\)/);
+ assert.doesNotMatch(index,/res\.redirect\(302, 'https:\/\/mmc-ai-staging\.onrender\.com\/mmc-ai\/index\.html/);
+});
+
 test('MMC AI is linked from both production-language home screens',()=>{
   assert.match(homeAr, /href="\/?mmc-ai\/index\.html"/);
   assert.match(homeEn, /href="\/?mmc-ai\/index\.html"/);
