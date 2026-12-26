@@ -32,6 +32,13 @@
 - Added a real-kernel-to-quantity-record integration test using the prismoidal calculation.
 - Unsupported measurement method names are rejected rather than silently classified as a generic rule-based calculation.
 
+## PDF-to-BOQ integration added
+- Added `structural-pdf-quantity-bridge.js` to convert the existing explicit structural schedule parser rows into canonical quantity records.
+- The bridge requires caller-supplied project ID, document ID and revision; it preserves every source PDF page and source excerpt (including all reinforcement bar schedule pages), formula, parser engine and raw detail inputs.
+- Every bridged record remains `measured_ready_for_review`; the bridge does not approve quantities.
+- Extended the PDF golden-fixture test to exercise the full parser → quantity-record → BOQ-draft path and assert that all resulting BOQ items remain `draft_requires_review`.
+- This is a schedule-layout pilot only: the existing parser rejects scanned/image-only PDFs and does not claim general drawing understanding.
+
 ## Integration decision
 Use current `main` as the only integration base. Port individual, reviewed MMC AI modules and tests from historical branches as isolated changes. Do not merge historical branches or replace current MMC AI routes/UI wholesale.
 
