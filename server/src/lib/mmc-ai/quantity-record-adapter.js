@@ -29,15 +29,23 @@ function quantityRecordFromMeasurement({
     duplicateGroup: duplicateGroup || null,
     notes: notes || null,
     derivation: {
-      method: measurement.method === 'explicit_schedule_item_count'
-        ? 'schedule_takeoff'
-        : measurement.method === 'measured_route_segments_with_explicit_allowance'
-          ? 'route_trace'
-          : measurement.method === 'bim_element_takeoff'
-            ? 'bim_element_takeoff'
-            : measurement.method === 'cad_geometry'
-              ? 'cad_geometry'
-              : 'rule_based_calculation',
+      method: ({
+        explicit_schedule_item_count: 'schedule_takeoff',
+        classified_symbol_or_schedule_aggregation: 'schedule_takeoff',
+        measured_route_segments_with_explicit_allowance: 'route_trace',
+        cable_schedule_route_length: 'route_trace',
+        cable_tray_route_length_and_plan_cover: 'route_trace',
+        pipe_centerline_length_and_cylindrical_surface: 'route_trace',
+        bim_element_takeoff: 'bim_element_takeoff',
+        cad_geometry: 'cad_geometry',
+        average_end_area: 'rule_based_calculation',
+        prismoidal: 'rule_based_calculation',
+        rectangular_prism_with_explicit_void_deductions: 'rule_based_calculation',
+        bar_bending_schedule_theoretical_unit_weight: 'schedule_takeoff',
+        classified_wall_area_with_opening_deductions: 'rule_based_calculation',
+        straight_rectangular_duct_external_surface: 'rule_based_calculation',
+        classified_finish_surface_area: 'rule_based_calculation'
+      })[measurement.method] || (() => { throw new TypeError('unsupported measurement.method: ' + measurement.method); })(),
       ruleId: measurement.ruleId,
       ruleVersion: measurement.ruleVersion,
       formula: measurement.formula,
