@@ -876,4 +876,44 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  }).catch(()=>{});
 })();
 </script>
+<script id="mmc-ai-paypal-checkout">
+(()=>{
+ const feedback=document.getElementById('planFeedback'),standard=document.getElementById('selectStandardPlan'),professional=document.getElementById('selectProPlan');
+ const messages={
+  login:'Sign in with your MMC AI account to view subscription options.',
+  unavailable:'Checkout is not available yet. No subscription was activated and no payment was taken.',
+  active:'A paid MMC AI subscription is active on this account.',
+  standard:'Could not start the Standard subscription. Check the PayPal plan configuration.',
+  professional:'Could not start the Professional subscription. Check the PayPal plan configuration.'
+ };
+ const ar=document.documentElement.lang==='ar';
+ const msg=k=>ar?({login:'سجّل الدخول بحساب MMC AI لعرض خيارات الاشتراك.',unavailable:'الدفع غير متاح حالياً. لم يتم تفعيل أي اشتراك أو خصم أي مبلغ.',active:'اشتراك MMC AI مدفوع وفعّال على هذا الحساب.',standard:'تعذر بدء اشتراك Standard. تحقق من إعداد خطة PayPal.',professional:'تعذر بدء اشتراك Professional. تحقق من إعداد خطة PayPal.'})[k]:messages[k];
+ async function refresh(){
+  const response=await fetch('/api/billing/paypal/mmc-ai-plans',{credentials:'same-origin',cache:'no-store'});
+  if(response.status===401){feedback.textContent=msg('login');return;}
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||msg('unavailable'));
+  if(data.active){feedback.textContent=msg('active')+(data.activePlan?' ('+data.activePlan+')':'');standard.disabled=true;professional.disabled=true;return;}
+  if(!data.eligible||!data.configured){feedback.textContent=msg('unavailable');return;}
+  standard.disabled=!data.plans.mmc_ai_standard;
+  professional.disabled=!data.plans.mmc_ai_professional;
+  feedback.textContent=ar?'اختر الباقة المناسبة. سيتم تحويلك إلى PayPal، ولن تُفعّل الصلاحية إلا بعد التحقق من الدفع.':'Choose your plan. You will be redirected to PayPal; access activates only after payment is verified.';
+ }
+ async function start(key){
+  const button=key==='mmc_ai_standard'?standard:professional;button.disabled=true;
+  try{
+   const response=await fetch('/api/billing/paypal/create-plan-subscription',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({planKey:key})});
+   const data=await response.json();
+   if(!response.ok||!data.approvalUrl)throw new Error(data.message||msg(key==='mmc_ai_standard'?'standard':'professional'));
+   window.location.assign(data.approvalUrl);
+  }catch(error){feedback.textContent=error.message||msg('unavailable');button.disabled=false;}
+ }
+ standard.addEventListener('click',()=>start('mmc_ai_standard'));
+ professional.addEventListener('click',()=>start('mmc_ai_professional'));
+ const params=new URLSearchParams(window.location.search);
+ if(params.get('subscription')==='return'){feedback.textContent=ar?'تم الرجوع من PayPal. جارٍ التحقق من إشعار الدفع قبل تفعيل الصلاحية.':'Returned from PayPal. Waiting for verified payment notification before activating access.';let attempts=0;const poll=()=>refresh().catch(e=>{feedback.textContent=e.message||msg('unavailable');});const timer=setInterval(()=>{attempts++;poll();if(attempts>=12)clearInterval(timer);},5000);}
+ else if(params.get('subscription')==='cancel')feedback.textContent=ar?'تم إلغاء عملية الدفع. لم يتم تفعيل الاشتراك.':'Checkout was cancelled. No subscription was activated.';
+ refresh().catch(error=>{feedback.textContent=error.message||msg('unavailable');});
+})();
+</script>
 </body></html>
