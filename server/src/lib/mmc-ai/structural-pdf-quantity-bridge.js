@@ -21,11 +21,15 @@ function structuralPdfRowsToQuantityRecords({
     if (!row || !Number.isFinite(row.quantity) || typeof row.unit !== 'string' || !row.detail) {
       throw new TypeError('structural PDF row ' + index + ' is incomplete');
     }
-    const page = row.detail.sourcePage || row.detail.marks?.[0]?.sourcePage;
-    if (!Number.isInteger(page) || page < 1) throw new TypeError('structural PDF row ' + index + ' has no valid source page');
-    const sourceExcerpt = row.detail.sourceExcerpt || (Array.isArray(row.detail.marks)
-      ? row.detail.marks.map(mark => mark.sourceExcerpt).filter(Boolean).join(' | ')
-      : '');
+    const marks = Array.isArray(row.detail.marks) ? row.detail.marks : [];
+    const pages = [...new Set([
+      ...(Number.isInteger(row.detail.sourcePage) ? [row.detail.sourcePage] : []),
+      ...marks.map(mark => mark.sourcePage).filter(page => Number.isInteger(page) && page > 0)
+    ])];
+    if (!pages.length || pages.some(page => page < 1)) throw new TypeError('structural PDF row ' + index + ' has no valid source page');
+    const sourceExcerpt = row.detail.sourceExcerpt || marks.map(mark =>
+      (mark.mark ? mark.mark + ': ' : '') + (mark.sourceExcerpt || '')
+    ).filter(Boolean).join(' | ');
     if (!sourceExcerpt) throw new TypeError('structural PDF row ' + index + ' has no source excerpt');
     const formula = row.detail.formula;
     if (typeof formula !== 'string' || !formula.trim()) throw new TypeError('structural PDF row ' + index + ' has no derivation formula');
@@ -36,7 +40,7 @@ function structuralPdfRowsToQuantityRecords({
       description: String(row.layer || row.entity || 'Structural schedule quantity'),
       unit: row.unit, quantity: row.quantity,
       reviewState: 'measured_ready_for_review',
-      sources: [{ documentId, revision, sheetOrPage: 'PDF page ' + page, excerpt: sourceExcerpt }],
+      sources: pages.map(page => ({ documentId, revision, sheetOrPage: 'PDF page ' + page, excerpt: sourceExcerpt })),
       notes: 'Parsed by ' + result.engine + '; parser status is needs_review. Engineering approval is still required.',
       measurement: {
         method: 'pdf_structural_schedule_takeoff',
@@ -46,7 +50,7 @@ function structuralPdfRowsToQuantityRecords({
         inputs: {
           parsedQuantity: row.quantity,
           unit: row.unit,
-          sourcePage: page,
+          sourcePages: pages,
           sourceExcerpt,
           detail: row.detail
         }
