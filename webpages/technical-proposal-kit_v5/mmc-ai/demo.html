@@ -20,6 +20,7 @@
 <div id="state" class="state" aria-live="polite">لم يتم اختيار ملف بعد.</div><div id="result" class="result"></div>
 <div class="notice"><b>حدود الدقة:</b> قارئ DXF النصي يدعم LINE وLWPOLYLINE وPOLYLINE وCIRCLE وARC وELLIPSE، ويفك INSERT/BLOCKS عندما تتوفر تعريفاتها وتحويلاتها المدعومة. يكتشف حلقات حدود HATCH لكنه لا يعتمد مساحة الحشوة ولا يخصم الفتحات الداخلية. لا يدعم SPLINE أو XREF أو DWG الثنائي مباشرة؛ يلزم تحويل DWG إلى DXF صالح أولاً. لا يصنف العنصر هندسيًا بشكل نهائي ولا يستنتج التسليح من رموز النص. النتائج أولية بوحدات الرسم، ويجب معايرة الوحدات ومراجعة الطبقات قبل اعتماد BOQ.</div>
 </section>
+<details class="card wide" id="optional-takeoff-tools"><summary style="cursor:pointer;font-weight:bold;color:var(--cyan);padding:8px 0">أدوات هندسية إضافية (اختياري) — الحاسبة وتحويل PDF إلى DXF</summary><div class="engineering-details-body">
 <section class="card wide" id="quantity-engine">
 <h2>محرك حساب الكميات الإنشائية — اختبار بارامتري</h2>
 <p class="muted">يحوّل الأبعاد الهندسية المؤكدة إلى كميات. هذه الحاسبة لا تستنتج الأبعاد من الرسم تلقائياً؛ أدخل الأبعاد المستخرجة والمراجعة. الوحدات بالمتر، والنتائج أولية قبل مراجعة المهندس.</p>
@@ -39,6 +40,7 @@
 <div id="convertState" class="state" aria-live="polite">اختر PDF متجهيًا أو DWG.</div><div id="convertResult" class="result"></div>
 <div class="notice"><b>حدود التحويل:</b> PDF المتجهي فقط في هذه النسخة. تُصدّر المسارات كخطوط ومضلعات، وتُسطّح المنحنيات. لا تُستعاد النصوص والأبعاد الذكية وخصائص CAD الأصلية كاملة. PDF الممسوح يحتاج OCR ورؤية حاسوبية. DWG يحتاج محرك ODA File Converter أو AutoCAD، وهو غير موصول بعد؛ سيظهر تنبيه صريح بدلاً من ادعاء تحويل غير حقيقي.</div>
 </section>
+</div></details>
 <p class="foot">Preview only · DXF is the unified geometry input · PDF vector conversion local · DWG engine pending</p>
 </main>
 <script>
