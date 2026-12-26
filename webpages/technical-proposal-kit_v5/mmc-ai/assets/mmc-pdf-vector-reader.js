@@ -216,7 +216,9 @@
       const candidates = detectScales(strings.concat(joined));
       const pageOverride = options.pageScales && Number(options.pageScales[pn]) > 0 ? Number(options.pageScales[pn]) : null;
       const denominator = pageOverride || userScale || (candidates[0] && candidates[0].denominator) || null;
-      const info = { pageNumber: pn, widthPt: r(vp.width), heightPt: r(vp.height), paperMm: [r(vp.width * PT_TO_MM), r(vp.height * PT_TO_MM)], textItems: strings.length, scale: { used: denominator, source: pageOverride ? 'page_override' : (userScale ? 'global_user' : (denominator ? 'detected' : 'missing')), candidates }, pathsRead: 0, rows: 0, sheetFrameCandidates: 0 };
+      const mPerPt = denominator ? PT_TO_MM * denominator / 1000 : null;
+      const textLabels = denominator ? tc.items.filter(i => i.str && String(i.str).trim()).slice(0, 12000).map(i => ({ text: String(i.str).trim().slice(0, 160), xM: r((Number(i.transform?.[4]) + Number(i.width || 0) / 2) * mPerPt), yM: r((Number(i.transform?.[5]) + Number(i.height || 0) / 2) * mPerPt), widthM: r(Number(i.width || 0) * mPerPt), heightM: r(Number(i.height || 0) * mPerPt) })) : [];
+      const info = { pageNumber: pn, widthPt: r(vp.width), heightPt: r(vp.height), paperMm: [r(vp.width * PT_TO_MM), r(vp.height * PT_TO_MM)], textItems: strings.length, textLabels, metresPerPoint: mPerPt, scale: { used: denominator, source: pageOverride ? 'page_override' : (userScale ? 'global_user' : (denominator ? 'detected' : 'missing')), candidates }, pathsRead: 0, rows: 0, sheetFrameCandidates: 0 };
       result.pages.push(info);
       result.hints.push(...detectHints(strings, pn));
       if (!denominator) { info.skipped = 'scale_required'; continue; }
