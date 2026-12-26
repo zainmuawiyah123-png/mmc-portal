@@ -243,12 +243,6 @@ function createApp() {
 // DXF reader is part of the MMC AI demo workspace: require a verified account and active one-time seven-day trial.
   app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
 
-  // Full MMC AI client-demo interface preview; separate from the owner's DXF pilot and all live project data.
-  app.get(['/mmc-ai/client-demo-preview', '/mmc-ai/client-demo-preview/', '/mmc-ai/client-demo-preview.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/client-demo-preview.html', res, next));
-
-  // Project-linked drawing takeoff workspace is also protected by the same verified-account and active-trial gate.
-  app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
-
   app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // The workspace shell is available to signed-in users so they can activate their single demo;
     // every executable tool page below still requires a demo or paid entitlement.
