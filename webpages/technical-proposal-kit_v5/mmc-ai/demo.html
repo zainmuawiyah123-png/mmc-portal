@@ -32,51 +32,12 @@
 </section>
 <section class="card wide" id="drawing-converter">
 <h2>تحويل المخططات إلى DXF — الصيغة الموحدة للمحرك</h2>
-<p class="muted">ارفع PDF متجهيًا لتحويل هندسته إلى ملف DXF قابل للتنزيل ثم افتحه في قارئ DXF أعلاه. التحويل الحالي محلي داخل المتصفح ولا يرفع الملف. اختر مقام مقياس الرسم الصحيح؛ لا يمكن استنتاج مقياس موثوق من حجم الصفحة وحده.</p>
+<p class="muted">ارفع PDF متجهيًا لتحويل هندسته إلى DXF ثم افتحه في قارئ DXF أعلاه. التحويل محلي داخل المتصفح. أدخل مقام المقياس الصحيح. كل صفحة تُحوّل على حدة.</p>
 <div class="actions"><input id="sourceDrawing" type="file" accept=".pdf,.dwg,application/pdf,application/acad"><label>مقياس الرسم 1:<input id="convertScale" type="number" min="1" max="5000" step="1" value="100" style="width:100px;margin-right:8px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><label>رقم الصفحة <input id="convertPage" type="number" min="1" step="1" value="1" style="width:75px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><button id="convertToDxf" class="primary" disabled>تحويل PDF / DWG إلى DXF</button></div>
-<div id="convertState" class="state" aria-live="polite">اختر PDF متجهيًا أو DWG.</div>
-<div id="convertResult" class="result"></div>
-<div class="notice"><b>حدود التحويل الحالية:</b> PDF المتجهي: نستخرج المسارات ونصدرها كخطوط ومضلعات DXF؛ المنحنيات تُسطّح إلى مقاطع، ولا تنتقل النصوص أو الأبعاد الذكية أو خصائص CAD الأصلية كاملة. التحويل يبدأ بصفحة واحدة في كل مرة. PDF الممسوح يحتاج تحويل صورة إلى هندسة ولا يُعد مدعوماً بهذا المسار. DWG: يحتاج محرك ODA File Converter أو AutoCAD مثبتاً ومهيأً على الخادم؛ هذا المحرك غير موصول بالمعاينة حالياً، لذلك لن ندّعي تحويل DWG قبل تفعيله.</div>
+<div id="convertState" class="state" aria-live="polite">اختر PDF متجهيًا أو DWG.</div><div id="convertResult" class="result"></div>
+<div class="notice"><b>حدود التحويل:</b> PDF المتجهي فقط في هذه النسخة. تُصدّر المسارات كخطوط ومضلعات، وتُسطّح المنحنيات. لا تُستعاد النصوص والأبعاد الذكية وخصائص CAD الأصلية كاملة. PDF الممسوح يحتاج OCR ورؤية حاسوبية. DWG يحتاج محرك ODA File Converter أو AutoCAD، وهو غير موصول بعد؛ سيظهر تنبيه صريح بدلاً من ادعاء تحويل غير حقيقي.</div>
 </section>
-<p class="foot">Preview only · DXF is the unified geometry input · PDF vector conversion runs locally · DWG converter requires ODA/AutoCAD engine</p>
-</main>ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MMC AI — اختبار الحصر الهندسي</title>
-<style>
-:root{color-scheme:dark;--bg:#081523;--panel:#10243a;--line:#29445e;--muted:#a9bdcf;--cyan:#62d7e8;--white:#f3f8fc}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#071321,#102943);color:var(--white);font:16px/1.65 Arial,sans-serif}.wrap{max-width:1180px;margin:auto;padding:28px 18px}.top,.actions{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.tag{border:1px solid #8b7139;color:#ffd98a;border-radius:30px;padding:5px 12px;font-size:13px}.hero{padding:25px 0 18px}.hero h1{font-size:clamp(27px,4vw,42px);margin:5px 0}.hero p,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.layer{min-height:120px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cyan);margin-left:7px}.wide{margin-top:14px}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.step{border-right:3px solid var(--cyan);padding:10px 13px;background:#0b1d2e;border-radius:8px}.notice{border:1px solid #735d32;background:#2b2518;color:#ffe2a6;padding:14px;border-radius:12px;margin-top:16px}.actions{justify-content:flex-start;margin-top:16px}a,button,.filelabel{display:inline-block;background:#0f344e;color:white;border:1px solid #3c718f;border-radius:9px;padding:10px 15px;text-decoration:none;font-weight:bold;cursor:pointer}button.primary,.filelabel{background:#087f91;border-color:#1aafc1}button:disabled{opacity:.45;cursor:not-allowed}input[type=file]{max-width:100%;color:var(--muted)}.result{margin-top:16px;overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--cyan)}.state{padding:10px 0;color:#ffe2a6}.foot{font-size:13px;color:var(--muted);margin-top:22px}@media(max-width:760px){.grid,.steps{grid-template-columns:repeat(2,1fr)}}@media(max-width:430px){.grid,.steps{grid-template-columns:1fr}}
-</style></head><body><main class="wrap">
-<div class="top"><strong>MMC · CONSTRUCTION INTELLIGENCE</strong><span class="tag">معاينة مستقلة — دون تسجيل دخول</span></div>
-<section class="hero"><div class="muted">MMC AI / TAKEOFF WORKSPACE</div><h1>اختبار قراءة DXF وقياس العناصر</h1><p>اختر ملف DXF من جهازك لتشغيل قارئ هندسي داخل المتصفح. تتم القراءة محليًا ولا يُرفع الملف إلى الخادم.</p></section>
-<div class="grid">
-<section class="card layer"><h3><span class="dot"></span>الإنشائي</h3><p class="muted">خرسانة · حديد تسليح · قوالب</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
-<section class="card layer"><h3><span class="dot"></span>المعماري</h3><p class="muted">جدران · تشطيبات · أبواب ونوافذ</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
-<section class="card layer"><h3><span class="dot"></span>الكهرباء</h3><p class="muted">كابلات · مواسير · نقاط وأجهزة</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
-<section class="card layer"><h3><span class="dot"></span>الميكانيك</h3><p class="muted">دكت · مواسير · معدات</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
-</div>
-<section class="card wide"><h2>تشغيل اختبار على ملفك</h2>
-<p class="muted">يدعم هذا الإصدار LINE وLWPOLYLINE وPOLYLINE وCIRCLE وARC وELLIPSE في ملفات DXF النصية، ويقرأ وحدة الرسم من $INSUNITS عند توفرها. تبقى القياسات أولية ولا تتحول إلى متر إلا عند معرفة وحدة الملف.</p>
-<div class="actions"><label class="filelabel" for="dxfFile">اختيار ملف DXF</label><input id="dxfFile" type="file" accept=".dxf,application/dxf,text/plain"><button id="run" class="primary" disabled>قراءة واحتساب العناصر</button><button id="sample">تشغيل ملف DXF تجريبي الآن</button><a href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fmmc-ai%2Findex.html">تسجيل الدخول لمساحة المشاريع المحمية</a></div>
-<div id="state" class="state" aria-live="polite">لم يتم اختيار ملف بعد.</div><div id="result" class="result"></div>
-<div class="notice"><b>حدود الدقة:</b> قارئ DXF النصي يدعم LINE وLWPOLYLINE وPOLYLINE وCIRCLE وARC وELLIPSE، ويفك INSERT/BLOCKS عندما تتوفر تعريفاتها وتحويلاتها المدعومة. يكتشف حلقات حدود HATCH لكنه لا يعتمد مساحة الحشوة ولا يخصم الفتحات الداخلية. لا يدعم SPLINE أو XREF أو DWG الثنائي مباشرة؛ يلزم تحويل DWG إلى DXF صالح أولاً. لا يصنف العنصر هندسيًا بشكل نهائي ولا يستنتج التسليح من رموز النص. النتائج أولية بوحدات الرسم، ويجب معايرة الوحدات ومراجعة الطبقات قبل اعتماد BOQ.</div>
-</section>
-<section class="card wide" id="quantity-engine">
-<h2>محرك حساب الكميات الإنشائية — اختبار بارامتري</h2>
-<p class="muted">يحوّل الأبعاد الهندسية المؤكدة إلى كميات. هذه الحاسبة لا تستنتج الأبعاد من الرسم تلقائياً؛ أدخل الأبعاد المستخرجة والمراجعة. الوحدات بالمتر، والنتائج أولية قبل مراجعة المهندس.</p>
-<div class="grid">
-<div class="card"><h3>الأعمدة</h3><label>العدد <input id="q-col-count" type="number" min="0" step="1" value="4"></label><label>العرض (م) <input id="q-col-w" type="number" min="0" step="0.01" value="0.4"></label><label>العمق (م) <input id="q-col-d" type="number" min="0" step="0.01" value="0.4"></label><label>الارتفاع (م) <input id="q-col-h" type="number" min="0" step="0.01" value="3"></label></div>
-<div class="card"><h3>الجدران الخرسانية</h3><label>الطول الكلي (م) <input id="q-wall-l" type="number" min="0" step="0.01" value="20"></label><label>الارتفاع (م) <input id="q-wall-h" type="number" min="0" step="0.01" value="3"></label><label>السماكة (م) <input id="q-wall-t" type="number" min="0" step="0.01" value="0.2"></label><label>مساحة الفتحات (م²) <input id="q-wall-open" type="number" min="0" step="0.01" value="4"></label></div>
-<div class="card"><h3>البلاطات</h3><label>المساحة (م²) <input id="q-slab-a" type="number" min="0" step="0.01" value="120"></label><label>السماكة (م) <input id="q-slab-t" type="number" min="0" step="0.01" value="0.18"></label></div>
-</div>
-<div class="actions"><button id="q-calc" class="primary" type="button">احسب الكميات</button><button id="q-reset" type="button">إعادة القيم التجريبية</button></div>
-<div id="q-output" class="state" aria-live="polite">أدخل الأبعاد ثم اضغط احسب الكميات.</div>
-<p class="muted">المعادلات: الأعمدة = العدد × العرض × العمق × الارتفاع. الجدران = (الطول × الارتفاع − الفتحات) × السماكة. البلاطات = المساحة × السماكة. لا يشمل الحساب حديد التسليح أو خصومات التقاطعات أو الشدات المعقدة أو الهالك.</p>
-</section>
-<section class="card wide"><h2>قارئ PDF الهندسي — استخراج هندسة المخطط</h2>
-<p class="muted">يقرأ صفحات PDF المتجهي المصدّرة من CAD/BIM، ويستخرج المسارات والخطوط والمضلعات آلياً. يكتشف مقياس الرسم المدوّن أو أدخله يدوياً؛ لن يحسب أمتاراً عند غياب المقياس. الملفات الممسوحة ضوئياً تحتاج OCR ورؤية حاسوبية، ولا تُعامل كأنها مخطط متجهي.</p>
-<div class="actions"><input id="vectorPdfFile" type="file" accept=".pdf,application/pdf"><label>مقياس الرسم 1:<input id="vectorScale" type="number" min="1" max="5000" step="1" placeholder="مثال 100" style="width:110px;margin-right:8px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><button id="vectorRun" class="primary" disabled>قراءة هندسة المخطط وحساب الأطوال والمساحات</button></div>
-<div id="vectorState" class="state" aria-live="polite">اختر ملف PDF متجهي للبدء.</div><div id="pageScalePanel" class="card" style="display:none;margin-top:12px"><h3>معايرة مقياس الرسم لكل صفحة</h3><p class="muted">يمكن أن يختلف المقياس بين اللوحات والتفاصيل. أدخل مقام المقياس لكل صفحة ثم أعد الحساب؛ ترك الخانة فارغة يستخدم الاكتشاف النصي فقط.</p><div id="pageScaleInputs" class="grid"></div><button id="applyPageScales" class="primary" style="margin-top:12px">إعادة الحساب بمقاييس الصفحات</button></div><canvas id="vectorCanvas" style="width:100%;max-height:620px;object-fit:contain;background:white;border-radius:9px;margin-top:10px"></canvas><div id="vectorResult" class="result"></div><section id="pdfTakeoffPanel" class="card" style="display:none;margin-top:14px"><h3>ربط هندسة PDF بحصر أولي</h3><p class="muted">اختر وظيفة الطبقة وحدد السماكة أو الارتفاع من اللوحة. المساحات والأطوال تأتي من الهندسة المقروءة فعلياً؛ لا تُحتسب طبقة قبل تحديد أبعادها. راجع عدم تكرار الطبقات أو تداخل العناصر.</p><div id="pdfTakeoffMappings"></div><button id="pdfTakeoffCalc" class="primary" type="button" style="margin-top:12px">احسب الكميات من هندسة PDF</button><div id="pdfTakeoffOutput" class="state" aria-live="polite">لم يتم إنشاء حصر بعد.</div></section>
-<div class="notice"><b>حدود القياس:</b> النتائج هندسة مستخرجة من المسارات وليست تصنيفاً نهائياً للعناصر. تُعرض حسب طبقات PDF أو لون الخط، وتبقى بحاجة لمراجعة وربط كل عنصر بنوعه. لا تُستنتج سماكات أو ارتفاعات أو حديد تسليح من فراغ، ولا يُنتج حصر تعاقدي قبل التحقق الهندسي.</div></section>
-<section class="card wide"><h2>اختبار PDF — قراءة المخطط الفعلي</h2><p class="muted">ارفع نسخة PDF من المخطط. ستُقرأ النصوص والمسارات المتجهية داخل خدمة المعاينة المؤقتة دون حفظ الملف أو إنشاء مشروع. النتيجة دليل أولي وليست كميات معتمدة.</p><div class="actions"><input id="pdfFile" type="file" accept=".pdf,application/pdf"><button id="pdfRun" class="primary" disabled>تحليل ملف PDF</button></div><div id="pdfState" class="state" aria-live="polite">اختر ملف PDF للبدء.</div><div id="pdfResult" class="result"></div><div class="notice">الاختبار يعرض عدد المسارات المتجهية والنصوص ومرشحات الأبعاد والتسليح. لا يربط الأبعاد بعناصر الرسم ولا يحسب كميات الخرسانة أو الحديد حتى الآن.</div></section>
-<p class="foot">Preview only · Local file processing · No customer or production data · DXF text entities · LINE / POLYLINE / CIRCLE / ARC / ELLIPSE</p>
+<p class="foot">Preview only · DXF is the unified geometry input · PDF vector conversion local · DWG engine pending</p>
 </main>
 <script>
 const fileInput=document.getElementById('dxfFile'),run=document.getElementById('run'),sample=document.getElementById('sample'),state=document.getElementById('state'),result=document.getElementById('result');
@@ -558,73 +519,41 @@ sample.addEventListener('click',()=>{
 </script>
 <script>
 (()=>{
-const input=document.getElementById('sourceDrawing');
-const button=document.getElementById('convertToDxf');
-const status=document.getElementById('convertState');
-const result=document.getElementById('convertResult');
-input.addEventListener('change',()=>{
- const f=input.files&&input.files[0];
- button.disabled=!f;
- result.innerHTML='';
- status.textContent=f?'تم اختيار الملف: '+f.name:'اختر PDF متجهيًا أو DWG.';
-});
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pair=(a,b)=>String(a)+'\\n'+String(b);
-function dxfPair(code,value){return String(code)+'\\n'+String(value)+'\\n';}
-function makeDxf(rows,filename,scaleDenominator,pageNumber){
+const input=document.getElementById('sourceDrawing'),button=document.getElementById('convertToDxf'),status=document.getElementById('convertState'),result=document.getElementById('convertResult');
+input.addEventListener('change',()=>{const f=input.files&&input.files[0];button.disabled=!f;result.innerHTML='';status.textContent=f?'تم اختيار الملف: '+f.name:'اختر PDF متجهيًا أو DWG.'});
+function makeDxf(rows){
  const layers=[...new Set(rows.map(r=>String(r.layer||'PDF-COLOR-000000')))];
- let out='';
- const push=(c,v)=>{out+=dxfPair(c,v)};
- push(0,'SECTION');push(2,'HEADER');push(9,'$ACADVER');push(1,'AC1015');push(9,'$INSUNITS');push(70,6);push(9,'$MEASUREMENT');push(70,1);push(0,'ENDSEC');
+ let out='';const push=(code,value)=>{out+=String(code)+'\n'+String(value)+'\n'};
+ push(0,'SECTION');push(2,'HEADER');push(9,'$ACADVER');push(1,'AC1015');push(9,'$INSUNITS');push(70,6);push(0,'ENDSEC');
  push(0,'SECTION');push(2,'TABLES');push(0,'TABLE');push(2,'LAYER');push(70,layers.length);
  layers.forEach((name,i)=>{const safe=name.replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,200)||('PDF_LAYER_'+i);push(0,'LAYER');push(2,safe);push(70,0);push(62,7);push(6,'CONTINUOUS')});
- push(0,'ENDTAB');push(0,'ENDSEC');push(0,'SECTION');push(2,'ENTITIES');
- let exported=0,skipped=0;
- rows.forEach(row=>{
-  const g=row.geometry||{},pts=g.vertices||[g.start,g.end].filter(Boolean);
-  if(pts.length<2){skipped++;return}
-  const layer=(String(row.layer||'PDF-COLOR-000000').replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,200)||'PDF_LAYER');
-  if(pts.length===2&&!row.closed){
-   push(0,'LINE');push(8,layer);push(10,Number(pts[0].x));push(20,Number(pts[0].y));push(30,0);push(11,Number(pts[1].x));push(21,Number(pts[1].y));push(31,0);exported++;return;
-  }
-  push(0,'LWPOLYLINE');push(8,layer);push(90,pts.length);push(70,row.closed?1:0);
-  pts.forEach(p=>{push(10,Number(p.x));push(20,Number(p.y))});
-  exported++;
- });
- push(0,'ENDSEC');push(0,'EOF');
- return {content:out,exported,skipped,layers:layers.length};
+ push(0,'ENDTAB');push(0,'ENDSEC');push(0,'SECTION');push(2,'ENTITIES');let exported=0,skipped=0;
+ rows.forEach(row=>{const g=row.geometry||{},pts=g.vertices||[g.start,g.end].filter(Boolean);if(pts.length<2){skipped++;return}
+ const layer=(String(row.layer||'PDF-COLOR-000000').replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,200)||'PDF_LAYER');
+ if(pts.length===2&&!row.closed){push(0,'LINE');push(8,layer);push(10,pts[0].x);push(20,pts[0].y);push(30,0);push(11,pts[1].x);push(21,pts[1].y);push(31,0)}
+ else{push(0,'LWPOLYLINE');push(8,layer);push(90,pts.length);push(70,row.closed?1:0);pts.forEach(p=>{push(10,p.x);push(20,p.y)})}exported++});
+ push(0,'ENDSEC');push(0,'EOF');return{content:out,exported,skipped,layers:layers.length};
 }
-button.addEventListener('click',async()=>{
- const f=input.files&&input.files[0];if(!f)return;
- const ext=(f.name.split('.').pop()||'').toLowerCase();
- if(ext==='dwg'){
-  status.textContent='لم يبدأ التحويل: ملف DWG يحتاج محرك ODA File Converter أو AutoCAD. هذا المحرك غير مثبت/موصول في خدمة المعاينة الحالية. لا يمكن تحويله بأمان داخل المتصفح.';
-  result.innerHTML='<div class="notice">الخطوة المطلوبة لتفعيل DWG: تجهيز خدمة تحويل معزولة على Render Preview، تثبيت ODA File Converter المرخّص/المتاح، ثم تحويل DWG إلى DXF وإرجاع الملف. لم يتم رفع الملف أو حفظه.</div>';
-  return;
- }
- if(ext!=='pdf'){status.textContent='الصيغة غير مدعومة. اختر PDF أو DWG.';return}
- const denominator=Number(document.getElementById('convertScale').value);
- const pageNumber=Math.max(1,Math.floor(Number(document.getElementById('convertPage').value)||1));
- if(!(denominator>0)){status.textContent='أدخل مقام مقياس الرسم قبل التحويل.';return}
- button.disabled=true;status.textContent='جارٍ تحميل قارئ PDF واستخراج هندسة الصفحة '+pageNumber+'…';result.innerHTML='';
- try{
-  if(!window.MmcPdf||typeof window.MmcPdf.readPdfDrawing!=='function')throw new Error('قارئ PDF الهندسي غير متاح في الصفحة.');
-  const pdfjs=await window.MmcPdf.loadPdfJs();
-  const bytes=new Uint8Array(await f.arrayBuffer());
-  const data=await window.MmcPdf.readPdfDrawing(bytes,{pdfjsLib:pdfjs,scaleDenominator:denominator,pages:[pageNumber],maxRows:250000,maxPaths:400000,onProgress:p=>status.textContent='قراءة الصفحة '+p.page+'…'});
-  if(!data.rows||!data.rows.length)throw new Error('لم تُستخرج هندسة متجهية من هذه الصفحة. قد تكون ممسوحة ضوئياً أو بلا مسارات مدعومة.');
-  const converted=makeDxf(data.rows,f.name,denominator,pageNumber);
-  if(!converted.exported)throw new Error('لم نجد عناصر هندسية قابلة للتصدير إلى DXF.');
-  const blob=new Blob([converted.content],{type:'application/dxf;charset=utf-8'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  const base=f.name.replace(/\\.pdf$/i,'').replace(/[^A-Za-z0-9_-]/g,'_')||'drawing';
-  a.href=url;a.download=base+'_page_'+pageNumber+'.dxf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  result.innerHTML='<div class="grid"><div class="card"><b>كيانات DXF المصدّرة</b><h2>'+converted.exported.toLocaleString()+'</h2></div><div class="card"><b>الطبقات</b><h2>'+converted.layers+'</h2></div><div class="card"><b>عناصر متجاوزة</b><h2>'+converted.skipped+'</h2></div><div class="card"><b>وحدة DXF</b><h2>متر</h2></div></div><p>تم إنشاء ملف DXF للصفحة '+pageNumber+' بمقياس مدخل 1:'+denominator+'. حُفظت هندسة المسارات كـ LINE / LWPOLYLINE مع طبقات مستمدة من ألوان/طبقات PDF.</p><p class="muted">هذا تحويل هندسي أولي وليس استعادة لملف CAD الأصلي. راجع الأبعاد والاتجاه والمقياس في قارئ DXF قبل استخدامه في الحصر.</p>';
-  status.textContent='اكتمل تحويل الصفحة إلى DXF وبدأ تنزيل الملف.';
- }catch(e){status.textContent='تعذر التحويل: '+e.message;result.innerHTML=''}finally{button.disabled=false}
+button.addEventListener('click',async()=>{const f=input.files&&input.files[0];if(!f)return;const ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(ext==='dwg'){status.textContent='لم يبدأ التحويل: محرك ODA File Converter / AutoCAD غير موصول بالمعاينة. لم يتم رفع الملف أو حفظه.';result.innerHTML='<div class="notice">يلزم تجهيز محرك تحويل معزول على خدمة المعاينة ثم اختبار DWG حقيقي. لن نعرض نجاحاً وهمياً.</div>';return}
+ if(ext!=='pdf'){status.textContent='اختر PDF أو DWG.';return}
+ const denominator=Number(document.getElementById('convertScale').value),pageNumber=Math.max(1,Math.floor(Number(document.getElementById('convertPage').value)||1));
+ if(!(denominator>0)){status.textContent='أدخل مقام مقياس صحيحاً.';return}
+ button.disabled=true;status.textContent='جارٍ استخراج هندسة PDF المتجهية…';result.innerHTML='';
+ try{if(!window.MmcPdf||!window.MmcPdf.readPdfDrawing)throw new Error('قارئ PDF غير متاح.');const pdfjs=await window.MmcPdf.loadPdfJs(),bytes=new Uint8Array(await f.arrayBuffer());
+ const data=await window.MmcPdf.readPdfDrawing(bytes,{pdfjsLib:pdfjs,scaleDenominator:denominator,pages:[pageNumber],maxRows:250000,maxPaths:400000});
+ if(!data.rows||!data.rows.length)throw new Error('لم تُستخرج هندسة متجهية؛ قد يكون الملف ممسوحاً ضوئياً أو الصفحة غير مدعومة.');
+ const d=makeDxf(data.rows);if(!d.exported)throw new Error('لا توجد عناصر قابلة للتصدير.');
+ const blob=new Blob([d.content],{type:'application/dxf;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=(f.name.replace(/\.pdf$/i,'').replace(/[^A-Za-z0-9_-]/g,'_')||'drawing')+'_page_'+pageNumber+'.dxf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ result.innerHTML='<div class="grid"><div class="card"><b>كيانات DXF</b><h2>'+d.exported.toLocaleString()+'</h2></div><div class="card"><b>الطبقات</b><h2>'+d.layers+'</h2></div><div class="card"><b>عناصر متجاوزة</b><h2>'+d.skipped+'</h2></div></div><p>تم إنشاء DXF هندسي أولي للصفحة '+pageNumber+' بمقياس 1:'+denominator+'. راجع المقياس والطبقات في قارئ DXF قبل الحصر.</p><p class="muted">لا يستعيد هذا التحويل النصوص أو الأبعاد الذكية أو خصائص CAD الأصلية. المنحنيات مسطحة وفق هندسة PDF.</p>';
+ status.textContent='اكتمل إنشاء DXF وبدأ تنزيل الملف.';
+ }catch(e){status.textContent='تعذر التحويل: '+e.message}finally{button.disabled=false}
 });
 })();
 </script>
+
+<script>
 const qIds=['q-col-count','q-col-w','q-col-d','q-col-h','q-wall-l','q-wall-h','q-wall-t','q-wall-open','q-slab-a','q-slab-t'];
 const qDefaults={'q-col-count':4,'q-col-w':0.4,'q-col-d':0.4,'q-col-h':3,'q-wall-l':20,'q-wall-h':3,'q-wall-t':0.2,'q-wall-open':4,'q-slab-a':120,'q-slab-t':0.18};
 const qVal=id=>{const el=document.getElementById(id),v=Number(el.value);return Number.isFinite(v)&&v>=0?v:NaN};
