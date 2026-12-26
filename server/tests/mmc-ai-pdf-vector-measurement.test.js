@@ -1,0 +1,7 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {parseSimplePathData,calibrateSvgScale,applyScaleToGeometry,extractSimpleSvgPathCandidates}=require('../src/lib/mmc-ai/pdf-vector-measurement');
+test('closed rectangular paths yield auditable drawing-unit perimeter and area',()=>{const g=parseSimplePathData('M0 0L100 0L100 50L0 50Z');assert.equal(g.lengthDrawingUnits,300);assert.equal(g.areaDrawingUnits2,5000);});
+test('relative straight commands work and curves are withheld',()=>{assert.equal(parseSimplePathData('M10 10h20v10l-20 0z').areaDrawingUnits2,200);assert.equal(parseSimplePathData('M0 0 C1 2 3 4 5 6').supported,false);});
+test('scale needs two distinct anchors and an explicit dimension',()=>{assert.throws(()=>calibrateSvgScale({anchorA:{x:0,y:0},anchorB:{x:0,y:0},knownDistanceMm:5000}),/distinct/);const c=calibrateSvgScale({anchorA:{x:0,y:0},anchorB:{x:100,y:0},knownDistanceMm:5000});const m=applyScaleToGeometry(parseSimplePathData('M0 0L100 0L100 50L0 50Z'),c);assert.equal(m.lengthM,15);assert.equal(m.areaM2,1.25);});
+test('transforms are withheld and paths remain unclassified',()=>{assert.equal(extractSimpleSvgPathCandidates('<svg><g transform="scale(2)"><path d="M0 0L10 0L10 10Z"/></g></svg>').candidates.length,0);const p=extractSimpleSvgPathCandidates('<svg><path d="M0 0L10 0L10 10Z"/></svg>').candidates[0];assert.equal(p.classification,'unclassified');assert.equal(p.measurementEligible,false);});
