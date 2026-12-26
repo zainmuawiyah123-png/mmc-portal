@@ -25,6 +25,13 @@
 ### `feature/mmc-ai-v15-takeoff-bim-review`
 - Contains a small number of commits but is primarily a separate V15 source bundle and deployment/documentation material, not a safe direct integration base.
 
+## Work added to the isolated branch
+- Added the deterministic measurement kernel module from the reviewed historical source: average-end-area earthworks (cut/fill separately), prismoidal volume, rectangular concrete net volume with explicit void deductions, and reinforcement schedule weight by bar diameter and scheduled cut length.
+- Added focused tests for the above calculations and included them in `npm run test:mmc-ai`.
+- Adapted the quantity-record converter to preserve both array-shaped and named-object measurement inputs.
+- Added a real-kernel-to-quantity-record integration test using the prismoidal calculation.
+- Unsupported measurement method names are rejected rather than silently classified as a generic rule-based calculation.
+
 ## Integration decision
 Use current `main` as the only integration base. Port individual, reviewed MMC AI modules and tests from historical branches as isolated changes. Do not merge historical branches or replace current MMC AI routes/UI wholesale.
 
