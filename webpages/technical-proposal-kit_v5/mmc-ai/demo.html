@@ -128,7 +128,7 @@ function parseDXF(text){
 async function processDXF(text){
  run.disabled=true;sample.disabled=true;state.textContent='جارٍ تحليل كيانات DXF محليًا…';
  try{
-  if(!/SECTION[\\s\\S]*ENTITIES/i.test(text))throw new Error('لم يتم العثور على قسم ENTITIES في ملف DXF النصي.');
+  if(!/SECTION[\s\S]*ENTITIES/i.test(text))throw new Error('لم يتم العثور على قسم ENTITIES في ملف DXF النصي.');
   const parsed=parseDXF(text),rows=parsed.rows;
   if(!rows.length)throw new Error('لم نعثر على كيانات هندسية مدعومة. الأنواع غير المدعومة موضحة أدناه.');
   const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3}),safe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
