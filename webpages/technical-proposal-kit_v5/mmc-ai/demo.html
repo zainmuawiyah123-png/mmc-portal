@@ -57,7 +57,7 @@ function parseDXF(text){
    if(code===10)block.base.x=num(val);
    if(code===20)block.base.y=num(val);
   }else if(record.type==='VERTEX'){
-   if(code===10)record.vertexX=num(val);else if(code===20)record.vertexY=num(val);else record.values.push([code,val]);
+   if(code===10){record.vertexX=num(val);record.values.push([code,val])}else if(code===20){record.vertexY=num(val);record.values.push([code,val])}else record.values.push([code,val]);
   }else record.values.push([code,val]);
   if(section==='BLOCKS'&&block&&record.type!=='BLOCK'&&record.type!=='ENDBLK'&&record.type==='VERTEX'){}
   if(section==='BLOCKS'&&block&&record.type==='BLOCK'){}
@@ -95,7 +95,7 @@ function parseDXF(text){
    if((e.type==='CIRCLE'||e.type==='ARC')&&!uniform){unsupported['NON_UNIFORM_BLOCK_CIRCLE_OR_ARC']=(unsupported['NON_UNIFORM_BLOCK_CIRCLE_OR_ARC']||0)+1;return}
    if(e.type==='CIRCLE'||e.type==='ARC'){for(let i=0;i<vals.length;i++)if(vals[i][0]===40)vals[i][1]=String(num(vals[i][1])*Math.abs(scaleInfo.sx))}
    if(e.type==='LWPOLYLINE'){for(let i=0;i<vals.length;i++)if(vals[i][0]===42)vals[i][1]=String(num(vals[i][1])*(scaleInfo.sx<0?-1:1)*(scaleInfo.sy<0?-1:1))}
-   const p=transformed({...e,values:vals},xfm);expanded.push(p);return
+   const pointTransform=xfm;const vectorTransform=(e.type==='LINE')?xfm:(p=>p);const p=transformed({...e,values:vals},pointTransform,vectorTransform);expanded.push(p);return
   }
   const name=one(e,2),b=blocks[name];if(!b){unsupported['INSERT_UNRESOLVED']=(unsupported['INSERT_UNRESOLVED']||0)+1;return}
   const ins={x:n(e,10),y:n(e,20)},sx=n(e,41,1),sy=n(e,42,1),rot=n(e,50)*Math.PI/180,cols=Math.max(1,Math.min(100,n(e,70,1))),rows=Math.max(1,Math.min(100,n(e,71,1))),dx=n(e,44),dy=n(e,45),insertLayer=one(e,8)||inheritedLayer;
