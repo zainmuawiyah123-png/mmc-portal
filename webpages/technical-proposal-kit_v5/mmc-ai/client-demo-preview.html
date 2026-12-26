@@ -28,7 +28,7 @@
 <button data-view="assistant"><span class="ico">✧</span>المساعد الهندسي</button>
 <button data-view="reports"><span class="ico">▥</span>التقارير ومؤشرات الأداء</button>
 </nav></div><div class="side-note">حساب ديمو العميل<br>جميع الأقسام ظاهرة لاستعراض تجربة البوابة.<br>لا يتم هنا استخدام بيانات إنتاج أو حسابات مدفوعة.</div></aside>
-<main class="main"><header class="top"><div class="crumb">MMC / الذكاء الإنشائي / <b id="crumb">لوحة التحكم</b></div><div style="display:flex;gap:10px;align-items:center"><span class="pill">معاينة ديمو العميل</span><span style="font-size:11px;color:#9bb0c4">حساب ديمو</span></div></header>
+<main class="main"><header class="top"><div class="crumb">MMC / الذكاء الإنشائي / <b id="crumb">لوحة التحكم</b></div><div style="display:flex;gap:10px;align-items:center"><button class="btn" id="languageToggle" type="button" onclick="toggleLanguage()">English</button><span class="pill" data-i18n="preview">معاينة ديمو العميل</span><span style="font-size:11px;color:#9bb0c4" data-i18n="demoAccount">حساب ديمو</span></div></header>
 <div class="content"><div class="hero"><div><div class="eyebrow">CONSTRUCTION INTELLIGENCE PLATFORM</div><h1 id="heading">مرحباً بك في MMC AI</h1><p id="subheading">مساحة موحدة لإدارة المشروع من المخططات والكميات إلى التكلفة والتنفيذ والمخاطر.</p></div><div class="actions"><button class="btn" onclick="showView('dashboard')">الرئيسية</button><button class="btn primary" onclick="showView('projects')">＋ ابدأ مشروعاً تجريبياً</button></div></div>
 <div class="banner"><div><b>تجربة عميل واحدة تشمل البوابة كاملة</b><p>استكشف الأقسام من القائمة، وانتقل بينها كما في مساحة العمل الموحدة.</p></div><strong>DEMO ACCOUNT · SEPARATE FROM LOGIN ACCOUNT</strong></div>
 <section id="view-dashboard" class="section-view active">
@@ -70,5 +70,58 @@
 function showView(name){document.querySelectorAll('.section-view').forEach(x=>x.classList.remove('active'));const target=document.getElementById('view-'+name);if(target)target.classList.add('active');document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===name));const btn=document.querySelector('#nav button[data-view="'+name+'"]');const title=btn?btn.textContent.trim():'لوحة التحكم';document.getElementById('crumb').textContent=title;document.getElementById('heading').textContent=name==='dashboard'?'مرحباً بك في MMC AI':title;document.getElementById('subheading').textContent=name==='dashboard'?'مساحة موحدة لإدارة المشروع من المخططات والكميات إلى التكلفة والتنفيذ والمخاطر.':'استعرض هذا القسم ضمن تجربة البوابة الموحدة.';window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelectorAll('#nav button').forEach(x=>x.addEventListener('click',()=>showView(x.dataset.view)));
 function toast(s){const t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
+
+const translations={
+"مساحة العمل":"Workspace","لوحة التحكم":"Dashboard","المشاريع ومساحات العمل":"Projects & Workspaces","المخططات الهندسية":"Engineering Drawings","حصر الكميات":"Quantity Takeoff","جدول الكميات والتسعير":"BOQ & Pricing","الوثائق والملفات":"Documents & Files","نماذج BIM والتنسيق":"BIM Models & Coordination","البرنامج الزمني والمسار الحرج":"Schedule & Critical Path","العقود والمطالبات":"Contracts & Claims","المخاطر والتقارير":"Risks & Reports","صور الموقع والتقدم":"Site Photos & Progress","الفريق والصلاحيات":"Team & Permissions","المساعد الهندسي":"Engineering Assistant","التقارير ومؤشرات الأداء":"Reports & KPIs",
+"حساب ديمو العميل":"Client Demo Account","جميع الأقسام ظاهرة لاستعراض تجربة البوابة.":"All sections are available to explore the portal.","لا يتم هنا استخدام بيانات إنتاج أو حسابات مدفوعة.":"No production data or paid accounts are used here.",
+"معاينة ديمو العميل":"Client Demo Preview","حساب ديمو":"Demo Account","مرحباً بك في MMC AI":"Welcome to MMC AI","مساحة موحدة لإدارة المشروع من المخططات والكميات إلى التكلفة والتنفيذ والمخاطر.":"A unified workspace for drawings, quantities, cost, delivery and project risks.",
+"الرئيسية":"Home","＋ ابدأ مشروعاً تجريبياً":"＋ Start a Demo Project","تجربة عميل واحدة تشمل البوابة كاملة":"One client demo covering the entire portal","استكشف الأقسام من القائمة، وانتقل بينها كما في مساحة العمل الموحدة.":"Explore the sections from the menu and move through the unified workspace.","جميع أقسام MMC AI":"All MMC AI Sections","المشاريع التجريبية":"Demo Projects","مساحة عمل واحدة":"One workspace","أقسام البوابة":"Portal Sections","متاحة للاستعراض":"Available to explore","حالة التجربة":"Demo Status","متاحة":"Available","لم تبدأ بعد":"Not started","نوع الحساب":"Account Type","مخصص للتجربة وليس حساب الدخول التشغيلي":"For evaluation, not the operational login account",
+"إنشاء مشروع وإدارة بياناته وفريقه":"Create a project and manage its details and team","رفع المخططات ومراجعتها وتنظيمها":"Upload, review and organize drawings","قراءة المخططات واستخراج عناصر الحصر":"Read drawings and extract takeoff items","بنود الكميات والأسعار والتكلفة":"Quantity items, rates and cost","ملفات المشروع وسجل المستندات":"Project files and document register","نماذج ثلاثية الأبعاد وملاحظات التنسيق":"3D models and coordination notes","الأنشطة والاعتماديات والمسار الحرج":"Activities, dependencies and critical path","الأحداث والإشعارات والأثر الزمني والمالي":"Events, notices, time and cost impact","سجل المخاطر والتقييم وخطط المعالجة":"Risk register, assessment and mitigation plans","توثيق تقدم الأعمال بالصور":"Document work progress with photos","الأعضاء والأدوار وسجل النشاط":"Members, roles and activity log","أسئلة المشروع وتحليل السجلات المتاحة":"Project questions and available record analysis","ملخص المشروع ومؤشرات الأداء":"Project summary and performance indicators",
+"إعدادات المشروع":"Project Settings","مسار العمل المتكامل":"Integrated Workflow","01 · إنشاء المشروع":"01 · Create Project","الانطلاق":"Getting Started","02 · المخططات والحصر":"02 · Drawings & Takeoff","الهندسة":"Engineering","03 · BOQ والتكلفة":"03 · BOQ & Cost","التسعير":"Pricing","04 · الجدول والعقود":"04 · Schedule & Contracts","التنفيذ":"Delivery","05 · المخاطر والتقارير":"05 · Risks & Reports","الرقابة":"Control","ماذا تعني تجربة واحدة؟":"What does one demo mean?","يُمنح العميل مساحة تجربة موحدة للبوابة بأقسامها، وليس تجربة مستقلة لكل قسم. بعد استهلاك التجربة، يتطلب فتح التشغيل الكامل اشتراكاً مدفوعاً.":"The client receives one unified demo workspace across all sections, not a separate trial for each section. Full operational access requires a paid subscription after the demo is used.",
+"ابدأ مساحة مشروع تجريبي، وأدخل بياناته الأساسية واختر نوع المشروع والعملة.":"Start a demo project, enter its basic details, and choose the project type and currency.","اسم المشروع":"Project Name","مثال: مبنى إداري تجريبي":"Example: Demo Office Building","نوع المشروع":"Project Type","مبنى تجاري":"Commercial Building","سكني":"Residential","بنية تحتية":"Infrastructure","العملة":"Currency","إنشاء مشروع تجريبي":"Create Demo Project",
+"مكتبة مخططات المشروع ومراجعات الرسومات والإصدارات والتخصصات.":"Project drawing library, reviews, revisions and disciplines.","رفع PDF / DXF / صور المخططات · تصنيف معماري وإنشائي وكهرباء وميكانيك · سجل مراجعات المخطط.":"Upload PDF / DXF / drawing images · Architectural, structural, electrical and mechanical classification · Drawing revision history.","استعراض ملف":"Browse File",
+"مساحة عمل الحصر المرتبطة بمخططات المشروع وعناصره ونتائج المراجعة الهندسية.":"Takeoff workspace linked to project drawings, items and engineering reviews.","عناصر الحصر":"Takeoff Items","بانتظار المخطط":"Waiting for drawing","حالة المراجعة":"Review Status","غير منفذ":"Not processed","يدعم هذا القسم مسار الحصر بحسب صيغ الملفات والمحركات المتاحة. نتائج الحصر المقترحة تحتاج مراجعة واعتماد مهندس.":"This section supports takeoff workflows according to available file formats and engines. Suggested quantities require engineering review and approval.",
+"إدارة بنود BOQ وربطها بنتائج الحصر وتقدير التكلفة.":"Manage BOQ items, link them to takeoff results and estimate costs.","رمز البند":"Item Code","الوصف":"Description","الوحدة":"Unit","الكمية":"Quantity","السعر":"Rate","لا توجد بنود في المعاينة":"No items in this preview","＋ إضافة بند":"＋ Add Item",
+"مستندات المشروع وإصداراتها وبياناتها وسجل الرفع والتنزيل.":"Project documents, revisions, metadata and upload/download history.","قائمة ملفات المشروع · نوع الملف · الإصدار · الرافع · التاريخ · صلاحيات الوصول.":"Project file list · File type · Revision · Uploader · Date · Access permissions.",
+"مساحة النماذج ومراجع الإصدارات وسجل ملاحظات التنسيق.":"Model workspace, revision references and coordination issue log.","نماذج IFC / GLB وفق الدعم المتاح · سجل ملاحظات BIM · حالة المعالجة. عرض الهندسة وكشف التعارضات الآلي لا يُفترض توفرهما قبل اكتمال المحرك.":"IFC / GLB models where supported · BIM issue log · Processing status. Model viewing and automated clash detection are not implied until the engine is implemented.",
+"إضافة الأنشطة ومددها وعلاقاتها وتحليل CPM.":"Add activities, durations and dependencies, then analyze CPM.","النشاط":"Activity","المدة":"Duration","السابق":"Predecessor","الحالة":"Status","مثال توضيحي":"Illustrative example","غير منشأ":"Not created",
+"تسجيل الأحداث التعاقدية والإشعارات وأثر الوقت والتكلفة والمرفقات.":"Record contractual events, notices, time and cost impacts, and attachments.","سجل الأحداث · تاريخ الحدث والإشعار · بند العقد · الأثر الزمني · الأثر المالي · حالة المطالبة.":"Event log · Event and notice dates · Contract clause · Time impact · Cost impact · Claim status.",
+"تحديد المخاطر وتقييم الاحتمالية والأثر وخطط الاستجابة والمتابعة.":"Identify risks and assess probability, impact, response plans and follow-up.","سجل المخاطر · مستوى الخطورة · المالك · خطة المعالجة · الحالة.":"Risk register · Severity · Owner · Mitigation plan · Status.",
+"توثيق مرئي للموقع بحسب التاريخ والمشروع والتعليقات.":"Visual site records by date, project and comments.","معرض الصور · تاريخ الالتقاط · وصف الصورة · صورة الغلاف.":"Photo gallery · Capture date · Description · Cover image.",
+"أعضاء المشروع وأدوارهم وصلاحياتهم وسجل التدقيق.":"Project members, roles, permissions and audit log.","مالك المشروع · مدير المشروع · مهندس · حاسب كميات · مراجع · صلاحيات قراءة وتعديل.":"Project owner · Project manager · Engineer · Quantity surveyor · Reviewer · Read and edit permissions.",
+"واجهة المساعد للاستفسار عن بيانات المشروع وسجلاته.":"Assistant interface for questions about project data and records.","اكتب سؤالك عن المشروع":"Ask a question about the project","إرسال السؤال":"Send Question",
+"ملخص تنفيذي لمتابعة الكميات والتكلفة والبرنامج والمخاطر والعقود.":"Executive summary of quantities, cost, schedule, risks and contracts.","التكلفة":"Cost","التقدم":"Progress","المخاطر":"Risks","المطالبات":"Claims","لا توجد بيانات":"No data available",
+"هذه معاينة واجهة؛ إنشاء المشروع الفعلي سيتم في تجربة العميل المتصلة.":"This is a UI preview; actual project creation will be available in the connected client demo.","واجهة رفع توضيحية فقط في هذه المعاينة.":"File upload is illustrative only in this preview.","جدول توضيحي؛ لا تُحفظ بيانات في هذه المعاينة.":"Illustrative table; data is not saved in this preview.","المساعد في هذه الصفحة للمعاينة البصرية فقط.":"The assistant is visual-only in this preview.","استعرض هذا القسم ضمن تجربة البوابة الموحدة.":"Explore this section within the unified portal demo.","واجهة استعراضية مستقلة — لا تحفظ بيانات ولا تستهلك تجربة العميل":"Standalone visual preview — does not save data or consume the client demo"
+};
+let currentLang='ar';
+function toggleLanguage(){
+ currentLang=currentLang==='ar'?'en':'ar';
+ document.documentElement.lang=currentLang;
+ document.documentElement.dir=currentLang==='ar'?'rtl':'ltr';
+ document.getElementById('languageToggle').textContent=currentLang==='ar'?'English':'العربية';
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let node;while(node=walker.nextNode()){
+   const raw=node.nodeValue;const trimmed=raw.trim();
+   if(!trimmed)continue;
+   if(currentLang==='en' && translations[trimmed]) node.nodeValue=raw.replace(trimmed,translations[trimmed]);
+   else if(currentLang==='ar'){
+     const reverse=Object.keys(translations).find(k=>translations[k]===trimmed);
+     if(reverse)node.nodeValue=raw.replace(trimmed,reverse);
+   }
+ }
+ document.querySelectorAll('[placeholder]').forEach(el=>{
+  const val=el.getAttribute('placeholder');
+  if(currentLang==='en' && translations[val])el.setAttribute('placeholder',translations[val]);
+  else if(currentLang==='ar'){const k=Object.keys(translations).find(x=>translations[x]===val);if(k)el.setAttribute('placeholder',k);}
+ });
+ document.querySelectorAll('select option').forEach(el=>{
+  const val=el.textContent.trim();
+  if(currentLang==='en'&&translations[val])el.textContent=translations[val];
+  else if(currentLang==='ar'){const k=Object.keys(translations).find(x=>translations[x]===val);if(k)el.textContent=k;}
+ });
+ document.querySelectorAll('.nav button').forEach(el=>el.style.textAlign=currentLang==='ar'?'right':'left');
+ document.querySelectorAll('.table td,.table th').forEach(el=>el.style.textAlign=currentLang==='ar'?'right':'left');
+}
+
 </script>
 </body></html>
