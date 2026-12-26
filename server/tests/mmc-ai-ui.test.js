@@ -91,6 +91,19 @@ test('PDF preflight and preliminary text extraction are separate actions',()=>{
  assert.match(html,/This check validates file integrity only/);
 });
 
+test('PDF vector evidence endpoint is mounted, project-scoped and integrity-checked',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-documents.js'),'utf8');
+ const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ const extractor=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/pdf-vector-evidence.js'),'utf8');
+ const dockerfile=fs.readFileSync(path.join(__dirname,'../../Dockerfile'),'utf8');
+ assert.match(index,/app\.use\('\/api\/mmc-ai',\s*mmcAiDocumentRoutes\)/);
+ assert.match(routes,/\/projects\/:projectId\/documents\/:documentId\/extract\/vector/);
+ assert.match(routes,/timingSafeEqual/);
+ assert.match(routes,/pdf_vector_evidence_extracted/);
+ assert.match(extractor,/pdftocairo/);
+ assert.match(dockerfile,/poppler-utils/);
+});
+
 test('PDF structural takeoff is a separately labeled pilot and exposes source calculations and engineering review',()=>{
  assert.match(html,/PDF Concrete \+ Rebar Takeoff \(Pilot\)/);
  assert.match(html,/\/takeoff\/pdf/);
