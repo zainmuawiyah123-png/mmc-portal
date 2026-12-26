@@ -105,7 +105,7 @@ test('authenticated PDF takeoff persists traceable draft rows and blocks BOQ unt
  const uploaded=await upload('pdf-owner',projectId,'MMC_AI_Structural_Takeoff_Test.pdf',fixture);assert.equal(uploaded.status,201,JSON.stringify(uploaded.data));
  const docId=uploaded.data.document.id;
  const textResult=await call('pdf-owner','POST','/api/mmc-ai/projects/'+projectId+'/documents/'+docId+'/extract/text',{});
- assert.equal(textResult.status,200,JSON.stringify(textResult.data));assert.match(textResult.data.result.text,/STRUCTURAL ELEMENT SCHEDULE/);assert.equal(textResult.data.result.engine,'poppler-pdftotext-layout-v1');
+ assert.equal(textResult.status,200,JSON.stringify(textResult.data));assert.match(textResult.data.result.text,/STRUCTURAL ELEMENT SCHEDULE/);assert.equal(textResult.data.result.engine,'poppler-pdftotext-bbox-layout-v2');
  const runResponse=await call('pdf-owner','POST','/api/mmc-ai/projects/'+projectId+'/documents/'+docId+'/takeoff/pdf',{});
  assert.equal(runResponse.status,201,JSON.stringify(runResponse.data));const run=runResponse.data.run;
  assert.equal(run.status,'needs_review');assert.equal(run.summary.concrete_m3,12.24);assert.equal(run.summary.rebar_kg,892.78);assert.equal(run.items.length,7);
