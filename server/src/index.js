@@ -92,7 +92,7 @@ function createApp() {
     A.requireAuth(req,res,(err)=>{
       if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
       try {
-        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'contractor')) return next();
+        if(req.user.role==='admin') return next();
         const access=checkTrial(req.user,req);
         if(access.allowed) return next();
         return res.status(403).json({error:{code:'MMC_AI_ENTITLEMENT_REQUIRED',reason:access.reason,message:'يلزم تفعيل حساب الديمو أو اشتراك MMC AI مدفوع وفعّال.'}});
