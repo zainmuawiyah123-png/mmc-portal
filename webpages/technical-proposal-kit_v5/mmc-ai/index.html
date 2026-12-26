@@ -865,15 +865,17 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  const frame=document.querySelector('.drawing-workspace iframe');
  const locked=document.getElementById('mmcDxfLocked');
  if(!frame)return;
- fetch('/api/mmc-ai-demo/status',{credentials:'same-origin'}).then(async r=>{
-   if(!r.ok)return null;
-   return r.json();
- }).then(data=>{
+ // The first authenticated visit after email verification starts the one-time seven-day trial.
+ // The server remains authoritative: non-demo accounts receive no entitlement, and paid/admin
+ // accounts are returned as active without creating a trial row.
+ fetch('/api/mmc-ai-demo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'})
+  .then(async r=>{if(!r.ok)return null;return r.json();})
+  .then(data=>{
    if(!data||!data.active)return;
    if(locked)locked.hidden=true;
    frame.style.display='block';
    if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
- }).catch(()=>{});
+  }).catch(()=>{});
 })();
 </script>
 <script id="mmc-ai-paypal-checkout">
