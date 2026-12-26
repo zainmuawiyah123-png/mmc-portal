@@ -38,7 +38,7 @@ test('counts compact SVG command boundaries and lowercase relative commands', ()
   </svg>`;
   const page = inspectSvg(svg, 1);
   assert.equal(page.pathCommandCounts.M, 1);
-  assert.equal(page.pathCommandCounts.L, 1);
+  assert.equal(page.pathCommandCounts.L, 2); // absolute L plus relative l
   assert.equal(page.pathCommandCounts.H, 1);
   assert.equal(page.pathCommandCounts.V, 1);
   assert.equal(page.pathCommandCounts.C, 1);
