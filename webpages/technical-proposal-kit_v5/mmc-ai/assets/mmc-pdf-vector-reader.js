@@ -214,8 +214,9 @@
       const strings = tc.items.map(i => i.str).filter(Boolean);
       const joined = [strings.join(' ')];
       const candidates = detectScales(strings.concat(joined));
-      const denominator = userScale || (candidates[0] && candidates[0].denominator) || null;
-      const info = { pageNumber: pn, widthPt: r(vp.width), heightPt: r(vp.height), paperMm: [r(vp.width * PT_TO_MM), r(vp.height * PT_TO_MM)], textItems: strings.length, scale: { used: denominator, source: userScale ? 'user' : (denominator ? 'detected' : 'missing'), candidates }, pathsRead: 0, rows: 0 };
+      const pageOverride = options.pageScales && Number(options.pageScales[pn]) > 0 ? Number(options.pageScales[pn]) : null;
+      const denominator = pageOverride || userScale || (candidates[0] && candidates[0].denominator) || null;
+      const info = { pageNumber: pn, widthPt: r(vp.width), heightPt: r(vp.height), paperMm: [r(vp.width * PT_TO_MM), r(vp.height * PT_TO_MM)], textItems: strings.length, scale: { used: denominator, source: pageOverride ? 'page_override' : (userScale ? 'global_user' : (denominator ? 'detected' : 'missing')), candidates }, pathsRead: 0, rows: 0 };
       result.pages.push(info);
       result.hints.push(...detectHints(strings, pn));
       if (!denominator) { info.skipped = 'scale_required'; continue; }
