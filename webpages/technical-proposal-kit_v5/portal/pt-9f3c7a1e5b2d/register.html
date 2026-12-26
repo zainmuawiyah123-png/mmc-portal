@@ -173,7 +173,8 @@
   }
   populateCountries();
   roleSelect.addEventListener('change',function(){populateCountries();updateRoleIntro();});
-  if(params.get('purpose')==='tenders'){roleSelect.value='tenders';}
+  if(params.get('purpose')==='mmc_ai_demo'){roleSelect.value='contractor';}
+  else if(params.get('purpose')==='tenders'){roleSelect.value='tenders';}
   else if(params.get('role')==='buyer'){roleSelect.value='buyer';}
   else if(params.get('role')==='consultant'){roleSelect.value='consultant';}
   updateRoleIntro();
@@ -182,7 +183,10 @@
     verifyBtn.disabled=true;
     API.verifyEmail({email:registeredEmail,code:code}).then(function(){
       otpPanel.hidden=true;
-      if(params.get('purpose')==='tenders'){
+      if(params.get('purpose')==='mmc_ai_demo'){
+        showAlert(T('تم تأكيد البريد. الخطوة التالية: سجّل الدخول لفتح حساب الديمو وبدء الأيام السبعة.','Email verified. Next: sign in to open your Demo Account and start the seven-day trial.'),'ok');
+        setTimeout(function(){location.href='/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fmmc-ai%2Findex.html';},1400);
+      } else if(params.get('purpose')==='tenders'){
         showAlert(T('تم تأكيد البريد الإلكتروني. طلبك الآن بانتظار مراجعة واعتماد MMC. لن تُفتح العطاءات أو التنزيلات أو بوابة المقاول قبل الاعتماد والاشتراك المدفوع.','Email verified. Your request is now pending MMC approval. Tender listings, downloads and the contractor portal remain locked until approval and the required paid subscription.'),'ok');
       } else {
         showAlert(T('تم تأكيد البريد بنجاح. طلب حسابك الآن قيد مراجعة MMC، وسيُفتح الدخول بعد اعتماد الإدارة.','Email verified. Your account is now pending MMC review; sign-in opens after administrator approval.'),'ok');
@@ -222,7 +226,7 @@
     btn.disabled=true;
     btn.innerHTML='<span class="spinner"></span>'+T('جارٍ إنشاء الحساب…','Creating account…');
 
-    API.register({name:name, email:email, password:p1, company:company, role:role, country:country, accessPurpose:(selectedRole==='tenders'||params.get('purpose')==='tenders')?'tenders':undefined}).then(function(res){
+    API.register({name:name, email:email, password:p1, company:company, role:role, country:country, accessPurpose:params.get('purpose')==='mmc_ai_demo'?'mmc_ai_demo':((selectedRole==='tenders'||params.get('purpose')==='tenders')?'tenders':undefined)}).then(function(res){
       registeredEmail=res.email||email.toLowerCase();
       form.hidden=true; otpPanel.hidden=false;
       showAlert(res.mailSent
@@ -233,7 +237,10 @@
       if(err.code==='CONFLICT'){
         // Recovery path for an existing, unverified tender-directory account.
         // Keep the entered email and let the user request a fresh OTP without registering again.
-        if(params.get('purpose')==='tenders'){
+        if(params.get('purpose')==='mmc_ai_demo'){
+          registeredEmail=email.toLowerCase(); form.hidden=true; otpPanel.hidden=false;
+          showAlert(T('هذا البريد مسجّل بالفعل. سجّل الدخول إذا كان البريد مؤكداً، أو أعد إرسال رمز التحقق.','This email is already registered. Sign in if verified, or resend the verification code.'),'ok');
+        } else if(params.get('purpose')==='tenders'){
           registeredEmail=email.toLowerCase();
           form.hidden=true;
           otpPanel.hidden=false;

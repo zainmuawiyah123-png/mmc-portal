@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMC AI · مساحة حصر المخططات</title>
+<style>
+:root{color-scheme:dark;--bg:#081726;--panel:#10243a;--line:#29445e;--text:#edf4fa;--muted:#a8bacb;--accent:#65b6a0;--warn:#e8b66b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.7 system-ui,Arial,sans-serif}
+main{max-width:1180px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:25px;margin:0}h2{font-size:17px;margin:0 0 12px}.muted,.note{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px;margin:14px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}select,input,button{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px 11px;background:#0a1b2c;color:var(--text)}
+input[type=file]{max-width:100%}button{cursor:pointer;background:#17344b}button.primary{background:#17614f;border-color:#287e68}button:disabled{opacity:.55;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:right;padding:9px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:#b8d5df;font-weight:600}
+.tablewrap{overflow:auto}.alias{min-width:160px;width:100%}.status{color:var(--warn)}.msg{padding:10px;border-radius:8px;background:#0a1b2c;margin-top:10px;white-space:pre-wrap}
+a{color:#9dd7c6}.small{font-size:12px}.hidden{display:none}
+</style>
+</head>
+<body><main>
+<header class="top"><div><div class="muted small">MMC · CONSTRUCTION INTELLIGENCE</div><h1>مساحة حصر المخططات الهندسية</h1><div class="muted">وحدة مستقلة داخل MMC AI — مرتبطة بمشاريع العميل وملفاته</div></div><a href="/mmc-ai/">العودة إلى بوابة MMC AI</a></header>
+<section class="panel">
+<h2>1 · اختر المشروع</h2><div class="row"><select id="project" style="min-width:260px"><option value="">جارٍ تحميل المشاريع...</option></select><button id="refresh">تحديث</button></div><div id="projectMsg" class="msg">يتم تحميل مشاريع حسابك.</div>
+</section>
+<section class="panel">
+<h2>2 · رفع المخطط إلى المشروع</h2><div class="row"><input id="file" type="file" accept=".dxf,application/dxf"><button id="upload" class="primary" disabled>رفع ملف DXF</button></div><p class="note small">في هذه المرحلة، مسار الحصر الهندسي المباشر يدعم DXF النصي فقط. يمكن أن توجد ملفات PDF والصور في مساحة المستندات، لكن لا نشغّل عليها هذا المحرك.</p><div id="uploadMsg" class="msg">اختر مشروعاً أولاً.</div>
+</section>
+<section class="panel">
+<h2>3 · مخططات المشروع</h2><div id="documents" class="muted">اختر مشروعاً لعرض ملفاته.</div>
+</section>
+<section class="panel">
+<h2>4 · نتيجة الحصر وجدول الكميات الأولي</h2><div id="runMsg" class="msg">لم يتم تشغيل الحصر بعد.</div><div id="result" class="tablewrap"></div><div class="row" style="margin-top:12px"><button id="csv" disabled>تصدير CSV</button><button id="approve" disabled class="primary">اعتماد نتيجة الحصر بعد المراجعة</button><button id="reject" disabled>رفض النتيجة</button></div><p class="note small">كل الكميات أولية ولا تصبح بنود BOQ معتمدة إلا بعد اعتماد المراجع. تعديل اسم الطبقة هنا ينعكس في التصدير ووصف بند BOQ الذي تنشئه لاحقاً؛ ويظل اسم الطبقة الأصلي محفوظاً داخل سجل الحصر لأغراض التدقيق.</p>
+</section>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ let projectId=null,documents=[],activeRun=null,items=[],runStatus='';
+ const msg=(id,t)=>{$(id).textContent=t;};
+ const api=async(url,opts={})=>{const r=await fetch(url,{credentials:'same-origin',...opts});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.message||d.error||('HTTP '+r.status));return d;};
+ async function loadProjects(){
+  try{const d=await api('/api/mmc-ai/projects');const sel=$('project');sel.replaceChildren();if(!d.projects?.length){sel.add(new Option('لا توجد مشاريع',''));projectId=null;setEnabled(false);msg('projectMsg','أنشئ مشروعاً أولاً من بوابة MMC AI.');return;}
+   for(const p of d.projects)sel.add(new Option(p.name,p.id));
+   projectId=sel.value=d.projects[0].id;setEnabled(true);await loadDocuments();
+   msg('projectMsg','تم تحميل المشاريع من حسابك. لا يتم عرض إلا المشاريع التي تملك صلاحية الوصول إليها.');
+  }catch(e){$('project').replaceChildren(new Option('تعذر تحميل المشاريع',''));setEnabled(false);msg('projectMsg',e.message);}
+ }
+ function setEnabled(on){$('upload').disabled=!on;$('file').disabled=!on;}
+ async function loadDocuments(){
+  if(!projectId)return;try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents');documents=d.documents||[];const host=$('documents');host.replaceChildren();
+   if(!documents.length){host.textContent='لا توجد مخططات مرفوعة لهذا المشروع.';return;}
+   const table=document.createElement('table'),thead=document.createElement('thead'),tr=document.createElement('tr');['اسم الملف','الصيغة','الحجم','الإجراء'].forEach(x=>{const th=document.createElement('th');th.textContent=x;tr.append(th)});thead.append(tr);table.append(thead);const body=document.createElement('tbody');
+   for(const doc of documents){const row=document.createElement('tr');for(const v of [doc.original_name,doc.file_ext.toUpperCase(),(doc.size_bytes/1048576).toFixed(2)+' MB']){const td=document.createElement('td');td.textContent=v;row.append(td)}
+    const td=document.createElement('td');if(doc.file_ext==='.dxf'){const b=document.createElement('button');b.textContent='تشغيل الحصر';b.addEventListener('click',()=>runTakeoff(doc));td.append(b)}else{td.textContent='الحصر غير متاح لهذه الصيغة حالياً'}row.append(td);body.append(row);
+   }table.append(body);host.append(table);
+  }catch(e){msg('documents',e.message)}
+ }
+ $('project').addEventListener('change',async()=>{projectId=$('project').value;setEnabled(!!projectId);activeRun=null;items=[];$('result').replaceChildren();$('approve').disabled=$('reject').disabled=$('csv').disabled=true;msg('runMsg','اختر مخططاً لتشغيل الحصر.');await loadDocuments();});
+ $('refresh').addEventListener('click',loadProjects);
+ $('upload').addEventListener('click',async()=>{const f=$('file').files?.[0];if(!projectId||!f){msg('uploadMsg','اختر مشروعاً وملف DXF.');return;}if(f.size>25*1024*1024){msg('uploadMsg','الحد الأقصى 25 ميغابايت.');return;}
+  const fd=new FormData();fd.append('file',f);$('upload').disabled=true;msg('uploadMsg','جارٍ رفع الملف إلى مساحة المشروع الآمنة...');
+  try{await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents',{method:'POST',body:fd});msg('uploadMsg','تم حفظ الملف في المشروع. لم يبدأ التحليل تلقائياً؛ اختر تشغيل الحصر من قائمة المخططات.');$('file').value='';await loadDocuments();}
+  catch(e){msg('uploadMsg',e.message)}finally{$('upload').disabled=false;}
+ });
+ async function runTakeoff(doc){
+  msg('runMsg','جارٍ تشغيل محرك DXF وحفظ النتيجة في سجل المشروع...');
+  try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents/'+encodeURIComponent(doc.id)+'/takeoff/dxf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   activeRun=d.run;items=(d.run.items||[]).map(x=>({...x,displayLayer:x.layer||'0'}));runStatus=d.run.status;renderResult();
+   msg('runMsg','اكتمل التحليل الأولي. العناصر المقروءة: '+(d.run.summary?.supportedEntities??items.length)+' · العناصر غير المدعومة: '+(d.run.summary?.unsupportedEntities??0)+' · الحالة: بحاجة إلى مراجعة هندسية.');
+  }catch(e){msg('runMsg',e.message)}
+ }
+ function renderResult(){
+  const host=$('result');host.replaceChildren();if(!items.length){host.textContent='لم ينتج المحرك عناصر قابلة للقياس.';return;}
+  const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');
+  ['العنصر','اسم الطبقة القابل للتعديل','الكمية الهندسية','الوحدة','إضافة إلى BOQ'].forEach(x=>{const th=document.createElement('th');th.textContent=x;hr.append(th)});head.append(hr);table.append(head);
+  const body=document.createElement('tbody');
+  items.forEach((it,i)=>{const tr=document.createElement('tr');const ent=document.createElement('td');ent.textContent=it.entity||it.entity_type||'—';tr.append(ent);
+   const name=document.createElement('td'),input=document.createElement('input');input.className='alias';input.value=it.displayLayer;input.addEventListener('input',()=>it.displayLayer=input.value);name.append(input);tr.append(name);
+   for(const v of [it.quantity,it.unit]){const td=document.createElement('td');td.textContent=String(v);tr.append(td)}
+   const action=document.createElement('td'),add=document.createElement('button');add.textContent='إضافة بعد الاعتماد';add.disabled=runStatus!=='approved';add.addEventListener('click',()=>addToBoq(it));action.append(add);tr.append(action);body.append(tr);
+  });table.append(body);host.append(table);$('csv').disabled=false;$('approve').disabled=$('reject').disabled=false;
+ }
+ async function review(status){
+  if(!activeRun)return;try{await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/takeoff/runs/'+encodeURIComponent(activeRun.id)+'/review',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+   runStatus=status;msg('runMsg',status==='approved'?'اعتمد المراجع نتيجة الحصر. يمكن الآن إضافة البنود إلى BOQ.':'تم رفض نتيجة الحصر.');renderResult();$('approve').disabled=$('reject').disabled=true;
+  }catch(e){msg('runMsg',e.message+' (قد تكون صلاحية الاعتماد مخصصة للمالك أو مدير المشروع أو المراجع).');}
+ }
+ $('approve').addEventListener('click',()=>review('approved'));$('reject').addEventListener('click',()=>review('rejected'));
+ async function addToBoq(it){
+  const desc=(it.displayLayer||it.entity||'عنصر DXF').trim();const rate=prompt('أدخل سعر الوحدة لهذا البند (يمكن تركه صفراً):','0');if(rate===null)return;
+  try{await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/boq',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({description:desc,unit:it.unit,quantity:it.quantity,rate:Number(rate),sourceTakeoffItemId:it.id})});alert('تمت إضافة البند إلى BOQ المشروع.');}
+  catch(e){alert(e.message)}
+ }
+ $('csv').addEventListener('click',()=>{if(!items.length)return;const rows=[['Element','Layer name','Quantity','Unit'],...items.map(x=>[x.entity||x.entity_type||'',x.displayLayer,x.quantity,x.unit])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='MMC-AI-DXF-BOQ-draft.csv';a.click();URL.revokeObjectURL(url);});
+ loadProjects();
+})();
+</script></main></body></html>

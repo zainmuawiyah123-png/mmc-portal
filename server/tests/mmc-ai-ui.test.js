@@ -10,6 +10,13 @@ const html=fs.readFileSync(path.join(webRoot,'mmc-ai/index.html'),'utf8');
 const homeAr=fs.readFileSync(path.join(webRoot,'index-ar.html'),'utf8');
 const homeEn=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
 
+test('MMC AI entry serves the local branch workspace instead of redirecting to staging',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ assert.match(index,/app\.get\(\['\/mmc-ai', '\/mmc-ai\/', '\/mmc-ai\/index\.html'\], \(req, res, next\) =>/);
+ assert.match(index,/sendFromWeb\('mmc-ai\/index\.html', res, next\)/);
+ assert.doesNotMatch(index,/res\.redirect\(302, 'https:\/\/mmc-ai-staging\.onrender\.com\/mmc-ai\/index\.html/);
+});
+
 test('MMC AI is linked from both production-language home screens',()=>{
   assert.match(homeAr, /href="\/?mmc-ai\/index\.html"/);
   assert.match(homeEn, /href="\/?mmc-ai\/index\.html"/);
@@ -91,6 +98,19 @@ test('PDF preflight and preliminary text extraction are separate actions',()=>{
  assert.match(html,/This check validates file integrity only/);
 });
 
+test('PDF vector evidence endpoint is mounted, project-scoped and integrity-checked',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-documents.js'),'utf8');
+ const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ const extractor=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/pdf-vector-evidence.js'),'utf8');
+ const dockerfile=fs.readFileSync(path.join(__dirname,'../../Dockerfile'),'utf8');
+ assert.match(index,/app\.use\('\/api\/mmc-ai',\s*mmcAiDocumentRoutes\)/);
+ assert.match(routes,/\/projects\/:projectId\/documents\/:documentId\/extract\/vector/);
+ assert.match(routes,/timingSafeEqual/);
+ assert.match(routes,/pdf_vector_evidence_extracted/);
+ assert.match(extractor,/pdftocairo/);
+ assert.match(dockerfile,/poppler-utils/);
+});
+
 test('PDF structural takeoff is a separately labeled pilot and exposes source calculations and engineering review',()=>{
  assert.match(html,/PDF Concrete \+ Rebar Takeoff \(Pilot\)/);
  assert.match(html,/\/takeoff\/pdf/);
@@ -119,4 +139,17 @@ test('plans modal is beside the language switch and preserves approved subscript
  assert.match(html,/id="selectProPlan"/);
  assert.match(html,/\$30/);
  assert.match(html,/payment collection, account entitlement enforcement and automatic activation are not connected yet/i);
+});
+
+test('public MMC AI preview entry is isolated from authenticated project APIs',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ const demo=fs.readFileSync(path.join(__dirname,'../../webpages/mmc-ai/demo.html'),'utf8');
+ assert.match(index,/app\\.get\\(\\['\\/mmc-ai\\/demo', '\\/mmc-ai\\/demo\\/'\\], \\(req, res, next\\) => sendFromWeb\\('mmc-ai\\/demo\\.html', res, next\\)\\)/);
+ assert.match(demo,/معاينة مستقلة — دون تسجيل دخول/);
+ assert.match(demo,/الإنشائي/);
+ assert.match(demo,/المعماري/);
+ assert.match(demo,/الكهرباء/);
+ assert.match(demo,/الميكانيك/);
+ assert.match(demo,/لا تعرض هذه المعاينة كميات وهمية/);
+ assert.doesNotMatch(demo,/fetch\\(['"]\\/api\\/mmc-ai/);
 });
