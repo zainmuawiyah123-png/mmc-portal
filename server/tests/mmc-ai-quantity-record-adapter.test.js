@@ -29,3 +29,12 @@ test('refuses to create quantity record without formula inputs or source evidenc
   assert.throws(() => quantityRecordFromMeasurement(base), /explicit calculation inputs/);
   assert.throws(() => quantityRecordFromMeasurement({ ...base, measurement: { ...base.measurement, inputs: [{ routeId: 'R1' }] }, sources: [] }), /at least one source/);
 });
+
+test('rejects an unknown measurement method instead of silently downgrading it', () => {
+  assert.throws(() => quantityRecordFromMeasurement({
+    id: 'Q-102', projectId: 'P-100', discipline: 'electrical', system: 'unknown',
+    description: 'Unknown measurement', unit: 'm', quantity: 1,
+    measurement: { method: 'invented_method', ruleId: 'X-1', ruleVersion: '1', formula: 'x', inputs: [{ value: 1 }] },
+    sources: [{ documentId: 'E-02', revision: 'A', sheetOrPage: 'E-102' }]
+  }), /unsupported measurement.method/);
+});
