@@ -18,6 +18,18 @@
 <div id="state" class="state" aria-live="polite">لم يتم اختيار ملف بعد.</div><div id="result" class="result"></div>
 <div class="notice"><b>حدود الدقة:</b> قارئ DXF النصي يدعم LINE وLWPOLYLINE وPOLYLINE وCIRCLE وARC وELLIPSE، ويفك INSERT/BLOCKS عندما تتوفر تعريفاتها وتحويلاتها المدعومة. يكتشف حلقات حدود HATCH لكنه لا يعتمد مساحة الحشوة ولا يخصم الفتحات الداخلية. لا يدعم SPLINE أو XREF أو DWG الثنائي مباشرة؛ يلزم تحويل DWG إلى DXF صالح أولاً. لا يصنف العنصر هندسيًا بشكل نهائي ولا يستنتج التسليح من رموز النص. النتائج أولية بوحدات الرسم، ويجب معايرة الوحدات ومراجعة الطبقات قبل اعتماد BOQ.</div>
 </section>
+<section class="card wide" id="quantity-engine">
+<h2>محرك حساب الكميات الإنشائية — اختبار بارامتري</h2>
+<p class="muted">يحوّل الأبعاد الهندسية المؤكدة إلى كميات. هذه الحاسبة لا تستنتج الأبعاد من الرسم تلقائياً؛ أدخل الأبعاد المستخرجة والمراجعة. الوحدات بالمتر، والنتائج أولية قبل مراجعة المهندس.</p>
+<div class="grid">
+<div class="card"><h3>الأعمدة</h3><label>العدد <input id="q-col-count" type="number" min="0" step="1" value="4"></label><label>العرض (م) <input id="q-col-w" type="number" min="0" step="0.01" value="0.4"></label><label>العمق (م) <input id="q-col-d" type="number" min="0" step="0.01" value="0.4"></label><label>الارتفاع (م) <input id="q-col-h" type="number" min="0" step="0.01" value="3"></label></div>
+<div class="card"><h3>الجدران الخرسانية</h3><label>الطول الكلي (م) <input id="q-wall-l" type="number" min="0" step="0.01" value="20"></label><label>الارتفاع (م) <input id="q-wall-h" type="number" min="0" step="0.01" value="3"></label><label>السماكة (م) <input id="q-wall-t" type="number" min="0" step="0.01" value="0.2"></label><label>مساحة الفتحات (م²) <input id="q-wall-open" type="number" min="0" step="0.01" value="4"></label></div>
+<div class="card"><h3>البلاطات</h3><label>المساحة (م²) <input id="q-slab-a" type="number" min="0" step="0.01" value="120"></label><label>السماكة (م) <input id="q-slab-t" type="number" min="0" step="0.01" value="0.18"></label></div>
+</div>
+<div class="actions"><button id="q-calc" class="primary" type="button">احسب الكميات</button><button id="q-reset" type="button">إعادة القيم التجريبية</button></div>
+<div id="q-output" class="state" aria-live="polite">أدخل الأبعاد ثم اضغط احسب الكميات.</div>
+<p class="muted">المعادلات: الأعمدة = العدد × العرض × العمق × الارتفاع. الجدران = (الطول × الارتفاع − الفتحات) × السماكة. البلاطات = المساحة × السماكة. لا يشمل الحساب حديد التسليح أو خصومات التقاطعات أو الشدات المعقدة أو الهالك.</p>
+</section>
 <section class="card wide"><h2>قارئ PDF الهندسي — استخراج هندسة المخطط</h2>
 <p class="muted">يقرأ صفحات PDF المتجهي المصدّرة من CAD/BIM، ويستخرج المسارات والخطوط والمضلعات آلياً. يكتشف مقياس الرسم المدوّن أو أدخله يدوياً؛ لن يحسب أمتاراً عند غياب المقياس. الملفات الممسوحة ضوئياً تحتاج OCR ورؤية حاسوبية، ولا تُعامل كأنها مخطط متجهي.</p>
 <div class="actions"><input id="vectorPdfFile" type="file" accept=".pdf,application/pdf"><label>مقياس الرسم 1:<input id="vectorScale" type="number" min="1" max="5000" step="1" placeholder="مثال 100" style="width:110px;margin-right:8px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><button id="vectorRun" class="primary" disabled>قراءة هندسة المخطط وحساب الأطوال والمساحات</button></div>
@@ -207,5 +219,28 @@ async function calculate(pageScales){
 }
 run.addEventListener('click',async()=>{const f=file.files?.[0];if(!f)return;run.disabled=true;state.textContent='تحميل قارئ PDF وقراءة المسارات…';result.innerHTML='';try{lastBytes=new Uint8Array(await f.arrayBuffer());lastPdfjs=await window.MmcPdf.loadPdfJs();await calculate({})}catch(e){state.textContent='تعذر تحليل PDF: '+e.message;result.innerHTML=''}finally{run.disabled=false}});
 apply.addEventListener('click',async()=>{if(!lastBytes||!lastPdfjs)return;const pageScales={};inputs.querySelectorAll('input[data-page]').forEach(el=>{const n=Number(el.value);if(n>0)pageScales[el.dataset.page]=n});apply.disabled=true;run.disabled=true;try{await calculate(pageScales)}catch(e){state.textContent='تعذر إعادة الحساب: '+e.message}finally{apply.disabled=false;run.disabled=false}});
-})();</script>
+})();
+const qIds=['q-col-count','q-col-w','q-col-d','q-col-h','q-wall-l','q-wall-h','q-wall-t','q-wall-open','q-slab-a','q-slab-t'];
+const qDefaults={'q-col-count':4,'q-col-w':0.4,'q-col-d':0.4,'q-col-h':3,'q-wall-l':20,'q-wall-h':3,'q-wall-t':0.2,'q-wall-open':4,'q-slab-a':120,'q-slab-t':0.18};
+const qVal=id=>{const el=document.getElementById(id),v=Number(el.value);return Number.isFinite(v)&&v>=0?v:NaN};
+const qFmt=v=>v.toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+function calculateQuantities(){
+ const v=Object.fromEntries(qIds.map(id=>[id,qVal(id)])),out=document.getElementById('q-output');
+ if(Object.values(v).some(x=>!Number.isFinite(x))){out.textContent='تحقق من إدخال أرقام صحيحة غير سالبة.';return}
+ const col=v['q-col-count']*v['q-col-w']*v['q-col-d']*v['q-col-h'];
+ const grossWall=v['q-wall-l']*v['q-wall-h'],netWall=grossWall-v['q-wall-open'];
+ if(netWall<0){out.textContent='مساحة الفتحات أكبر من مساحة الجدار؛ راجع الأبعاد.';return}
+ const wall=netWall*v['q-wall-t'],slab=v['q-slab-a']*v['q-slab-t'];
+ const total=col+wall+slab;
+ out.innerHTML='<b>نتيجة الحساب البارامتري — ليست كمية مستخرجة آلياً من الرسم</b><table><thead><tr><th>البند</th><th>طريقة الحساب</th><th>الكمية (م³)</th></tr></thead><tbody>'+
+ '<tr><td>خرسانة الأعمدة</td><td>العدد × العرض × العمق × الارتفاع</td><td>'+qFmt(col)+'</td></tr>'+
+ '<tr><td>خرسانة الجدران</td><td>(الطول × الارتفاع − الفتحات) × السماكة</td><td>'+qFmt(wall)+'</td></tr>'+
+ '<tr><td>خرسانة البلاطات</td><td>المساحة × السماكة</td><td>'+qFmt(slab)+'</td></tr>'+
+ '<tr><th colspan="2">الإجمالي</th><th>'+qFmt(total)+'</th></tr></tbody></table>'+
+ '<p>مساحة الجدار الإجمالية: '+qFmt(grossWall)+' م²؛ الصافية بعد الفتحات: '+qFmt(netWall)+' م².</p>';
+}
+document.getElementById('q-calc').addEventListener('click',calculateQuantities);
+document.getElementById('q-reset').addEventListener('click',()=>{for(const [id,value] of Object.entries(qDefaults))document.getElementById(id).value=value;calculateQuantities()});
+calculateQuantities();
+</script>
 </body></html>
