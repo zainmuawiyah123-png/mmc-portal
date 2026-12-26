@@ -130,7 +130,7 @@ config.PAYPAL = {
     contractorEnterprise: v('PAYPAL_PLAN_CONTRACTOR_ENTERPRISE', ''),
     consultant20: v('PAYPAL_PLAN_CONSULTANT_20', ''),
     tenders10: v('PAYPAL_PLAN_TENDERS_10', ''),
-    mmcAiStandard: v('PAYPAL_PLAN_MMC_AI_STANDARD', 'P-50445892848099128NMN6QGI'),
+    mmcAiStandard: v('PAYPAL_PLAN_MMC_AI_STANDARD', ''),
     mmcAiProfessional: v('PAYPAL_PLAN_MMC_AI_PROFESSIONAL', '')
   },
   webhookId: v('PAYPAL_WEBHOOK_ID', ''),
