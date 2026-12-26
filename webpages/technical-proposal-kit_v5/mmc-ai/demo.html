@@ -524,6 +524,26 @@ pdfRun.addEventListener('click',async()=>{const file=pdfFile.files?.[0];if(!file
 (()=>{
 const file=document.getElementById('vectorPdfFile'),scale=document.getElementById('vectorScale'),run=document.getElementById('vectorRun'),state=document.getElementById('vectorState'),result=document.getElementById('vectorResult'),canvas=document.getElementById('vectorCanvas'),panel=document.getElementById('pageScalePanel'),inputs=document.getElementById('pageScaleInputs'),apply=document.getElementById('applyPageScales');
 let lastBytes=null,lastPdfjs=null;let lastVectorData=null;
+let previewMeta=null, selectedPlanRegion=null, dragStart=null;
+const regionInfo=document.createElement('div');regionInfo.className='notice';regionInfo.style.marginTop='10px';
+regionInfo.innerHTML='<b>فصل منطقة الرسم</b><p>اسحب مستطيلاً حول منطقة المخطط فقط، مع استبعاد إطار الورقة وجدول العنوان. سيُحسب عدد العناصر داخل التحديد دون تحويلها إلى كميات.</p><div id="planRegionStatus">لم يتم تحديد منطقة بعد.</div><button type="button" id="clearPlanRegion" style="margin-top:8px">إلغاء التحديد</button>';
+const canvasWrap=document.createElement('div');canvasWrap.style.cssText='position:relative;width:100%;margin-top:10px;touch-action:none;cursor:crosshair;';
+canvas.parentNode.insertBefore(canvasWrap,canvas);canvasWrap.appendChild(canvas);canvas.style.marginTop='0';
+const regionOverlay=document.createElement('div');regionOverlay.style.cssText='position:absolute;inset:0;pointer-events:none;box-sizing:border-box;';canvasWrap.appendChild(regionOverlay);canvasWrap.after(regionInfo);
+const regionBox=document.createElement('div');regionBox.style.cssText='position:absolute;display:none;border:2px solid #e87524;background:rgba(232,117,36,.12);pointer-events:none;';regionOverlay.appendChild(regionBox);
+function updateRegionCount(){
+ if(!selectedPlanRegion||!lastVectorData){document.getElementById('planRegionStatus').textContent='لم يتم تحديد منطقة بعد.';return;}
+ const [x1,y1,x2,y2]=selectedPlanRegion;
+ const rows=(lastVectorData.rows||[]).filter(row=>row.page===1);
+ const inside=rows.filter(row=>{const pts=row.geometry?.vertices||[row.geometry?.start,row.geometry?.end].filter(Boolean);if(!pts.length)return false;const cx=pts.reduce((a,q)=>a+q.x,0)/pts.length,cy=pts.reduce((a,q)=>a+q.y,0)/pts.length;return cx>=x1&&cx<=x2&&cy>=y1&&cy<=y2;});
+ document.getElementById('planRegionStatus').textContent='داخل المنطقة المحددة: '+inside.length.toLocaleString()+' من '+rows.length.toLocaleString()+' عنصر. أبعاد التحديد '+(x2-x1).toFixed(2)+' × '+(y2-y1).toFixed(2)+' م. لم تُحذف العناصر خارج التحديد.';
+}
+function setRegionBox(a,b){const r=canvas.getBoundingClientRect(),x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);regionBox.style.display='block';Object.assign(regionBox.style,{left:(x/r.width*100)+'%',top:(y/r.height*100)+'%',width:(w/r.width*100)+'%',height:(h/r.height*100)+'%'});return{x1:x*canvas.width/r.width,y1:y*canvas.height/r.height,x2:(x+w)*canvas.width/r.width,y2:(y+h)*canvas.height/r.height};}
+canvasWrap.addEventListener('pointerdown',e=>{if(!previewMeta||!lastVectorData)return;const r=canvas.getBoundingClientRect();dragStart={x:e.clientX-r.left,y:e.clientY-r.top};canvasWrap.setPointerCapture(e.pointerId);});
+canvasWrap.addEventListener('pointermove',e=>{if(!dragStart)return;const r=canvas.getBoundingClientRect();setRegionBox(dragStart,{x:e.clientX-r.left,y:e.clientY-r.top});});
+canvasWrap.addEventListener('pointerup',e=>{if(!dragStart)return;const r=canvas.getBoundingClientRect(),end={x:e.clientX-r.left,y:e.clientY-r.top},b=setRegionBox(dragStart,end);dragStart=null;if(b.x2-b.x1<12||b.y2-b.y1<12){regionBox.style.display='none';return;}const mpt=lastVectorData.pages.find(p=>p.pageNumber===1)?.metresPerPoint,sc=previewMeta.scale;if(!mpt||!sc)return;const x1=b.x1/sc*mpt,x2=b.x2/sc*mpt,y1=(canvas.height-b.y2)/sc*mpt,y2=(canvas.height-b.y1)/sc*mpt;selectedPlanRegion=[Math.min(x1,x2),Math.min(y1,y2),Math.max(x1,x2),Math.max(y1,y2)];updateRegionCount();});
+document.getElementById('clearPlanRegion').addEventListener('click',()=>{selectedPlanRegion=null;regionBox.style.display='none';updateRegionCount();});
+
 file.addEventListener('change',()=>{run.disabled=!(file.files&&file.files[0]);state.textContent=file.files?.[0]?'تم اختيار: '+file.files[0].name:'اختر ملف PDF متجهي.';result.innerHTML='';canvas.width=0;canvas.height=0;panel.style.display='none';lastBytes=null});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const discipline=s=>/struct|conc|rebar|steel|beam|column|slab|found|خرس|إنش|حديد/i.test(s)?'إنشائي':/arch|wall|door|window|floor|finish|معمار|جدار|باب/i.test(s)?'معماري':/elec|power|light|cable|socket|كهرب|إنارة/i.test(s)?'الكهرباء':/mech|hvac|duct|pipe|plumb|fire|ميكاني|مواسير/i.test(s)?'الميكانيك':'غير مصنف / لون PDF';
@@ -595,7 +615,7 @@ function renderResult(data){
 }
 async function calculate(pageScales){
  const data=await window.MmcPdf.readPdfDrawing(lastBytes,{pdfjsLib:lastPdfjs,scaleDenominator:Number(scale.value)||null,pageScales,maxRows:250000,maxPaths:400000,onProgress:p=>{state.textContent='قراءة الصفحة '+p.page+' من '+p.of+'…'}});
- if(data.pages.length) await window.MmcPdf.renderPagePreview(lastBytes,1,canvas,1200,lastPdfjs);
+ if(data.pages.length) previewMeta=await window.MmcPdf.renderPagePreview(lastBytes,1,canvas,1200,lastPdfjs);\n lastVectorData=data;selectedPlanRegion=null;regionBox.style.display='none';updateRegionCount();
  renderResult(data);
  const missing=data.pages.filter(p=>!p.scale.used).length,unverified=data.pages.filter(p=>p.scale.used&&p.scale.source!=='detected').length;
  state.textContent='اكتمل استخراج الهندسة. '+data.rows.length.toLocaleString()+' عنصر هندسي خام؛ '+missing+' صفحة بلا مقام مقياس، و'+unverified+' صفحة بمقياس مدخل غير متحقق منه. لا توجد كميات تنفيذية معتمدة.';
