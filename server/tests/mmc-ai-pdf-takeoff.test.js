@@ -18,6 +18,8 @@ const {createApp}=require('../src/index');
 const {closeDB,getDB}=require('../src/db');
 const {extractPdfTextPoppler}=require('../src/lib/mmc-ai/pdf-poppler-text');
 const {parseStructuralScheduleText}=require('../src/lib/mmc-ai/pdf-structural-takeoff');
+const {structuralPdfRowsToQuantityRecords}=require('../src/lib/mmc-ai/structural-pdf-quantity-bridge');
+const {compileBoq}=require('../src/lib/mmc-ai/boq-compiler');
 const fixturePath=path.join(__dirname,'fixtures/MMC_AI_Structural_Takeoff_Test.pdf');
 const fixture=fs.readFileSync(fixturePath);
 let server,base;
@@ -36,7 +38,7 @@ async function call(user,method,url,body){
 async function register(name){
  const email=name+'-'+nonce()+'@test.local';
  const password='Password123';
- const response=await call(name,'POST','/api/auth/register',{name,email,password,company:name});
+ const response=await call(name,'POST','/api/auth/register',{name,email,password,company:name,accessPurpose:'mmc_ai_demo'});
  assert.equal(response.status,201,JSON.stringify(response.data));
  // Isolated fixture only: simulate the emailed OTP being accepted and admin approval,
  // then obtain the session through the real login endpoint.
@@ -47,6 +49,7 @@ async function register(name){
  getDB().prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
  const login=await call(name,'POST','/api/auth/login',{email,password});
  assert.equal(login.status,200,JSON.stringify(login.data));
+ const trial=await call(name,'POST','/api/mmc-ai-demo/start',{});assert.equal(trial.status,200,JSON.stringify(trial.data));assert.equal(trial.data.active,true);
  const me=await call(name,'GET','/api/auth/me');
  assert.equal(me.status,200,JSON.stringify(me.data));
  return me.data.user.id;
@@ -75,6 +78,17 @@ test('Poppler extracts the actual two-page synthetic structural PDF and the pars
  assert.deepEqual(result.summary.rebar_kg_by_diameter,{D8:114.25,D12:434.67,D16:343.86});
  assert.equal(result.summary.bar_schedule_marks,8);assert.equal(result.rows.length,7);
  assert.match(result.rows[2].detail.formula,/450 - 150/);assert.equal(result.rows[0].detail.sourcePage,1);assert.equal(result.rows[4].detail.marks[0].sourcePage,2);
+ const quantityRecords=structuralPdfRowsToQuantityRecords({
+  result,projectId:'P-GOLDEN',documentId:'DOC-GOLDEN',revision:'A'
+ });
+ assert.equal(quantityRecords.length,7);
+ assert.ok(quantityRecords.every(record=>record.reviewState==='measured_ready_for_review'));
+ assert.ok(quantityRecords.every(record=>record.sources.length>0&&record.derivation.inputs.length>0));
+ const boqDraft=compileBoq(quantityRecords);
+ assert.equal(boqDraft.status,'boq_draft');
+ assert.equal(boqDraft.includedRecordCount,7);
+ assert.ok(boqDraft.items.every(item=>item.approvalState==='draft_requires_review'));
+ assert.equal(boqDraft.items.reduce((sum,item)=>sum+item.sourceCount,0),7);
 });
 
 test('parser fails closed when a required dimension or bar schedule total is missing or inconsistent',async()=>{
@@ -92,7 +106,7 @@ test('authenticated PDF takeoff persists traceable draft rows and blocks BOQ unt
  const uploaded=await upload('pdf-owner',projectId,'MMC_AI_Structural_Takeoff_Test.pdf',fixture);assert.equal(uploaded.status,201,JSON.stringify(uploaded.data));
  const docId=uploaded.data.document.id;
  const textResult=await call('pdf-owner','POST','/api/mmc-ai/projects/'+projectId+'/documents/'+docId+'/extract/text',{});
- assert.equal(textResult.status,200,JSON.stringify(textResult.data));assert.match(textResult.data.result.text,/STRUCTURAL ELEMENT SCHEDULE/);assert.equal(textResult.data.result.engine,'poppler-pdftotext-layout-v1');
+ assert.equal(textResult.status,200,JSON.stringify(textResult.data));assert.match(textResult.data.result.text,/STRUCTURAL ELEMENT SCHEDULE/);assert.equal(textResult.data.result.engine,'poppler-pdftotext-bbox-layout-v2');
  const runResponse=await call('pdf-owner','POST','/api/mmc-ai/projects/'+projectId+'/documents/'+docId+'/takeoff/pdf',{});
  assert.equal(runResponse.status,201,JSON.stringify(runResponse.data));const run=runResponse.data.run;
  assert.equal(run.status,'needs_review');assert.equal(run.summary.concrete_m3,12.24);assert.equal(run.summary.rebar_kg,892.78);assert.equal(run.items.length,7);

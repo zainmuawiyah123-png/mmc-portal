@@ -44,6 +44,7 @@ const mmcAiRoutes = require('./routes/mmc-ai');
 const mmcAiDocumentRoutes = require('./routes/mmc-ai-documents');
 const mmcAiImageRoutes = require('./routes/mmc-ai-images');
 const mmcAiTakeoffRoutes = require('./routes/mmc-ai-takeoff');
+const mmcAiPublicPreviewRoutes = require('./routes/mmc-ai-public-preview');
 const mmcAiBoqRoutes = require('./routes/mmc-ai-boq');
 const mmcAiScheduleRoutes = require('./routes/mmc-ai-schedule');
 const mmcAiRiskRoutes = require('./routes/mmc-ai-risks');
@@ -83,6 +84,21 @@ function createApp() {
   }
 
   const WEB_ROOT_HEALTH = config.WEB_ROOT || path.resolve(config.ROOT, '..', 'webpages', 'technical-proposal-kit_v5');
+
+  // API-level MMC AI entitlement: every engineering API requires a live demo or paid contractor subscription.
+  function requireMmcAiApiAccess(req,res,next){
+    const A=require('./lib/auth');
+    const {checkTrial}=require('./lib/mmc-ai-demo');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
+      try {
+        if(req.user.role==='admin') return next();
+        const access=checkTrial(req.user,req);
+        if(access.allowed) return next();
+        return res.status(403).json({error:{code:'MMC_AI_ENTITLEMENT_REQUIRED',reason:access.reason,message:'يلزم تفعيل حساب الديمو أو اشتراك MMC AI مدفوع وفعّال.'}});
+      } catch(e){ return next(e); }
+    });
+  }
 
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
@@ -142,6 +158,9 @@ function createApp() {
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
+  app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
+  app.use('/api/mmc-ai', requireMmcAiApiAccess);
+  app.use('/api/mmc-ai', mmcAiPublicPreviewRoutes);
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
   app.use('/api/mmc-ai', mmcAiImageRoutes);
@@ -198,10 +217,41 @@ function createApp() {
     return sendFromWeb('tender-opportunities/index.html', res, next);
   });
 
+  // MMC AI: one shared entitlement for every tool — active seven-day demo OR paid contractor workspace subscription.
+  function requireMmcAiAccess(req,res,next){
+    const A=require('./lib/auth');
+    const {checkTrial}=require('./lib/mmc-ai-demo');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl));
+      try {
+        if(req.user.role==='admin') return next();
+        const access=checkTrial(req.user,req);
+        if(access.allowed) return next();
+        return res.redirect(302,'/mmc-ai/?demoGate='+encodeURIComponent(access.reason||'not_started'));
+      } catch(e){ return next(e); }
+    });
+  }
+  function requireMmcAiLogin(req,res,next){
+    const A=require('./lib/auth');
+    return A.requireAuth(req,res,(err)=>err
+      ? res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl))
+      : next());
+  }
+
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
-  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res) => {
-    return res.redirect(302, 'https://mmc-ai-staging.onrender.com/mmc-ai/index.html?page=dashboard');
+// DXF reader is part of the MMC AI demo workspace: require a verified account and active one-time seven-day trial.
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
+
+  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
+    // The workspace shell is available to signed-in users so they can activate their single demo;
+    // every executable tool page below still requires a demo or paid entitlement.
+    return sendFromWeb('mmc-ai/index.html', res, next);
+  });
+  // Prevent direct static-HTML URLs from bypassing the shared MMC AI entitlement check.
+  app.use('/mmc-ai', (req,res,next) => {
+    if (req.path.toLowerCase().endsWith('.html') && req.path.toLowerCase() !== '/index.html') return requireMmcAiAccess(req,res,next);
+    return next();
   });
 
 

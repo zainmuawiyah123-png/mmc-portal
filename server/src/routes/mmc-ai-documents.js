@@ -11,6 +11,9 @@ const storage=require('../lib/storage');
 const {preflightPdf}=require('../lib/mmc-ai/pdf-preflight');
 const {extractPdfText}=require('../lib/mmc-ai/pdf-text-extract');
 const {extractPdfTextPoppler}=require('../lib/mmc-ai/pdf-poppler-text');
+const {extractPdfVectorEvidence}=require('../lib/mmc-ai/pdf-vector-evidence');
+const {analyzePdfDrawingText}=require('../lib/mmc-ai/pdf-drawing-text-intelligence');
+const {convertPdfToDxf}=require('../lib/mmc-ai/pdf-to-dxf');
 const router=express.Router();
 const MAX_BYTES=25*1024*1024;
 const EXT_MIME={'.pdf':'application/pdf','.dxf':'application/dxf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.glb':'model/gltf-binary'};
@@ -51,8 +54,8 @@ router.get('/projects/:projectId/documents/:documentId/download',wrap(async(req,
  if(!(await store.exists(doc.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
  getDB().prepare(`INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json)
  VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),doc.project_id,req.user.id,'document_downloaded','document',doc.id,JSON.stringify({sha256:doc.sha256}));
- const inline=req.query.inline==='1'&&doc.file_ext==='.glb';
- res.setHeader('Content-Type',inline?'model/gltf-binary':'application/octet-stream');
+ const inline=req.query.inline==='1'&&['.glb','.png','.jpg','.jpeg'].includes(doc.file_ext);
+ res.setHeader('Content-Type',inline?(doc.mime_type||(doc.file_ext==='.glb'?'model/gltf-binary':'application/octet-stream')):'application/octet-stream');
  res.setHeader('Content-Disposition',(inline?'inline':'attachment')+'; filename="'+encodeURIComponent(doc.original_name)+'"');
  res.setHeader('Content-Length',String(doc.size_bytes));
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -108,6 +111,85 @@ router.post('/projects/:projectId/documents/:documentId/extract/text',wrap(async
  VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),doc.project_id,req.user.id,'pdf_text_extraction_completed','document',doc.id,JSON.stringify({engine:result.engine,status:result.status,characterCount:result.characterCount,pageCount:result.pageCount}));
  res.setHeader('Cache-Control','no-store');
  res.json({documentId:doc.id,result,notice:'استخراج نصي أولي فقط؛ لا يمثل OCR أو تحليلاً هندسياً أو حصر كميات. لا ينفّذ OCR ولا يثبت المقياس أو الأبعاد. استخدم حصر PDF التجريبي فقط إذا كانت صيغة الجدول مدعومة.'});
+}));
+router.post('/projects/:projectId/documents/:documentId/analyze/drawing-text',wrap(async(req,res)=>{
+ const m=member(req.params.projectId,req.user.id);
+ if(!m||m.status!=='active') throw E.notFound('المشروع غير موجود.');
+ const db=getDB(),doc=db.prepare('SELECT * FROM ai_documents WHERE id=? AND project_id=?').get(req.params.documentId,req.params.projectId);
+ if(!doc) throw E.notFound('المستند غير موجود.');
+ if(doc.file_ext!=='.pdf') throw E.validation('تحليل نصوص المخطط متاح لملفات PDF فقط.');
+ const store=storage.getStorage();
+ if(!(await store.exists(doc.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
+ const bytes=await store.get(doc.storage_key);
+ if(!Buffer.isBuffer(bytes)||bytes.length!==Number(doc.size_bytes)) throw E.validation('فشل التحقق من حجم المستند المخزن.');
+ const actualHash=crypto.createHash('sha256').update(bytes).digest(),expectedHash=Buffer.from(String(doc.sha256||''),'hex');
+ if(expectedHash.length!==actualHash.length||!crypto.timingSafeEqual(expectedHash,actualHash)) throw E.validation('فشل التحقق من بصمة SHA-256 للمستند.');
+ let extraction;
+ try{ extraction=await extractPdfTextPoppler(bytes); }
+ catch(err){ throw E.validation(err.message||'تعذر استخراج نصوص المخطط.'); }
+ const firstPage=extraction.spatialText?.pages?.[0];
+ const spatialWords=(firstPage?.words||[]).map(word=>({
+  text:word.text,page:1,box:{xMin:word.xMin,yMin:word.yMin,xMax:word.xMax,yMax:word.yMax}
+ }));
+ const report=analyzePdfDrawingText({
+  ...extraction,
+  nativeSpatialWords:spatialWords,
+  nativeSpatialPageNumber:1,
+  nativeSpatialPageWidth:firstPage?.width,
+  nativeSpatialPageHeight:firstPage?.height
+ },{documentId:doc.id,revision:req.body?.revision||null,sheetOrPage:req.body?.sheetOrPage||null});
+ db.prepare(`INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json)
+ VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),doc.project_id,req.user.id,'pdf_drawing_text_analysis_completed','document',doc.id,JSON.stringify({engine:extraction.engine,status:report.status,pageCount:extraction.pageCount,dimensionCandidates:report.metadata.nativeSpatialDimensionCandidates.length,elementCandidates:report.metadata.nativeSpatialElementCandidates.length}));
+ res.setHeader('Cache-Control','no-store');
+ res.json({documentId:doc.id,report,notice:'تحليل نصوص ومواقع الكلمات على الصفحة الأولى فقط. المرشحات ليست عناصر هندسية مؤكدة ولا تنتج كميات؛ المقياس والربط الهندسي لم يعتمدا.'});
+}));
+router.post('/projects/:projectId/documents/:documentId/extract/vector',wrap(async(req,res)=>{
+ const m=member(req.params.projectId,req.user.id);
+ if(!m||m.status!=='active') throw E.notFound('المشروع غير موجود.');
+ const db=getDB(),doc=db.prepare('SELECT * FROM ai_documents WHERE id=? AND project_id=?').get(req.params.documentId,req.params.projectId);
+ if(!doc) throw E.notFound('المستند غير موجود.');
+ if(doc.file_ext!=='.pdf') throw E.validation('استخراج الأدلة المتجهة متاح لملفات PDF فقط.');
+ const store=storage.getStorage();
+ if(!(await store.exists(doc.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
+ const bytes=await store.get(doc.storage_key);
+ if(!Buffer.isBuffer(bytes)||bytes.length!==Number(doc.size_bytes)) throw E.validation('فشل التحقق من حجم المستند المخزن.');
+ const actualHash=crypto.createHash('sha256').update(bytes).digest(),expectedHash=Buffer.from(String(doc.sha256||''),'hex');
+ if(expectedHash.length!==actualHash.length||!crypto.timingSafeEqual(expectedHash,actualHash)) throw E.validation('فشل التحقق من بصمة SHA-256 للمستند.');
+ let report;
+ try{ report=await extractPdfVectorEvidence(bytes); }
+ catch(err){ throw E.validation(err.message||'تعذر استخراج الأدلة المتجهة من PDF.'); }
+ db.prepare(`INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json)
+ VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),doc.project_id,req.user.id,'pdf_vector_evidence_extracted','document',doc.id,JSON.stringify({engine:report.engine,status:report.status,pageCount:report.pageCount,totals:report.totals}));
+ res.setHeader('Cache-Control','no-store');
+ res.json({documentId:doc.id,report,notice:'هذه أدلة رسم متجهة فقط؛ لا تمثل حصر كميات أو تفسيراً للعناصر أو معايرة للمقياس.'});
+}));
+router.post('/projects/:projectId/documents/:documentId/convert/pdf-to-dxf',wrap(async(req,res)=>{
+ const m=member(req.params.projectId,req.user.id);
+ if(!m||m.status!=='active')throw E.notFound('المشروع غير موجود.');
+ if(!canUpload(m.role))throw E.forbidden('لا تملك صلاحية تحويل ملفات المشروع.');
+ const db=getDB(),source=db.prepare('SELECT * FROM ai_documents WHERE id=? AND project_id=?').get(req.params.documentId,req.params.projectId);
+ if(!source)throw E.notFound('مستند PDF غير موجود.');
+ if(source.file_ext!=='.pdf')throw E.validation('التحويل متاح لملفات PDF فقط.');
+ const store=storage.getStorage();
+ if(!(await store.exists(source.storage_key)))throw E.notFound('ملف PDF غير موجود في التخزين.');
+ const bytes=await store.get(source.storage_key);
+ if(!Buffer.isBuffer(bytes)||bytes.length!==Number(source.size_bytes))throw E.validation('فشل التحقق من حجم المستند المخزن.');
+ const actual=crypto.createHash('sha256').update(bytes).digest(),expected=Buffer.from(String(source.sha256||''),'hex');
+ if(expected.length!==actual.length||!crypto.timingSafeEqual(expected,actual))throw E.validation('فشل التحقق من بصمة SHA-256 للمستند.');
+ let converted;try{converted=await convertPdfToDxf(bytes);}catch(err){throw E.validation(err.message||'تعذر تحويل PDF إلى DXF.');}
+ const id=uid('aidoc_'),name=(path.basename(source.original_name,path.extname(source.original_name))+'_converted.dxf').slice(0,180);
+ const stored=crypto.randomBytes(18).toString('hex')+'.dxf',key=['mmc-ai','projects',source.project_id,'documents',stored].join('/');
+ const checksum=crypto.createHash('sha256').update(converted.buffer).digest('hex');
+ await store.put(key,converted.buffer,{mime:EXT_MIME['.dxf'],originalName:name});
+ try{
+  db.transaction(()=>{
+   db.prepare(`INSERT INTO ai_documents(id,project_id,uploaded_by,original_name,file_ext,mime_type,size_bytes,sha256,storage_key)
+    VALUES(?,?,?,?,?,?,?,?,?)`).run(id,source.project_id,req.user.id,name,'.dxf',EXT_MIME['.dxf'],converted.buffer.length,checksum,key);
+   db.prepare(`INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json)
+    VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),source.project_id,req.user.id,'pdf_converted_to_dxf','document',id,JSON.stringify({sourceDocumentId:source.id,sha256:checksum,entityCount:converted.entityCount,pageCount:converted.pageCount,layers:converted.layers}));
+  })();
+ }catch(err){await store.delete(key).catch(()=>{});throw err;}
+ res.status(201).json({document:{id,project_id:source.project_id,original_name:name,file_ext:'.dxf',size_bytes:converted.buffer.length,sourceDocumentId:source.id},conversion:{entityCount:converted.entityCount,unsupportedCount:converted.unsupportedCount,pageCount:converted.pageCount,layers:converted.layers,units:converted.units,limitations:converted.limitations}});
 }));
 router.post('/projects/:projectId/documents',upload.single('file'),wrap(async(req,res)=>{
  const projectId=req.params.projectId,db=getDB();
