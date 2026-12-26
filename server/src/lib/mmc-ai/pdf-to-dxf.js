@@ -39,7 +39,7 @@ async function convertPdfToDxf(input,options={}){
    await execFileAsync('pdfinfo',[inputPath],{encoding:'utf8',timeout:options.timeoutMs||20000,maxBuffer:256*1024});
    await execFileAsync('pdftocairo',['-svg',inputPath,prefix],{encoding:'utf8',timeout:options.timeoutMs||30000,maxBuffer:1024*1024});
   }catch(e){if(e.code==='ENOENT')throw new Error('Poppler (pdfinfo/pdftocairo) is not installed.');if(e.killed)throw new Error('PDF conversion timed out.');throw new Error('Poppler could not convert this PDF.');}
-  const names=(await fs.readdir(tmp)).filter(n=>/^page(?:-\d+)?$/.test(n)).sort((a,b)=>Number((a.match(/-(\d+)$/)||[0,1])[1])-Number((b.match(/-(\d+)$/)||[0,1])[1]));
+  const names=(await fs.readdir(tmp)).filter(n=>/^page(?:-\d+)?\.svg$/i.test(n)).sort((a,b)=>Number((a.match(/-(\d+)$/)||[0,1])[1])-Number((b.match(/-(\d+)$/)||[0,1])[1]));
   if(!names.length)throw new Error('No PDF pages were converted.');
   if(names.length>MAX_PAGES)throw new Error('PDF exceeds the conversion page limit (30).');
   const pages=[];
