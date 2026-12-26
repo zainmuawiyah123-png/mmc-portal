@@ -1,0 +1,50 @@
+name: MMC AI Isolated Acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/src/lib/mmc-ai/**'
+      - 'server/tests/mmc-ai-*.test.js'
+      - 'server/tests/fixtures/**'
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - '.github/workflows/mmc-ai-isolated-acceptance.yml'
+  push:
+    branches:
+      - 'work/mmc-ai-safe-integration-2026-12-26'
+    paths:
+      - 'server/src/lib/mmc-ai/**'
+      - 'server/tests/mmc-ai-*.test.js'
+      - 'server/tests/fixtures/**'
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - '.github/workflows/mmc-ai-isolated-acceptance.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mmc-ai-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout isolated source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run MMC AI focused acceptance suite
+        run: npm run test:mmc-ai
