@@ -165,21 +165,34 @@ test('MMC AI demo is a single verified account with DXF integrated in drawings',
  assert.doesNotMatch(html,/id="mmcDemoGate"/);
 });
 
-test('MMC AI paid subscriptions use a dedicated audience and never reuse contractor or tender plans',()=>{
- const migrate=fs.readFileSync(path.join(__dirname,'../src/migrate.js'),'utf8');
+test('MMC AI paid tiers have isolated plan keys, PayPal audience and entitlement checks',()=>{
  const config=fs.readFileSync(path.join(__dirname,'../src/config.js'),'utf8');
+ const migrate=fs.readFileSync(path.join(__dirname,'../src/migrate.js'),'utf8');
  const paypal=fs.readFileSync(path.join(__dirname,'../src/routes/paypal-billing.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
  const demo=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-demo.js'),'utf8');
- assert.match(migrate,/mmc_ai_standard/);
- assert.match(migrate,/mmc_ai_professional/);
- assert.match(migrate,/audience='mmc_ai'/);
  assert.match(config,/PAYPAL_PLAN_MMC_AI_STANDARD/);
  assert.match(config,/PAYPAL_PLAN_MMC_AI_PROFESSIONAL/);
+ assert.match(migrate,/\['mmc_ai_standard'.*30/);
+ assert.match(migrate,/\['mmc_ai_professional'.*50/);
+ assert.match(migrate,/audience='mmc_ai'/);
  assert.match(paypal,/mmc_ai_standard: \{ audience: 'mmc_ai'/);
  assert.match(paypal,/mmc_ai_professional: \{ audience: 'mmc_ai'/);
- assert.match(paypal,/mapping\.audience === 'mmc_ai'/);
+ assert.match(paypal,/router\.get\('\/mmc-ai-plans'/);
  assert.match(paypal,/\['contractor','consultant','mmc_ai'\]/);
  assert.match(index,/hasActivePaidSubscription\(req\.user\.id,'mmc_ai'\)/);
  assert.match(demo,/hasActivePaidSubscription\(req\.user\.id,'mmc_ai'\)/);
+});
+
+test('MMC AI subscription status exposes independent configured tiers and Professional-only tools are guarded',()=>{
+ const config=fs.readFileSync(path.join(__dirname,'../src/config.js'),'utf8');
+ const paypal=fs.readFileSync(path.join(__dirname,'../src/routes/paypal-billing.js'),'utf8');
+ const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ assert.match(config,/PAYPAL_PLAN_MMC_AI_STANDARD', ''/);
+ assert.equal((paypal.match(/router\.get\('\/mmc-ai-plans'/g)||[]).length,1);
+ assert.match(paypal,/activePlan/);
+ assert.match(index,/function requireMmcAiProfessional/);
+ assert.match(index,/MMC_AI_PROFESSIONAL_REQUIRED/);
+ assert.match(index,/projects:\/\:projectId\/bim/);
+ assert.match(index,/mmc_ai_professional/);
 });
