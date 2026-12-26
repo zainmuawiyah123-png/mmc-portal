@@ -193,7 +193,8 @@ function renderMmcBoqPanel(rows,parsed){
  p.innerHTML='<h2>محرك جدول الكميات الموحد — BOQ</h2><p class="muted">عيّن كل طبقة إلى تخصص وبند بعد مراجعتها. مجموعات PDF-COLOR ليست تصنيفاً هندسياً. الحساب أولي وقابل للمراجعة.</p><div class="actions"><button type="button" id="boqCalc" class="primary">احتساب جدول الكميات</button><button type="button" id="boqCsv">تصدير CSV</button></div><div id="boqMap"></div><div id="boqOut" class="state">اختر بنداً للطبقات المراد قياسها.</div><div class="notice">الحديد يتطلب جدول قص وثني BBS؛ لا يستنتج من أطوال طبقة عامة. الحفر والخرسانة والشدات تتطلب أبعاداً إضافية. لا يخصم هذا الإصدار الفتحات والتقاطعات ولا يزيل التكرارات تلقائياً.</div>';
  document.getElementById('mmc-unified-boq')?.remove();
  document.getElementById('result').appendChild(p);
- p.querySelector('#boqMap').innerHTML='<table><thead><tr><th>الطبقة</th><th>التخصص</th><th>بند الكميات</th><th>المعامل</th><th>مصدر الهندسة الخام</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr data-i="'+i+'"><td>'+esc(r.layer)+'</td><td><select class="boq-d"><option value="">اختر</option>'+['إنشائي','معماري','الكهرباء','الميكانيك'].map(x=>'<option>'+x+'</option>').join('')+'</select></td><td><select class="boq-item"><option value="">اختر البند</option>'+defs.map(d=>'<option value="'+d[0]+'">'+d[1]+' — '+d[2]+'</option>').join('')+'</select></td><td><input class="boq-factor" type="number" min="0" step=".001" value="1" style="width:85px"></td><td>'+r.count+' عناصر؛ طول '+Number(r.length).toFixed(3)+'؛ مساحة '+Number(r.area).toFixed(3)+'</td></tr>').join('')+'</tbody></table>';
+ const layerHint=layer=>{const n=String(layer||'').toUpperCase();if(/^(S-|STR|STRUCT|C-)/.test(n))return 'إنشائي';if(/^(A-|AR-|ARCH)/.test(n))return 'معماري';if(/^(E-|EL-|ELEC)/.test(n))return 'الكهرباء';if(/^(M-|ME-|MECH|HVAC)/.test(n))return 'الميكانيك';return ''};
+ p.querySelector('#boqMap').innerHTML='<table><thead><tr><th>الطبقة</th><th>التخصص</th><th>بند الكميات</th><th>المعامل</th><th>مصدر الهندسة الخام</th></tr></thead><tbody>'+rows.map((r,i)=>{const hint=layerHint(r.layer);return '<tr data-i="'+i+'" data-layer-hint="'+esc(hint)+'"><td>'+esc(r.layer)+'</td><td><select class="boq-d"><option value="">اختر</option>'+['إنشائي','معماري','الكهرباء','الميكانيك'].map(x=>'<option '+(x===hint?'selected':'')+'>'+x+'</option>').join('')+'</select></td><td><select class="boq-item"><option value="">اختر البند</option>'+defs.map(d=>'<option value="'+d[0]+'">'+d[1]+' — '+d[2]+'</option>').join('')+'</select></td><td><input class="boq-factor" type="number" min="0" step=".001" value="1" style="width:85px"></td><td>'+r.count+' عناصر؛ طول '+Number(r.length).toFixed(3)+'؛ مساحة '+Number(r.area).toFixed(3)+'</td></tr>'}).join('')+'</tbody></table>';
  const results=[];
  p.addEventListener('change',e=>{if(!e.target.matches('.boq-item'))return;const d=defs.find(x=>x[0]===e.target.value),inp=e.target.closest('tr').querySelector('.boq-factor');inp.disabled=!(d&&d[3].includes('Factor'));if(d&&d[3].includes('Factor'))inp.value=d[6]});
  p.querySelector('#boqCalc').addEventListener('click',()=>{
@@ -202,7 +203,9 @@ function renderMmcBoqPanel(rows,parsed){
    const i=Number(tr.dataset.i),r=rows[i],d=defs.find(x=>x[0]===tr.querySelector('.boq-item').value),discipline=tr.querySelector('.boq-d').value,factor=Number(tr.querySelector('.boq-factor').value);
    if(!d)return;
    let qty=null,status='مبدئي — مراجعة هندسية',basis='';
-   if(discipline!==d[1])status='التخصص لا يطابق البند';
+   const hint=tr.dataset.layerHint||'';
+   if(hint&&discipline!==hint)status='تعارض مع بادئة الطبقة: '+hint+'؛ راجع اسم الطبقة قبل التجاوز';
+   else if(discipline!==d[1])status='التخصص لا يطابق البند';
    else if(d[3]==='schedule')status='يتطلب جدول تفصيلي؛ لا يُستنتج من عدد أو طول الكيانات';
    else if(!m)status='وحدة DXF غير معروفة';
    else if(d[3].includes('Factor')&&(!Number.isFinite(factor)||factor<=0))status='أدخل معامل قياس صحيحاً';
