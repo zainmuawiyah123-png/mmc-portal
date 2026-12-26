@@ -30,6 +30,46 @@
 <div id="q-output" class="state" aria-live="polite">أدخل الأبعاد ثم اضغط احسب الكميات.</div>
 <p class="muted">المعادلات: الأعمدة = العدد × العرض × العمق × الارتفاع. الجدران = (الطول × الارتفاع − الفتحات) × السماكة. البلاطات = المساحة × السماكة. لا يشمل الحساب حديد التسليح أو خصومات التقاطعات أو الشدات المعقدة أو الهالك.</p>
 </section>
+<section class="card wide" id="drawing-converter">
+<h2>تحويل المخططات إلى DXF — الصيغة الموحدة للمحرك</h2>
+<p class="muted">ارفع PDF متجهيًا لتحويل هندسته إلى ملف DXF قابل للتنزيل ثم افتحه في قارئ DXF أعلاه. التحويل الحالي محلي داخل المتصفح ولا يرفع الملف. اختر مقام مقياس الرسم الصحيح؛ لا يمكن استنتاج مقياس موثوق من حجم الصفحة وحده.</p>
+<div class="actions"><input id="sourceDrawing" type="file" accept=".pdf,.dwg,application/pdf,application/acad"><label>مقياس الرسم 1:<input id="convertScale" type="number" min="1" max="5000" step="1" value="100" style="width:100px;margin-right:8px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><label>رقم الصفحة <input id="convertPage" type="number" min="1" step="1" value="1" style="width:75px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><button id="convertToDxf" class="primary" disabled>تحويل PDF / DWG إلى DXF</button></div>
+<div id="convertState" class="state" aria-live="polite">اختر PDF متجهيًا أو DWG.</div>
+<div id="convertResult" class="result"></div>
+<div class="notice"><b>حدود التحويل الحالية:</b> PDF المتجهي: نستخرج المسارات ونصدرها كخطوط ومضلعات DXF؛ المنحنيات تُسطّح إلى مقاطع، ولا تنتقل النصوص أو الأبعاد الذكية أو خصائص CAD الأصلية كاملة. التحويل يبدأ بصفحة واحدة في كل مرة. PDF الممسوح يحتاج تحويل صورة إلى هندسة ولا يُعد مدعوماً بهذا المسار. DWG: يحتاج محرك ODA File Converter أو AutoCAD مثبتاً ومهيأً على الخادم؛ هذا المحرك غير موصول بالمعاينة حالياً، لذلك لن ندّعي تحويل DWG قبل تفعيله.</div>
+</section>
+<p class="foot">Preview only · DXF is the unified geometry input · PDF vector conversion runs locally · DWG converter requires ODA/AutoCAD engine</p>
+</main>ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MMC AI — اختبار الحصر الهندسي</title>
+<style>
+:root{color-scheme:dark;--bg:#081523;--panel:#10243a;--line:#29445e;--muted:#a9bdcf;--cyan:#62d7e8;--white:#f3f8fc}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#071321,#102943);color:var(--white);font:16px/1.65 Arial,sans-serif}.wrap{max-width:1180px;margin:auto;padding:28px 18px}.top,.actions{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.tag{border:1px solid #8b7139;color:#ffd98a;border-radius:30px;padding:5px 12px;font-size:13px}.hero{padding:25px 0 18px}.hero h1{font-size:clamp(27px,4vw,42px);margin:5px 0}.hero p,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.layer{min-height:120px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cyan);margin-left:7px}.wide{margin-top:14px}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.step{border-right:3px solid var(--cyan);padding:10px 13px;background:#0b1d2e;border-radius:8px}.notice{border:1px solid #735d32;background:#2b2518;color:#ffe2a6;padding:14px;border-radius:12px;margin-top:16px}.actions{justify-content:flex-start;margin-top:16px}a,button,.filelabel{display:inline-block;background:#0f344e;color:white;border:1px solid #3c718f;border-radius:9px;padding:10px 15px;text-decoration:none;font-weight:bold;cursor:pointer}button.primary,.filelabel{background:#087f91;border-color:#1aafc1}button:disabled{opacity:.45;cursor:not-allowed}input[type=file]{max-width:100%;color:var(--muted)}.result{margin-top:16px;overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--cyan)}.state{padding:10px 0;color:#ffe2a6}.foot{font-size:13px;color:var(--muted);margin-top:22px}@media(max-width:760px){.grid,.steps{grid-template-columns:repeat(2,1fr)}}@media(max-width:430px){.grid,.steps{grid-template-columns:1fr}}
+</style></head><body><main class="wrap">
+<div class="top"><strong>MMC · CONSTRUCTION INTELLIGENCE</strong><span class="tag">معاينة مستقلة — دون تسجيل دخول</span></div>
+<section class="hero"><div class="muted">MMC AI / TAKEOFF WORKSPACE</div><h1>اختبار قراءة DXF وقياس العناصر</h1><p>اختر ملف DXF من جهازك لتشغيل قارئ هندسي داخل المتصفح. تتم القراءة محليًا ولا يُرفع الملف إلى الخادم.</p></section>
+<div class="grid">
+<section class="card layer"><h3><span class="dot"></span>الإنشائي</h3><p class="muted">خرسانة · حديد تسليح · قوالب</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
+<section class="card layer"><h3><span class="dot"></span>المعماري</h3><p class="muted">جدران · تشطيبات · أبواب ونوافذ</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
+<section class="card layer"><h3><span class="dot"></span>الكهرباء</h3><p class="muted">كابلات · مواسير · نقاط وأجهزة</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
+<section class="card layer"><h3><span class="dot"></span>الميكانيك</h3><p class="muted">دكت · مواسير · معدات</p><b>تصنيف أولي حسب اسم الطبقة</b></section>
+</div>
+<section class="card wide"><h2>تشغيل اختبار على ملفك</h2>
+<p class="muted">يدعم هذا الإصدار LINE وLWPOLYLINE وPOLYLINE وCIRCLE وARC وELLIPSE في ملفات DXF النصية، ويقرأ وحدة الرسم من $INSUNITS عند توفرها. تبقى القياسات أولية ولا تتحول إلى متر إلا عند معرفة وحدة الملف.</p>
+<div class="actions"><label class="filelabel" for="dxfFile">اختيار ملف DXF</label><input id="dxfFile" type="file" accept=".dxf,application/dxf,text/plain"><button id="run" class="primary" disabled>قراءة واحتساب العناصر</button><button id="sample">تشغيل ملف DXF تجريبي الآن</button><a href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fmmc-ai%2Findex.html">تسجيل الدخول لمساحة المشاريع المحمية</a></div>
+<div id="state" class="state" aria-live="polite">لم يتم اختيار ملف بعد.</div><div id="result" class="result"></div>
+<div class="notice"><b>حدود الدقة:</b> قارئ DXF النصي يدعم LINE وLWPOLYLINE وPOLYLINE وCIRCLE وARC وELLIPSE، ويفك INSERT/BLOCKS عندما تتوفر تعريفاتها وتحويلاتها المدعومة. يكتشف حلقات حدود HATCH لكنه لا يعتمد مساحة الحشوة ولا يخصم الفتحات الداخلية. لا يدعم SPLINE أو XREF أو DWG الثنائي مباشرة؛ يلزم تحويل DWG إلى DXF صالح أولاً. لا يصنف العنصر هندسيًا بشكل نهائي ولا يستنتج التسليح من رموز النص. النتائج أولية بوحدات الرسم، ويجب معايرة الوحدات ومراجعة الطبقات قبل اعتماد BOQ.</div>
+</section>
+<section class="card wide" id="quantity-engine">
+<h2>محرك حساب الكميات الإنشائية — اختبار بارامتري</h2>
+<p class="muted">يحوّل الأبعاد الهندسية المؤكدة إلى كميات. هذه الحاسبة لا تستنتج الأبعاد من الرسم تلقائياً؛ أدخل الأبعاد المستخرجة والمراجعة. الوحدات بالمتر، والنتائج أولية قبل مراجعة المهندس.</p>
+<div class="grid">
+<div class="card"><h3>الأعمدة</h3><label>العدد <input id="q-col-count" type="number" min="0" step="1" value="4"></label><label>العرض (م) <input id="q-col-w" type="number" min="0" step="0.01" value="0.4"></label><label>العمق (م) <input id="q-col-d" type="number" min="0" step="0.01" value="0.4"></label><label>الارتفاع (م) <input id="q-col-h" type="number" min="0" step="0.01" value="3"></label></div>
+<div class="card"><h3>الجدران الخرسانية</h3><label>الطول الكلي (م) <input id="q-wall-l" type="number" min="0" step="0.01" value="20"></label><label>الارتفاع (م) <input id="q-wall-h" type="number" min="0" step="0.01" value="3"></label><label>السماكة (م) <input id="q-wall-t" type="number" min="0" step="0.01" value="0.2"></label><label>مساحة الفتحات (م²) <input id="q-wall-open" type="number" min="0" step="0.01" value="4"></label></div>
+<div class="card"><h3>البلاطات</h3><label>المساحة (م²) <input id="q-slab-a" type="number" min="0" step="0.01" value="120"></label><label>السماكة (م) <input id="q-slab-t" type="number" min="0" step="0.01" value="0.18"></label></div>
+</div>
+<div class="actions"><button id="q-calc" class="primary" type="button">احسب الكميات</button><button id="q-reset" type="button">إعادة القيم التجريبية</button></div>
+<div id="q-output" class="state" aria-live="polite">أدخل الأبعاد ثم اضغط احسب الكميات.</div>
+<p class="muted">المعادلات: الأعمدة = العدد × العرض × العمق × الارتفاع. الجدران = (الطول × الارتفاع − الفتحات) × السماكة. البلاطات = المساحة × السماكة. لا يشمل الحساب حديد التسليح أو خصومات التقاطعات أو الشدات المعقدة أو الهالك.</p>
+</section>
 <section class="card wide"><h2>قارئ PDF الهندسي — استخراج هندسة المخطط</h2>
 <p class="muted">يقرأ صفحات PDF المتجهي المصدّرة من CAD/BIM، ويستخرج المسارات والخطوط والمضلعات آلياً. يكتشف مقياس الرسم المدوّن أو أدخله يدوياً؛ لن يحسب أمتاراً عند غياب المقياس. الملفات الممسوحة ضوئياً تحتاج OCR ورؤية حاسوبية، ولا تُعامل كأنها مخطط متجهي.</p>
 <div class="actions"><input id="vectorPdfFile" type="file" accept=".pdf,application/pdf"><label>مقياس الرسم 1:<input id="vectorScale" type="number" min="1" max="5000" step="1" placeholder="مثال 100" style="width:110px;margin-right:8px;padding:9px;border-radius:8px;border:1px solid #29445e;background:#091a29;color:white"></label><button id="vectorRun" class="primary" disabled>قراءة هندسة المخطط وحساب الأطوال والمساحات</button></div>
@@ -189,10 +229,6 @@ sample.addEventListener('click',()=>{
  processDXF(fixture,true);
 });
 
-const pdfFile=document.getElementById('pdfFile'),pdfRun=document.getElementById('pdfRun'),pdfState=document.getElementById('pdfState'),pdfResult=document.getElementById('pdfResult');
-pdfFile.addEventListener('change',()=>{pdfRun.disabled=!(pdfFile.files&&pdfFile.files[0]);pdfResult.innerHTML='';pdfState.textContent=pdfFile.files?.[0]?'تم اختيار: '+pdfFile.files[0].name:'اختر ملف PDF للبدء.'});
-pdfRun.addEventListener('click',async()=>{const file=pdfFile.files?.[0];if(!file)return;pdfRun.disabled=true;pdfState.textContent='جارٍ رفع الملف مؤقتًا واستخراج النصوص والمسارات المتجهية…';pdfResult.innerHTML='';try{const fd=new FormData();fd.append('file',file);const response=await fetch('/api/mmc-ai/public-preview/pdf-evidence',{method:'POST',body:fd,credentials:'same-origin'});const data=await response.json();if(!response.ok)throw new Error(data?.error?.message||'تعذر تحليل PDF');const v=data.vectorEvidence||{},t=data.textEvidence||{};pdfResult.innerHTML='<div class="grid"><div class="card"><b>الصفحات</b><h2>'+data.pages+'</h2></div><div class="card"><b>المسارات المتجهية</b><h2>'+Number(v.drawingPathCount||0).toLocaleString()+'</h2></div><div class="card"><b>مراجع الرموز</b><h2>'+Number(v.useReferenceCount||0).toLocaleString()+'</h2></div><div class="card"><b>أسطر النص</b><h2>'+Number(t.lineCount||0).toLocaleString()+'</h2></div></div><h3>مرشحات الأبعاد والتسليح المستخرجة</h3><pre style="white-space:pre-wrap;direction:ltr;text-align:left;background:#091a29;padding:14px;border-radius:9px">'+(t.dimensionAndCalloutCandidates||[]).join('\\n').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre><h3>مقتطف النص المقروء</h3><pre style="white-space:pre-wrap;direction:ltr;text-align:left;background:#091a29;padding:14px;border-radius:9px;max-height:320px;overflow:auto">'+String(t.textPreview||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre>';pdfState.textContent='اكتمل الفحص الأولي. لم تُنتج كميات ولم تتم معايرة المقياس.'}catch(e){pdfState.textContent='تعذر التحليل: '+e.message}finally{pdfRun.disabled=false}});
-</script>
 <script>
 (function (factory) {
   const api = factory();
@@ -522,205 +558,73 @@ pdfRun.addEventListener('click',async()=>{const file=pdfFile.files?.[0];if(!file
 </script>
 <script>
 (()=>{
-const file=document.getElementById('vectorPdfFile'),scale=document.getElementById('vectorScale'),run=document.getElementById('vectorRun'),state=document.getElementById('vectorState'),result=document.getElementById('vectorResult'),canvas=document.getElementById('vectorCanvas'),panel=document.getElementById('pageScalePanel'),inputs=document.getElementById('pageScaleInputs'),apply=document.getElementById('applyPageScales');
-let lastBytes=null,lastPdfjs=null;let lastVectorData=null;
-let previewMeta=null, selectedPlanRegion=null, dragStart=null;
-const regionInfo=document.createElement('div');regionInfo.className='notice';regionInfo.style.marginTop='10px';
-regionInfo.innerHTML='<b>فصل منطقة الرسم</b><p>اسحب مستطيلاً حول منطقة المخطط فقط، مع استبعاد إطار الورقة وجدول العنوان. سيُعرض ملخص هندسي مستقل للعناصر داخل التحديد، دون تحويلها إلى كميات تنفيذية.</p><div id="planRegionStatus">لم يتم تحديد منطقة بعد.</div><div id="planRegionSummary"></div><button type="button" id="clearPlanRegion" style="margin-top:8px">إلغاء التحديد</button>';
-const canvasWrap=document.createElement('div');canvasWrap.style.cssText='position:relative;width:100%;margin-top:10px;touch-action:none;cursor:crosshair;';
-canvas.parentNode.insertBefore(canvasWrap,canvas);canvasWrap.appendChild(canvas);canvas.style.marginTop='0';
-const regionOverlay=document.createElement('div');regionOverlay.style.cssText='position:absolute;inset:0;pointer-events:none;box-sizing:border-box;';canvasWrap.appendChild(regionOverlay);canvasWrap.after(regionInfo);
-const regionBox=document.createElement('div');regionBox.style.cssText='position:absolute;display:none;border:2px solid #e87524;background:rgba(232,117,36,.12);pointer-events:none;';regionOverlay.appendChild(regionBox);
-function updateRegionCount(){
- const status=document.getElementById('planRegionStatus'),summary=document.getElementById('planRegionSummary');
- if(!selectedPlanRegion||!lastVectorData){status.textContent='لم يتم تحديد منطقة بعد.';summary.innerHTML='';return;}
- const [x1,y1,x2,y2]=selectedPlanRegion,eps=1e-8;
- const clipSegment=(a,b)=>{
-  let t0=0,t1=1,dx=b.x-a.x,dy=b.y-a.y;
-  const tests=[[-dx,a.x-x1],[dx,x2-a.x],[-dy,a.y-y1],[dy,y2-a.y]];
-  for(const [p,q] of tests){if(Math.abs(p)<eps){if(q<0)return null;continue;}const t=q/p;if(p<0){if(t>t1)return null;if(t>t0)t0=t;}else{if(t<t0)return null;if(t<t1)t1=t;}}
-  if(t1<t0)return null;
-  const p={x:a.x+t0*dx,y:a.y+t0*dy},q={x:a.x+t1*dx,y:a.y+t1*dy};
-  return{a:p,b:q,length:Math.hypot(q.x-p.x,q.y-p.y)};
- };
- const clipPolygon=points=>{
-  let out=points.slice();
-  const edges=[
-   {inside:p=>p.x>=x1,intersect:(a,b)=>({x:x1,y:a.y+(b.y-a.y)*(x1-a.x)/(b.x-a.x)})},
-   {inside:p=>p.x<=x2,intersect:(a,b)=>({x:x2,y:a.y+(b.y-a.y)*(x2-a.x)/(b.x-a.x)})},
-   {inside:p=>p.y>=y1,intersect:(a,b)=>({x:a.x+(b.x-a.x)*(y1-a.y)/(b.y-a.y),y:y1})},
-   {inside:p=>p.y<=y2,intersect:(a,b)=>({x:a.x+(b.x-a.x)*(y2-a.y)/(b.y-a.y),y:y2})}
-  ];
-  for(const edge of edges){const input=out;out=[];if(!input.length)break;let prev=input[input.length-1],prevIn=edge.inside(prev);
-   for(const cur of input){const curIn=edge.inside(cur);if(curIn){if(!prevIn)out.push(edge.intersect(prev,cur));out.push(cur);}else if(prevIn)out.push(edge.intersect(prev,cur));prev=cur;prevIn=curIn;}
-  }
-  return out;
- };
- const polyArea=pts=>{if(pts.length<3)return 0;let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p.x*q.y-q.x*p.y;}return Math.abs(a)/2;};
- const rows=(lastVectorData.rows||[]).filter(row=>row.page===1);
- const measured=[];
- for(const row of rows){
-  const pts=row.geometry?.vertices||[row.geometry?.start,row.geometry?.end].filter(Boolean);
-  if(pts.length<2)continue;
-  const fullyInside=pts.every(p=>p.x>=x1-eps&&p.x<=x2+eps&&p.y>=y1-eps&&p.y<=y2+eps);
-  let clippedLength=0;
-  const segmentCount=row.closed?pts.length:pts.length-1;
-  for(let i=0;i<segmentCount;i++){const seg=clipSegment(pts[i],pts[(i+1)%pts.length]);if(seg)clippedLength+=seg.length;}
-  const clippedArea=row.closed?polyArea(clipPolygon(pts)):0;
-  const originalArea=row.closed?Number(row.area_m2)||0:0;
-  const insideLength=fullyInside?(Number(row.quantity)||0):clippedLength;
-  const insideArea=fullyInside?originalArea:clippedArea;
-  const touches=clippedLength>eps||clippedArea>eps;
-  if(touches)measured.push({row,fullyInside,clippedLength,clippedArea,insideLength,insideArea});
- }
- const full=measured.filter(v=>v.fullyInside),partial=measured.filter(v=>!v.fullyInside);
- const totalLength=measured.reduce((n,v)=>n+v.insideLength,0),totalArea=measured.reduce((n,v)=>n+v.insideArea,0);
- status.textContent='داخل المنطقة بالكامل: '+full.length.toLocaleString()+' عنصر؛ عناصر مقصوصة عند الحدود: '+partial.length.toLocaleString()+' عنصر. إجمالي العناصر ذات هندسة داخل المنطقة: '+measured.length.toLocaleString()+'. أبعاد التحديد '+(x2-x1).toFixed(2)+' × '+(y2-y1).toFixed(2)+' م.';
- const groups=new Map();
- for(const v of measured){const key=v.row.layer||'غير معروف';const g=groups.get(key)||{layer:key,count:0,partial:0,length:0,area:0};g.count++;if(!v.fullyInside)g.partial++;g.length+=v.insideLength;g.area+=v.insideArea;groups.set(key,g);}
- const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
- const groupRows=[...groups.values()].sort((a,b)=>b.count-a.count).slice(0,12);
- const closed=measured.filter(v=>v.row.closed&&v.insideArea>0).sort((a,b)=>b.insideArea-a.insideArea).slice(0,12);
- const labels=(lastVectorData.pages||[]).find(p=>p.pageNumber===1)?.textLabels||[];
- const regionLabels=labels.filter(t=>t.xM>=x1&&t.xM<=x2&&t.yM>=y1&&t.yM<=y2)
-  .map(t=>({...t,isDimension:/\\d(?:[.,]\\d)?\\s*(?:mm|cm|m|ø|Ø|±|°)|\\d\\s*[x×]\\s*\\d/i.test(t.text)||/^\\s*\\d+(?:[.,]\\d+)?\\s*$/.test(t.text)}))
-  .sort((a,b)=>(b.isDimension-a.isDimension)||a.yM-b.yM);
- const textClue=v=>{
-  const pts=v.row.geometry?.vertices||[];
-  if(!pts.length)return {text:'—',distance:Infinity};
-  const cx=pts.reduce((n,p)=>n+p.x,0)/pts.length,cy=pts.reduce((n,p)=>n+p.y,0)/pts.length;
-  let best=null;
-  for(const label of labels){const d=Math.hypot(cx-label.xM,cy-label.yM);if(!best||d<best.distance)best={text:label.text,distance:d};}
-  return best||{text:'—',distance:Infinity};
- };
- summary.innerHTML='<p><b>النصوص والأبعاد المكتشفة داخل المنطقة — للمراجعة</b><br><small>هذه نصوص PDF الموجودة مكانياً داخل المستطيل؛ تمييز الأرقام مرشح أولي ولا يربطها تلقائياً بعنصر محدد.</small></p>'+
- '<p>نصوص داخل المنطقة: <b>'+fmt(regionLabels.length)+'</b>؛ مرشحات رقمية/أبعاد: <b>'+fmt(regionLabels.filter(t=>t.isDimension).length)+'</b>.</p>'+
- (regionLabels.length?'<div style="overflow-x:auto;max-height:260px"><table><thead><tr><th>النص كما في الرسم</th><th>الموضع X (م)</th><th>الموضع Y (م)</th><th>نوع المرشح</th></tr></thead><tbody>'+regionLabels.slice(0,40).map(t=>'<tr><td>'+esc(t.text)+'</td><td>'+fmt(t.xM)+'</td><td>'+fmt(t.yM)+'</td><td>'+(t.isDimension?'رقم/بُعد محتمل':'نص')+'</td></tr>').join('')+'</tbody></table></div>':'<p>لا توجد نصوص PDF مستخرجة داخل منطقة التحديد. قد تكون التسميات مرسومة كمسارات أو داخل صورة ممسوحة.</p>')+
- '<p><b>ملخص الهندسة المقصوصة داخل المنطقة — ليس BOQ</b><br><small>الخطوط تُقص حسابياً عند حدود المستطيل، والمضلعات المغلقة تُقص بمستطيل التحديد لحساب مساحة الجزء الداخلي. تبقى معايرة المقياس غير متحققة.</small></p>'+
- '<div style="overflow-x:auto"><table><thead><tr><th>الطبقة / اللون</th><th>العناصر داخل المنطقة</th><th>منها مقصوص عند الحد</th><th>الطول داخل المنطقة (م)</th><th>المساحة المغلقة داخل المنطقة (م²)</th></tr></thead><tbody>'+
- (groupRows.map(g=>'<tr><td>'+esc(g.layer)+'</td><td>'+fmt(g.count)+'</td><td>'+fmt(g.partial)+'</td><td>'+fmt(g.length)+'</td><td>'+fmt(g.area)+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد هندسة داخل المنطقة.</td></tr>')+
- '</tbody></table></div>'+
- (closed.length?'<p><b>أكبر 12 شكلاً مغلقاً — المساحة الواقعة داخل المنطقة</b><br><small>أُضيف أقرب نص ظاهر كمؤشر مراجعة فقط؛ لا يثبت ارتباط النص بالشكل.</small></p><div style="overflow-x:auto"><table><thead><tr><th>معرّف العنصر</th><th>الطبقة / اللون</th><th>محيط العنصر داخل المنطقة (م)</th><th>المساحة داخل المنطقة (م²)</th><th>أقرب نص مرشح</th><th>بعد النص (م)</th><th>الحالة</th></tr></thead><tbody>'+closed.map(v=>{const clue=textClue(v);return '<tr><td>'+v.row.entityIndex+'</td><td>'+esc(v.row.layer)+'</td><td>'+fmt(v.insideLength)+'</td><td>'+fmt(v.insideArea)+'</td><td>'+ (clue.distance<=2.5?esc(clue.text):'لا يوجد نص قريب')+'</td><td>'+ (Number.isFinite(clue.distance)?fmt(clue.distance):'—')+'</td><td>'+(v.fullyInside?'كامل':'مقصوص')+'</td></tr>';}).join('')+'</tbody></table></div>':'')+
- '<p><b>إجمالي الطول الهندسي داخل المنطقة: '+fmt(totalLength)+' م؛ المساحات المغلقة المقصوصة: '+fmt(totalArea)+' م².</b></p>'+
- '<p class="muted">قص الخطوط والمضلعات يتم على هندسة PDF المسطحة. المساحات تمثل مضلعات الرسم فقط، ولا تثبت أنها خرسانة أو بلاطات. اللون لا يحدد التخصص، ولا تُنتج هذه الأرقام BOQ.</p>';
-}
-function setRegionBox(a,b){const r=canvas.getBoundingClientRect(),x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);regionBox.style.display='block';Object.assign(regionBox.style,{left:(x/r.width*100)+'%',top:(y/r.height*100)+'%',width:(w/r.width*100)+'%',height:(h/r.height*100)+'%'});return{x1:x*canvas.width/r.width,y1:y*canvas.height/r.height,x2:(x+w)*canvas.width/r.width,y2:(y+h)*canvas.height/r.height};}
-canvasWrap.addEventListener('pointerdown',e=>{if(!previewMeta||!lastVectorData)return;const r=canvas.getBoundingClientRect();dragStart={x:e.clientX-r.left,y:e.clientY-r.top};canvasWrap.setPointerCapture(e.pointerId);});
-canvasWrap.addEventListener('pointermove',e=>{if(!dragStart)return;const r=canvas.getBoundingClientRect();setRegionBox(dragStart,{x:e.clientX-r.left,y:e.clientY-r.top});});
-canvasWrap.addEventListener('pointerup',e=>{if(!dragStart)return;const r=canvas.getBoundingClientRect(),end={x:e.clientX-r.left,y:e.clientY-r.top},b=setRegionBox(dragStart,end);dragStart=null;if(b.x2-b.x1<12||b.y2-b.y1<12){regionBox.style.display='none';return;}const mpt=lastVectorData.pages.find(p=>p.pageNumber===1)?.metresPerPoint,sc=previewMeta.scale;if(!mpt||!sc)return;const x1=b.x1/sc*mpt,x2=b.x2/sc*mpt,y1=(canvas.height-b.y2)/sc*mpt,y2=(canvas.height-b.y1)/sc*mpt;selectedPlanRegion=[Math.min(x1,x2),Math.min(y1,y2),Math.max(x1,x2),Math.max(y1,y2)];updateRegionCount();});
-document.getElementById('clearPlanRegion').addEventListener('click',()=>{selectedPlanRegion=null;regionBox.style.display='none';updateRegionCount();});
-
-file.addEventListener('change',()=>{run.disabled=!(file.files&&file.files[0]);state.textContent=file.files?.[0]?'تم اختيار: '+file.files[0].name:'اختر ملف PDF متجهي.';result.innerHTML='';canvas.width=0;canvas.height=0;panel.style.display='none';lastBytes=null});
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const discipline=s=>/struct|conc|rebar|steel|beam|column|slab|found|خرس|إنش|حديد/i.test(s)?'إنشائي':/arch|wall|door|window|floor|finish|معمار|جدار|باب/i.test(s)?'معماري':/elec|power|light|cable|socket|كهرب|إنارة/i.test(s)?'الكهرباء':/mech|hvac|duct|pipe|plumb|fire|ميكاني|مواسير/i.test(s)?'الميكانيك':'غير مصنف / لون PDF';
-function renderScaleInputs(pages){
- panel.style.display='block';
- inputs.innerHTML=pages.map(p=>'<label class="card" style="padding:10px">صفحة '+p.pageNumber+' — '+(p.scale.source==='detected'?'مكتشف نصياً':p.scale.source==='page_override'?'مقياس خاص':'غير متحقق')+'<input data-page="'+p.pageNumber+'" type="number" min="1" max="5000" step="1" placeholder="مقام المقياس" value="'+(p.scale.source==='detected'||p.scale.source==='page_override'?p.scale.used:'')+'" style="display:block;width:100%;margin-top:6px;padding:8px;background:#091a29;color:white;border:1px solid #29445e;border-radius:7px"></label>').join('');
-}
-function renderResult(data){
- lastVectorData=data;
- const layers=data.layers||[];
- const roleFor=layer=>/slab|floor|roof|بلاط|سقف/i.test(layer)?'slab':/column|col-|عمود|اعمدة/i.test(layer)?'column':/wall|جدار|حائط/i.test(layer)?'wall':'ignore';
- const mapPanel=document.getElementById('pdfTakeoffPanel'),mapHost=document.getElementById('pdfTakeoffMappings'),takeoffButton=document.getElementById('pdfTakeoffCalc');
- mapPanel.style.display='block';
- const genericColorLayers=layers.length>0&&layers.every(l=>/^PDF-COLOR-[0-9A-F]{6}$/i.test(l.layer));
- const suspiciousExtent=(data.pages||[]).some(p=>p.extentLikelySheetBounds);
- if(genericColorLayers){
-  takeoffButton.disabled=true;
-  mapHost.innerHTML='<div class="notice"><b>الحصر التلقائي متوقف لهذه النتيجة لحماية دقة الكميات.</b><p>ملف PDF لا يحمل أسماء طبقات CAD؛ الهندسة مجمعة حسب ألوان الخطوط فقط. اللون الأسود مثلاً قد يحتوي حدود ورقة ونصوصاً وأبعاداً ورموزاً وعناصر إنشائية معاً. جمع مساحاتها أو أطوالها كأنها بلاطات أو جدران سيعطي BOQ مضللاً.</p><p>الخطوة المطلوبة هي فصل العناصر المفردة وربطها بمناطق الرسم وأبعادها، ثم مراجعة تصنيفها. لا تعتمد إجمالي المساحات حسب اللون ككمية خرسانة.</p>'+(suspiciousExtent?'<p><b>تحذير مقياس:</b> المدى الهندسي قريب من أبعاد الورقة نفسها؛ مقام 1:'+((data.pages.find(p=>p.extentLikelySheetBounds)||{}).scale||{}).used+' لم يُتحقق منه هندسياً.</p>':'')+'</div>';
-  document.getElementById('pdfTakeoffOutput').textContent='الحصر محجوب: الطبقات ألوان PDF عامة وليست طبقات عناصر هندسية.';
- }else{
-  takeoffButton.disabled=false;
-  mapHost.innerHTML='<table><thead><tr><th>الطبقة</th><th>الوظيفة</th><th>الهندسة المكتشفة</th><th>الارتفاع (م)</th><th>السماكة (م)</th></tr></thead><tbody>'+layers.map((l,i)=>{
-  const items=data.rows.filter(r=>r.layer===l.layer),closed=items.filter(r=>r.closed&&r.area_m2>0),line=items.filter(r=>r.entity==='LINE');
-  const area=closed.reduce((n,r)=>n+(r.area_m2||0),0),length=line.reduce((n,r)=>n+(r.quantity||0),0);
-  return '<tr><td>'+esc(l.layer)+'</td><td><select data-role-layer="'+i+'" data-layer="'+esc(l.layer)+'"><option value="ignore">غير محدد / تجاهل</option><option value="slab" '+(roleFor(l.layer)==='slab'?'selected':'')+'>بلاطة — مساحة مغلقة × سماكة</option><option value="column" '+(roleFor(l.layer)==='column'?'selected':'')+'>عمود — مساحة مقطع × ارتفاع</option><option value="wall" '+(roleFor(l.layer)==='wall'?'selected':'')+'>جدار — محور LINE × ارتفاع × سماكة</option></select></td><td>'+closed.length+' مضلع مغلق · '+area.toFixed(3)+' م² · '+line.length+' خط · '+length.toFixed(3)+' م</td><td><input data-height-layer="'+i+'" type="number" min="0" step="0.01" placeholder="مثلاً 3.00" style="width:95px"></td><td><input data-thickness-layer="'+i+'" type="number" min="0" step="0.01" placeholder="مثلاً 0.20" style="width:95px"></td></tr>';
- }).join('')+'</tbody></table>';
-  document.getElementById('pdfTakeoffOutput').textContent='تم تجهيز '+layers.length+' طبقة للربط. حدد الوظيفة والأبعاد من اللوحة ثم احسب.';
- }
-
- result.innerHTML='<div class="grid"><div class="card"><b>صفحات الملف</b><h2>'+data.pageCount+'</h2></div><div class="card"><b>مسارات مقروءة</b><h2>'+data.pages.reduce((n,p)=>n+(p.pathsRead||0),0).toLocaleString()+'</h2></div><div class="card"><b>عناصر هندسية</b><h2>'+data.rows.length.toLocaleString()+'</h2></div><div class="card"><b>طبقات / ألوان</b><h2>'+layers.length+'</h2></div></div><details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700;padding:12px;background:#10283b;border-radius:8px">تفاصيل القياس الخام حسب اللون والصفحة (للمراجعة فقط)</summary><div style="overflow:auto"><h3>القياس حسب الطبقة — هندسة خام وليست BOQ</h3><table><thead><tr><th>الطبقة / اللون</th><th>التخصص المرشح</th><th>العناصر</th><th>إجمالي الأطوال (م)</th><th>المساحات المغلقة (م²)</th></tr></thead><tbody>'+layers.map(x=>'<tr><td>'+esc(x.layer)+'</td><td>'+discipline(x.layer)+'</td><td>'+x.count+'</td><td>'+Number(x.length_m||0).toLocaleString('en-US',{maximumFractionDigits:3})+'</td><td>'+Number(x.area_m2||0).toLocaleString('en-US',{maximumFractionDigits:3})+'</td></tr>').join('')+'</tbody></table><h3>تفاصيل كل صفحة</h3><table><thead><tr><th>الصفحة</th><th>مقياس الرسم</th><th>مصدر المقياس</th><th>المسارات</th><th>العناصر</th><th>مرشحات إطار الورقة</th><th>المدى الهندسي (م) — تحقق من حدود الورقة</th><th>الحالة</th></tr></thead><tbody>'+data.pages.map(p=>'<tr><td>'+p.pageNumber+'</td><td>'+(p.scale.used?'1:'+p.scale.used:'—')+'</td><td>'+esc(p.scale.source)+'</td><td>'+Number(p.pathsRead||0).toLocaleString()+'</td><td>'+Number(p.rows||0).toLocaleString()+'</td><td>'+Number(p.sheetFrameCandidates||0).toLocaleString()+'</td><td>'+(p.extent?Number(p.extent.widthM).toFixed(2)+' × '+Number(p.extent.heightM).toFixed(2)+(p.extentLikelySheetBounds?' — ⚠ يطابق أبعاد الورقة المتوقعة':''):'—')+'</td><td>'+(p.skipped||'مقروءة')+'</td></tr>').join('')+'</tbody></table></div></details><details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;padding:12px;background:#10283b;border-radius:8px">حدود الاستخراج والتحذيرات التقنية</summary><h3>تحذيرات وحدود الاستخراج</h3><pre style="white-space:pre-wrap;direction:ltr;text-align:left;background:#091a29;padding:14px;border-radius:9px">'+esc(JSON.stringify({warnings:data.warnings,limitations:data.limitations},null,2))+'</pre></details>';
-
- // Individual geometry inventory: exposes each vector object instead of hiding all objects inside colour totals.
- const individual=(data.rows||[]).map(r=>{
-  const g=r.geometry||{},pts=g.vertices||[g.start,g.end].filter(Boolean);
-  if(!pts.length)return null;
-  const xs=pts.map(p=>Number(p.x)),ys=pts.map(p=>Number(p.y));
-  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
-  return {r,w,h,shape:r.closed?'مضلع مغلق':(r.entity||'عنصر'),flag:(r.reviewFlags||[]).join('، ')};
- }).filter(Boolean);
- // Heuristic triage only: identify very thin strokes, compact details and repeated size families.
- const familyCounts=new Map();
- individual.forEach(x=>{
-  const key=[x.w,x.h].map(v=>Math.round(v*100)/100).sort((a,b)=>a-b).join('x');
-  familyCounts.set(key,(familyCounts.get(key)||0)+1);
- });
- individual.forEach(x=>{
-  const short=Math.min(x.w,x.h),long=Math.max(x.w,x.h),ratio=long/Math.max(short,0.0001);
-  const key=[x.w,x.h].map(v=>Math.round(v*100)/100).sort((a,b)=>a-b).join('x');
-  x.familyCount=familyCounts.get(key)||1;
-  x.triage=short<=0.08&&long>=1?'خط/شريط رفيع — راجع إن كان بعداً أو خطاً مساعداً':(long<=0.60?'تفصيل أو رمز صغير — يحتاج تعرفاً':'شكل مغلق/مساحة مرشحة — ليس بند حصر بحد ذاته');
-  if(x.familyCount>=4)x.triage+='؛ عائلة أبعاد متكررة ('+x.familyCount+')';
- });
- const triageCounts=individual.reduce((o,x)=>{const k=x.triage.startsWith('خط/شريط')?'thin':x.triage.startsWith('تفصيل')?'detail':'area';o[k]=(o[k]||0)+1;return o;},{});
- const inventory=individual.slice().sort((a,b)=>(b.r.area_m2||0)-(a.r.area_m2||0)).slice(0,300);
- // Associate nearby positioned PDF text with each displayed geometry as a review hint only.
- inventory.forEach(x=>{
-  const pts=x.r.geometry?.vertices||[x.r.geometry?.start,x.r.geometry?.end].filter(Boolean);
-  const cx=pts.reduce((n,p)=>n+Number(p.x),0)/pts.length,cy=pts.reduce((n,p)=>n+Number(p.y),0)/pts.length;
-  const labels=(data.pages.find(p=>p.pageNumber===x.r.page)?.textLabels||[]);
-  let best=null,dist=Infinity;
-  for(const label of labels){const d=Math.hypot(label.xM-cx,label.yM-cy);if(d<dist){dist=d;best=label;}}
-  const page=data.pages.find(p=>p.pageNumber===x.r.page),limit=Math.max(0.75,Math.hypot(page?.extent?.widthM||0,page?.extent?.heightM||0)*0.012);
-  x.textHint=best&&dist<=limit?best.text:'';x.textDistance=best&&dist<=limit?dist:null;
- });
- const linked=inventory.filter(x=>x.textHint).length;
- result.innerHTML+='<h3>فرز هندسي أولي — دون حذف أي عنصر</h3><div class="grid"><div class="card"><b>خطوط/أشرطة رفيعة مرشحة</b><h2>'+Number(triageCounts.thin||0).toLocaleString()+'</h2><p class="muted">قد تكون خطوط أبعاد أو حدوداً مزدوجة أو عناصر حقيقية؛ لا تُستبعد تلقائياً.</p></div><div class="card"><b>تفاصيل ورموز صغيرة</b><h2>'+Number(triageCounts.detail||0).toLocaleString()+'</h2><p class="muted">تحتاج ربطاً برمز/جدول أو موضعها في اللوحة.</p></div><div class="card"><b>أشكال مغلقة/مساحات مرشحة</b><h2>'+Number(triageCounts.area||0).toLocaleString()+'</h2><p class="muted">ليست دليلاً كافياً على بلاطة أو خرسانة.</p></div><div class="card"><b>عائلات هندسية متكررة</b><h2>'+individual.filter(x=>x.familyCount>=4).length.toLocaleString()+'</h2><p class="muted">تكرار أبعاد الشكل مؤشر للمراجعة وليس إثبات تكرار عنصر إنشائي.</p></div></div>';
- result.innerHTML+='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:12px;background:#10283b;border-radius:8px">فتح سجل العناصر المفردة — '+individual.length.toLocaleString()+' عنصر (تفاصيل فنية طويلة)</summary><h3>فصل العناصر الهندسية المفردة — أول 300 عنصر</h3><div class="notice"><b>'+individual.length.toLocaleString()+' عنصر مفرد قابل للفحص.</b> أضيف ربط مكاني تقريبي مع النصوص القريبة: '+linked+' من العناصر المعروضة لها نص مجاور مرشح. هذا ليس إثباتاً أن النص يصف العنصر؛ راجع الرسم ومقياسه قبل أي قياس تنفيذي. لا تُحوّل المساحات تلقائياً إلى خرسانة.</div><div style="overflow:auto"><table><thead><tr><th>رقم</th><th>صفحة</th><th>الطبقة/اللون</th><th>الشكل</th><th>الطول (م)</th><th>المساحة (م²)</th><th>امتداد X × Y (م)</th><th>فرز أولي</th><th>أقرب نص مرشح</th><th>المراجعة</th></tr></thead><tbody>'+inventory.map(x=>'<tr><td>'+x.r.entityIndex+'</td><td>'+x.r.page+'</td><td>'+esc(x.r.layer)+'</td><td>'+x.shape+'</td><td>'+Number(x.r.quantity||0).toFixed(3)+'</td><td>'+Number(x.r.area_m2||0).toFixed(3)+'</td><td>'+x.w.toFixed(3)+' × '+x.h.toFixed(3)+'</td><td>'+esc(x.triage)+'</td><td>'+esc(x.textHint||'لا يوجد نص قريب')+(x.textDistance!==null?' ('+x.textDistance.toFixed(2)+'م)':'')+'</td><td>'+esc(x.flag||'يحتاج تصنيفاً')+'</td></tr>').join('')+'</tbody></table></div><p class="muted">الفرز يعتمد على أبعاد صندوق الاحتواء وتكرار المقاسات فقط. لا يصنف التخصص، ولا يحذف العناصر، ولا يحولها إلى كميات. النص القريب مرشح آلي بحسب المسافة من مركز الشكل فقط، وليس ربط أبعاد معتمداً.</p></details>';
- renderScaleInputs(data.pages);
-}
-async function calculate(pageScales){
- const data=await window.MmcPdf.readPdfDrawing(lastBytes,{pdfjsLib:lastPdfjs,scaleDenominator:Number(scale.value)||null,pageScales,maxRows:250000,maxPaths:400000,onProgress:p=>{state.textContent='قراءة الصفحة '+p.page+' من '+p.of+'…'}});
- if(data.pages.length) previewMeta=await window.MmcPdf.renderPagePreview(lastBytes,1,canvas,1200,lastPdfjs);
- lastVectorData=data;selectedPlanRegion=null;regionBox.style.display='none';updateRegionCount();
- renderResult(data);
- const missing=data.pages.filter(p=>!p.scale.used).length,unverified=data.pages.filter(p=>p.scale.used&&p.scale.source!=='detected').length;
- state.textContent='اكتمل استخراج الهندسة. '+data.rows.length.toLocaleString()+' عنصر هندسي خام؛ '+missing+' صفحة بلا مقام مقياس، و'+unverified+' صفحة بمقياس مدخل غير متحقق منه. لا توجد كميات تنفيذية معتمدة.';
-}
-run.addEventListener('click',async()=>{const f=file.files?.[0];if(!f)return;run.disabled=true;state.textContent='تحميل قارئ PDF وقراءة المسارات…';result.innerHTML='';try{lastBytes=new Uint8Array(await f.arrayBuffer());if(!window.MmcPdf||typeof window.MmcPdf.loadPdfJs!=='function')throw new Error('لم يتم تحميل مكتبة قراءة PDF داخل الصفحة (MmcPdf). أعد تحميل الصفحة أو تحقق من نشر ملفات المعاينة.');lastPdfjs=await window.MmcPdf.loadPdfJs();await calculate({})}catch(e){state.textContent='تعذر تحليل PDF: '+e.message;result.innerHTML=''}finally{run.disabled=false}});
-
-document.getElementById('pdfTakeoffCalc').addEventListener('click',()=>{
- const out=document.getElementById('pdfTakeoffOutput');
- if(!lastVectorData){out.textContent='اقرأ ملف PDF أولاً.';return}
- if((lastVectorData.layers||[]).length>0&&(lastVectorData.layers||[]).every(l=>/^PDF-COLOR-[0-9A-F]{6}$/i.test(l.layer))){out.textContent='الحصر محجوب: تجميع PDF حسب اللون لا يميز البلاطات والجدران والنصوص والرموز. نحتاج فصل العناصر المفردة وتصنيفها قبل الحساب.';return}
- const rows=lastVectorData.rows||[],layers=lastVectorData.layers||[],results=[];let total=0,errors=[];
- layers.forEach((layer,i)=>{
-  const roleEl=document.querySelector('[data-role-layer="'+i+'"]'),role=roleEl?.value||'ignore';
-  if(role==='ignore')return;
-  const height=Number(document.querySelector('[data-height-layer="'+i+'"]')?.value||0);
-  const thickness=Number(document.querySelector('[data-thickness-layer="'+i+'"]')?.value||0);
-  const lr=rows.filter(r=>r.layer===layer.layer);
-  let quantity=0,formula='',unit='م³',evidence='';
-  if(role==='slab'){
-   const area=lr.filter(r=>r.closed&&r.area_m2>0).reduce((n,r)=>n+r.area_m2,0);
-   if(!(area>0)||!(thickness>0)){errors.push(layer.layer+': البلاطة تحتاج مساحة مغلقة وسماكة موجبة.');return}
-   quantity=area*thickness;formula='مساحة المضلعات المغلقة × السماكة';evidence=area.toFixed(3)+' م²';
-  }else if(role==='column'){
-   const area=lr.filter(r=>r.closed&&r.area_m2>0).reduce((n,r)=>n+r.area_m2,0);
-   if(!(area>0)||!(height>0)){errors.push(layer.layer+': العمود يحتاج مساحة مقطع مغلقة وارتفاعاً موجباً.');return}
-   quantity=area*height;formula='مجموع مساحات المقاطع المغلقة × الارتفاع';evidence=area.toFixed(3)+' م² مقاطع';
-  }else if(role==='wall'){
-   const length=lr.filter(r=>r.entity==='LINE').reduce((n,r)=>n+(r.quantity||0),0);
-   if(!(length>0)||!(height>0)||!(thickness>0)){errors.push(layer.layer+': الجدار يحتاج عناصر LINE لمحور الجدار وارتفاعاً وسماكة موجبين.');return}
-   quantity=length*height*thickness;formula='طول محاور LINE × الارتفاع × السماكة';evidence=length.toFixed(3)+' م محاور';
-  }
-  total+=quantity;results.push({layer:layer.layer,quantity,formula,evidence});
- });
- if(!results.length){out.textContent=errors.join(' ')||'لم يتم اختيار طبقة صالحة للحصر.';return}
- out.innerHTML='<b>حصر أولي مرتبط بهندسة PDF — يحتاج مراجعة هندسية</b><table><thead><tr><th>الطبقة</th><th>أساس القياس المستخرج</th><th>المعادلة</th><th>خرسانة (م³)</th></tr></thead><tbody>'+results.map(r=>'<tr><td>'+esc(r.layer)+'</td><td>'+r.evidence+'</td><td>'+r.formula+'</td><td>'+r.quantity.toFixed(3)+'</td></tr>').join('')+'<tr><th colspan="3">الإجمالي للأدوار المحددة فقط</th><th>'+total.toFixed(3)+'</th></tr></tbody></table><p>لم تدخل طبقات غير محددة في الإجمالي. '+(errors.length?'تعذر احتساب بعض الاختيارات: '+esc(errors.join(' ')):'')+'</p><p class="muted">لا يشمل الحديد أو الشدات أو خصم الفتحات أو التداخلات. صلاحية اختيار الطبقة والهندسة والأبعاد مسؤولية المراجع الهندسي؛ النتائج غير معتمدة تعاقدياً.</p>';
+const input=document.getElementById('sourceDrawing');
+const button=document.getElementById('convertToDxf');
+const status=document.getElementById('convertState');
+const result=document.getElementById('convertResult');
+input.addEventListener('change',()=>{
+ const f=input.files&&input.files[0];
+ button.disabled=!f;
+ result.innerHTML='';
+ status.textContent=f?'تم اختيار الملف: '+f.name:'اختر PDF متجهيًا أو DWG.';
 });
-apply.addEventListener('click',async()=>{if(!lastBytes||!lastPdfjs)return;const pageScales={};inputs.querySelectorAll('input[data-page]').forEach(el=>{const n=Number(el.value);if(n>0)pageScales[el.dataset.page]=n});apply.disabled=true;run.disabled=true;try{await calculate(pageScales)}catch(e){state.textContent='تعذر إعادة الحساب: '+e.message}finally{apply.disabled=false;run.disabled=false}});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pair=(a,b)=>String(a)+'\\n'+String(b);
+function dxfPair(code,value){return String(code)+'\\n'+String(value)+'\\n';}
+function makeDxf(rows,filename,scaleDenominator,pageNumber){
+ const layers=[...new Set(rows.map(r=>String(r.layer||'PDF-COLOR-000000')))];
+ let out='';
+ const push=(c,v)=>{out+=dxfPair(c,v)};
+ push(0,'SECTION');push(2,'HEADER');push(9,'$ACADVER');push(1,'AC1015');push(9,'$INSUNITS');push(70,6);push(9,'$MEASUREMENT');push(70,1);push(0,'ENDSEC');
+ push(0,'SECTION');push(2,'TABLES');push(0,'TABLE');push(2,'LAYER');push(70,layers.length);
+ layers.forEach((name,i)=>{const safe=name.replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,200)||('PDF_LAYER_'+i);push(0,'LAYER');push(2,safe);push(70,0);push(62,7);push(6,'CONTINUOUS')});
+ push(0,'ENDTAB');push(0,'ENDSEC');push(0,'SECTION');push(2,'ENTITIES');
+ let exported=0,skipped=0;
+ rows.forEach(row=>{
+  const g=row.geometry||{},pts=g.vertices||[g.start,g.end].filter(Boolean);
+  if(pts.length<2){skipped++;return}
+  const layer=(String(row.layer||'PDF-COLOR-000000').replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,200)||'PDF_LAYER');
+  if(pts.length===2&&!row.closed){
+   push(0,'LINE');push(8,layer);push(10,Number(pts[0].x));push(20,Number(pts[0].y));push(30,0);push(11,Number(pts[1].x));push(21,Number(pts[1].y));push(31,0);exported++;return;
+  }
+  push(0,'LWPOLYLINE');push(8,layer);push(90,pts.length);push(70,row.closed?1:0);
+  pts.forEach(p=>{push(10,Number(p.x));push(20,Number(p.y))});
+  exported++;
+ });
+ push(0,'ENDSEC');push(0,'EOF');
+ return {content:out,exported,skipped,layers:layers.length};
+}
+button.addEventListener('click',async()=>{
+ const f=input.files&&input.files[0];if(!f)return;
+ const ext=(f.name.split('.').pop()||'').toLowerCase();
+ if(ext==='dwg'){
+  status.textContent='لم يبدأ التحويل: ملف DWG يحتاج محرك ODA File Converter أو AutoCAD. هذا المحرك غير مثبت/موصول في خدمة المعاينة الحالية. لا يمكن تحويله بأمان داخل المتصفح.';
+  result.innerHTML='<div class="notice">الخطوة المطلوبة لتفعيل DWG: تجهيز خدمة تحويل معزولة على Render Preview، تثبيت ODA File Converter المرخّص/المتاح، ثم تحويل DWG إلى DXF وإرجاع الملف. لم يتم رفع الملف أو حفظه.</div>';
+  return;
+ }
+ if(ext!=='pdf'){status.textContent='الصيغة غير مدعومة. اختر PDF أو DWG.';return}
+ const denominator=Number(document.getElementById('convertScale').value);
+ const pageNumber=Math.max(1,Math.floor(Number(document.getElementById('convertPage').value)||1));
+ if(!(denominator>0)){status.textContent='أدخل مقام مقياس الرسم قبل التحويل.';return}
+ button.disabled=true;status.textContent='جارٍ تحميل قارئ PDF واستخراج هندسة الصفحة '+pageNumber+'…';result.innerHTML='';
+ try{
+  if(!window.MmcPdf||typeof window.MmcPdf.readPdfDrawing!=='function')throw new Error('قارئ PDF الهندسي غير متاح في الصفحة.');
+  const pdfjs=await window.MmcPdf.loadPdfJs();
+  const bytes=new Uint8Array(await f.arrayBuffer());
+  const data=await window.MmcPdf.readPdfDrawing(bytes,{pdfjsLib:pdfjs,scaleDenominator:denominator,pages:[pageNumber],maxRows:250000,maxPaths:400000,onProgress:p=>status.textContent='قراءة الصفحة '+p.page+'…'});
+  if(!data.rows||!data.rows.length)throw new Error('لم تُستخرج هندسة متجهية من هذه الصفحة. قد تكون ممسوحة ضوئياً أو بلا مسارات مدعومة.');
+  const converted=makeDxf(data.rows,f.name,denominator,pageNumber);
+  if(!converted.exported)throw new Error('لم نجد عناصر هندسية قابلة للتصدير إلى DXF.');
+  const blob=new Blob([converted.content],{type:'application/dxf;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  const base=f.name.replace(/\\.pdf$/i,'').replace(/[^A-Za-z0-9_-]/g,'_')||'drawing';
+  a.href=url;a.download=base+'_page_'+pageNumber+'.dxf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  result.innerHTML='<div class="grid"><div class="card"><b>كيانات DXF المصدّرة</b><h2>'+converted.exported.toLocaleString()+'</h2></div><div class="card"><b>الطبقات</b><h2>'+converted.layers+'</h2></div><div class="card"><b>عناصر متجاوزة</b><h2>'+converted.skipped+'</h2></div><div class="card"><b>وحدة DXF</b><h2>متر</h2></div></div><p>تم إنشاء ملف DXF للصفحة '+pageNumber+' بمقياس مدخل 1:'+denominator+'. حُفظت هندسة المسارات كـ LINE / LWPOLYLINE مع طبقات مستمدة من ألوان/طبقات PDF.</p><p class="muted">هذا تحويل هندسي أولي وليس استعادة لملف CAD الأصلي. راجع الأبعاد والاتجاه والمقياس في قارئ DXF قبل استخدامه في الحصر.</p>';
+  status.textContent='اكتمل تحويل الصفحة إلى DXF وبدأ تنزيل الملف.';
+ }catch(e){status.textContent='تعذر التحويل: '+e.message;result.innerHTML=''}finally{button.disabled=false}
+});
 })();
+</script>
 const qIds=['q-col-count','q-col-w','q-col-d','q-col-h','q-wall-l','q-wall-h','q-wall-t','q-wall-open','q-slab-a','q-slab-t'];
 const qDefaults={'q-col-count':4,'q-col-w':0.4,'q-col-d':0.4,'q-col-h':3,'q-wall-l':20,'q-wall-h':3,'q-wall-t':0.2,'q-wall-open':4,'q-slab-a':120,'q-slab-t':0.18};
 const qVal=id=>{const el=document.getElementById(id),v=Number(el.value);return Number.isFinite(v)&&v>=0?v:NaN};
