@@ -63,6 +63,17 @@ function parseDXF(text){
   if(section==='BLOCKS'&&block&&record.type==='BLOCK'){}
  }
  flush();
+ // DXF classic POLYLINE is a parent followed by VERTEX records and SEQEND.
+ const normalized=[];let classic=null;
+ for(const e of sections.ENTITIES){
+  if(e.type==='POLYLINE'){if(classic)normalized.push(classic);classic={...e,vertices:[]};continue}
+  if(e.type==='VERTEX'&&classic){const vals=e.values,find=k=>vals.find(x=>x[0]===k)?.[1];classic.vertices.push({x:num(find(10)),y:num(find(20)),bulge:num(find(42)||0)});continue}
+  if(e.type==='SEQEND'&&classic){normalized.push(classic);classic=null;continue}
+  if(classic){normalized.push(classic);classic=null}
+  normalized.push(e)
+ }
+ if(classic)normalized.push(classic);
+ sections.ENTITIES=normalized;
  const unitNames={0:'غير محددة',1:'بوصة',2:'قدم',4:'مم',5:'سم',6:'متر',7:'كم',10:'ياردة',14:'ديسيمتر',15:'دكامتر',16:'هكتومتر'};
  const unitToM={1:.0254,2:.3048,4:.001,5:.01,6:1,7:1000,10:.9144,14:.1,15:10,16:100};
  const get=(e,k)=>e.values.filter(x=>x[0]===k).map(x=>x[1]),one=(e,k)=>get(e,k)[0],n=(e,k,d=0)=>one(e,k)===undefined?d:num(one(e,k));
@@ -122,7 +133,7 @@ async function processDXF(text){
   if(!rows.length)throw new Error('لم نعثر على كيانات هندسية مدعومة. الأنواع غير المدعومة موضحة أدناه.');
   const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3}),safe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   result.innerHTML='<div class="grid"><div class="card"><b>الكيانات المقروءة</b><h2>'+parsed.entityCount.toLocaleString()+'</h2></div><div class="card"><b>الطبقات</b><h2>'+rows.length+'</h2></div><div class="card"><b>وحدات الملف</b><h2>'+safe(parsed.units.name)+'</h2></div><div class="card"><b>التحويل إلى متر</b><h2>'+(parsed.units.metresPerUnit?'متاح':'غير محدد')+'</h2></div></div><table><thead><tr><th>الطبقة</th><th>التخصص المرشح</th><th>العناصر</th><th>LINE</th><th>POLYLINE</th><th>CIRCLE</th><th>ARC</th><th>ELLIPSE</th><th>إجمالي الطول (وحدة رسم)</th><th>المساحة (وحدة²)</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r.layer)+'</td><td>'+r.discipline+'</td><td>'+r.count+'</td><td>'+(r.lines||0)+'</td><td>'+(r.polylines||0)+'</td><td>'+(r.circles||0)+'</td><td>'+(r.arcs||0)+'</td><td>'+(r.ellipses||0)+'</td><td>'+fmt(r.length)+'</td><td>'+fmt(r.area)+'</td></tr>').join('')+'</tbody></table><h3>كيانات لم يشملها هذا الإصدار</h3><pre>'+safe(JSON.stringify(parsed.unsupported,null,2))+'</pre><p class="muted">DXF $INSUNITS='+parsed.units.code+'. لا تحول النتائج إلى أمتار إلا عندما تكون وحدة الملف معروفة ومؤكدة. لا يتم احتساب كميات الخرسانة أو الحديد من هذه الأطوال والمساحات الخام.</p>';
-  state.textContent='اكتملت قراءة '+parsed.entityCount.toLocaleString()+' كيان. تم قياس LINE وPOLYLINE وLWPOLYLINE وCIRCLE وARC وELLIPSE؛ يلزم فحص الوحدات والطبقات قبل أي حصر.';
+  state.textContent='اكتملت قراءة '+parsed.entityCount.toLocaleString()+' كيان. تم قياس LINE وPOLYLINE وLWPOLYLINE وCIRCLE وARC وELLIPSE وقياس حدود HATCH المغلقة المتاحة. الكتل INSERT تُفك عند توفر تعريفها؛ راجع قائمة غير المدعوم.';
  }catch(e){state.textContent='تعذر التحليل: '+e.message;result.innerHTML=''}
  finally{run.disabled=!(fileInput.files&&fileInput.files[0]);sample.disabled=false}
 }
