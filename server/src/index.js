@@ -200,8 +200,9 @@ function createApp() {
 
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
-  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res) => {
-    return res.redirect(302, 'https://mmc-ai-staging.onrender.com/mmc-ai/index.html?page=dashboard');
+  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
+    // The isolated construction preview must serve its own branch build, not redirect to the older staging branch.
+    return sendFromWeb('mmc-ai/index.html', res, next);
   });
 
 
