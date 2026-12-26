@@ -13,6 +13,7 @@ const A = require('../lib/auth');
 const O = require('../lib/org');
 const { audit } = require('../lib/audit');
 const mailer = require('../lib/mailer');
+const { startTrial } = require('../lib/mmc-ai-demo');
 
 const OTP_TTL_SECONDS = 10 * 60;
 const OTP_RESEND_SECONDS = 60;
@@ -197,10 +198,13 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
+  // A dedicated MMC AI demo registration starts its one-time seven-day trial immediately after email verification.
+  const demoTrial = user.access_purpose === 'mmc_ai_demo' ? startTrial(user, req) : null;
   // Email verification confirms ownership. Account registration is not an admin-approval gate;
   // paid services are activated only after the payment provider or verified receipt confirms payment.
   res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
-    message: 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
+    demoTrial: demoTrial ? { active: !!demoTrial.allowed, expiresAt: demoTrial.trial && demoTrial.trial.expires_at || null } : null,
+    message: user.access_purpose === 'mmc_ai_demo' ? 'تم تأكيد البريد وبدء تجربة MMC AI الوحيدة لمدة 7 أيام. سجّل الدخول للمتابعة.' : 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
 }));
 
 /* ---------------- POST /api/auth/resend-verification ---------------- */
