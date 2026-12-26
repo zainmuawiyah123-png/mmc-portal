@@ -196,7 +196,7 @@
 
   async function readPdfDrawing(data, options = {}) {
     const pdfjsLib = options.pdfjsLib || await loadPdfJs();
-    const maxRows = options.maxRows || 60000, maxPaths = options.maxPaths || 400000;
+    const maxRows = options.maxRows || 250000, maxPaths = options.maxPaths || 400000;
     const bytes = data instanceof Uint8Array ? data.slice() : new Uint8Array(data.slice ? data.slice(0) : data);
     const doc = await pdfjsLib.getDocument({ data: bytes, useSystemFonts: true, isEvalSupported: false, verbosity: 0 }).promise;
     const pageNumbers = (options.pages && options.pages.length) ? options.pages : Array.from({ length: doc.numPages }, (_, i) => i + 1);
@@ -204,7 +204,7 @@
     const result = { engine: 'mmc-pdf-vector-reader-v1', pageCount: doc.numPages, pages: [], rows: [], layers: [], hints: [], warnings: [], limitations: [] };
     let rowIndex = 0; const seen = new Set();
     const k = (x, y) => x.toFixed(3) + ',' + y.toFixed(3);
-    let allMinX = Infinity, allMinY = Infinity, allMaxX = -Infinity, allMaxY = -Infinity;
+    // PDF pages are separate sheet coordinate spaces; do not combine their extents.
 
     for (const pn of pageNumbers) {
       if (options.onProgress) options.onProgress({ page: pn, of: pageNumbers.length });
@@ -227,6 +227,7 @@
 
       // split: loops from stray 2-point segments, per layer
       const segsByLayer = new Map(), items = [];
+      let pageMinX = Infinity, pageMinY = Infinity, pageMaxX = -Infinity, pageMaxY = -Infinity;
       for (const p of paths) {
         // drop page frame / tiny noise
         const bb = bbox(p.pts), w = bb.maxx - bb.minx, h = bb.maxy - bb.miny;
@@ -243,7 +244,7 @@
       }
 
       for (const p of items) {
-        if (rowIndex >= maxRows) { result.warnings.push('Row limit reached (' + maxRows + ') — remaining paths ignored.'); break; }
+        if (rowIndex >= maxRows) { if (!result.warnings.some(w => w.startsWith('Global row limit'))) result.warnings.push('Global row limit reached (' + maxRows + ') — remaining paths ignored; results are incomplete.'); break; }
         let pts = p.pts.map(q => ({ x: q.x * mPerPt, y: q.y * mPerPt }));
         let closed = p.closed;
         if (!closed && pts.length > 2 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 0.3 * mPerPt) { pts.pop(); closed = true; }
@@ -258,13 +259,15 @@
         if (p.curved) row.curvesFlattened = true;
         row.quantity = per; row.unit = 'm';
         result.rows.push(row); info.rows++;
-        const bb = bbox(pts); allMinX = Math.min(allMinX, bb.minx); allMinY = Math.min(allMinY, bb.miny); allMaxX = Math.max(allMaxX, bb.maxx); allMaxY = Math.max(allMaxY, bb.maxy);
+        const bb = bbox(pts); pageMinX = Math.min(pageMinX, bb.minx); pageMinY = Math.min(pageMinY, bb.miny); pageMaxX = Math.max(pageMaxX, bb.maxx); pageMaxY = Math.max(pageMaxY, bb.maxy);
       }
+      info.extent = Number.isFinite(pageMinX) ? { widthM: r(pageMaxX - pageMinX), heightM: r(pageMaxY - pageMinY) } : null;
     }
     const by = new Map();
     for (const row of result.rows) { const l = by.get(row.layer) || { layer: row.layer, count: 0, length_m: 0, area_m2: 0 }; l.count++; l.length_m += row.quantity || 0; l.area_m2 += row.area_m2 || 0; by.set(row.layer, l); }
     result.layers = Array.from(by.values()).sort((a, b) => b.count - a.count);
-    result.extent = result.rows.length ? { widthM: r(allMaxX - allMinX), heightM: r(allMaxY - allMinY) } : null;
+    result.extent = null;
+    result.pageExtents = result.pages.map(p => ({ page: p.pageNumber, extent: p.extent }));
     result.metresPerUnit = 1; // geometry is already in metres
     if (!result.rows.length && !result.pages.some(p => p.skipped)) {
       result.warnings.push('No vector geometry found. This PDF is probably scanned / raster — a vector (CAD-exported) PDF or a DXF is required.');
