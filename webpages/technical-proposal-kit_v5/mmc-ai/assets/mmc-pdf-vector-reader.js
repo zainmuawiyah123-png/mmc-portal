@@ -289,3 +289,10 @@
     const base = page.getViewport({ scale: 1, rotation: 0 });
     const scale = Math.min(3, (maxWidth || 900) / base.width);
     const vp = page.getViewport({ scale, rotation: 0 });
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
+    return { pageCount: doc.numPages, scale, widthPt: base.width, heightPt: base.height, view: page.view };
+  }
+
+  return { PDFJS_VERSION, loadPdfJs, readPdfDrawing, renderPagePreview, detectScales, detectHints, closeLoops };
+});
