@@ -30,17 +30,24 @@ router.post('/public-preview/pdf-evidence', limiter, upload.single('file'), asyn
     if (bytes.length < 5 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
       return res.status(415).json({ error: { code: 'INVALID_PDF', message: 'الملف المختار ليس PDF صالحاً.' } });
     }
-    const [vectors, textResult] = await Promise.all([
-      extractPdfVectorEvidence(bytes, { timeoutMs: 30000 }),
+    // A dense CAD sheet can exceed Poppler's vector conversion window. Preserve text evidence
+    // and return a partial result instead of failing the complete public preview.
+    const [vectorAttempt, textAttempt] = await Promise.allSettled([
+      extractPdfVectorEvidence(bytes, { timeoutMs: 90000 }),
       extractPdfTextPoppler(bytes)
     ]);
+    const vectors = vectorAttempt.status === 'fulfilled' ? vectorAttempt.value : null;
+    const textResult = textAttempt.status === 'fulfilled' ? textAttempt.value : { text: '', engine: 'poppler', status: 'unavailable' };
+    const vectorWarning = vectorAttempt.status === 'rejected'
+      ? String(vectorAttempt.reason && vectorAttempt.reason.message || 'Vector extraction unavailable')
+      : null;
     const lines = String(textResult.text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     const dimensionCandidates = lines.filter(s => /\b\d+(?:\.\d+)?\s*(?:mm|cm|m)?\b|\b(?:Y|T)\s*\d+\s*[-–—]\s*\d+\s*C\/C\b/i.test(s)).slice(0, 80);
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       filename: String(file.originalname || 'drawing.pdf').slice(0, 180),
       bytes: bytes.length,
-      status: 'evidence_only',
+      status: vectors ? 'evidence_only' : 'partial_text_only',
       pages: vectors.pageCount,
       vectorEvidence: vectors.totals,
       pageEvidence: vectors.pages,
