@@ -143,6 +143,7 @@ function createApp() {
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
+  app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
   app.use('/api/mmc-ai', mmcAiPublicPreviewRoutes);
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
@@ -200,12 +201,26 @@ function createApp() {
     return sendFromWeb('tender-opportunities/index.html', res, next);
   });
 
+  // MMC AI demo routes are gated by verified account + one-time seven-day trial.
+  function requireMmcAiDemo(req,res,next){
+    const A=require('./lib/auth');
+    const {checkTrial}=require('./lib/mmc-ai-demo');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl));
+      try {
+        const access=checkTrial(req.user,req);
+        if(!access.allowed) return res.redirect(302,'/mmc-ai/?demoGate='+encodeURIComponent(access.reason));
+        return next();
+      } catch(e){ return next(e); }
+    });
+  }
+
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
-  app.get(['/mmc-ai/demo', '/mmc-ai/demo/'], (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
 
   // Full MMC AI client-demo interface preview; separate from the owner's DXF pilot and all live project data.
-  app.get(['/mmc-ai/client-demo-preview', '/mmc-ai/client-demo-preview/'], (req, res, next) => sendFromWeb('mmc-ai/client-demo-preview.html', res, next));
+  app.get(['/mmc-ai/client-demo-preview', '/mmc-ai/client-demo-preview/'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/client-demo-preview.html', res, next));
 
   // Isolated, project-linked drawing takeoff workspace. Existing MMC AI page and upload routes remain unchanged.
   app.get(['/mmc-ai/takeoff', '/mmc-ai/takeoff/', '/mmc-ai/takeoff/index.html'], (req, res, next) => sendFromWeb('mmc-ai/takeoff-workspace.html', res, next));
