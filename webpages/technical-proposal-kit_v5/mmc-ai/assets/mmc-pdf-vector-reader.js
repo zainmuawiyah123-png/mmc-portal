@@ -232,7 +232,7 @@
       for (const p of paths) {
         // drop page frame / tiny noise
         const bb = bbox(p.pts), w = bb.maxx - bb.minx, h = bb.maxy - bb.miny;
-        if (p.closed && w >= vp.width * 0.9 && h >= vp.height * 0.9) continue;
+        if (p.closed && w >= vp.width * 0.9 && h >= vp.height * 0.9) { info.sheetFrameCandidates++; continue; }
         if (Math.max(w, h) < 0.3) continue;
         if (!p.closed && p.pts.length === 2 && !p.filled) { const a = segsByLayer.get(p.layer) || []; a.push(p); segsByLayer.set(p.layer, a); continue; }
         items.push(p);
@@ -275,6 +275,14 @@
         }
       }
       info.extent = Number.isFinite(pageMinX) ? { widthM: r(pageMaxX - pageMinX), heightM: r(pageMaxY - pageMinY) } : null;
+      if (info.extent) {
+        const expectedWidthM = vp.width * PT_TO_MM * denominator / 1000;
+        const expectedHeightM = vp.height * PT_TO_MM * denominator / 1000;
+        const direct = Math.abs(info.extent.widthM / expectedWidthM - 1) <= 0.035 && Math.abs(info.extent.heightM / expectedHeightM - 1) <= 0.035;
+        const swapped = Math.abs(info.extent.widthM / expectedHeightM - 1) <= 0.035 && Math.abs(info.extent.heightM / expectedWidthM - 1) <= 0.035;
+        info.extentLikelySheetBounds = direct || swapped;
+        info.expectedSheetExtentM = { widthM: r(expectedWidthM), heightM: r(expectedHeightM) };
+      }
     }
     const by = new Map();
     for (const row of result.rows) { const l = by.get(row.layer) || { layer: row.layer, count: 0, length_m: 0, area_m2: 0 }; l.count++; l.length_m += row.quantity || 0; l.area_m2 += row.area_m2 || 0; by.set(row.layer, l); }
