@@ -31,3 +31,20 @@ test('does not claim editable text or measurement eligibility for outlined PDF t
   assert.equal(page.textElementCount, 0);
   assert.equal(page.useReferenceCount, 1);
 });
+
+test('counts compact SVG command boundaries and lowercase relative commands', () => {
+  const svg = `<svg width="20pt" height="20pt" viewBox="0 0 20 20">
+    <path d="M0 0L10 0l0 5h2v3c1 1 2 2 3 3s2 2 3 3q1 1 2 2t1 1a2 2 0 0 1 1 1z"/>
+  </svg>`;
+  const page = inspectSvg(svg, 1);
+  assert.equal(page.pathCommandCounts.M, 1);
+  assert.equal(page.pathCommandCounts.L, 1);
+  assert.equal(page.pathCommandCounts.H, 1);
+  assert.equal(page.pathCommandCounts.V, 1);
+  assert.equal(page.pathCommandCounts.C, 1);
+  assert.equal(page.pathCommandCounts.S, 1);
+  assert.equal(page.pathCommandCounts.Q, 1);
+  assert.equal(page.pathCommandCounts.T, 1);
+  assert.equal(page.pathCommandCounts.A, 1);
+  assert.equal(page.pathCommandCounts.Z, 1);
+});
