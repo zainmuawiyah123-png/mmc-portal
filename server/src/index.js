@@ -217,7 +217,8 @@ function createApp() {
 
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
-  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
+// Public DXF reader: local file inspection is independent of the authenticated seven-day client demo.
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
 
   // Full MMC AI client-demo interface preview; separate from the owner's DXF pilot and all live project data.
   app.get(['/mmc-ai/client-demo-preview', '/mmc-ai/client-demo-preview/', '/mmc-ai/client-demo-preview.html'], requireMmcAiDemo, (req, res, next) => sendFromWeb('mmc-ai/client-demo-preview.html', res, next));
