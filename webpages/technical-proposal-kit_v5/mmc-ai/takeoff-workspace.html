@@ -26,13 +26,14 @@ a{color:#9dd7c6}.small{font-size:12px}.hidden{display:none}
 <section class="panel">
 <h2>3 · مخططات المشروع</h2><div id="documents" class="muted">اختر مشروعاً لعرض ملفاته.</div>
 </section>
+<section class="panel" id="layerPanel"><h2>4 · طبقات المخطط وتصنيفها</h2><div id="layers" class="muted">حوّل ملف PDF متجهي إلى DXF لعرض طبقاته هنا.</div><p class="note small">طبقات PDF المنشأة بحسب الصفحات ليست طبقات CAD أصلية. تعديل الاسم والتخصص هنا يطبق على عرض نتائج الحصر والتصدير في جلسة العمل الحالية، ولا يغير ملف DXF الأصلي.</p></section>
 <section class="panel">
-<h2>4 · نتيجة الحصر وجدول الكميات الأولي</h2><div id="runMsg" class="msg">لم يتم تشغيل الحصر بعد.</div><div id="result" class="tablewrap"></div><div class="row" style="margin-top:12px"><button id="csv" disabled>تصدير CSV</button><button id="approve" disabled class="primary">اعتماد نتيجة الحصر بعد المراجعة</button><button id="reject" disabled>رفض النتيجة</button></div><p class="note small">كل الكميات أولية ولا تصبح بنود BOQ معتمدة إلا بعد اعتماد المراجع. تعديل اسم الطبقة هنا ينعكس في التصدير ووصف بند BOQ الذي تنشئه لاحقاً؛ ويظل اسم الطبقة الأصلي محفوظاً داخل سجل الحصر لأغراض التدقيق.</p>
+<h2>5 · نتيجة الحصر وجدول الكميات الأولي</h2><div id="runMsg" class="msg">لم يتم تشغيل الحصر بعد.</div><div id="result" class="tablewrap"></div><div class="row" style="margin-top:12px"><button id="csv" disabled>تصدير CSV</button><button id="approve" disabled class="primary">اعتماد نتيجة الحصر بعد المراجعة</button><button id="reject" disabled>رفض النتيجة</button></div><p class="note small">كل الكميات أولية ولا تصبح بنود BOQ معتمدة إلا بعد اعتماد المراجع. تعديل اسم الطبقة هنا ينعكس في التصدير ووصف بند BOQ الذي تنشئه لاحقاً؛ ويظل اسم الطبقة الأصلي محفوظاً داخل سجل الحصر لأغراض التدقيق.</p>
 </section>
 <script>
 (()=> {
  const $=id=>document.getElementById(id);
- let projectId=null,documents=[],activeRun=null,items=[],runStatus='';
+ let projectId=null,documents=[],activeRun=null,items=[],runStatus='',layerMap={};
  const msg=(id,t)=>{$(id).textContent=t;};
  const api=async(url,opts={})=>{const r=await fetch(url,{credentials:'same-origin',...opts});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.message||d.error||('HTTP '+r.status));return d;};
  async function loadProjects(){
@@ -59,12 +60,29 @@ a{color:#9dd7c6}.small{font-size:12px}.hidden{display:none}
   try{await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents',{method:'POST',body:fd});msg('uploadMsg','تم حفظ الملف في المشروع. إذا كان PDF، اختر تحويل PDF إلى DXF من قائمة المخططات.');$('file').value='';await loadDocuments();}
   catch(e){msg('uploadMsg',e.message)}finally{$('upload').disabled=false;}
  });
+ function renderLayers(layers){
+  const host=$('layers');host.replaceChildren();layerMap={};
+  if(!layers?.length){host.textContent='لا توجد طبقات محوّلة لعرضها.';return;}
+  const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');
+  ['إظهار','اسم الطبقة','التخصص','العناصر'].forEach(x=>{const th=document.createElement('th');th.textContent=x;hr.append(th)});head.append(hr);table.append(head);
+  const body=document.createElement('tbody');
+  for(const layer of layers){
+   layerMap[layer.name]={name:layer.name,visible:true,discipline:'unclassified'};
+   const tr=document.createElement('tr'),visCell=document.createElement('td'),vis=document.createElement('input');vis.type='checkbox';vis.checked=true;vis.setAttribute('aria-label','إظهار '+layer.name);vis.addEventListener('change',()=>layerMap[layer.name].visible=vis.checked);visCell.append(vis);tr.append(visCell);
+   const nameCell=document.createElement('td'),name=document.createElement('input');name.className='alias';name.value=layer.name;name.addEventListener('input',()=>layerMap[layer.name].displayName=name.value);nameCell.append(name);tr.append(nameCell);
+   const discCell=document.createElement('td'),disc=document.createElement('select');
+   [['unclassified','غير مصنف'],['structural','إنشائي'],['architectural','معماري'],['electrical','كهرباء'],['mechanical','ميكانيكا']].forEach(([v,l])=>disc.add(new Option(l,v)));
+   disc.addEventListener('change',()=>layerMap[layer.name].discipline=disc.value);discCell.append(disc);tr.append(discCell);
+   const count=document.createElement('td');count.textContent=String(layer.entityCount);tr.append(count);body.append(tr);
+  }
+  table.append(body);host.append(table);
+ }
  async function convertPdf(doc,button){
   button.disabled=true;const original=button.textContent;button.textContent='جارٍ التحويل...';
   msg('runMsg','يجري تحويل PDF المتجهي إلى DXF وحفظه كمستند مستقل. قد يُرفض الملف إذا احتوى عناصر لا يمكن تحويلها بأمان.');
   try{
    const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents/'+encodeURIComponent(doc.id)+'/convert/pdf-to-dxf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-   const layers=(d.conversion?.layers||[]).map(x=>x.name+' ('+x.entityCount+' عنصر)').join('، ');
+   renderLayers(d.conversion?.layers||[]);const layers=(d.conversion?.layers||[]).map(x=>x.name+' ('+x.entityCount+' عنصر)').join('، ');
    msg('runMsg','تم إنشاء DXF مستقل: '+d.document.original_name+'\nالعناصر المحوّلة: '+d.conversion.entityCount+' · الصفحات: '+d.conversion.pageCount+'\nالطبقات: '+layers+'\nالوحدات: غير محددة؛ يلزم ضبط المقياس قبل اعتماد الكميات.\nالقيود: '+(d.conversion.limitations||[]).join(' | '));
    await loadDocuments();
   }catch(e){msg('runMsg','لم يتم إنشاء DXF: '+e.message+'\nملف PDF الأصلي لم يتغير.');}
@@ -73,7 +91,7 @@ a{color:#9dd7c6}.small{font-size:12px}.hidden{display:none}
  async function runTakeoff(doc){
   msg('runMsg','جارٍ تشغيل محرك DXF وحفظ النتيجة في سجل المشروع...');
   try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(projectId)+'/documents/'+encodeURIComponent(doc.id)+'/takeoff/dxf',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-   activeRun=d.run;items=(d.run.items||[]).map(x=>({...x,displayLayer:x.layer||'0'}));runStatus=d.run.status;renderResult();
+   activeRun=d.run;items=(d.run.items||[]).map(x=>({...x,displayLayer:layerMap[x.layer]?.displayName||x.layer||'0'})).filter(x=>layerMap[x.layer]?.visible!==false);runStatus=d.run.status;renderResult();
    msg('runMsg','اكتمل التحليل الأولي. العناصر المقروءة: '+(d.run.summary?.supportedEntities??items.length)+' · العناصر غير المدعومة: '+(d.run.summary?.unsupportedEntities??0)+' · الحالة: بحاجة إلى مراجعة هندسية.');
   }catch(e){msg('runMsg',e.message)}
  }
