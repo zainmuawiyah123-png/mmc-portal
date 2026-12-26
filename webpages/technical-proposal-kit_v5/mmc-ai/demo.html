@@ -73,16 +73,25 @@ function parseDXF(text){
  // Extract block members using a small section-aware record pass.
  let inBlocks=false,current=null,member=null;
  for(let i=0;i<pairs.length;i++){const [code,val]=pairs[i];if(code===0&&val==='SECTION'){inBlocks=pairs[i+1]?.[1]==='BLOCKS';continue}if(code===0&&val==='ENDSEC'){inBlocks=false;current=null;member=null;continue}if(!inBlocks)continue;if(code===0){if(val==='BLOCK'){current={name:'',base:{x:0,y:0},entities:[]};member=null}else if(val==='ENDBLK'){if(current?.name)blocks[current.name]=current;current=null;member=null}else{member={type:val,values:[]};if(current)current.entities.push(member)}}else if(current){if(!member){if(code===2)current.name=val;else if(code===10)current.base.x=num(val);else if(code===20)current.base.y=num(val)}else member.values.push([code,val])}}
- const transformed=(e,fn)=>{const vals=e.values.map(([k,v])=>[k,v]);const set=(k,v)=>{let found=false;for(const x of vals)if(x[0]===k&&!found){x[1]=String(v);found=true}if(!found)vals.push([k,String(v)])};const xy=(xk,yk)=>({x:n(e,xk),y:n(e,yk)});for(const [xk,yk] of [[10,20],[11,21]]){if(one(e,xk)!==undefined||one(e,yk)!==undefined){const p=fn(xy(xk,yk));set(xk,p.x);set(yk,p.y)}}return{...e,values:vals}};
+ const transformed=(e,fn,vectorFn=p=>p)=>{const vals=e.values.map(([k,v])=>[k,v]);const setAt=(idx,v)=>{vals[idx][1]=String(v)};for(let i=0;i<vals.length;i++){if(vals[i][0]===10){let j=i+1;while(j<vals.length&&vals[j][0]!==20)j++;if(j<vals.length){const p=fn({x:num(vals[i][1]),y:num(vals[j][1])});setAt(i,p.x);setAt(j,p.y)}}else if(vals[i][0]===11){let j=i+1;while(j<vals.length&&vals[j][0]!==21)j++;if(j<vals.length){const p=vectorFn({x:num(vals[i][1]),y:num(vals[j][1])});setAt(i,p.x);setAt(j,p.y)}}}return{...e,values:vals}};
  const expanded=[],unsupported={};
- function expandEntity(e,xfm,depth=0){
+ function expandEntity(e,xfm,depth=0,inheritedLayer=null,scaleInfo={sx:1,sy:1,rot:0}){
   if(depth>8){unsupported['BLOCK_RECURSION_LIMIT']=(unsupported['BLOCK_RECURSION_LIMIT']||0)+1;return}
-  if(e.type!=='INSERT'){expanded.push(transformed(e,xfm));return}
+  if(e.type!=='INSERT'){
+   const layer=one(e,8)||'0',vals=e.values.map(([k,v])=>[k,v]);
+   if(layer==='0'&&inheritedLayer){const idx=vals.findIndex(x=>x[0]===8);if(idx>=0)vals[idx][1]=inheritedLayer;else vals.push([8,inheritedLayer])}
+   const uniform=Math.abs(scaleInfo.sx-scaleInfo.sy)<1e-8;
+   if((e.type==='CIRCLE'||e.type==='ARC')&&!uniform){unsupported['NON_UNIFORM_BLOCK_CIRCLE_OR_ARC']=(unsupported['NON_UNIFORM_BLOCK_CIRCLE_OR_ARC']||0)+1;return}
+   if(e.type==='CIRCLE'||e.type==='ARC'){for(let i=0;i<vals.length;i++)if(vals[i][0]===40)vals[i][1]=String(num(vals[i][1])*Math.abs(scaleInfo.sx))}
+   if(e.type==='LWPOLYLINE'){for(let i=0;i<vals.length;i++)if(vals[i][0]===42)vals[i][1]=String(num(vals[i][1])*(scaleInfo.sx<0?-1:1)*(scaleInfo.sy<0?-1:1))}
+   const p=transformed({...e,values:vals},xfm);expanded.push(p);return
+  }
   const name=one(e,2),b=blocks[name];if(!b){unsupported['INSERT_UNRESOLVED']=(unsupported['INSERT_UNRESOLVED']||0)+1;return}
-  const ins={x:n(e,10),y:n(e,20)},sx=n(e,41,1),sy=n(e,42,1),rot=n(e,50)*Math.PI/180,cols=Math.max(1,Math.min(100,n(e,70,1))),rows=Math.max(1,Math.min(100,n(e,71,1))),dx=n(e,44),dy=n(e,45);
+  const ins={x:n(e,10),y:n(e,20)},sx=n(e,41,1),sy=n(e,42,1),rot=n(e,50)*Math.PI/180,cols=Math.max(1,Math.min(100,n(e,70,1))),rows=Math.max(1,Math.min(100,n(e,71,1))),dx=n(e,44),dy=n(e,45),insertLayer=one(e,8)||inheritedLayer;
   for(let rr=0;rr<rows;rr++)for(let cc=0;cc<cols;cc++){
    const local=p=>{const x=(p.x-b.base.x)*sx+cc*dx,y=(p.y-b.base.y)*sy+rr*dy;return{x:ins.x+x*Math.cos(rot)-y*Math.sin(rot),y:ins.y+x*Math.sin(rot)+y*Math.cos(rot)}};
-   for(const child of b.entities)expandEntity(child,p=>xfm(local(p)),depth+1)
+   const vec=p=>{const x=p.x*sx,y=p.y*sy;return{x:x*Math.cos(rot)-y*Math.sin(rot),y:x*Math.sin(rot)+y*Math.cos(rot)}};
+   for(const child of b.entities)expandEntity(child,p=>xfm(local(p)),depth+1,insertLayer,{sx:scaleInfo.sx*sx,sy:scaleInfo.sy*sy,rot:scaleInfo.rot+rot})
   }
  }
  for(const e of sections.ENTITIES)expandEntity(e,p=>p);
