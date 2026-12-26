@@ -216,7 +216,7 @@
       const candidates = detectScales(strings.concat(joined));
       const pageOverride = options.pageScales && Number(options.pageScales[pn]) > 0 ? Number(options.pageScales[pn]) : null;
       const denominator = pageOverride || userScale || (candidates[0] && candidates[0].denominator) || null;
-      const info = { pageNumber: pn, widthPt: r(vp.width), heightPt: r(vp.height), paperMm: [r(vp.width * PT_TO_MM), r(vp.height * PT_TO_MM)], textItems: strings.length, scale: { used: denominator, source: pageOverride ? 'page_override' : (userScale ? 'global_user' : (denominator ? 'detected' : 'missing')), candidates }, pathsRead: 0, rows: 0 };
+      const info = { pageNumber: pn, widthPt: r(vp.width), heightPt: r(vp.height), paperMm: [r(vp.width * PT_TO_MM), r(vp.height * PT_TO_MM)], textItems: strings.length, scale: { used: denominator, source: pageOverride ? 'page_override' : (userScale ? 'global_user' : (denominator ? 'detected' : 'missing')), candidates }, pathsRead: 0, rows: 0, sheetFrameCandidates: 0 };
       result.pages.push(info);
       result.hints.push(...detectHints(strings, pn));
       if (!denominator) { info.skipped = 'scale_required'; continue; }
@@ -246,6 +246,15 @@
 
       for (const p of items) {
         if (rowIndex >= maxRows) { if (!result.warnings.some(w => w.startsWith('Global row limit'))) result.warnings.push('Global row limit reached (' + maxRows + ') — remaining paths ignored; results are incomplete.'); break; }
+        const rawBox = bbox(p.pts);
+        const edgeX = vp.width * 0.012, edgeY = vp.height * 0.012;
+        const nearLeft = rawBox.minx <= edgeX, nearRight = rawBox.maxx >= vp.width - edgeX;
+        const nearTop = rawBox.miny <= edgeY, nearBottom = rawBox.maxy >= vp.height - edgeY;
+        const horizontalSheetEdge = (nearTop || nearBottom) && (rawBox.maxx - rawBox.minx) >= vp.width * 0.82 && (rawBox.maxy - rawBox.miny) <= vp.height * 0.025;
+        const verticalSheetEdge = (nearLeft || nearRight) && (rawBox.maxy - rawBox.miny) >= vp.height * 0.82 && (rawBox.maxx - rawBox.minx) <= vp.width * 0.025;
+        const sheetFrameCandidate = horizontalSheetEdge || verticalSheetEdge ||
+          (p.closed && (rawBox.maxx - rawBox.minx) >= vp.width * 0.90 && (rawBox.maxy - rawBox.miny) >= vp.height * 0.90);
+        if (sheetFrameCandidate) info.sheetFrameCandidates++;
         let pts = p.pts.map(q => ({ x: q.x * mPerPt, y: q.y * mPerPt }));
         let closed = p.closed;
         if (!closed && pts.length > 2 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 0.3 * mPerPt) { pts.pop(); closed = true; }
@@ -254,13 +263,16 @@
         const sig = p.layer + '|' + (closed ? 'c' : 'o') + '|' + (pts.length === 2 ? [k(pts[0].x, pts[0].y), k(pts[1].x, pts[1].y)].sort().join('>') : pts.map(q => k(q.x, q.y)).sort().join(';'));
         if (seen.has(sig)) continue; seen.add(sig);
         const row = { entity: pts.length === 2 && !closed ? 'LINE' : 'LWPOLYLINE', entityIndex: rowIndex++, layer: p.layer, page: pn, source: 'pdf_vector' };
+        if (sheetFrameCandidate) row.reviewFlags = ['possible_sheet_border_or_frame'];
         const per = lenOf(pts, closed);
         if (row.entity === 'LINE') { row.geometry = { type: 'LINE', start: pts[0], end: pts[1] }; }
         else { row.geometry = { type: 'LWPOLYLINE', vertices: pts, closed }; row.closed = closed; row.length_m = per; if (closed) row.area_m2 = areaOf(pts); }
         if (p.curved) row.curvesFlattened = true;
         row.quantity = per; row.unit = 'm';
         result.rows.push(row); info.rows++;
-        const bb = bbox(pts); pageMinX = Math.min(pageMinX, bb.minx); pageMinY = Math.min(pageMinY, bb.miny); pageMaxX = Math.max(pageMaxX, bb.maxx); pageMaxY = Math.max(pageMaxY, bb.maxy);
+        if (!sheetFrameCandidate) {
+          const bb = bbox(pts); pageMinX = Math.min(pageMinX, bb.minx); pageMinY = Math.min(pageMinY, bb.miny); pageMaxX = Math.max(pageMaxX, bb.maxx); pageMaxY = Math.max(pageMaxY, bb.maxy);
+        }
       }
       info.extent = Number.isFinite(pageMinX) ? { widthM: r(pageMaxX - pageMinX), heightM: r(pageMaxY - pageMinY) } : null;
     }
