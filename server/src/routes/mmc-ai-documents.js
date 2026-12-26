@@ -12,6 +12,7 @@ const {preflightPdf}=require('../lib/mmc-ai/pdf-preflight');
 const {extractPdfText}=require('../lib/mmc-ai/pdf-text-extract');
 const {extractPdfTextPoppler}=require('../lib/mmc-ai/pdf-poppler-text');
 const {extractPdfVectorEvidence}=require('../lib/mmc-ai/pdf-vector-evidence');
+const {analyzePdfDrawingText}=require('../lib/mmc-ai/pdf-drawing-text-intelligence');
 const router=express.Router();
 const MAX_BYTES=25*1024*1024;
 const EXT_MIME={'.pdf':'application/pdf','.dxf':'application/dxf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.glb':'model/gltf-binary'};
@@ -109,6 +110,37 @@ router.post('/projects/:projectId/documents/:documentId/extract/text',wrap(async
  VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),doc.project_id,req.user.id,'pdf_text_extraction_completed','document',doc.id,JSON.stringify({engine:result.engine,status:result.status,characterCount:result.characterCount,pageCount:result.pageCount}));
  res.setHeader('Cache-Control','no-store');
  res.json({documentId:doc.id,result,notice:'استخراج نصي أولي فقط؛ لا يمثل OCR أو تحليلاً هندسياً أو حصر كميات. لا ينفّذ OCR ولا يثبت المقياس أو الأبعاد. استخدم حصر PDF التجريبي فقط إذا كانت صيغة الجدول مدعومة.'});
+}));
+router.post('/projects/:projectId/documents/:documentId/analyze/drawing-text',wrap(async(req,res)=>{
+ const m=member(req.params.projectId,req.user.id);
+ if(!m||m.status!=='active') throw E.notFound('المشروع غير موجود.');
+ const db=getDB(),doc=db.prepare('SELECT * FROM ai_documents WHERE id=? AND project_id=?').get(req.params.documentId,req.params.projectId);
+ if(!doc) throw E.notFound('المستند غير موجود.');
+ if(doc.file_ext!=='.pdf') throw E.validation('تحليل نصوص المخطط متاح لملفات PDF فقط.');
+ const store=storage.getStorage();
+ if(!(await store.exists(doc.storage_key))) throw E.notFound('الملف غير موجود في التخزين.');
+ const bytes=await store.get(doc.storage_key);
+ if(!Buffer.isBuffer(bytes)||bytes.length!==Number(doc.size_bytes)) throw E.validation('فشل التحقق من حجم المستند المخزن.');
+ const actualHash=crypto.createHash('sha256').update(bytes).digest(),expectedHash=Buffer.from(String(doc.sha256||''),'hex');
+ if(expectedHash.length!==actualHash.length||!crypto.timingSafeEqual(expectedHash,actualHash)) throw E.validation('فشل التحقق من بصمة SHA-256 للمستند.');
+ let extraction;
+ try{ extraction=await extractPdfTextPoppler(bytes); }
+ catch(err){ throw E.validation(err.message||'تعذر استخراج نصوص المخطط.'); }
+ const firstPage=extraction.spatialText?.pages?.[0];
+ const spatialWords=(firstPage?.words||[]).map(word=>({
+  text:word.text,page:1,box:{xMin:word.xMin,yMin:word.yMin,xMax:word.xMax,yMax:word.yMax}
+ }));
+ const report=analyzePdfDrawingText({
+  ...extraction,
+  nativeSpatialWords:spatialWords,
+  nativeSpatialPageNumber:1,
+  nativeSpatialPageWidth:firstPage?.width,
+  nativeSpatialPageHeight:firstPage?.height
+ },{documentId:doc.id,revision:req.body?.revision||null,sheetOrPage:req.body?.sheetOrPage||null});
+ db.prepare(`INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json)
+ VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),doc.project_id,req.user.id,'pdf_drawing_text_analysis_completed','document',doc.id,JSON.stringify({engine:extraction.engine,status:report.status,pageCount:extraction.pageCount,dimensionCandidates:report.metadata.nativeSpatialDimensionCandidates.length,elementCandidates:report.metadata.nativeSpatialElementCandidates.length}));
+ res.setHeader('Cache-Control','no-store');
+ res.json({documentId:doc.id,report,notice:'تحليل نصوص ومواقع الكلمات على الصفحة الأولى فقط. المرشحات ليست عناصر هندسية مؤكدة ولا تنتج كميات؛ المقياس والربط الهندسي لم يعتمدا.'});
 }));
 router.post('/projects/:projectId/documents/:documentId/extract/vector',wrap(async(req,res)=>{
  const m=member(req.params.projectId,req.user.id);
