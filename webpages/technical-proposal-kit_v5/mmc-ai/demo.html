@@ -34,56 +34,76 @@ function classify(layer){const s=layer.toLowerCase();if(/struct|conc|rebar|steel
 function parseDXF(text){
  const lines=text.replace(/\r/g,'').split('\n'),pairs=[];
  for(let i=0;i+1<lines.length;i+=2)pairs.push([num(lines[i].trim()),lines[i+1].trim()]);
- const header={};let section='',expectSection=false,headerVar=null,entities=[],cur=null,poly=null,unitsCode=0;
- const finishPoly=()=>{if(poly){entities.push(poly);poly=null}};
+ const sections={HEADER:[],ENTITIES:[],BLOCKS:[]};let section='',expectSection=false,headerVar=null,record=null,block=null,unitsCode=0;
+ const flush=()=>{if(!record)return; if(section==='BLOCKS'&&block){if(record.type==='ENDBLK'){block=null}else block.entities.push(record)}else if(sections[section])sections[section].push(record);record=null};
  for(const [code,val] of pairs){
   if(code===0){
-   if(val==='SECTION'){section='';expectSection=true;finishPoly();if(cur){entities.push(cur);cur=null}continue}
-   if(val==='ENDSEC'){finishPoly();if(cur){entities.push(cur);cur=null}section='';continue}
-   if(section==='ENTITIES'){
-    if(val==='SEQEND'){finishPoly();continue}
-    if(val==='VERTEX'&&poly){poly.vertices.push({x:0,y:0,bulge:0});cur={type:'VERTEX',values:[],vertex:poly.vertices.at(-1)};continue}
-    if(cur){entities.push(cur);cur=null}
-    if(val==='POLYLINE'){finishPoly();poly={type:'POLYLINE',values:[],vertices:[]};continue}
-    if(poly&&val!=='VERTEX'){finishPoly()}
-    cur={type:val,values:[]};continue;
-   }
-   continue;
+   if(val==='SECTION'){flush();section='';expectSection=true;continue}
+   if(val==='ENDSEC'){flush();section='';continue}
+   if(section==='HEADER'){continue}
+   flush();
+   if(section==='BLOCKS'&&val==='BLOCK'){block={name:'',base:{x:0,y:0},entities:[]};continue}
+   record={type:val,values:[],vertices:[]};continue;
   }
-  if(expectSection&&code===2){section=val;expectSection=false;continue;}
+  if(expectSection&&code===2){section=val;expectSection=false;continue}
   if(section==='HEADER'){
    if(code===9){headerVar=val;continue}
-   if(headerVar){if(code===70&&headerVar==='$INSUNITS')unitsCode=num(val);header[headerVar]=header[headerVar]||[];header[headerVar].push([code,val])}
-  } else if(section==='ENTITIES'){
-   if(cur){if(cur.type==='VERTEX'){if(code===10)cur.vertex.x=num(val);else if(code===20)cur.vertex.y=num(val);else if(code===42)cur.vertex.bulge=num(val);else cur.values.push([code,val])}else cur.values.push([code,val])}
-   else if(poly){if(code===70)poly.values.push([code,val]);else if(code===8)poly.values.push([code,val])}
+   if(headerVar&&code===70&&headerVar==='$INSUNITS')unitsCode=num(val);
+   continue;
+  }
+  if(!record)continue;
+  if(section==='BLOCKS'&&block&&record.type==='BLOCK'){
+   if(code===2||code===3)block.name=val;
+   if(code===10)block.base.x=num(val);
+   if(code===20)block.base.y=num(val);
+  }else if(record.type==='VERTEX'){
+   if(code===10)record.vertexX=num(val);else if(code===20)record.vertexY=num(val);else record.values.push([code,val]);
+  }else record.values.push([code,val]);
+  if(section==='BLOCKS'&&block&&record.type!=='BLOCK'&&record.type!=='ENDBLK'&&record.type==='VERTEX'){}
+  if(section==='BLOCKS'&&block&&record.type==='BLOCK'){}
+ }
+ flush();
+ const unitNames={0:'غير محددة',1:'بوصة',2:'قدم',4:'مم',5:'سم',6:'متر',7:'كم',10:'ياردة',14:'ديسيمتر',15:'دكامتر',16:'هكتومتر'};
+ const unitToM={1:.0254,2:.3048,4:.001,5:.01,6:1,7:1000,10:.9144,14:.1,15:10,16:100};
+ const get=(e,k)=>e.values.filter(x=>x[0]===k).map(x=>x[1]),one=(e,k)=>get(e,k)[0],n=(e,k,d=0)=>one(e,k)===undefined?d:num(one(e,k));
+ const blocks={};for(const b of sections.BLOCKS.filter(x=>x.type==='BLOCK')){const name=one(b,2)||one(b,3);if(name)blocks[name]={base:{x:n(b,10),y:n(b,20)},entities:[]}}
+ // Re-read BLOCKS records into named blocks without relying on record order.
+ let active=null;
+ for(const [code,val] of pairs){if(code===0&&val==='BLOCK'){active={name:'',base:{x:0,y:0},entities:[]};continue}if(code===0&&val==='ENDBLK'){if(active?.name)blocks[active.name]=active;active=null;continue}if(!active)continue;if(code===2)active.name=val;else if(code===10)active.base.x=num(val);else if(code===20)active.base.y=num(val)}
+ // Extract block members using a small section-aware record pass.
+ let inBlocks=false,current=null,member=null;
+ for(let i=0;i<pairs.length;i++){const [code,val]=pairs[i];if(code===0&&val==='SECTION'){inBlocks=pairs[i+1]?.[1]==='BLOCKS';continue}if(code===0&&val==='ENDSEC'){inBlocks=false;current=null;member=null;continue}if(!inBlocks)continue;if(code===0){if(val==='BLOCK'){current={name:'',base:{x:0,y:0},entities:[]};member=null}else if(val==='ENDBLK'){if(current?.name)blocks[current.name]=current;current=null;member=null}else{member={type:val,values:[]};if(current)current.entities.push(member)}}else if(current){if(!member){if(code===2)current.name=val;else if(code===10)current.base.x=num(val);else if(code===20)current.base.y=num(val)}else member.values.push([code,val])}}
+ const transformed=(e,fn)=>{const vals=e.values.map(([k,v])=>[k,v]);const set=(k,v)=>{let found=false;for(const x of vals)if(x[0]===k&&!found){x[1]=String(v);found=true}if(!found)vals.push([k,String(v)])};const xy=(xk,yk)=>({x:n(e,xk),y:n(e,yk)});for(const [xk,yk] of [[10,20],[11,21]]){if(one(e,xk)!==undefined||one(e,yk)!==undefined){const p=fn(xy(xk,yk));set(xk,p.x);set(yk,p.y)}}return{...e,values:vals}};
+ const expanded=[],unsupported={};
+ function expandEntity(e,xfm,depth=0){
+  if(depth>8){unsupported['BLOCK_RECURSION_LIMIT']=(unsupported['BLOCK_RECURSION_LIMIT']||0)+1;return}
+  if(e.type!=='INSERT'){expanded.push(transformed(e,xfm));return}
+  const name=one(e,2),b=blocks[name];if(!b){unsupported['INSERT_UNRESOLVED']=(unsupported['INSERT_UNRESOLVED']||0)+1;return}
+  const ins={x:n(e,10),y:n(e,20)},sx=n(e,41,1),sy=n(e,42,1),rot=n(e,50)*Math.PI/180,cols=Math.max(1,Math.min(100,n(e,70,1))),rows=Math.max(1,Math.min(100,n(e,71,1))),dx=n(e,44),dy=n(e,45);
+  for(let rr=0;rr<rows;rr++)for(let cc=0;cc<cols;cc++){
+   const local=p=>{const x=(p.x-b.base.x)*sx+cc*dx,y=(p.y-b.base.y)*sy+rr*dy;return{x:ins.x+x*Math.cos(rot)-y*Math.sin(rot),y:ins.y+x*Math.sin(rot)+y*Math.cos(rot)}};
+   for(const child of b.entities)expandEntity(child,p=>xfm(local(p)),depth+1)
   }
  }
- finishPoly();if(cur)entities.push(cur);
- const unitNames={0:'غير محددة',1:'بوصة',2:'قدم',4:'مم',5:'سم',6:'متر',7:'كم',8:'ميكروبوصة',9:'ميل',10:'ياردة',11:'أنجستروم',12:'نانومتر',13:'ميكرون',14:'ديسيمتر',15:'دكامتر',16:'هكتومتر',17:'جيجامتر',18:'وحدة فلكية',19:'فرسخ ضوئي',20:'Parsec'};
- const unitToM={1:0.0254,2:0.3048,4:0.001,5:0.01,6:1,7:1000,10:0.9144,14:0.1,15:10,16:100};
- const rows={},unsupported={};
- const add=(layer,type,len,area=0)=>{const r=rows[layer]||(rows[layer]={layer,count:0,lines:0,polylines:0,circles:0,arcs:0,ellipses:0,length:0,area:0,discipline:classify(layer),entityTypes:{}});r.count++;r[type]=(r[type]||0)+1;r.entityTypes[type]=(r.entityTypes[type]||0)+1;r.length+=len;r.area+=area};
- const get=(e,code)=>e.values.filter(x=>x[0]===code).map(x=>x[1]),one=(e,code)=>get(e,code)[0];
+ for(const e of sections.ENTITIES)expandEntity(e,p=>p);
+ const rows={},hatchCount={};
+ const add=(layer,type,len,area=0)=>{const r=rows[layer]||(rows[layer]={layer,count:0,lines:0,polylines:0,circles:0,arcs:0,ellipses:0,hatches:0,length:0,area:0,discipline:classify(layer),entityTypes:{}});r.count++;r[type]=(r[type]||0)+1;r.entityTypes[type]=(r.entityTypes[type]||0)+1;r.length+=len;r.area+=area};
  const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
- const bulgeMetrics=(a,b,bulge)=>{const chord=dist(a,b);if(!bulge||chord===0)return{length:chord,area:0};const theta=4*Math.atan(bulge),radius=chord/(2*Math.sin(Math.abs(theta)/2));return{length:Math.abs(radius*theta),area:0.5*radius*radius*(theta-Math.sin(theta))}};
+ const bulgeMetrics=(a,b,bulge)=>{const chord=dist(a,b);if(!bulge||chord===0)return{length:chord,area:0};const theta=4*Math.atan(bulge),radius=chord/(2*Math.sin(Math.abs(theta)/2));return{length:Math.abs(radius*theta),area:.5*radius*radius*(theta-Math.sin(theta))}};
  const polyMetrics=(pts,closed)=>{let length=0,area=0;for(let i=0;i<pts.length-(closed?0:1);i++){const a=pts[i],b=pts[(i+1)%pts.length],m=bulgeMetrics(a,b,a.bulge||0);length+=m.length;area+=a.x*b.y-b.x*a.y+m.area*2}return{length,area:closed?Math.abs(area)/2:0}};
- const approximateEllipse=(cx,cy,ux,uy,ratio,start,end)=>{const major=Math.hypot(ux,uy),angle=Math.atan2(uy,ux),span=end-start,n=Math.max(24,Math.ceil(Math.abs(span)*48/Math.PI)),pts=[];for(let i=0;i<=n;i++){const t=start+span*i/n;pts.push({x:cx+major*Math.cos(t)*Math.cos(angle)-major*ratio*Math.sin(t)*Math.sin(angle),y:cy+major*Math.cos(t)*Math.sin(angle)+major*ratio*Math.sin(t)*Math.cos(angle)})}return pts};
- for(const e of entities){
+ const lwpts=e=>{const pts=[];let p=null;for(const [code,value] of e.values){if(code===10){if(p)pts.push(p);p={x:num(value),y:0,bulge:0}}else if(p&&code===20)p.y=num(value);else if(p&&code===42)p.bulge=num(value)}if(p)pts.push(p);return pts};
+ const hatchMetrics=e=>{const v=e.values;let active=false,closed=false,expect=0,pts=[],loops=[];for(let i=0;i<v.length;i++){const [code,value]=v[i];if(code===92){if(pts.length)loops.push({pts,closed});pts=[];active=(num(value)&2)!==0;closed=false;expect=0}else if(active&&code===73)closed=num(value)!==0;else if(active&&code===93)expect=num(value);else if(active&&code===10){const y=v.slice(i+1).find(x=>x[0]===20);if(y){const bul=v.slice(i+1).find(x=>x[0]===42);pts.push({x:num(value),y:num(y[1]),bulge:bul?num(bul[1]):0})}}}if(pts.length)loops.push({pts,closed});let area=0,length=0;for(const l of loops){const m=polyMetrics(l.pts,l.closed);length+=m.length;area+=m.area}return{area,length,loops:loops.length}};
+ for(const e of expanded){
   const layer=one(e,8)||'0';
-  if(e.type==='LINE'){const p={x:num(one(e,10)),y:num(one(e,20))},q={x:num(one(e,11)),y:num(one(e,21))};add(layer,'lines',dist(p,q))}
-  else if(e.type==='CIRCLE'){const r=Math.abs(num(one(e,40)));add(layer,'circles',2*Math.PI*r,Math.PI*r*r)}
-  else if(e.type==='ARC'){const r=Math.abs(num(one(e,40))),a=num(one(e,50))*Math.PI/180,b=num(one(e,51))*Math.PI/180,span=(b-a+Math.PI*2)%(Math.PI*2);add(layer,'arcs',r*span)}
-  else if(e.type==='LWPOLYLINE'||e.type==='POLYLINE'){
-   let pts=[];
-   if(e.type==='LWPOLYLINE'){const v=e.values;let p=null;for(const [code,value] of v){if(code===10){if(p)pts.push(p);p={x:num(value),y:0,bulge:0}}else if(p&&code===20)p.y=num(value);else if(p&&code===42)p.bulge=num(value)}if(p)pts.push(p)}
-   else pts=e.vertices;
-   const closed=(num(one(e,70))&1)!==0,m=polyMetrics(pts,closed);add(layer,'polylines',m.length,m.area)
-  } else if(e.type==='ELLIPSE'){
-   const cx=num(one(e,10)),cy=num(one(e,20)),ux=num(one(e,11)),uy=num(one(e,21)),ratio=Math.abs(num(one(e,40)))||1,start=num(one(e,41)),end=num(one(e,42))||Math.PI*2,pts=approximateEllipse(cx,cy,ux,uy,ratio,start,end),closed=Math.abs(Math.abs(end-start)-Math.PI*2)<1e-4,m=polyMetrics(pts,closed);add(layer,'ellipses',m.length,m.area)
-  } else unsupported[e.type]=(unsupported[e.type]||0)+1;
+  if(e.type==='LINE'){add(layer,'lines',dist({x:n(e,10),y:n(e,20)},{x:n(e,11),y:n(e,21)}))}
+  else if(e.type==='CIRCLE'){const r=Math.abs(n(e,40));add(layer,'circles',2*Math.PI*r,Math.PI*r*r)}
+  else if(e.type==='ARC'){const r=Math.abs(n(e,40)),a=n(e,50)*Math.PI/180,b=n(e,51)*Math.PI/180,span=(b-a+2*Math.PI)%(2*Math.PI);add(layer,'arcs',r*span)}
+  else if(e.type==='LWPOLYLINE'||e.type==='POLYLINE'){const pts=e.type==='LWPOLYLINE'?lwpts(e):e.vertices||[],closed=(n(e,70)&1)!==0,m=polyMetrics(pts,closed);add(layer,'polylines',m.length,m.area)}
+  else if(e.type==='ELLIPSE'){const cx=n(e,10),cy=n(e,20),ux=n(e,11),uy=n(e,21),ratio=Math.abs(n(e,40))||1,start=n(e,41),end=n(e,42,2*Math.PI),major=Math.hypot(ux,uy),angle=Math.atan2(uy,ux),span=end-start,pts=[];const count=Math.max(24,Math.ceil(Math.abs(span)*48/Math.PI));for(let i=0;i<=count;i++){const t=start+span*i/count;pts.push({x:cx+major*Math.cos(t)*Math.cos(angle)-major*ratio*Math.sin(t)*Math.sin(angle),y:cy+major*Math.cos(t)*Math.sin(angle)+major*ratio*Math.sin(t)*Math.cos(angle)})}const m=polyMetrics(pts,Math.abs(Math.abs(span)-2*Math.PI)<1e-4);add(layer,'ellipses',m.length,m.area)}
+  else if(e.type==='HATCH'){const m=hatchMetrics(e);if(m.loops){add(layer,'hatches',m.length,m.area);hatchCount[layer]=(hatchCount[layer]||0)+m.loops}}
+  else unsupported[e.type]=(unsupported[e.type]||0)+1;
  }
- return{rows:Object.values(rows),units:{code:unitsCode,name:unitNames[unitsCode]||'غير معروفة',metresPerUnit:unitToM[unitsCode]||null},unsupported,entityCount:entities.length};
+ return{rows:Object.values(rows),units:{code:unitsCode,name:unitNames[unitsCode]||'غير معروفة',metresPerUnit:unitToM[unitsCode]||null},unsupported,entityCount:expanded.length,blockDefinitions:Object.keys(blocks).length,hatchBoundaryLoops:Object.values(hatchCount).reduce((a,b)=>a+b,0)};
 }
 async function processDXF(text){
  run.disabled=true;sample.disabled=true;state.textContent='جارٍ تحليل كيانات DXF محليًا…';
