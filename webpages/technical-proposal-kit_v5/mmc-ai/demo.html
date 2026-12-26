@@ -534,31 +534,60 @@ const regionBox=document.createElement('div');regionBox.style.cssText='position:
 function updateRegionCount(){
  const status=document.getElementById('planRegionStatus'),summary=document.getElementById('planRegionSummary');
  if(!selectedPlanRegion||!lastVectorData){status.textContent='لم يتم تحديد منطقة بعد.';summary.innerHTML='';return;}
- const [x1,y1,x2,y2]=selectedPlanRegion;
- const rows=(lastVectorData.rows||[]).filter(row=>row.page===1);
- const classify=row=>{
-  const pts=row.geometry?.vertices||[row.geometry?.start,row.geometry?.end].filter(Boolean);
-  if(!pts.length)return null;
-  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
-  const intersects=maxX>=x1&&minX<=x2&&maxY>=y1&&minY<=y2;
-  if(!intersects)return null;
-  const fullyInside=pts.every(p=>p.x>=x1&&p.x<=x2&&p.y>=y1&&p.y<=y2);
-  return{row,fullyInside};
+ const [x1,y1,x2,y2]=selectedPlanRegion,eps=1e-8;
+ const clipSegment=(a,b)=>{
+  let t0=0,t1=1,dx=b.x-a.x,dy=b.y-a.y;
+  const tests=[[-dx,a.x-x1],[dx,x2-a.x],[-dy,a.y-y1],[dy,y2-a.y]];
+  for(const [p,q] of tests){if(Math.abs(p)<eps){if(q<0)return null;continue;}const t=q/p;if(p<0){if(t>t1)return null;if(t>t0)t0=t;}else{if(t<t0)return null;if(t<t1)t1=t;}}
+  if(t1<t0)return null;
+  const p={x:a.x+t0*dx,y:a.y+t0*dy},q={x:a.x+t1*dx,y:a.y+t1*dy};
+  return{a:p,b:q,length:Math.hypot(q.x-p.x,q.y-p.y)};
  };
- const selected=rows.map(classify).filter(Boolean),inside=selected.filter(v=>v.fullyInside).map(v=>v.row),crossing=selected.filter(v=>!v.fullyInside).map(v=>v.row);
- status.textContent='داخل المنطقة بالكامل: '+inside.length.toLocaleString()+' عنصر؛ تتقاطع مع حدود المنطقة: '+crossing.length.toLocaleString()+' عنصر. إجمالي العناصر الملامسة: '+selected.length.toLocaleString()+'. أبعاد التحديد '+(x2-x1).toFixed(2)+' × '+(y2-y1).toFixed(2)+' م. لم تُحذف العناصر خارج التحديد.';
+ const clipPolygon=points=>{
+  let out=points.slice();
+  const edges=[
+   {inside:p=>p.x>=x1,intersect:(a,b)=>({x:x1,y:a.y+(b.y-a.y)*(x1-a.x)/(b.x-a.x)})},
+   {inside:p=>p.x<=x2,intersect:(a,b)=>({x:x2,y:a.y+(b.y-a.y)*(x2-a.x)/(b.x-a.x)})},
+   {inside:p=>p.y>=y1,intersect:(a,b)=>({x:a.x+(b.x-a.x)*(y1-a.y)/(b.y-a.y),y:y1})},
+   {inside:p=>p.y<=y2,intersect:(a,b)=>({x:a.x+(b.x-a.x)*(y2-a.y)/(b.y-a.y),y:y2})}
+  ];
+  for(const edge of edges){const input=out;out=[];if(!input.length)break;let prev=input[input.length-1],prevIn=edge.inside(prev);
+   for(const cur of input){const curIn=edge.inside(cur);if(curIn){if(!prevIn)out.push(edge.intersect(prev,cur));out.push(cur);}else if(prevIn)out.push(edge.intersect(prev,cur));prev=cur;prevIn=curIn;}
+  }
+  return out;
+ };
+ const polyArea=pts=>{if(pts.length<3)return 0;let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p.x*q.y-q.x*p.y;}return Math.abs(a)/2;};
+ const rows=(lastVectorData.rows||[]).filter(row=>row.page===1);
+ const measured=[];
+ for(const row of rows){
+  const pts=row.geometry?.vertices||[row.geometry?.start,row.geometry?.end].filter(Boolean);
+  if(pts.length<2)continue;
+  const fullyInside=pts.every(p=>p.x>=x1-eps&&p.x<=x2+eps&&p.y>=y1-eps&&p.y<=y2+eps);
+  let clippedLength=0;
+  const segmentCount=row.closed?pts.length:pts.length-1;
+  for(let i=0;i<segmentCount;i++){const seg=clipSegment(pts[i],pts[(i+1)%pts.length]);if(seg)clippedLength+=seg.length;}
+  const clippedArea=row.closed?polyArea(clipPolygon(pts)):0;
+  const originalArea=row.closed?Number(row.area_m2)||0:0;
+  const insideLength=fullyInside?(Number(row.quantity)||0):clippedLength;
+  const insideArea=fullyInside?originalArea:clippedArea;
+  const touches=clippedLength>eps||clippedArea>eps;
+  if(touches)measured.push({row,fullyInside,clippedLength,clippedArea,insideLength,insideArea});
+ }
+ const full=measured.filter(v=>v.fullyInside),partial=measured.filter(v=>!v.fullyInside);
+ const totalLength=measured.reduce((n,v)=>n+v.insideLength,0),totalArea=measured.reduce((n,v)=>n+v.insideArea,0);
+ status.textContent='داخل المنطقة بالكامل: '+full.length.toLocaleString()+' عنصر؛ عناصر مقصوصة عند الحدود: '+partial.length.toLocaleString()+' عنصر. إجمالي العناصر ذات هندسة داخل المنطقة: '+measured.length.toLocaleString()+'. أبعاد التحديد '+(x2-x1).toFixed(2)+' × '+(y2-y1).toFixed(2)+' م.';
  const groups=new Map();
- for(const row of inside){const key=row.layer||'غير معروف';const g=groups.get(key)||{layer:key,count:0,length:0,area:0,closed:0};g.count++;g.length+=Number(row.quantity)||0;g.area+=Number(row.area_m2)||0;if(row.closed&&Number(row.area_m2)>0)g.closed++;groups.set(key,g);}
+ for(const v of measured){const key=v.row.layer||'غير معروف';const g=groups.get(key)||{layer:key,count:0,partial:0,length:0,area:0};g.count++;if(!v.fullyInside)g.partial++;g.length+=v.insideLength;g.area+=v.insideArea;groups.set(key,g);}
  const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
  const groupRows=[...groups.values()].sort((a,b)=>b.count-a.count).slice(0,12);
- const closed=inside.filter(r=>r.closed&&Number(r.area_m2)>0).sort((a,b)=>(b.area_m2||0)-(a.area_m2||0)).slice(0,12);
- summary.innerHTML='<p><b>ملخص العناصر الواقعة بالكامل داخل المنطقة — ليس BOQ</b><br><small>لا تدخل العناصر المتقاطعة مع الحدود في مجاميع الأطوال والمساحات لتجنب احتساب هندستها كاملة رغم وقوع جزء منها خارج التحديد. المقياس المدخل غير متحقق منه بعد.</small></p>'+
- '<div style="overflow-x:auto"><table><thead><tr><th>الطبقة / اللون</th><th>العناصر الكاملة</th><th>مجموع الأطوال (م)</th><th>المساحات المغلقة (م²)</th></tr></thead><tbody>'+
- (groupRows.map(g=>'<tr><td>'+esc(g.layer)+'</td><td>'+fmt(g.count)+'</td><td>'+fmt(g.length)+'</td><td>'+fmt(g.area)+'</td></tr>').join('')||'<tr><td colspan="4">لا توجد عناصر كاملة داخل المنطقة.</td></tr>')+
+ const closed=measured.filter(v=>v.row.closed&&v.insideArea>0).sort((a,b)=>b.insideArea-a.insideArea).slice(0,12);
+ summary.innerHTML='<p><b>ملخص الهندسة المقصوصة داخل المنطقة — ليس BOQ</b><br><small>الخطوط تُقص حسابياً عند حدود المستطيل، والمضلعات المغلقة تُقص بمستطيل التحديد لحساب مساحة الجزء الداخلي. تبقى معايرة المقياس غير متحققة.</small></p>'+
+ '<div style="overflow-x:auto"><table><thead><tr><th>الطبقة / اللون</th><th>العناصر داخل المنطقة</th><th>منها مقصوص عند الحد</th><th>الطول داخل المنطقة (م)</th><th>المساحة المغلقة داخل المنطقة (م²)</th></tr></thead><tbody>'+
+ (groupRows.map(g=>'<tr><td>'+esc(g.layer)+'</td><td>'+fmt(g.count)+'</td><td>'+fmt(g.partial)+'</td><td>'+fmt(g.length)+'</td><td>'+fmt(g.area)+'</td></tr>').join('')||'<tr><td colspan="5">لا توجد هندسة داخل المنطقة.</td></tr>')+
  '</tbody></table></div>'+
- (closed.length?'<p><b>أكبر 12 شكلاً مغلقاً كاملاً داخل المنطقة (للمراجعة)</b></p><div style="overflow-x:auto"><table><thead><tr><th>معرّف العنصر</th><th>الطبقة / اللون</th><th>المحيط (م)</th><th>المساحة (م²)</th></tr></thead><tbody>'+closed.map(r=>'<tr><td>'+r.entityIndex+'</td><td>'+esc(r.layer)+'</td><td>'+fmt(r.quantity)+'</td><td>'+fmt(r.area_m2)+'</td></tr>').join('')+'</tbody></table></div>':'')+
- '<p><b>عناصر تتقاطع مع حدود التحديد: '+fmt(crossing.length)+'</b> — مستبعدة من مجاميع القياس أعلاه وتحتاج قصاً هندسياً دقيقاً إذا أريد احتساب الجزء الواقع داخل المنطقة فقط.</p>'+
- '<p class="muted">اختبار التقاطع هنا يعتمد الصندوق المحيط برؤوس العنصر، وقد يضم مرشحات تلامس الصندوق دون تقاطع فعلي مع المسار. الألوان العامة لا تحدد التخصص، والأشكال المغلقة ليست دليلاً على بلاطات أو جدران.</p>';
+ (closed.length?'<p><b>أكبر 12 شكلاً مغلقاً — المساحة الواقعة داخل المنطقة</b></p><div style="overflow-x:auto"><table><thead><tr><th>معرّف العنصر</th><th>الطبقة / اللون</th><th>محيط العنصر داخل المنطقة (م)</th><th>المساحة داخل المنطقة (م²)</th><th>الحالة</th></tr></thead><tbody>'+closed.map(v=>'<tr><td>'+v.row.entityIndex+'</td><td>'+esc(v.row.layer)+'</td><td>'+fmt(v.insideLength)+'</td><td>'+fmt(v.insideArea)+'</td><td>'+(v.fullyInside?'كامل':'مقصوص')+'</td></tr>').join('')+'</tbody></table></div>':'')+
+ '<p><b>إجمالي الطول الهندسي داخل المنطقة: '+fmt(totalLength)+' م؛ المساحات المغلقة المقصوصة: '+fmt(totalArea)+' م².</b></p>'+
+ '<p class="muted">قص الخطوط والمضلعات يتم على هندسة PDF المسطحة. المساحات تمثل مضلعات الرسم فقط، ولا تثبت أنها خرسانة أو بلاطات. اللون لا يحدد التخصص، ولا تُنتج هذه الأرقام BOQ.</p>';
 }
 function setRegionBox(a,b){const r=canvas.getBoundingClientRect(),x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);regionBox.style.display='block';Object.assign(regionBox.style,{left:(x/r.width*100)+'%',top:(y/r.height*100)+'%',width:(w/r.width*100)+'%',height:(h/r.height*100)+'%'});return{x1:x*canvas.width/r.width,y1:y*canvas.height/r.height,x2:(x+w)*canvas.width/r.width,y2:(y+h)*canvas.height/r.height};}
 canvasWrap.addEventListener('pointerdown',e=>{if(!previewMeta||!lastVectorData)return;const r=canvas.getBoundingClientRect();dragStart={x:e.clientX-r.left,y:e.clientY-r.top};canvasWrap.setPointerCapture(e.pointerId);});
