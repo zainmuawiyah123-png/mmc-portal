@@ -49,7 +49,8 @@ function quantityRecordFromMeasurement({
         bar_bending_schedule_theoretical_unit_weight: 'schedule_takeoff',
         classified_wall_area_with_opening_deductions: 'rule_based_calculation',
         straight_rectangular_duct_external_surface: 'rule_based_calculation',
-        classified_finish_surface_area: 'rule_based_calculation'
+        classified_finish_surface_area: 'rule_based_calculation',
+        pdf_structural_schedule_takeoff: 'schedule_takeoff'
       })[measurement.method] || (() => { throw new TypeError('unsupported measurement.method: ' + measurement.method); })(),
       ruleId: measurement.ruleId,
       ruleVersion: measurement.ruleVersion,
