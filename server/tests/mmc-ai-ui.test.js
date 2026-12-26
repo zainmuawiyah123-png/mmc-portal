@@ -130,15 +130,22 @@ test('complete project data register supports search, audit sections and JSON ex
  assert.match(html,/document\.createElement\('pre'\)/);
 });
 
-test('plans modal is beside the language switch and preserves approved subscription choices',()=>{
+test('MMC AI pricing shows the agreed public, Standard and Professional tiers without pretending checkout is active',()=>{
  assert.match(html,/id="openPlans"/);
  assert.match(html,/id="plansDialog"/);
  assert.match(html,/id="languageToggle"/);
- assert.match(html,/id="selectFreePlan"/);
- assert.match(html,/Choose exactly two activities/);
- assert.match(html,/id="selectProPlan"/);
+ assert.match(html,/Free Plan/);
+ assert.match(html,/PUBLIC VIEW/);
+ assert.match(html,/Standard Plan/);
  assert.match(html,/\$30/);
- assert.match(html,/payment collection, account entitlement enforcement and automatic activation are not connected yet/i);
+ assert.match(html,/excludes drawing reading, quantity takeoff and BIM/i);
+ assert.match(html,/Professional Plan/);
+ assert.match(html,/\$50/);
+ assert.match(html,/DXF \/ PDF quantity takeoff/);
+ assert.match(html,/id="selectStandardPlan" disabled/);
+ assert.match(html,/id="selectProPlan" disabled/);
+ assert.match(html,/checkout and automatic account activation remain disabled/i);
+ assert.doesNotMatch(html,/id="selectFreePlan"/);
 });
 
 test('MMC AI demo is a single verified account with DXF integrated in drawings',()=>{
