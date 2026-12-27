@@ -426,7 +426,18 @@ function start() {
   // bootstrap it separately here: with scheduled sync disabled that would
   // crawl and persist the same official notices twice on every deploy.
 
-  // Preserve the existing production tender-ingestion lifecycle; MMC AI startup must not add a JPMC import.
+  // Keep the existing production JPMC snapshot import; the isolated MMC AI preview must not touch tender data.
+  if (!process.env.MMC_AI_PREVIEW_PUBLIC) {
+    const jpmcSyncStartedAt = Date.now();
+    try {
+      const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
+      require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: true, ...result });
+      console.log(`[JPMC] verified snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
+    } catch (err) {
+      try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
+      console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+    }
+  }
 
   const app = createApp();
   const server = app.listen(config.PORT, config.HOST, async () => {
