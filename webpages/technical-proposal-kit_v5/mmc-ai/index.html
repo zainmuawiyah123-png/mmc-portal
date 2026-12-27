@@ -222,12 +222,12 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
     <div class="planfoot"><span>Drawing image fitted inside the viewer without cropping</span><a href="assets/diagram-v1.pdf" target="_blank" rel="noopener" style="color:#8de3f2;text-decoration:underline">Open compact PDF in a new tab</a></div>
     <div class="drawing-workspace" style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
      <div style="padding:13px 16px;background:#132b43;border-bottom:1px solid #34516e;color:#eaf2fb;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span>
+      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span><button type="button" id="mmcDxfOpen" class="btn primary" style="padding:8px 13px">فتح قارئ DXF / Open Reader</button>
      </div>
      <div id="mmcDxfLocked" style="min-height:170px;padding:28px 20px;text-align:center;color:#eaf2fb;background:#081523">
       <h3 style="margin:0 0 10px;font-size:18px">DXF Drawing Reader &amp; Quantity Takeoff</h3>
       <p style="margin:0 auto 12px;max-width:680px;color:#b9c9d8;line-height:1.8">قارئ المخططات واستخراج الكميات جزء من قسم المخططات نفسه، ويعمل ضمن حساب ديمو MMC AI الموحد أو حساب الدخول الرسمي. استخدم زر حساب ديمو أعلى الصفحة لتفعيل جميع الأقسام.</p>
-      <span style="font-size:12px;color:#8de3f2">DXF · Layers · Measurement · BOQ</span>
+      <span style="font-size:12px;color:#8de3f2">DXF · Layers · Measurement · BOQ</span><p id="mmcDxfAccessMessage" role="status" aria-live="polite" style="margin:14px auto 0;max-width:680px;color:#ffd98a;font-size:12px"></p>
      </div>
      <iframe title="MMC AI DXF Drawing Reader and Quantity Takeoff" src="about:blank" data-src="/mmc-ai/demo/" style="display:none;width:100%;height:980px;border:0;background:#081523" loading="lazy"></iframe>
     </div>
@@ -864,18 +864,46 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
 (function(){
  const frame=document.querySelector('.drawing-workspace iframe');
  const locked=document.getElementById('mmcDxfLocked');
+ const openButton=document.getElementById('mmcDxfOpen');
+ const message=document.getElementById('mmcDxfAccessMessage');
  if(!frame)return;
- // The first authenticated visit after email verification starts the one-time seven-day trial.
- // The server remains authoritative: non-demo accounts receive no entitlement, and paid/admin
- // accounts are returned as active without creating a trial row.
- fetch('/api/mmc-ai-demo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'})
-  .then(async r=>{if(!r.ok)return null;return r.json();})
-  .then(data=>{
-   if(!data||!data.active)return;
-   if(locked)locked.hidden=true;
-   frame.style.display='block';
-   if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
-  }).catch(()=>{});
+ function showMessage(text){if(message)message.textContent=text;}
+ function revealReader(){
+  if(locked)locked.hidden=true;
+  frame.style.display='block';
+  if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
+  frame.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ async function activateAndOpen(){
+  if(openButton)openButton.disabled=true;
+  showMessage('جارٍ التحقق من صلاحية حساب MMC AI…');
+  try{
+   const response=await fetch('/api/mmc-ai-demo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:'{}'});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||!data.active){
+    const reason=data.reason||'unknown';
+    const messages={
+     email_unverified:'يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل حساب الديمو.',
+     demo_registration_required:'هذا الحساب ليس حساب ديمو MMC AI. استخدم زر «حساب ديمو» أعلى الصفحة، أو سجّل الدخول بحساب MMC AI مدفوع.',
+     trial_used:'سبق استخدام التجربة لهذا البريد الإلكتروني. لا يمكن إنشاء تجربة ثانية.',
+     expired:'انتهت فترة التجربة لهذا الحساب.',
+     not_started:'لم يتم تفعيل التجربة بعد. أعد تسجيل الدخول بحساب الديمو.',
+     unknown:'تعذر التحقق من صلاحية الحساب. سجّل الدخول بحساب MMC AI ثم أعد المحاولة.'
+    };
+    showMessage(data.message||messages[reason]||messages.unknown);
+    return;
+   }
+   showMessage('');
+   revealReader();
+  }catch(error){
+   showMessage('تعذر الاتصال بخدمة MMC AI. تحقق من اتصالك ثم أعد المحاولة.');
+  }finally{
+   if(openButton)openButton.disabled=false;
+  }
+ }
+ if(openButton)openButton.addEventListener('click',activateAndOpen);
+ // Keep the integrated reader available automatically for an already entitled account.
+ activateAndOpen();
 })();
 </script>
 <script id="mmc-ai-paypal-checkout">
