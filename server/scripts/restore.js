@@ -67,7 +67,7 @@ async function listCloudBackups() {
       ContinuationToken: token,
       MaxKeys: 1000
     }));
-    all.push(...(page.Contents || []).filter((o) => /portal-\\d{8}-\\d{6}\\.db\\.gz$/.test(o.Key || '')));
+    all.push(...(page.Contents || []).filter((o) => /portal-\d{8}-\d{6}\.db\.gz$/.test(o.Key || '')));
     token = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (token);
   return all.sort((a, b) => new Date(b.LastModified || 0) - new Date(a.LastModified || 0));
