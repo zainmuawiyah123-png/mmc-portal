@@ -1477,9 +1477,48 @@ function upgradePostAwardForms(db) {
   `);
 }
 
+function createPreflightBackup(db, dbPath = config.DB_PATH, backupDir = config.BACKUP_DIR) {
+  // Snapshot the existing SQLite database before SCHEMA, plan seeding, or any
+  // legacy upgrade mutates it. VACUUM INTO includes a consistent WAL snapshot.
+  if (!dbPath || dbPath === ':memory:' || !backupDir || !fs.existsSync(dbPath)) return null;
+  const stat = fs.statSync(dbPath);
+  if (!stat.isFile() || stat.size === 0) return null;
+
+  fs.mkdirSync(backupDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const target = path.join(backupDir, `pre-startup-${stamp}.db`);
+  try {
+    db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+    if (!fs.existsSync(target) || fs.statSync(target).size === 0) {
+      throw new Error('ملف النسخة الاحتياطية فارغ أو غير موجود');
+    }
+    const checkDb = new Database(target, { readonly: true, fileMustExist: true });
+    let integrity;
+    try { integrity = checkDb.pragma('integrity_check'); }
+    finally { checkDb.close(); }
+    if (integrity.length !== 1 || Object.values(integrity[0])[0] !== 'ok') {
+      throw new Error('فشل فحص سلامة SQLite للنسخة الاحتياطية');
+    }
+  } catch (error) {
+    try { if (fs.existsSync(target)) fs.unlinkSync(target); } catch (_) {}
+    throw new Error('توقف الترحيل: تعذر إنشاء/التحقق من نسخة ما قبل التعديل: ' + error.message);
+  }
+
+  // Keep the five newest pre-startup snapshots; never touch manual or cloud backups.
+  const old = fs.readdirSync(backupDir).filter((name) => name.startsWith('pre-startup-') && name.endsWith('.db')).sort();
+  old.slice(0, Math.max(0, old.length - 5)).forEach((name) => {
+    try { fs.unlinkSync(path.join(backupDir, name)); } catch (_) {}
+  });
+  return target;
+}
+
 function migrate(dbPath = config.DB_PATH) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
+  const preflightBackup = createPreflightBackup(db, dbPath, config.BACKUP_DIR);
+  if (preflightBackup && process.env.NODE_ENV !== 'test') {
+    console.log('[migrate] verified pre-startup backup:', preflightBackup);
+  }
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
@@ -1529,7 +1568,9 @@ function migrate(dbPath = config.DB_PATH) {
   // Apply ERP schema changes transactionally after the legacy additive upgrades.
   const hasData = !!db.prepare('SELECT 1 FROM users LIMIT 1').get();
   require('./migrations/runner').runMigrations(db, {
-    backupDir: hasData && dbPath !== ':memory:' ? config.BACKUP_DIR : null,
+    // The pre-startup snapshot above already protects all legacy upgrades and
+    // this migration batch. Avoid taking a later, post-upgrade snapshot.
+    backupDir: preflightBackup ? null : (hasData && dbPath !== ':memory:' ? config.BACKUP_DIR : null),
     log: (message) => { if (process.env.NODE_ENV !== 'test') console.log(message); }
   });
 
@@ -1552,4 +1593,4 @@ if (require.main === module) {
   db.close();
 }
 
-module.exports = { migrate, PLANS_SEED, SCHEMA, TRIAL_DAYS };
+module.exports = { migrate, createPreflightBackup, PLANS_SEED, SCHEMA, TRIAL_DAYS };
