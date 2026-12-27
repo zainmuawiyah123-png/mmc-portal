@@ -268,12 +268,12 @@ test('MMC AI verified email starts one seven-day trial on first login, email reu
  assert.equal(verified.status,200,JSON.stringify(verified.data));
  assert.equal(verified.data.demoTrial,null);
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id).n,0);
- const trial=db.prepare('SELECT * FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id);
- assert.ok(trial);
- assert.equal(trial.expires_at-trial.started_at,7*24*60*60);
  const login=await call('trial-owner','POST','/api/auth/login',{email,password:'Password123'});
  assert.equal(login.status,200,JSON.stringify(login.data));
  assert.equal(login.data.demoTrial.active,true);
+ const trial=db.prepare('SELECT * FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id);
+ assert.ok(trial);
+ assert.equal(trial.expires_at-trial.started_at,7*24*60*60);
  const status=await call('trial-owner','GET','/api/mmc-ai-demo/status');
  assert.equal(status.status,200);
  assert.equal(status.data.active,true);
