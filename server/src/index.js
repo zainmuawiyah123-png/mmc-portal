@@ -176,8 +176,10 @@ function createApp() {
   app.use('/api/consulting-erp', consultingErpRoutes);
   app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
   app.use(['/api/mmc-ai/projects/:projectId/documents/:documentId/takeoff','/api/mmc-ai/projects/:projectId/bim'], requireMmcAiProfessional);
-  app.use('/api/mmc-ai', requireMmcAiApiAccess);
+  // This in-memory, rate-limited PDF evidence endpoint is intentionally public;
+  // mount it before the authenticated MMC AI API entitlement middleware.
   app.use('/api/mmc-ai', mmcAiPublicPreviewRoutes);
+  app.use('/api/mmc-ai', requireMmcAiApiAccess);
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
   app.use('/api/mmc-ai', mmcAiImageRoutes);
