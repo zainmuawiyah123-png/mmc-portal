@@ -126,31 +126,45 @@ async function main() {
   console.log('  ✓ SHA-256: ' + gzSum.slice(0, 24) + '…');
   log.steps.push({ step: 'compress', plainBytes: raw.length, gzBytes: gz.length, sha256Gz: gzSum });
 
-  // ---------- 4) رفع إلى السحابة ----------
+  // ---------- 4) رفع إلى مخزن النسخ المستقل (لا يغيّر تخزين ملفات البوابة) ----------
   let uploadedKey = null;
-  const shouldUpload = !LOCAL_ONLY && config.STORAGE_DRIVER === 's3' && config.BACKUP_UPLOAD;
+  const shouldUpload = !LOCAL_ONLY && config.BACKUP_UPLOAD && config.BACKUP_S3_ENABLED;
   if (shouldUpload) {
-    const s3 = require('../src/lib/storage/s3');
+    const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+    const clientConfig = { region: config.BACKUP_S3_REGION || 'auto', forcePathStyle: config.BACKUP_S3_FORCE_PATH_STYLE };
+    if (config.BACKUP_S3_ENDPOINT) clientConfig.endpoint = config.BACKUP_S3_ENDPOINT;
+    if (config.BACKUP_S3_ACCESS_KEY_ID || config.BACKUP_S3_SECRET_ACCESS_KEY) {
+      if (!config.BACKUP_S3_ACCESS_KEY_ID || !config.BACKUP_S3_SECRET_ACCESS_KEY) {
+        throw new Error('إعدادات BACKUP_S3 غير مكتملة: يلزم مفتاح الوصول والسر معاً');
+      }
+      clientConfig.credentials = {
+        accessKeyId: config.BACKUP_S3_ACCESS_KEY_ID,
+        secretAccessKey: config.BACKUP_S3_SECRET_ACCESS_KEY
+      };
+    }
+    if (!config.BACKUP_S3_BUCKET) throw new Error('BACKUP_S3_ENABLED مفعّل لكن BACKUP_S3_BUCKET غير محدد');
+    const client = new S3Client(clientConfig);
     const now = new Date();
     const yyyy = String(now.getUTCFullYear());
     const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
     uploadedKey = config.BACKUP_PREFIX + '/' + yyyy + '/' + mm + '/' + gzName;
-
-    const put = await s3.put(uploadedKey, gz, { mime: 'application/gzip', originalName: gzName });
-    // تحقق: ننزّل ونقارن التجزئة
-    const back = await s3.get(uploadedKey);
-    const backSum = sha256(back);
-    if (backSum !== gzSum) {
-      throw new Error('نسخة السحابة لا تطابق المحلية (checksum mismatch) — ' + uploadedKey);
-    }
-    console.log('  ✓ رُفعت إلى: ' + uploadedKey + ' (تحقق checksum نجح)');
-    log.steps.push({ step: 'upload', key: uploadedKey, bytes: gz.length, verified: true });
-
-    // نرفع البيان أيضاً
-    await s3.put(uploadedKey + '.json', Buffer.from(JSON.stringify(manifest, null, 2)), { mime: 'application/json' });
+    await client.send(new PutObjectCommand({
+      Bucket: config.BACKUP_S3_BUCKET, Key: uploadedKey, Body: gz,
+      ContentType: 'application/gzip', Metadata: { sha256: gzSum }
+    }));
+    const response = await client.send(new GetObjectCommand({ Bucket: config.BACKUP_S3_BUCKET, Key: uploadedKey }));
+    const chunks = [];
+    for await (const chunk of response.Body) chunks.push(Buffer.from(chunk));
+    const back = Buffer.concat(chunks);
+    if (sha256(back) !== gzSum) throw new Error('النسخة الخارجية لا تطابق المحلية (checksum mismatch) — ' + uploadedKey);
+    await client.send(new PutObjectCommand({
+      Bucket: config.BACKUP_S3_BUCKET, Key: uploadedKey + '.json',
+      Body: Buffer.from(JSON.stringify(manifest, null, 2)), ContentType: 'application/json'
+    }));
+    console.log('  ✓ رُفعت إلى مخزن النسخ المستقل وتحقق checksum نجح: ' + uploadedKey);
+    log.steps.push({ step: 'upload', key: uploadedKey, bytes: gz.length, verified: true, bucket: config.BACKUP_S3_BUCKET });
   } else {
-    console.log('  ↷ لم تُرفع للسحابة (' +
-      (LOCAL_ONLY ? '--local-only' : 'STORAGE_DRIVER=' + config.STORAGE_DRIVER) + ') — النسخة محلية فقط');
+    console.log('  ↷ النسخ السحابي المستقل غير مفعّل؛ لم يتغير تخزين ملفات البوابة.');
   }
 
   // ---------- 5) سياسة الاستبقاء ----------
