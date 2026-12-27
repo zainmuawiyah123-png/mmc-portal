@@ -292,7 +292,7 @@ test('MMC AI verified email starts one seven-day trial, email reuse is blocked, 
  assert.equal(secondVerify.data.demoTrial.active,false);
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mmc_ai_demo_trials WHERE email=? COLLATE NOCASE').get(email).n,1);
 
- db.prepare("UPDATE mmc_ai_demo_trials SET expires_at=?,status='active' WHERE user_id=?").run(Math.floor(Date.now()/1000)-1,owner.id);
+ const expiredAt=Math.floor(Date.now()/1000); db.prepare("UPDATE mmc_ai_demo_trials SET started_at=?,expires_at=?,status='active' WHERE user_id=?").run(expiredAt-2,expiredAt-1,owner.id);
  const expired=await call('trial-owner','GET','/api/mmc-ai-demo/status');
  assert.equal(expired.status,410,JSON.stringify(expired.data));
  assert.equal(expired.data.reason,'expired');
