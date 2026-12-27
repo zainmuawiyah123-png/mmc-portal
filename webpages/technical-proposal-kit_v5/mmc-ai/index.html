@@ -222,7 +222,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
     <div class="planfoot"><span>Drawing image fitted inside the viewer without cropping</span><a href="assets/diagram-v1.pdf" target="_blank" rel="noopener" style="color:#8de3f2;text-decoration:underline">Open compact PDF in a new tab</a></div>
     <div class="drawing-workspace" style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
      <div style="padding:13px 16px;background:#132b43;border-bottom:1px solid #34516e;color:#eaf2fb;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span><button type="button" id="mmcDxfOpen" class="btn primary" style="padding:8px 13px">فتح قارئ DXF / Open Reader</button>
+      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="mmcDxfOpen" class="btn primary" style="padding:8px 13px">فتح قارئ DXF / Open Reader</button><button type="button" id="mmcDxfConverterOpen" class="btn" style="padding:8px 13px">الحصر الهندسي وتحويل PDF إلى DXF</button></div>
      </div>
      <div id="mmcDxfLocked" style="min-height:170px;padding:28px 20px;text-align:center;color:#eaf2fb;background:#081523">
       <h3 style="margin:0 0 10px;font-size:18px">DXF Drawing Reader &amp; Quantity Takeoff</h3>
@@ -862,19 +862,38 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  const frame=document.querySelector('.drawing-workspace iframe');
  const locked=document.getElementById('mmcDxfLocked');
  const openButton=document.getElementById('mmcDxfOpen');
+ const converterButton=document.getElementById('mmcDxfConverterOpen');
  const message=document.getElementById('mmcDxfAccessMessage');
  const loginLink=document.getElementById('mmcDemoLogin');
  if(loginLink) loginLink.href='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(location.pathname+location.search+location.hash);
  if(!frame||!openButton)return;
  function showMessage(text){if(message)message.textContent=text;}
- function revealReader(){
+ function focusConverter(){
+  try{
+   const doc=frame.contentDocument;
+   const tools=doc&&doc.getElementById('optional-takeoff-tools');
+   const converter=doc&&doc.getElementById('drawing-converter');
+   if(tools)tools.open=true;
+   if(converter)converter.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(_){}
+ }
+ function revealReader(target){
   if(locked)locked.hidden=true;
   frame.style.display='block';
-  if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
+  const firstLoad=frame.getAttribute('src')==='about:blank';
+  frame.dataset.openTarget=target||'reader';
+  if(firstLoad){
+   frame.addEventListener('load',function onReaderLoad(){
+    if(frame.dataset.openTarget==='converter')focusConverter();
+   },{once:true});
+   frame.src=frame.dataset.src;
+  }else if(target==='converter'){
+   focusConverter();
+  }
   frame.scrollIntoView({behavior:'smooth',block:'start'});
  }
- async function activateAndOpen(){
-  openButton.disabled=true;
+ async function activateAndOpen(target,trigger){
+  trigger.disabled=true;
   showMessage('جارٍ التحقق من صلاحية حساب MMC AI…');
   try{
    const response=await fetch('/api/mmc-ai-demo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:'{}'});
@@ -883,24 +902,26 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
     const messages={email_unverified:'يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل حساب الديمو.',demo_registration_required:'هذا الحساب ليس حساب ديمو. اختر «حساب ديمو» أو استخدم اشتراك MMC AI المدفوع.',trial_used:'سبق استخدام التجربة لهذا البريد الإلكتروني.',expired:'انتهت فترة التجربة لهذا الحساب.',not_started:'سجّل الدخول بحساب الديمو لبدء التجربة.',unknown:'تعذر التحقق من صلاحية الحساب. سجّل الدخول ثم أعد المحاولة.'};
     showMessage(data.message||messages[data.reason]||messages.unknown);return;
    }
-   showMessage('');revealReader();
+   showMessage('');revealReader(target);
   }catch(error){showMessage('تعذر الاتصال بخدمة MMC AI. تحقق من اتصالك ثم أعد المحاولة.');}
-  finally{openButton.disabled=false;}
+  finally{trigger.disabled=false;}
  }
- openButton.addEventListener('click',async()=>{
-  openButton.disabled=true;
+ async function handleOpen(target,trigger){
+  trigger.disabled=true;
   try{
    const response=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
    const data=response.ok?await response.json().catch(()=>({})):null;
    if(data?.user?.role==='admin'){
     showMessage('');
-    revealReader();
+    revealReader(target);
     return;
    }
   }catch(_){}
-  finally{openButton.disabled=false;}
-  await activateAndOpen();
- });
+  finally{trigger.disabled=false;}
+  await activateAndOpen(target,trigger);
+ }
+ openButton.addEventListener('click',()=>handleOpen('reader',openButton));
+ if(converterButton)converterButton.addEventListener('click',()=>handleOpen('converter',converterButton));
 })();
 </script>
 </body></html>
