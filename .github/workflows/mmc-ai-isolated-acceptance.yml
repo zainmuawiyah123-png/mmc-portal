@@ -69,3 +69,5 @@ jobs:
         run: npm ci
       - name: Run MMC AI focused acceptance suite
         run: npm run test:mmc-ai
+      - name: Verify pre-startup SQLite backup
+        run: node --test tests/preflight-backup.test.js
