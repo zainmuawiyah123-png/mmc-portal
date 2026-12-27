@@ -230,7 +230,9 @@
       registeredEmail=res.email||email.toLowerCase();
       form.hidden=true; otpPanel.hidden=false;
       showAlert(res.mailSent
-        ? T('أرسلنا رمز التحقق إلى بريدك الإلكتروني. أدخله لتأكيد البريد، ثم يخضع الحساب لمراجعة MMC.','A verification code was sent to your email. Enter it to verify the address; MMC review follows.')
+        ? (params.get('purpose')==='mmc_ai_demo'
+          ? T('أرسلنا رمز التحقق إلى بريدك. بعد التأكيد سجّل الدخول لبدء تجربة MMC AI لمدة 7 أيام؛ لا تحتاج إلى موافقة إدارية لبدء التجربة.','A verification code was sent. After verification, sign in to start your 7-day MMC AI trial; no administrator approval is required to start the trial.')
+          : T('أرسلنا رمز التحقق إلى بريدك الإلكتروني. أدخله لتأكيد البريد، ثم يخضع الحساب لمراجعة MMC.','A verification code was sent to your email. Enter it to verify the address; MMC review follows.'))
         : T('تم حفظ طلبك، لكن لم يصل الرمز بعد. اضغط إعادة إرسال الرمز بعد قليل.','Your request was saved, but the code was not sent yet. Use Resend code shortly.'),res.mailSent?'ok':'err');
     }).catch(function(err){
       btn.disabled=false; btn.innerHTML=defaultLabel;
