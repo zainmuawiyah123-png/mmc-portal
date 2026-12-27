@@ -222,7 +222,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
     <div class="planfoot"><span>Drawing image fitted inside the viewer without cropping</span><a href="assets/diagram-v1.pdf" target="_blank" rel="noopener" style="color:#8de3f2;text-decoration:underline">Open compact PDF in a new tab</a></div>
     <div class="drawing-workspace" style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
      <div style="padding:13px 16px;background:#132b43;border-bottom:1px solid #34516e;color:#eaf2fb;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span><button type="button" id="mmcDxfOpen" class="btn primary" style="padding:8px 13px">فتح قارئ DXF / Open Reader</button>
+      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="mmcDxfOpen" class="btn primary" style="padding:8px 13px">فتح قارئ DXF / Open Reader</button><button type="button" id="mmcPdfDxfOpen" class="btn" style="padding:8px 13px;border:1px solid #36a6b7;color:#8de3f2">محوّل PDF إلى DXF</button></div>
      </div>
      <div id="mmcDxfLocked" style="min-height:170px;padding:28px 20px;text-align:center;color:#eaf2fb;background:#081523">
       <h3 style="margin:0 0 10px;font-size:18px">DXF Drawing Reader &amp; Quantity Takeoff</h3>
@@ -887,6 +887,17 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   }catch(error){showMessage('تعذر الاتصال بخدمة MMC AI. تحقق من اتصالك ثم أعد المحاولة.');}
   finally{openButton.disabled=false;}
  }
+ const converterButton=document.getElementById('mmcPdfDxfOpen');
+ if(converterButton)converterButton.addEventListener('click',()=>{
+  const jumpToConverter=()=>{try{frame.contentWindow.location.hash='drawing-converter';}catch(_){}};
+  if(frame.getAttribute('src')==='about:blank'){
+   frame.addEventListener('load',jumpToConverter,{once:true});
+   openButton.click();
+  }else{
+   revealReader();
+   jumpToConverter();
+  }
+ });
  openButton.addEventListener('click',async()=>{
   openButton.disabled=true;
   try{
