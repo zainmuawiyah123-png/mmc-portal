@@ -201,7 +201,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  </div>
 </section>
   <section class="project-showcase" id="projectShowcase">
-   <div class="project-photo" id="projectPhoto"><img id="projectCover" alt="Illustrative Site Gallery preview showing reinforced concrete foundation work" style="object-fit:contain;background:#0b1e33" loading="eager" decoding="async"><div class="photo-empty"><div><strong>Project Site Gallery</strong><span>Select a project to view its saved photos, or upload a site photo for the selected project.<br>Project photos remain private to project members</span></div></div><span class="photo-label" id="photoLabel">Site Gallery Preview</span></div>
+   <div class="project-photo" id="projectPhoto"><img id="projectCover" alt="Illustrative Site Gallery showing reinforced concrete foundation work" style="object-fit:contain;background:#0b1e33" loading="eager" decoding="async"><div class="photo-empty"><div><strong>Project Site Gallery</strong><span>Select a project to view its saved photos, or upload a site photo for the selected project.<br>Project photos remain private to project members</span></div></div><span class="photo-label" id="photoLabel">Site Gallery</span></div>
    <div class="project-info"><div class="eyebrow">PROJECT SITE / LIVE PROGRESS</div><h2 id="projectTitle">Project Site Gallery</h2><p id="projectDescription">Select a project to view its site cover and construction photo log. Photos are stored privately for project members.</p>
     <div class="project-tools"><select id="projectSelect" aria-label="Select project"><option value="">Loading projects...</option></select><button class="btn primary" id="uploadProjectPhoto" type="button">＋ Upload Site Photo</button><input id="projectPhotoFile" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px"><input id="projectPhotoCaption" maxlength="240" placeholder="Photo caption: foundation pour, excavation..." style="flex:2;min-width:190px;padding:9px;border:1px solid var(--line);border-radius:7px"><input id="projectPhotoDate" type="date" aria-label="Photo date" style="flex:1;min-width:145px;padding:9px;border:1px solid var(--line);border-radius:7px"></div>
@@ -271,7 +271,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0"><input id="bimModelFile" type="file" accept=".ifc,.glb" style="max-width:260px"><input id="bimModelReference" maxlength="240" placeholder="Model / Revision Reference" style="flex:1;min-width:170px;padding:9px;border:1px solid var(--line);border-radius:7px"><button id="bimModelUpload" type="button" class="btn">Upload IFC / GLB Model</button></div>
    <div id="bimModelsList" class="note">Model list has not loaded yet.</div>
    <div id="bimIfcInspection" style="display:none;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8fafc"></div>
-   <div id="bimModelViewer" style="display:none;margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#edf2f7"><div style="padding:9px 12px;display:flex;justify-content:space-between;align-items:center"><strong id="bimViewerTitle" style="font-size:11px">3D Model Preview</strong><button id="bimViewerClose" type="button" class="btn">Close Preview</button></div><model-viewer id="bimModelCanvas" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1" style="width:100%;height:430px;background:linear-gradient(145deg,#f8fafc,#dce7f1)" alt="3D BIM Model"></model-viewer><p class="note" style="padding:0 12px 10px">Interactive preview currently supports GLB only. IFC files can be stored and downloaded; conversion to a viewable, analyzable model remains under development.</p></div>
+   <div id="bimModelViewer" style="display:none;margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#edf2f7"><div style="padding:9px 12px;display:flex;justify-content:space-between;align-items:center"><strong id="bimViewerTitle" style="font-size:11px">3D Model Viewer</strong><button id="bimViewerClose" type="button" class="btn">Close Preview</button></div><model-viewer id="bimModelCanvas" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1" style="width:100%;height:430px;background:linear-gradient(145deg,#f8fafc,#dce7f1)" alt="3D BIM Model"></model-viewer><p class="note" style="padding:0 12px 10px">The interactive viewer currently supports GLB only. IFC files can be stored and downloaded; conversion to a viewable, analyzable model remains under development.</p></div>
    <div id="bimSummary" class="note" style="margin-top:12px">Select a project to view coordination issues.</div>
    <div class="tablewrap"><table style="width:100%"><thead><tr><th>Issue</th><th>Model</th><th>Discipline</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody id="bimRows"><tr><td colspan="6" style="text-align:center;padding:18px">No BIM issues recorded.</td></tr></tbody></table></div>
    <p class="note">Text-based IFC and GLB files can be uploaded and stored in the project. Current validation checks file format only; 3D model viewing, geometry analysis and automated clash detection are not yet enabled.ted clash detection are not yet enabled.</p>
@@ -347,14 +347,14 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <button type="button" class="plan-action" id="selectProPlan">Choose Professional</button>
   </article>
  </div>
- <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Subscription selection preview. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.</div>
+ <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Subscription selection only. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.</div>
 </section>
 
   <section class="construction-visual" aria-label="MMC engineering in progress photo">
  <img src="assets/IMG_1688.jpeg" alt="MMC construction site with reinforced concrete slab and exposed steel reinforcement" loading="lazy">
  <div class="visual-caption"><div><strong>Engineering in Progress</strong><br><small>Reinforced concrete · exposed steel reinforcement · MMC construction site</small></div><small>User-supplied project photo</small></div>
 </section>
-<div class="footer">MMC AI Construction Intelligence · Independent portal within MMC / TenderWise · Preview build 0.1</div>
+<div class="footer">MMC AI Construction Intelligence · Independent portal within MMC / TenderWise · Release 0.1</div>
  </section>
 </main>
 </div>
@@ -382,11 +382,11 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   const label=document.getElementById('photoLabel');
   photo.classList.remove('has-image');img.removeAttribute('src');
   document.getElementById('projectTitle').textContent=p?p.name:'Create your first project';
-  document.getElementById('projectDescription').textContent=p?(p.description||'Upload an actual site photo as the project cover and add dated photos to track construction progress.'):'Select a project to view its private site photos. The preview image is illustrative and is not linked to project data.';
+  document.getElementById('projectDescription').textContent=p?(p.description||'Upload an actual site photo as the project cover and add dated photos to track construction progress.'):'Select a project to view its private site photos. The illustrative image is not linked to project data.';
   document.getElementById('uploadProjectPhoto').disabled=!p;
-  document.getElementById('photoMeta').textContent=p?'No cover photo uploaded for this project yet.':'Preview image only; it is not associated with a project record.';
-  label.textContent=p?'Project Site Gallery':'Site Gallery Preview';
-  if(!p){img.src='assets/site-progress-foundation-rebar.jpeg';img.alt='Illustrative Site Gallery preview showing reinforced concrete foundation work';photo.classList.add('has-image');}
+  document.getElementById('photoMeta').textContent=p?'No cover photo uploaded for this project yet.':'Illustrative image only; it is not associated with a project record.';
+  label.textContent=p?'Project Site Gallery':'Site Gallery';
+  if(!p){img.src='assets/site-progress-foundation-rebar.jpeg';img.alt='Illustrative Site Gallery showing reinforced concrete foundation work';photo.classList.add('has-image');}
  }
  async function loadProjectGallery(id,images){
   const host=document.getElementById('projectGalleryItems');host.replaceChildren();
@@ -733,7 +733,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   'PROJECT DELIVERY':'تنفيذ المشروع','ENGINEERING':'الهندسة','PLANNING':'التخطيط','COMMERCIAL':'التجاري',
   'Awaiting project':'بانتظار اختيار مشروع','Ready to review':'جاهز للمراجعة',
   'No sample KPIs or invented project figures are displayed. Project indicators load from your secured workspace.':'لا نعرض مؤشرات تجريبية أو أرقاماً غير حقيقية. تُحمّل مؤشرات المشروع من مساحة العمل الآمنة.',
-  'Preview Environment':'بيئة معاينة','Project Showcase':'معرض المشروع','Project Under Construction':'مشروع قيد الإنشاء',
+  'Project Showcase':'معرض المشروع','Project Under Construction':'مشروع قيد الإنشاء',
   'Engineering in Progress':'الهندسة قيد التنفيذ','Reinforced concrete · exposed steel reinforcement · construction site':'خرسانة مسلحة · حديد تسليح ظاهر · موقع إنشاء',
   'Illustrative photo · Peter Dyllong / Pexels':'صورة توضيحية · Peter Dyllong / Pexels',
   'Plans & Pricing':'الباقات والأسعار','SIMPLE & TRANSPARENT SUBSCRIPTIONS':'اشتراكات واضحة وبسيطة',
@@ -759,7 +759,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   'BIM, risk, contracts, claims and site reporting':'BIM والمخاطر والعقود والمطالبات وتقارير الموقع',
   'Professional reports and supported exports':'تقارير احترافية وصيغ التصدير المدعومة',
   'Choose Professional':'اختيار الباقة الاحترافية',
-  'Subscription selection preview. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.':'هذه معاينة لاختيار الاشتراك. لم يتم بعد ربط الدفع أو صلاحيات الحساب أو التفعيل التلقائي، ولن يتم تحصيل أي مبلغ من هذه الصفحة.'
+  'Subscription selection only. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.':'هذه معاينة لاختيار الاشتراك. لم يتم بعد ربط الدفع أو صلاحيات الحساب أو التفعيل التلقائي، ولن يتم تحصيل أي مبلغ من هذه الصفحة.'
  };
  const en={};Object.keys(ar).forEach(k=>en[ar[k]]=k);
  function apply(lang){
