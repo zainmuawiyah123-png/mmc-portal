@@ -98,6 +98,16 @@ test('backup-only schedule runs without subscription expiry or tender sync jobs'
   config.OPPORTUNITY_SYNC_ENABLED = true;
 });
 
+test('backup-only startup log does not claim subscription expiry is scheduled', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
+  const backupLog = source.indexOf("console.log('[scheduler] ✓ النسخة الاحتياطية مجدولة:");
+  const subscriptionLog = source.indexOf("console.log('[scheduler] ✓ انتهاء الاشتراكات مجدول:");
+  assert.ok(backupLog >= 0);
+  assert.ok(subscriptionLog > backupLog);
+  const subscriptionGuard = source.slice(source.lastIndexOf('if (config.SCHEDULER_ENABLED)', subscriptionLog), subscriptionLog);
+  assert.ok(subscriptionGuard.includes('if (config.SCHEDULER_ENABLED)'));
+});
+
 test('backup S3 destination is isolated from the portal file-storage driver', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/config.js'), 'utf8');
   const backupSource = fs.readFileSync(path.join(__dirname, '../scripts/backup.js'), 'utf8');
