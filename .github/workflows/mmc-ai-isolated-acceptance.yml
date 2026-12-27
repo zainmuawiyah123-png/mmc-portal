@@ -12,7 +12,7 @@ on:
       - '.github/workflows/mmc-ai-isolated-acceptance.yml'
   push:
     branches:
-      - 'work/mmc-ai-safe-integration-2026-12-26'
+      - 'work/mmc-ai-isolated-from-main-2026-12-26'
     paths:
       - 'server/src/lib/mmc-ai/**'
       - 'server/tests/mmc-ai-*.test.js'
