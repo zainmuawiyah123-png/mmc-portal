@@ -151,6 +151,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
 #plansDialog .plan-heading{padding-top:0}
 @media(max-width:600px){.topright{gap:6px!important}.plans-top-button{font-size:10px;padding:7px 8px}.lang-toggle{font-size:10px;padding:7px 8px}.status{display:none!important}#plansDialog{padding:12px 8px}#plansDialog .plans-dialog-shell{padding:12px;border-radius:13px}}
 </style>
+<style>.mmc-admin-only-dxf{display:none!important}</style>
 </head>
 <body>
 <div class="app">
@@ -208,7 +209,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
     <div class="photo-meta" id="photoMeta">JPG / PNG · up to 12 MB · A cover photo does not replace verified progress data</div>
    </div>
   </section>
-  <section class="panel" id="takeoffResultPanel" style="margin-bottom:18px"><div class="panelhead"><h2>Engineering Takeoff Results</h2><span>DXF TAKEOFF REVIEW</span></div><div id="takeoffResult" style="padding:14px"><p class="note">Upload a valid text-based DXF file, then select “DXF Takeoff” to view a preliminary result for review.</p></div></section>
+  <section class="panel mmc-admin-only-dxf" id="takeoffResultPanel" style="margin-bottom:18px"><div class="panelhead"><h2>Engineering Takeoff Results</h2><span>DXF TAKEOFF REVIEW</span></div><div id="takeoffResult" style="padding:14px"><p class="note">Upload a valid text-based DXF file, then select “DXF Takeoff” to view a preliminary result for review.</p></div></section>
   <section class="panel" id="projectGallery" style="margin-bottom:18px"><div class="panelhead"><h2>Project Construction Photo Log</h2><span>PROJECT SITE PHOTO LOG</span></div><div id="projectGalleryItems" style="display:flex;gap:12px;overflow:auto;padding:14px"><p class="note">Select a project to view uploaded photos and set the cover image.</p></div></section>
   <div class="grid">
    <div class="metric"><div class="metrichead"><span>Active Projects</span><span class="metricicon">▣</span></div><strong>—</strong><small>Project data appears after account sign-in</small></div>
@@ -220,13 +221,13 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <section class="panel" id="drawings"><div class="panelhead"><h2>Engineering Drawing Viewer</h2><span>PROJECT DRAWING · FITTED IMAGE</span></div>
     <div class="planwrap" style="padding:0;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="assets/drawing-review-floor-plan.webp" alt="Floor plan drawing with room layout and dimensions" style="display:block;width:100%;height:auto;max-height:560px;object-fit:contain;object-position:center;background:#fff" loading="lazy" decoding="async"></div>
     <div class="planfoot"><span>Drawing image fitted inside the viewer without cropping</span><a href="assets/diagram-v1.pdf" target="_blank" rel="noopener" style="color:#8de3f2;text-decoration:underline">Open compact PDF in a new tab</a></div>
-    <div class="drawing-workspace" style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
+    <div class="drawing-workspace mmc-admin-only-dxf" style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
      <div style="padding:13px 16px;background:#132b43;border-bottom:1px solid #34516e;color:#eaf2fb;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
       <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="mmcDxfOpen" class="btn primary" style="padding:8px 13px">فتح قارئ DXF / Open Reader</button><button type="button" id="mmcPdfDxfOpen" class="btn" style="padding:8px 13px;border:1px solid #36a6b7;color:#8de3f2">محوّل PDF إلى DXF</button></div>
      </div>
      <div id="mmcDxfLocked" style="min-height:170px;padding:28px 20px;text-align:center;color:#eaf2fb;background:#081523">
       <h3 style="margin:0 0 10px;font-size:18px">DXF Drawing Reader &amp; Quantity Takeoff</h3>
-      <p style="margin:0 auto 12px;max-width:680px;color:#b9c9d8;line-height:1.8">قارئ المخططات واستخراج الكميات جزء من قسم المخططات نفسه، ويعمل ضمن حساب ديمو MMC AI الموحد أو حساب الدخول الرسمي. استخدم زر حساب ديمو أعلى الصفحة لتفعيل جميع الأقسام.</p>
+      <p style="margin:0 auto 12px;max-width:680px;color:#b9c9d8;line-height:1.8">هذه الأداة مخصصة لمدير النظام فقط.</p>
       <span style="font-size:12px;color:#8de3f2">DXF · Layers · Measurement · BOQ</span><p id="mmcDxfAccessMessage" role="status" aria-live="polite" style="margin:14px auto 0;max-width:680px;color:#ffd98a;font-size:12px"></p>
      </div>
      <iframe title="MMC AI DXF Drawing Reader and Quantity Takeoff" src="about:blank" data-src="/mmc-ai/demo/" style="display:none;width:100%;height:980px;border:0;background:#081523" loading="lazy"></iframe>
@@ -887,8 +888,21 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   }catch(error){showMessage('تعذر الاتصال بخدمة MMC AI. تحقق من اتصالك ثم أعد المحاولة.');}
   finally{openButton.disabled=false;}
  }
+ async function verifyAdminTools(){
+  try{
+   const response=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+   const data=response.ok?await response.json().catch(()=>({})):null;
+   if(data?.user?.role==='admin'){
+    document.querySelectorAll('.mmc-admin-only-dxf').forEach(el=>el.style.setProperty('display','block','important'));
+    return true;
+   }
+  }catch(_){}
+  return false;
+ }
+ verifyAdminTools();
  const converterButton=document.getElementById('mmcPdfDxfOpen');
- if(converterButton)converterButton.addEventListener('click',()=>{
+ if(converterButton)converterButton.addEventListener('click',async()=>{
+  if(!await verifyAdminTools()){showMessage('هذه الأداة مخصصة لمدير النظام فقط.');return;}
   const jumpToConverter=()=>{try{frame.contentWindow.location.hash='drawing-converter';}catch(_){}};
   if(frame.getAttribute('src')==='about:blank'){
    frame.addEventListener('load',jumpToConverter,{once:true});
@@ -901,15 +915,12 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  openButton.addEventListener('click',async()=>{
   openButton.disabled=true;
   try{
-   const response=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
-   const data=response.ok?await response.json().catch(()=>({})):null;
-   if(data?.user?.role==='admin'){
+   if(await verifyAdminTools()){
     showMessage('');
     revealReader();
     return;
    }
-  }catch(_){}
-  finally{openButton.disabled=false;}
+  }finally{openButton.disabled=false;}
   showMessage('قارئ DXF ومحوّل PDF إلى DXF متاحان لمدير النظام فقط.');
  });
 })();
