@@ -580,8 +580,10 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   }catch(err){notify(err.message);}finally{e.target.value='';document.getElementById('projectPhotoCaption').value='';document.getElementById('projectPhotoDate').value='';}
  });
  document.getElementById('newProject').addEventListener('click',async()=>{
-  if(!activeProject && document.getElementById('projectSelect').options.length===0){/* allow creation attempt; server remains authoritative */}
-
+  if(!window.__mmcAiAuthenticated){
+   notify(document.documentElement.lang==='ar'?'اختر «حساب ديمو» أو «حساب الدخول» قبل إنشاء مشروع أو استخدام مساحة العمل الخاصة.':'Choose Demo Account or Sign in before creating a project or using the private workspace.');
+   return;
+  }
   const name=window.prompt('Enter the new project name:');if(!name||name.trim().length<3)return;
   try{
    const r=await fetch('/api/mmc-ai/projects',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.trim(),country:'JO',currency:'JOD'})});
@@ -592,9 +594,10 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  if(new URLSearchParams(window.location.search).get('preview')!=='1'){
   // MMC AI is a public product showcase. Do not force sign-in or fire protected
   // project requests until a user has an authenticated session.
+  window.__mmcAiAuthenticated=false;
   fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
    .then(async response=>{
-    if(response.ok){await loadProjects();return;}
+    if(response.ok){window.__mmcAiAuthenticated=true;await loadProjects();return;}
     const select=document.getElementById('projectSelect');
     if(select)select.innerHTML='<option value="">Public service preview · Choose Demo Account to start</option>';
     showProject(null);
