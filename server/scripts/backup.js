@@ -302,7 +302,7 @@ async function applyRetention() {
         const mo = o.date.getUTCFullYear() + '-' + String(o.date.getUTCMonth() + 1).padStart(2, '0');
         if (!sm.has(mo)) { sm.add(mo); if (sm.size <= config.BACKUP_KEEP_MONTHLY) keepNames.add(o.name); }
       }
-      const drop = parsed.filter((o) => !keepNames.has(o.name)).map((o) => o.key);
+      const drop = parsed.filter((o) => !keepNames.has(o.name)).flatMap((o) => [o.key, o.key + '.json']);
       for (let i = 0; i < drop.length; i += 900) {
         const batch = drop.slice(i, i + 900);
         if (!batch.length) continue;
