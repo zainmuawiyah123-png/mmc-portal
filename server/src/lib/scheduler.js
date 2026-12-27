@@ -254,6 +254,8 @@ function startScheduler() {
   }
   if (config.SCHEDULER_ENABLED || config.BACKUP_SCHEDULER_ENABLED) {
     console.log('[scheduler] ✓ النسخة الاحتياطية مجدولة: "' + config.BACKUP_CRON + '" (' + config.BACKUP_TZ + ')');
+  }
+  if (config.SCHEDULER_ENABLED) {
     console.log('[scheduler] ✓ انتهاء الاشتراكات مجدول: "' + config.SUBSCRIPTION_EXPIRY_CRON + '" (' + config.BACKUP_TZ + ')');
   }
   _jobNames = jobs;
