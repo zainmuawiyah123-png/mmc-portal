@@ -1,4 +1,5 @@
 name: MMC AI Isolated Acceptance
+# Includes the authenticated demo-trial lifecycle and unauthenticated PDF evidence route regression tests.
 
 on:
   pull_request:
