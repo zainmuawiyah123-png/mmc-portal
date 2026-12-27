@@ -635,7 +635,7 @@ function makeDxf(rows){
  push(0,'ENDSEC');push(0,'EOF');return{content:out,exported,skipped,layers:layers.length};
 }
 button.addEventListener('click',async()=>{const f=input.files&&input.files[0];if(!f)return;const ext=(f.name.split('.').pop()||'').toLowerCase();
- if(ext==='dwg'){status.textContent='لم يبدأ التحويل: محرك ODA File Converter / AutoCAD غير موصول بالمعاينة. لم يتم رفع الملف أو حفظه.';result.innerHTML='<div class="notice">يلزم تجهيز محرك تحويل معزول على خدمة المعاينة ثم اختبار DWG حقيقي. لن نعرض نجاحاً وهمياً.</div>';return}
+ if(ext==='dwg'){status.textContent='لم يبدأ التحويل: محرك ODA File Converter / AutoCAD غير موصول في هذا الإصدار. لم يتم رفع الملف أو حفظه.';result.innerHTML='<div class="notice">يلزم تجهيز محرك تحويل معزول ثم اختبار DWG حقيقي. لن نعرض نجاحاً وهمياً.</div>';return}
  if(ext!=='pdf'){status.textContent='اختر PDF أو DWG.';return}
  const denominator=Number(document.getElementById('convertScale').value),pageNumber=Math.max(1,Math.floor(Number(document.getElementById('convertPage').value)||1));
  if(!(denominator>0)){status.textContent='أدخل مقام مقياس صحيحاً.';return}
