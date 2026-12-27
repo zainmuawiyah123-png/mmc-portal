@@ -887,7 +887,20 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   }catch(error){showMessage('تعذر الاتصال بخدمة MMC AI. تحقق من اتصالك ثم أعد المحاولة.');}
   finally{openButton.disabled=false;}
  }
- openButton.addEventListener('click',activateAndOpen);
+ openButton.addEventListener('click',async()=>{
+  openButton.disabled=true;
+  try{
+   const response=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+   const data=response.ok?await response.json().catch(()=>({})):null;
+   if(data?.user?.role==='admin'){
+    showMessage('');
+    revealReader();
+    return;
+   }
+  }catch(_){}
+  finally{openButton.disabled=false;}
+  await activateAndOpen();
+ });
 })();
 </script>
 </body></html>
