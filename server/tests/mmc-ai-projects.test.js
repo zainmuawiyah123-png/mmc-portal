@@ -254,7 +254,7 @@ test('MMC AI project membership isolates projects and enforces viewer permission
 
 });
 
-test('MMC AI verified email starts one seven-day trial, email reuse is blocked, and expiry is enforced',async()=>{
+test('MMC AI verified email starts one seven-day trial on first login, email reuse is blocked, and expiry is enforced',async()=>{
  const email='demo-owner-'+uniq()+'@test.local';
  const registered=await call('trial-owner','POST','/api/auth/register',{name:'Trial Owner',email,password:'Password123',company:'Trial Owner',role:'contractor',country:'JO',accessPurpose:'mmc_ai_demo'});
  assert.equal(registered.status,201,JSON.stringify(registered.data));
@@ -266,12 +266,14 @@ test('MMC AI verified email starts one seven-day trial, email reuse is blocked, 
  db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(hash,now+600,owner.id);
  const verified=await call('trial-owner','POST','/api/auth/verify-email',{email,code});
  assert.equal(verified.status,200,JSON.stringify(verified.data));
- assert.equal(verified.data.demoTrial.active,true);
+ assert.equal(verified.data.demoTrial,null);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id).n,0);
  const trial=db.prepare('SELECT * FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id);
  assert.ok(trial);
  assert.equal(trial.expires_at-trial.started_at,7*24*60*60);
  const login=await call('trial-owner','POST','/api/auth/login',{email,password:'Password123'});
  assert.equal(login.status,200,JSON.stringify(login.data));
+ assert.equal(login.data.demoTrial.active,true);
  const status=await call('trial-owner','GET','/api/mmc-ai-demo/status');
  assert.equal(status.status,200);
  assert.equal(status.data.active,true);
@@ -289,7 +291,11 @@ test('MMC AI verified email starts one seven-day trial, email reuse is blocked, 
  db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(secondHash,Math.floor(Date.now()/1000)+600,second.id);
  const secondVerify=await call('trial-second','POST','/api/auth/verify-email',{email:secondEmail,code});
  assert.equal(secondVerify.status,200,JSON.stringify(secondVerify.data));
- assert.equal(secondVerify.data.demoTrial.active,false);
+ assert.equal(secondVerify.data.demoTrial,null);
+ const secondLogin=await call('trial-second','POST','/api/auth/login',{email:secondEmail,password:'Password123'});
+ assert.equal(secondLogin.status,200,JSON.stringify(secondLogin.data));
+ assert.equal(secondLogin.data.demoTrial.active,false);
+ assert.equal(secondLogin.data.demoTrial.reason,'trial_used');
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mmc_ai_demo_trials WHERE email=? COLLATE NOCASE').get(email).n,1);
 
  const expiredAt=Math.floor(Date.now()/1000); db.prepare("UPDATE mmc_ai_demo_trials SET started_at=?,expires_at=?,status='active' WHERE user_id=?").run(expiredAt-2,expiredAt-1,owner.id);
