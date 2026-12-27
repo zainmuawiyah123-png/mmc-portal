@@ -224,20 +224,16 @@ function createApp() {
     res.setHeader('Expires', '0');
     return res.sendFile(target, err => { if (err) next(err); });
   });
-  // The DXF reader is part of Engineering Drawings and requires the same demo/paid entitlement.
+  // DXF Drawing Reader is an administrator-only system tool. Demo and paid
+  // customer accounts must not receive access to this route.
   app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], (req, res, next) => {
     const A = require('./lib/auth');
     A.requireAuth(req, res, err => {
       if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=' + encodeURIComponent(req.originalUrl));
-      try {
-        if (req.user.role === 'admin' || A.hasActivePaidSubscription(req.user.id, 'mmc_ai') ||
-            require('./lib/mmc-ai-demo').checkTrial(req.user, req).allowed) {
-          const target = path.resolve(WEB_ROOT, 'mmc-ai/demo.html');
-          res.setHeader('Cache-Control', 'no-store');
-          return res.sendFile(target, sendErr => { if (sendErr) next(sendErr); });
-        }
-        return res.redirect(302, '/mmc-ai/');
-      } catch (e) { return next(e); }
+      if (req.user.role !== 'admin') return res.status(403).type('text').send('هذه الأداة متاحة لمدير النظام فقط.');
+      const target = path.resolve(WEB_ROOT, 'mmc-ai/demo.html');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      return res.sendFile(target, sendErr => { if (sendErr) next(sendErr); });
     });
   });
 
