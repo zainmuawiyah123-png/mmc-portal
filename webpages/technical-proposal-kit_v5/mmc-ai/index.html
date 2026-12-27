@@ -175,7 +175,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  <div class="sidebottom">MMC / TenderWise<br>Independent portal within MMC ecosystem<br>© MMC Construction Intelligence</div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="crumb">MMC / <b>Construction Intelligence</b> / Dashboard</div><div class="topright"><button type="button" class="plans-top-button" id="openPlans" aria-haspopup="dialog" aria-controls="plansDialog">✦ Plans & Pricing</button><button type="button" class="lang-toggle" id="languageToggle" aria-label="Switch language">العربية</button><span class="status">● Preview Environment</span><div class="avatar">MM</div></div></header>
+ <header class="topbar"><div class="crumb">MMC / <b>Construction Intelligence</b> / Dashboard</div><div class="topright"><a class="plans-top-button" href="/portal/pt-9f3c7a1e5b2d/register.html?purpose=mmc_ai_demo" style="text-decoration:none;display:inline-flex;align-items:center;background:#087f91;color:#fff;border:1px solid #36a6b7">حساب ديمو / Demo Account</a><a class="plans-top-button" id="mmcDemoLogin" href="/portal/pt-9f3c7a1e5b2d/login.html?next=%2Fmmc-ai%2F" style="text-decoration:none;display:inline-flex;align-items:center;background:#2876c7;color:#fff;border:1px solid #438edb">حساب الدخول / Sign in</a><button type="button" class="plans-top-button" id="openPlans" aria-haspopup="dialog" aria-controls="plansDialog">✦ Plans & Pricing</button><button type="button" class="lang-toggle" id="languageToggle" aria-label="Switch language">العربية</button><div class="avatar">MM</div></div></header>
  <section class="content" id="overview">
   <div class="welcome"><div><div class="eyebrow">CONSTRUCTION INTELLIGENCE</div><h1>Welcome to MMC AI</h1><p>AI-powered workspace for projects, drawings, quantities and engineering decisions.</p></div><div class="actions"><button class="btn primary" id="newProject">＋ New Project</button></div></div><section class="cockpit" aria-label="Project control center">
   <div class="cockpit-heading"><div><span class="eyebrow">MMC AI WORKSPACE</span><h2>Project Control Center</h2><p>One place to monitor engineering, delivery, cost and project risk.</p></div><span class="cockpit-tag">LIVE PROJECT DATA · SIGN-IN REQUIRED</span></div>
@@ -201,7 +201,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  </div>
 </section>
   <section class="project-showcase" id="projectShowcase">
-   <div class="project-photo" id="projectPhoto"><img id="projectCover" alt="Illustrative Site Gallery preview showing reinforced concrete foundation work" style="object-fit:contain;background:#0b1e33" loading="eager" decoding="async"><div class="photo-empty"><div><strong>Project Site Gallery</strong><span>Select a project to view its saved photos, or upload a site photo for the selected project.<br>Project photos remain private to project members</span></div></div><span class="photo-label" id="photoLabel">Site Gallery Preview</span></div>
+   <div class="project-photo" id="projectPhoto"><img id="projectCover" alt="Illustrative Site Gallery showing reinforced concrete foundation work" style="object-fit:contain;background:#0b1e33" loading="eager" decoding="async"><div class="photo-empty"><div><strong>Project Site Gallery</strong><span>Select a project to view its saved photos, or upload a site photo for the selected project.<br>Project photos remain private to project members</span></div></div><span class="photo-label" id="photoLabel">Site Gallery</span></div>
    <div class="project-info"><div class="eyebrow">PROJECT SITE / LIVE PROGRESS</div><h2 id="projectTitle">Project Site Gallery</h2><p id="projectDescription">Select a project to view its site cover and construction photo log. Photos are stored privately for project members.</p>
     <div class="project-tools"><select id="projectSelect" aria-label="Select project"><option value="">Loading projects...</option></select><button class="btn primary" id="uploadProjectPhoto" type="button">＋ Upload Site Photo</button><input id="projectPhotoFile" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px"><input id="projectPhotoCaption" maxlength="240" placeholder="Photo caption: foundation pour, excavation..." style="flex:2;min-width:190px;padding:9px;border:1px solid var(--line);border-radius:7px"><input id="projectPhotoDate" type="date" aria-label="Photo date" style="flex:1;min-width:145px;padding:9px;border:1px solid var(--line);border-radius:7px"></div>
@@ -212,7 +212,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   <section class="panel" id="projectGallery" style="margin-bottom:18px"><div class="panelhead"><h2>Project Construction Photo Log</h2><span>PROJECT SITE PHOTO LOG</span></div><div id="projectGalleryItems" style="display:flex;gap:12px;overflow:auto;padding:14px"><p class="note">Select a project to view uploaded photos and set the cover image.</p></div></section>
   <div class="grid">
    <div class="metric"><div class="metrichead"><span>Active Projects</span><span class="metricicon">▣</span></div><strong>—</strong><small>Project data appears after account sign-in</small></div>
-   <div class="metric"><div class="metrichead"><span>Drawings Analyzed</span><span class="metricicon">▧</span></div><strong>—</strong><small>No live project data in this preview</small></div>
+   <div class="metric"><div class="metrichead"><span>Drawings Analyzed</span><span class="metricicon">▧</span></div><strong>—</strong><small>Project data appears after account sign-in</small></div>
    <div class="metric"><div class="metrichead"><span>BOQ Items</span><span class="metricicon">⌗</span></div><strong>—</strong><small>Awaiting takeoff engine activation</small></div>
    <div class="metric"><div class="metrichead"><span>Engineering Alerts</span><span class="metricicon">⌁</span></div><strong>—</strong><small>Will appear when analysis engines are connected</small></div>
   </div>
@@ -220,6 +220,17 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <section class="panel" id="drawings"><div class="panelhead"><h2>Engineering Drawing Viewer</h2><span>PROJECT DRAWING · FITTED IMAGE</span></div>
     <div class="planwrap" style="padding:0;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="assets/drawing-review-floor-plan.webp" alt="Floor plan drawing with room layout and dimensions" style="display:block;width:100%;height:auto;max-height:560px;object-fit:contain;object-position:center;background:#fff" loading="lazy" decoding="async"></div>
     <div class="planfoot"><span>Drawing image fitted inside the viewer without cropping</span><a href="assets/diagram-v1.pdf" target="_blank" rel="noopener" style="color:#8de3f2;text-decoration:underline">Open compact PDF in a new tab</a></div>
+    <div class="drawing-workspace" style="margin:16px 0 0;border:1px solid #34516e;border-radius:12px;overflow:hidden;background:#081523">
+     <div style="padding:13px 16px;background:#132b43;border-bottom:1px solid #34516e;color:#eaf2fb;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <strong>DXF Drawing Reader &amp; Quantity Takeoff</strong><span style="font-size:11px;color:#9db5ca">Integrated in Engineering Drawings</span><button type="button" id="mmcDxfOpen" class="btn primary" style="padding:8px 13px">فتح قارئ DXF / Open Reader</button>
+     </div>
+     <div id="mmcDxfLocked" style="min-height:170px;padding:28px 20px;text-align:center;color:#eaf2fb;background:#081523">
+      <h3 style="margin:0 0 10px;font-size:18px">DXF Drawing Reader &amp; Quantity Takeoff</h3>
+      <p style="margin:0 auto 12px;max-width:680px;color:#b9c9d8;line-height:1.8">قارئ المخططات واستخراج الكميات جزء من قسم المخططات نفسه، ويعمل ضمن حساب ديمو MMC AI الموحد أو حساب الدخول الرسمي. استخدم زر حساب ديمو أعلى الصفحة لتفعيل جميع الأقسام.</p>
+      <span style="font-size:12px;color:#8de3f2">DXF · Layers · Measurement · BOQ</span><p id="mmcDxfAccessMessage" role="status" aria-live="polite" style="margin:14px auto 0;max-width:680px;color:#ffd98a;font-size:12px"></p>
+     </div>
+     <iframe title="MMC AI DXF Drawing Reader and Quantity Takeoff" src="about:blank" data-src="/mmc-ai/demo/" style="display:none;width:100%;height:980px;border:0;background:#081523" loading="lazy"></iframe>
+    </div>
    </section>
    <section class="panel"><div class="panelhead"><h2>MMC AI Assistant</h2><span>AI PROJECT ASSISTANT</span></div><div class="ai-panel">
     <div class="aihero"><small>YOUR ENGINEERING COPILOT</small><h3>Engineering intelligence for better decisions</h3><p>Ask about your current project. The assistant uses registered BOQ, schedule, risk, contract event and document records.</p></div>
@@ -271,7 +282,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0"><input id="bimModelFile" type="file" accept=".ifc,.glb" style="max-width:260px"><input id="bimModelReference" maxlength="240" placeholder="Model / Revision Reference" style="flex:1;min-width:170px;padding:9px;border:1px solid var(--line);border-radius:7px"><button id="bimModelUpload" type="button" class="btn">Upload IFC / GLB Model</button></div>
    <div id="bimModelsList" class="note">Model list has not loaded yet.</div>
    <div id="bimIfcInspection" style="display:none;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8fafc"></div>
-   <div id="bimModelViewer" style="display:none;margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#edf2f7"><div style="padding:9px 12px;display:flex;justify-content:space-between;align-items:center"><strong id="bimViewerTitle" style="font-size:11px">3D Model Preview</strong><button id="bimViewerClose" type="button" class="btn">Close Preview</button></div><model-viewer id="bimModelCanvas" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1" style="width:100%;height:430px;background:linear-gradient(145deg,#f8fafc,#dce7f1)" alt="3D BIM Model"></model-viewer><p class="note" style="padding:0 12px 10px">Interactive preview currently supports GLB only. IFC files can be stored and downloaded; conversion to a viewable, analyzable model remains under development.</p></div>
+   <div id="bimModelViewer" style="display:none;margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#edf2f7"><div style="padding:9px 12px;display:flex;justify-content:space-between;align-items:center"><strong id="bimViewerTitle" style="font-size:11px">3D Model Viewer</strong><button id="bimViewerClose" type="button" class="btn">Close Viewer</button></div><model-viewer id="bimModelCanvas" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1" style="width:100%;height:430px;background:linear-gradient(145deg,#f8fafc,#dce7f1)" alt="3D BIM Model"></model-viewer><p class="note" style="padding:0 12px 10px">The interactive viewer currently supports GLB only. IFC files can be stored and downloaded; conversion to a viewable, analyzable model remains under development.</p></div>
    <div id="bimSummary" class="note" style="margin-top:12px">Select a project to view coordination issues.</div>
    <div class="tablewrap"><table style="width:100%"><thead><tr><th>Issue</th><th>Model</th><th>Discipline</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody id="bimRows"><tr><td colspan="6" style="text-align:center;padding:18px">No BIM issues recorded.</td></tr></tbody></table></div>
    <p class="note">Text-based IFC and GLB files can be uploaded and stored in the project. Current validation checks file format only; 3D model viewing, geometry analysis and automated clash detection are not yet enabled.ted clash detection are not yet enabled.</p>
@@ -347,14 +358,14 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <button type="button" class="plan-action" id="selectProPlan">Choose Professional</button>
   </article>
  </div>
- <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Subscription selection preview. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.</div>
+ <div class="plan-feedback" id="planFeedback" role="status" aria-live="polite">Subscription selection only. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.</div>
 </section>
 
   <section class="construction-visual" aria-label="MMC engineering in progress photo">
  <img src="assets/IMG_1688.jpeg" alt="MMC construction site with reinforced concrete slab and exposed steel reinforcement" loading="lazy">
  <div class="visual-caption"><div><strong>Engineering in Progress</strong><br><small>Reinforced concrete · exposed steel reinforcement · MMC construction site</small></div><small>User-supplied project photo</small></div>
 </section>
-<div class="footer">MMC AI Construction Intelligence · Independent portal within MMC / TenderWise · Preview build 0.1</div>
+<div class="footer">MMC AI Construction Intelligence · Independent portal within MMC / TenderWise · Release 0.1</div>
  </section>
 </main>
 </div>
@@ -382,11 +393,11 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   const label=document.getElementById('photoLabel');
   photo.classList.remove('has-image');img.removeAttribute('src');
   document.getElementById('projectTitle').textContent=p?p.name:'Create your first project';
-  document.getElementById('projectDescription').textContent=p?(p.description||'Upload an actual site photo as the project cover and add dated photos to track construction progress.'):'Select a project to view its private site photos. The preview image is illustrative and is not linked to project data.';
+  document.getElementById('projectDescription').textContent=p?(p.description||'Upload an actual site photo as the project cover and add dated photos to track construction progress.'):'Select a project to view its private site photos. The illustrative image is not linked to project data.';
   document.getElementById('uploadProjectPhoto').disabled=!p;
-  document.getElementById('photoMeta').textContent=p?'No cover photo uploaded for this project yet.':'Preview image only; it is not associated with a project record.';
-  label.textContent=p?'Project Site Gallery':'Site Gallery Preview';
-  if(!p){img.src='assets/site-progress-foundation-rebar.jpeg';img.alt='Illustrative Site Gallery preview showing reinforced concrete foundation work';photo.classList.add('has-image');}
+  document.getElementById('photoMeta').textContent=p?'No cover photo uploaded for this project yet.':'Illustrative image only; it is not associated with a project record.';
+  label.textContent=p?'Project Site Gallery':'Site Gallery';
+  if(!p){img.src='assets/site-progress-foundation-rebar.jpeg';img.alt='Illustrative Site Gallery showing reinforced concrete foundation work';photo.classList.add('has-image');}
  }
  async function loadProjectGallery(id,images){
   const host=document.getElementById('projectGalleryItems');host.replaceChildren();
@@ -579,7 +590,22 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    await loadProjects(data.project.project_id||data.project.id);notify('Project created. You can now upload a site photo.');
   }catch(err){notify(err.message);}
  });
- if(new URLSearchParams(window.location.search).get('preview')!=='1') loadProjects();
+ if(new URLSearchParams(window.location.search).get('preview')!=='1'){
+  // Keep the public product landing page usable without initiating private project requests.
+  window.__mmcAiAuthenticated=false;
+  fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'})
+   .then(async response=>{
+    if(response.ok){window.__mmcAiAuthenticated=true;await loadProjects();return;}
+    const select=document.getElementById('projectSelect');
+    if(select)select.innerHTML='<option value="">اختر حساب ديمو أو حساب الدخول لفتح مساحة المشاريع</option>';
+    showProject(null);
+   })
+   .catch(()=>{
+    const select=document.getElementById('projectSelect');
+    if(select)select.innerHTML='<option value="">اختر حساب ديمو أو حساب الدخول لفتح مساحة المشاريع</option>';
+    showProject(null);
+   });
+ }
 
  document.getElementById('ask').addEventListener('click',async()=>{const q=document.getElementById('question').value.trim(),host=document.getElementById('assistantResponse'),btn=document.getElementById('ask');if(!q){notify('Enter a question first.');return}if(!activeProject){notify('Select a project so the answer can use its data.');return}const id=activeProject.project_id||activeProject.id;btn.disabled=true;btn.textContent='Analyzing...';host.style.display='block';host.textContent='Reviewing project records...';try{const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/assistant',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})}),d=await r.json();if(!r.ok)throw new Error(d.message||'Could not prepare answer.');host.replaceChildren();const answer=document.createElement('p');answer.textContent=d.assistant.answer;answer.style.cssText='margin:0 0 8px;color:#233e58';host.appendChild(answer);const sources=document.createElement('small');sources.textContent='Answer sources: '+d.assistant.sources.map(x=>x.type+' ('+(x.count??'—')+')').join(' · ');sources.style.color='#6f8193';host.appendChild(sources);const limit=document.createElement('p');limit.textContent=d.assistant.limitations;limit.style.cssText='margin:8px 0 0;color:#9a6a27;font-size:10px';host.appendChild(limit);}catch(e){host.textContent=e.message;}finally{btn.disabled=false;btn.textContent='Send';}});
  document.querySelectorAll('.prompt').forEach(b=>b.addEventListener('click',()=>{document.getElementById('question').value=b.textContent;document.getElementById('question').focus()}));
@@ -733,7 +759,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   'PROJECT DELIVERY':'تنفيذ المشروع','ENGINEERING':'الهندسة','PLANNING':'التخطيط','COMMERCIAL':'التجاري',
   'Awaiting project':'بانتظار اختيار مشروع','Ready to review':'جاهز للمراجعة',
   'No sample KPIs or invented project figures are displayed. Project indicators load from your secured workspace.':'لا نعرض مؤشرات تجريبية أو أرقاماً غير حقيقية. تُحمّل مؤشرات المشروع من مساحة العمل الآمنة.',
-  'Preview Environment':'بيئة معاينة','Project Showcase':'معرض المشروع','Project Under Construction':'مشروع قيد الإنشاء',
+  'Project Showcase':'معرض المشروع','Project Under Construction':'مشروع قيد الإنشاء',
   'Engineering in Progress':'الهندسة قيد التنفيذ','Reinforced concrete · exposed steel reinforcement · construction site':'خرسانة مسلحة · حديد تسليح ظاهر · موقع إنشاء',
   'Illustrative photo · Peter Dyllong / Pexels':'صورة توضيحية · Peter Dyllong / Pexels',
   'Plans & Pricing':'الباقات والأسعار','SIMPLE & TRANSPARENT SUBSCRIPTIONS':'اشتراكات واضحة وبسيطة',
@@ -759,7 +785,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   'BIM, risk, contracts, claims and site reporting':'BIM والمخاطر والعقود والمطالبات وتقارير الموقع',
   'Professional reports and supported exports':'تقارير احترافية وصيغ التصدير المدعومة',
   'Choose Professional':'اختيار الباقة الاحترافية',
-  'Subscription selection preview. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.':'هذه معاينة لاختيار الاشتراك. لم يتم بعد ربط الدفع أو صلاحيات الحساب أو التفعيل التلقائي، ولن يتم تحصيل أي مبلغ من هذه الصفحة.'
+  'Subscription selection only. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.':'تفاصيل اختيار الاشتراك. لم يتم بعد ربط الدفع أو صلاحيات الحساب أو التفعيل التلقائي، ولن يتم تحصيل أي مبلغ من هذه الصفحة.'
  };
  const en={};Object.keys(ar).forEach(k=>en[ar[k]]=k);
  function apply(lang){
@@ -829,6 +855,39 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  document.querySelectorAll('.nav a[href="#plans"]').forEach(a=>a.addEventListener('click',show));
  const lang=document.getElementById('languageToggle');
  if(lang){const observer=new MutationObserver(()=>{title.textContent=document.documentElement.lang==='ar'?'الباقات والأسعار':'Plans & Pricing';close.textContent=document.documentElement.lang==='ar'?'✕ إغلاق':'✕ Close';});observer.observe(lang,{childList:true,characterData:true,subtree:true});}
+})();
+</script>
+<script id="mmc-ai-demo-trial-ui">
+(function(){
+ const frame=document.querySelector('.drawing-workspace iframe');
+ const locked=document.getElementById('mmcDxfLocked');
+ const openButton=document.getElementById('mmcDxfOpen');
+ const message=document.getElementById('mmcDxfAccessMessage');
+ const loginLink=document.getElementById('mmcDemoLogin');
+ if(loginLink) loginLink.href='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(location.pathname+location.search+location.hash);
+ if(!frame||!openButton)return;
+ function showMessage(text){if(message)message.textContent=text;}
+ function revealReader(){
+  if(locked)locked.hidden=true;
+  frame.style.display='block';
+  if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
+  frame.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ async function activateAndOpen(){
+  openButton.disabled=true;
+  showMessage('جارٍ التحقق من صلاحية حساب MMC AI…');
+  try{
+   const response=await fetch('/api/mmc-ai-demo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:'{}'});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||!data.active){
+    const messages={email_unverified:'يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل حساب الديمو.',demo_registration_required:'هذا الحساب ليس حساب ديمو. اختر «حساب ديمو» أو استخدم اشتراك MMC AI المدفوع.',trial_used:'سبق استخدام التجربة لهذا البريد الإلكتروني.',expired:'انتهت فترة التجربة لهذا الحساب.',not_started:'سجّل الدخول بحساب الديمو لبدء التجربة.',unknown:'تعذر التحقق من صلاحية الحساب. سجّل الدخول ثم أعد المحاولة.'};
+    showMessage(data.message||messages[data.reason]||messages.unknown);return;
+   }
+   showMessage('');revealReader();
+  }catch(error){showMessage('تعذر الاتصال بخدمة MMC AI. تحقق من اتصالك ثم أعد المحاولة.');}
+  finally{openButton.disabled=false;}
+ }
+ openButton.addEventListener('click',activateAndOpen);
 })();
 </script>
 </body></html>

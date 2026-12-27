@@ -13,6 +13,7 @@ const A = require('../lib/auth');
 const O = require('../lib/org');
 const { audit } = require('../lib/audit');
 const mailer = require('../lib/mailer');
+const { startTrial } = require('../lib/mmc-ai-demo');
 
 const OTP_TTL_SECONDS = 10 * 60;
 const OTP_RESEND_SECONDS = 60;
@@ -85,7 +86,7 @@ function publicUser(u) {
     WHERE i.user_id=? AND p.audience='tenders' AND p.key <> 'free'
     LIMIT 1
   `).get(u.id, u.id);
-  const accessPurpose = u.access_purpose === 'tenders' || tenderHistory ? 'tenders' : null;
+  const accessPurpose = u.access_purpose === 'mmc_ai_demo' ? 'mmc_ai_demo' : (u.access_purpose === 'tenders' || tenderHistory ? 'tenders' : null);
   return {
     id: u.id, email: u.email, name: u.name, company: u.company,
     role: u.role || 'contractor', accessPurpose,
@@ -200,7 +201,8 @@ router.post('/verify-email', wrap(async (req, res) => {
   // Email verification confirms ownership. Account registration is not an admin-approval gate;
   // paid services are activated only after the payment provider or verified receipt confirms payment.
   res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
-    message: 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
+    demoTrial: null,
+    message: user.access_purpose === 'mmc_ai_demo' ? 'تم تأكيد البريد. سجّل الدخول لبدء تجربة MMC AI الوحيدة لمدة 7 أيام.' : 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
 }));
 
 /* ---------------- POST /api/auth/resend-verification ---------------- */
@@ -249,8 +251,12 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
 
   const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   A.setSessionCookie(res, A.signToken(fresh));
+  // Start the one-time seven-day demo only after the verified user signs in.
+  const demoTrial = fresh.access_purpose === 'mmc_ai_demo' ? startTrial(fresh, req) : null;
 
-  res.json({ user: publicUser(fresh), plan: A.planAndUsage(O.billingUserId(fresh)), message: 'تم تسجيل الدخول.' });
+  res.json({ user: publicUser(fresh), plan: A.planAndUsage(O.billingUserId(fresh)),
+    demoTrial: demoTrial ? { active: !!demoTrial.allowed, reason: demoTrial.reason || null, expiresAt: demoTrial.trial && demoTrial.trial.expires_at || null } : null,
+    message: 'تم تسجيل الدخول.' });
 }));
 
 /* ---------------- POST /api/auth/logout ---------------- */

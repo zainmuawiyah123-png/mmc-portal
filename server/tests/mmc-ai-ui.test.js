@@ -120,3 +120,36 @@ test('plans modal is beside the language switch and preserves approved subscript
  assert.match(html,/\$30/);
  assert.match(html,/payment collection, account entitlement enforcement and automatic activation are not connected yet/i);
 });
+
+test('MMC AI public landing page offers only the demo and operational sign-in entry points',()=>{
+ assert.match(html,/purpose=mmc_ai_demo/);
+ assert.match(html,/حساب ديمو/);
+ assert.match(html,/حساب الدخول/);
+ assert.doesNotMatch(html,/Preview Environment|بيئة معاينة/);
+});
+
+test('DXF reader is embedded in Engineering Drawings and opens only after explicit access check',()=>{
+ assert.match(html,/id="drawings"/);
+ assert.match(html,/DXF Drawing Reader &amp; Quantity Takeoff/);
+ assert.match(html,/id="mmcDxfOpen"/);
+ assert.match(html,/data-src="\/mmc-ai\/demo\//);
+ assert.match(html,/fetch\('\/api\/mmc-ai-demo\/start'/);
+ assert.match(html,/activateAndOpen/);
+});
+
+test('demo registration, verified first login, and trial migration are wired without disabling admin notices',()=>{
+ const auth=fs.readFileSync(path.join(__dirname,'../src/routes/auth.js'),'utf8');
+ const validate=fs.readFileSync(path.join(__dirname,'../src/lib/validate.js'),'utf8');
+ const migration=fs.readFileSync(path.join(__dirname,'../src/migrations/021_mmc_ai_demo_trial.js'),'utf8');
+ const app=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
+ const registration=fs.readFileSync(path.join(webRoot,'portal/pt-9f3c7a1e5b2d/register.html'),'utf8');
+ assert.match(validate,/accessPurpose: z\.enum\(\['tenders', 'mmc_ai_demo'\]\)/);
+ assert.match(registration,/accessPurpose:params\.get\('purpose'\)==='mmc_ai_demo'/);
+ assert.match(auth,/if \(config\.MAIL\.adminNotify\)/);
+ assert.doesNotMatch(auth,/body\.accessPurpose !== 'mmc_ai_demo' && config\.MAIL\.adminNotify/);
+ assert.match(auth,/fresh\.access_purpose === 'mmc_ai_demo' \? startTrial\(fresh, req\)/);
+ assert.match(migration,/CREATE TABLE IF NOT EXISTS mmc_ai_demo_trials/);
+ assert.match(app,/app\.use\('\/api\/mmc-ai-demo'/);
+ assert.match(app,/checkTrial\(req\.user, req\)\.allowed/);
+ assert.doesNotMatch(app,/mmc-ai-staging\.onrender\.com/);
+});

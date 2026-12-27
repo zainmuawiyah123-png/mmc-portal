@@ -44,7 +44,7 @@ async function register(name){
  assert.ok(user,'registered test user must exist');
  const now=Math.floor(Date.now()/1000);
  getDB().prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);
- getDB().prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);
+ getDB().prepare("UPDATE users SET account_status='active',access_purpose='mmc_ai_demo' WHERE id=?").run(user.id);
  const login=await call(name,'POST','/api/auth/login',{email,password});
  assert.equal(login.status,200,JSON.stringify(login.data));
  const me=await call(name,'GET','/api/auth/me');
