@@ -873,7 +873,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
   frame.scrollIntoView({behavior:'smooth',block:'start'});
  }
- async function activateAndOpen(){
+ async function openForCustomer(){
   openButton.disabled=true;
   showMessage('جارٍ التحقق من صلاحية حساب MMC AI…');
   try{
@@ -892,14 +892,10 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
   try{
    const response=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
    const data=response.ok?await response.json().catch(()=>({})):null;
-   if(data?.user?.role==='admin'){
-    showMessage('');
-    revealReader();
-    return;
-   }
+   if(data?.user?.role==='admin'){showMessage('');revealReader();return;}
   }catch(_){}
   finally{openButton.disabled=false;}
-  await activateAndOpen();
+  await openForCustomer();
  });
 })();
 </script>
