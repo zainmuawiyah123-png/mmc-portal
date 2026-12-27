@@ -269,7 +269,7 @@ async function applyRetention() {
 
   // نفس السياسة على السحابة
   const cloudDeleted = [];
-  if (config.STORAGE_DRIVER === 's3' && config.BACKUP_UPLOAD) {
+  if (config.BACKUP_S3_ENABLED && config.BACKUP_UPLOAD) {
     try {
       const s3 = require('../src/lib/storage/s3');
       const { ListObjectsV2Command, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
@@ -328,12 +328,15 @@ function isoWeek(d) {
 async function listCloud(s3, token) {
   // نستخدم عميل S3 مباشرة عبر الوحدة (لا نعيد تنفيذ التوقيع)
   const { S3Client, ListObjectsV2Command } = require('@aws-sdk/client-s3');
-  const cfg = { region: config.S3_REGION || 'auto', forcePathStyle: config.S3_FORCE_PATH_STYLE };
-  if (config.S3_ENDPOINT) cfg.endpoint = config.S3_ENDPOINT;
-  if (config.S3_ACCESS_KEY_ID) cfg.credentials = { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY };
+  const cfg = { region: config.BACKUP_S3_REGION || 'auto', forcePathStyle: config.BACKUP_S3_FORCE_PATH_STYLE };
+  if (config.BACKUP_S3_ENDPOINT) cfg.endpoint = config.BACKUP_S3_ENDPOINT;
+  if (config.BACKUP_S3_ACCESS_KEY_ID || config.BACKUP_S3_SECRET_ACCESS_KEY) {
+    if (!config.BACKUP_S3_ACCESS_KEY_ID || !config.BACKUP_S3_SECRET_ACCESS_KEY) throw new Error('إعدادات BACKUP_S3 غير مكتملة');
+    cfg.credentials = { accessKeyId: config.BACKUP_S3_ACCESS_KEY_ID, secretAccessKey: config.BACKUP_S3_SECRET_ACCESS_KEY };
+  }
   const c = new S3Client(cfg);
   const res = await c.send(new ListObjectsV2Command({
-    Bucket: config.S3_BUCKET, Prefix: config.BACKUP_PREFIX + '/', ContinuationToken: token, MaxKeys: 1000
+    Bucket: config.BACKUP_S3_BUCKET, Prefix: config.BACKUP_PREFIX + '/', ContinuationToken: token, MaxKeys: 1000
   }));
   return { objects: (res.Contents || []), isTruncated: res.IsTruncated, nextToken: res.NextContinuationToken };
 }
@@ -345,7 +348,7 @@ async function deleteCloudBatch(s3, keys) {
   if (config.S3_ACCESS_KEY_ID) cfg.credentials = { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY };
   const c = new S3Client(cfg);
   await c.send(new DeleteObjectsCommand({
-    Bucket: config.S3_BUCKET, Delete: { Objects: keys.map((k) => ({ Key: k })) }
+    Bucket: config.BACKUP_S3_BUCKET, Delete: { Objects: keys.map((k) => ({ Key: k })) }
   }));
 }
 
