@@ -142,6 +142,21 @@ function createApp() {
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
+  // Shared MMC AI entitlement: active one-time seven-day demo or paid MMC AI subscription.
+  function requireMmcAiApiAccess(req, res, next) {
+    const A = require('./lib/auth');
+    A.requireAuth(req, res, (err) => {
+      if (err) return res.status(401).json({ error: { code: 'AUTH_REQUIRED', message: 'سجّل الدخول لاستخدام MMC AI.' } });
+      try {
+        if (req.user.role === 'admin' || A.hasActivePaidSubscription(req.user.id, 'mmc_ai')) return next();
+        const access = require('./lib/mmc-ai-demo').checkTrial(req.user, req);
+        if (access.allowed) return next();
+        return res.status(403).json({ error: { code: 'MMC_AI_ENTITLEMENT_REQUIRED', reason: access.reason, message: 'يلزم حساب ديمو فعّال أو اشتراك MMC AI مدفوع.' } });
+      } catch (e) { return next(e); }
+    });
+  }
+  app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
+  app.use('/api/mmc-ai', requireMmcAiApiAccess);
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
   app.use('/api/mmc-ai', mmcAiImageRoutes);
@@ -200,8 +215,30 @@ function createApp() {
 
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
-  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res) => {
-    return res.redirect(302, 'https://mmc-ai-staging.onrender.com/mmc-ai/index.html?page=dashboard');
+  // MMC AI is served from this portal; the landing page itself remains public.
+  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
+    const target = path.resolve(WEB_ROOT, 'mmc-ai/index.html');
+    if (!target.startsWith(path.resolve(WEB_ROOT) + path.sep)) return res.sendStatus(400);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    return res.sendFile(target, err => { if (err) next(err); });
+  });
+  // The DXF reader is part of Engineering Drawings and requires the same demo/paid entitlement.
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], (req, res, next) => {
+    const A = require('./lib/auth');
+    A.requireAuth(req, res, err => {
+      if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=' + encodeURIComponent(req.originalUrl));
+      try {
+        if (req.user.role === 'admin' || A.hasActivePaidSubscription(req.user.id, 'mmc_ai') ||
+            require('./lib/mmc-ai-demo').checkTrial(req.user, req).allowed) {
+          const target = path.resolve(WEB_ROOT, 'mmc-ai/demo.html');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.sendFile(target, sendErr => { if (sendErr) next(sendErr); });
+        }
+        return res.redirect(302, '/mmc-ai/');
+      } catch (e) { return next(e); }
+    });
   });
 
 
