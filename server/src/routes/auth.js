@@ -124,9 +124,11 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   tx();
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
-  // Notify MMC administration once for each successfully created account.
-  // The notification is independent of OTP and does not change the pending status.
-  if (config.MAIL.adminNotify) {
+  // MMC AI demo sign-ups are self-serve trial registrations, not admin-review
+  // requests. Never send their details to the shared MMC administration inbox;
+  // this also prevents preview/demo sign-ups from notifying production staff.
+  // Other account types retain the existing administration notification flow.
+  if (body.accessPurpose !== 'mmc_ai_demo' && config.MAIL.adminNotify) {
     const roleLabels = {
       buyer: 'جهة مشتريات',
       consultant: 'مكتب استشاري',
