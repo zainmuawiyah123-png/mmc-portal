@@ -104,6 +104,7 @@ function listBackups() {
 
 async function main() {
   const startedAt = Date.now();
+  const fromS3 = arg('s3', false) === true;
 
   if (arg('list', false)) {
     const all = fromS3 ? await listCloudBackups() : listBackups();
@@ -123,7 +124,6 @@ async function main() {
   const inPlace = arg('in-place', false) === true;
   const confirmed = arg('yes', false) === true;
   const wanted = arg('file', null);
-  const fromS3 = arg('s3', false) === true;
 
   if (inPlace && !confirmed) {
     console.error('✗ --in-place يستبدل القاعدة الحالية. أضف --yes للتأكيد.');
