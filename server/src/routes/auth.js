@@ -86,7 +86,7 @@ function publicUser(u) {
     WHERE i.user_id=? AND p.audience='tenders' AND p.key <> 'free'
     LIMIT 1
   `).get(u.id, u.id);
-  const accessPurpose = u.access_purpose === 'tenders' || tenderHistory ? 'tenders' : null;
+  const accessPurpose = u.access_purpose === 'mmc_ai_demo' ? 'mmc_ai_demo' : (u.access_purpose === 'tenders' || tenderHistory ? 'tenders' : null);
   return {
     id: u.id, email: u.email, name: u.name, company: u.company,
     role: u.role || 'contractor', accessPurpose,
