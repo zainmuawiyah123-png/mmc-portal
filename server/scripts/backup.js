@@ -271,13 +271,12 @@ async function applyRetention() {
   const cloudDeleted = [];
   if (config.BACKUP_S3_ENABLED && config.BACKUP_UPLOAD) {
     try {
-      const s3 = require('../src/lib/storage/s3');
       const { ListObjectsV2Command, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
       // نجمع كل المفاتيح تحت البادئة ثم نطبّق نفس قاعدة الإبقاء على أسمائها
       const all = [];
       let token;
       for (let g = 0; g < 50; g++) {
-        const res = await listCloud(s3, token);
+        const res = await listCloud(token);
         all.push(...res.objects);
         if (!res.isTruncated) break;
         token = res.nextToken;
@@ -306,7 +305,7 @@ async function applyRetention() {
       for (let i = 0; i < drop.length; i += 900) {
         const batch = drop.slice(i, i + 900);
         if (!batch.length) continue;
-        await deleteCloudBatch(s3, batch);
+        await deleteCloudBatch(batch);
         cloudDeleted.push(...batch);
       }
     } catch (e) {
@@ -325,7 +324,7 @@ function isoWeek(d) {
   return t.getUTCFullYear() + '-W' + String(Math.ceil(((t - y0) / 86400000 + 1) / 7)).padStart(2, '0');
 }
 
-async function listCloud(s3, token) {
+async function listCloud(token) {
   // نستخدم عميل S3 مباشرة عبر الوحدة (لا نعيد تنفيذ التوقيع)
   const { S3Client, ListObjectsV2Command } = require('@aws-sdk/client-s3');
   const cfg = { region: config.BACKUP_S3_REGION || 'auto', forcePathStyle: config.BACKUP_S3_FORCE_PATH_STYLE };
@@ -341,11 +340,14 @@ async function listCloud(s3, token) {
   return { objects: (res.Contents || []), isTruncated: res.IsTruncated, nextToken: res.NextContinuationToken };
 }
 
-async function deleteCloudBatch(s3, keys) {
+async function deleteCloudBatch(keys) {
   const { S3Client, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
-  const cfg = { region: config.S3_REGION || 'auto', forcePathStyle: config.S3_FORCE_PATH_STYLE };
-  if (config.S3_ENDPOINT) cfg.endpoint = config.S3_ENDPOINT;
-  if (config.S3_ACCESS_KEY_ID) cfg.credentials = { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY };
+  const cfg = { region: config.BACKUP_S3_REGION || 'auto', forcePathStyle: config.BACKUP_S3_FORCE_PATH_STYLE };
+  if (config.BACKUP_S3_ENDPOINT) cfg.endpoint = config.BACKUP_S3_ENDPOINT;
+  if (config.BACKUP_S3_ACCESS_KEY_ID || config.BACKUP_S3_SECRET_ACCESS_KEY) {
+    if (!config.BACKUP_S3_ACCESS_KEY_ID || !config.BACKUP_S3_SECRET_ACCESS_KEY) throw new Error('إعدادات BACKUP_S3 غير مكتملة');
+    cfg.credentials = { accessKeyId: config.BACKUP_S3_ACCESS_KEY_ID, secretAccessKey: config.BACKUP_S3_SECRET_ACCESS_KEY };
+  }
   const c = new S3Client(cfg);
   await c.send(new DeleteObjectsCommand({
     Bucket: config.BACKUP_S3_BUCKET, Delete: { Objects: keys.map((k) => ({ Key: k })) }
