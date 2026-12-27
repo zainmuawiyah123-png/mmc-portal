@@ -91,6 +91,8 @@ const config = {
   BACKUP_KEEP_MONTHLY: Number(v('BACKUP_KEEP_MONTHLY', 12)),
   /** رفع النسخة إلى السحابة (يحتاج STORAGE_DRIVER=s3 أو يبقى محلياً فقط) */
   BACKUP_UPLOAD: v('BACKUP_UPLOAD', 'true') === 'true',
+  /** جدولة النسخ وحدها دون تشغيل انتهاء الاشتراكات أو الفوترة أو البريد */
+  BACKUP_SCHEDULER_ENABLED: v('BACKUP_SCHEDULER_ENABLED', 'false') === 'true',
   /** مخزن نسخ احتياطي مستقل؛ لا يغيّر STORAGE_DRIVER الخاص بملفات المستخدمين */
   BACKUP_S3_ENABLED: v('BACKUP_S3_ENABLED', 'false') === 'true',
   BACKUP_S3_ENDPOINT: v('BACKUP_S3_ENDPOINT', ''),
