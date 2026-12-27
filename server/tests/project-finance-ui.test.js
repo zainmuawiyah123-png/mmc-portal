@@ -200,7 +200,7 @@ test('OPP-13 — روابط الصفحات التالية من UNGM لا تسم�
 test('OPP-14 — مزامنة العطاءات مستقلة عن جدولة النسخ الاحتياطي والاشتراكات', () => {
   const scheduler = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
   assert.ok(scheduler.includes("'opportunity-sync'"));
-  assert.ok(scheduler.includes('!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED'));
+  assert.ok(scheduler.includes('!config.SCHEDULER_ENABLED && !config.BACKUP_SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED'));
   assert.ok(scheduler.includes('opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED'));
   assert.ok(scheduler.includes('active: _jobs.length > 0'));
 });
