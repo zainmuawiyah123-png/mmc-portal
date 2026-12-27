@@ -370,9 +370,9 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  function notify(msg){toast.textContent=msg;toast.style.display='block';clearTimeout(timer);timer=setTimeout(()=>toast.style.display='none',3800)}
 
  let activeProject=null,selectedTakeoffSourceId=null;
- const loginLink=document.getElementById('mmcAiLogin');
+ const loginLink=document.getElementById('mmcDemoLogin');
  const loginNext='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(window.location.pathname+window.location.search+window.location.hash);
- loginLink.href=loginNext;
+ if(loginLink)loginLink.href=loginNext;
  async function loadProjects(preferred){
   const sel=document.getElementById('projectSelect');
   try{
