@@ -253,3 +253,57 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  assert.equal(outsiderUpload.status,404);
 
 });
+
+test('MMC AI verified email starts one seven-day trial, email reuse is blocked, and expiry is enforced',async()=>{
+ const email='demo-owner-'+uniq()+'@test.local';
+ const registered=await call('trial-owner','POST','/api/auth/register',{name:'Trial Owner',email,password:'Password123',company:'Trial Owner',role:'contractor',country:'JO',accessPurpose:'mmc_ai_demo'});
+ assert.equal(registered.status,201,JSON.stringify(registered.data));
+ const db=require('../src/db').getDB();
+ const owner=db.prepare('SELECT * FROM users WHERE email=?').get(email);
+ assert.ok(owner);
+ const code='481625',now=Math.floor(Date.now()/1000);
+ const hash=require('crypto').createHmac('sha256',process.env.JWT_SECRET).update(owner.id+':'+code).digest('hex');
+ db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(hash,now+600,owner.id);
+ const verified=await call('trial-owner','POST','/api/auth/verify-email',{email,code});
+ assert.equal(verified.status,200,JSON.stringify(verified.data));
+ assert.equal(verified.data.demoTrial.active,true);
+ const trial=db.prepare('SELECT * FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id);
+ assert.ok(trial);
+ assert.equal(trial.expires_at-trial.started_at,7*24*60*60);
+ const login=await call('trial-owner','POST','/api/auth/login',{email,password:'Password123'});
+ assert.equal(login.status,200,JSON.stringify(login.data));
+ const status=await call('trial-owner','GET','/api/mmc-ai-demo/status');
+ assert.equal(status.status,200);
+ assert.equal(status.data.active,true);
+ const repeated=await call('trial-owner','POST','/api/mmc-ai-demo/start',{});
+ assert.equal(repeated.status,200);
+ assert.equal(repeated.data.existing,true);
+
+ // A second account cannot reclaim the trial after the first account changes its email.
+ db.prepare('UPDATE users SET email=? WHERE id=?').run('renamed-'+uniq()+'@test.local',owner.id);
+ const secondEmail=email;
+ const secondReg=await call('trial-second','POST','/api/auth/register',{name:'Second Trial Owner',email:secondEmail,password:'Password123',company:'Second Trial Owner',role:'contractor',country:'JO',accessPurpose:'mmc_ai_demo'});
+ assert.equal(secondReg.status,201,JSON.stringify(secondReg.data));
+ const second=db.prepare('SELECT * FROM users WHERE email=?').get(secondEmail);
+ const secondHash=require('crypto').createHmac('sha256',process.env.JWT_SECRET).update(second.id+':'+code).digest('hex');
+ db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(secondHash,Math.floor(Date.now()/1000)+600,second.id);
+ const secondVerify=await call('trial-second','POST','/api/auth/verify-email',{email:secondEmail,code});
+ assert.equal(secondVerify.status,200,JSON.stringify(secondVerify.data));
+ assert.equal(secondVerify.data.demoTrial.active,false);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mmc_ai_demo_trials').get().n,1);
+
+ db.prepare("UPDATE mmc_ai_demo_trials SET expires_at=?,status='active' WHERE user_id=?").run(Math.floor(Date.now()/1000)-1,owner.id);
+ const expired=await call('trial-owner','GET','/api/mmc-ai-demo/status');
+ assert.equal(expired.status,410,JSON.stringify(expired.data));
+ assert.equal(expired.data.reason,'expired');
+ assert.equal(db.prepare('SELECT status FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id).status,'expired');
+});
+
+test('public PDF evidence preview is reachable without authentication and rejects invalid PDF data',async()=>{
+ const form=new FormData();
+ form.append('file',new Blob(['not-a-pdf'],{type:'application/pdf'}),'invalid.pdf');
+ const response=await fetch(base+'/api/mmc-ai/public-preview/pdf-evidence',{method:'POST',body:form});
+ const data=await response.json();
+ assert.equal(response.status,415,JSON.stringify(data));
+ assert.equal(data.error.code,'INVALID_PDF');
+});
