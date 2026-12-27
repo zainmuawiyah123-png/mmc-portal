@@ -919,7 +919,16 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    if(openButton)openButton.disabled=false;
   }
  }
- if(openButton)openButton.addEventListener('click',activateAndOpen);
+ if(openButton)openButton.addEventListener('click',async()=>{
+  openButton.disabled=true;
+  try{
+   const response=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+   const data=response.ok?await response.json().catch(()=>({})):null;
+   if(data?.user?.role==='admin'){showMessage('');revealReader();return;}
+  }catch(_){}
+  finally{openButton.disabled=false;}
+  await activateAndOpen();
+ });
  // Never trigger login/entitlement checks on page load. The public services screen
  // stays visible; access is checked only after the user explicitly opens the DXF reader.
 })();
