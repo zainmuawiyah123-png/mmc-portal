@@ -1515,7 +1515,7 @@ function createPreflightBackup(db, dbPath = config.DB_PATH, backupDir = config.B
 function migrate(dbPath = config.DB_PATH) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
-  const preflightBackup = createPreflightBackup(db, dbPath, config.BACKUP_DIR);
+  const preflightBackup = process.env.NODE_ENV === 'test' ? null : createPreflightBackup(db, dbPath, config.BACKUP_DIR);
   if (preflightBackup && process.env.NODE_ENV !== 'test') {
     console.log('[migrate] verified pre-startup backup:', preflightBackup);
   }
