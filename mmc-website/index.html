@@ -293,6 +293,24 @@ body[dir=rtl] .hub-caption{direction:rtl}
 }
 .hub-stage .hub-link > em{position:absolute!important;z-index:3!important}
 
+/* Separate the MMC AI and Consultant gateway circles at every viewport */
+.hub-stage .hub-ai{
+  top:7% !important;left:3% !important;right:auto !important;bottom:auto !important;
+  transform:none !important;
+}
+.hub-stage .hub-ai:hover{transform:translateY(-5px) !important}
+.hub-stage .hub-consultant{
+  top:auto !important;bottom:7% !important;left:3% !important;right:auto !important;
+  transform:none !important;
+}
+.hub-stage .hub-consultant:hover{transform:translateY(-5px) !important}
+@media(max-width:760px){
+  .hub-stage .hub-ai{top:6% !important;left:1% !important;right:auto !important;bottom:auto !important;transform:none !important}
+  .hub-stage .hub-ai:hover{transform:translateY(-3px) !important}
+  .hub-stage .hub-consultant{top:auto !important;bottom:6% !important;left:1% !important;right:auto !important;transform:none !important}
+  .hub-stage .hub-consultant:hover{transform:translateY(-3px) !important}
+}
+
 </style>
 </head>
 <body>
