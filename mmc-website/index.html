@@ -293,23 +293,60 @@ body[dir=rtl] .hub-caption{direction:rtl}
 }
 .hub-stage .hub-link > em{position:absolute!important;z-index:3!important}
 
-/* Separate the MMC AI and Consultant gateway circles at every viewport */
-.hub-stage .hub-ai i{color:#168477;background:#e6f7f4}
-.hub-stage .hub-ai{
-  top:7% !important;left:3% !important;right:auto !important;bottom:auto !important;
-  transform:none !important;
+/* Solar-system layout: MMC remains central, five gateways orbit symmetrically */
+.hub-stage{height:650px !important;overflow:hidden}
+.hub-stage .hub-ring.ring-a{width:48% !important;height:58% !important;border-style:solid !important;border-color:#73c8c455 !important}
+.hub-stage .hub-ring.ring-b{width:68% !important;height:78% !important;border-style:dashed !important;border-color:#ffffff35 !important}
+.hub-stage .hub-cross{opacity:.12}
+.hub-stage .hub-link{
+ position:absolute !important;left:50%;top:50%;
+ width:158px !important;height:158px !important;min-width:0 !important;
+ box-sizing:border-box !important;padding:12px !important;border-radius:50% !important;
+ display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;
+ gap:6px !important;text-align:center !important;overflow:hidden !important;
+ transform:translate(-50%,-50%) !important;
+ background:linear-gradient(145deg,#173d54,#092238) !important;
+ border:2px solid #8ad8d0 !important;box-shadow:0 12px 32px #0008,0 0 0 5px #75d2c522 !important;
 }
-.hub-stage .hub-ai:hover{transform:translateY(-5px) !important}
-.hub-stage .hub-consultant{
-  top:auto !important;bottom:7% !important;left:3% !important;right:auto !important;
-  transform:none !important;
-}
-.hub-stage .hub-consultant:hover{transform:translateY(-5px) !important}
+.hub-stage .hub-link:hover{transform:translate(-50%,-50%) scale(1.045) !important}
+.hub-stage .hub-link .gateway-photo{z-index:0 !important;filter:brightness(.56) saturate(.9)}
+.hub-stage .hub-link:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(180deg,#061b2b22,#061b2bd9);z-index:1;pointer-events:none}
+.hub-stage .hub-link i,.hub-stage .hub-link span,.hub-stage .hub-link em{position:relative;z-index:2;color:#fff !important}
+.hub-stage .hub-link i{width:34px !important;height:34px !important;display:grid !important;place-items:center;border-radius:50% !important;background:#ffffff30 !important;font-size:20px !important}
+.hub-stage .hub-link span{display:flex !important;flex-direction:column !important;align-items:center !important;gap:3px !important;flex:0 1 auto !important}
+.hub-stage .hub-link b{font-size:12px !important;line-height:1.2 !important;color:#fff !important}
+.hub-stage .hub-link small{font-size:9px !important;line-height:1.2 !important;color:#f1f7fa !important}
+.hub-stage .hub-link em{font-size:13px !important}
+.hub-stage .hub-tenders{left:50% !important;top:12% !important}
+.hub-stage .hub-contractor{left:80.5% !important;top:36% !important}
+.hub-stage .hub-procurement{left:69% !important;top:80% !important}
+.hub-stage .hub-consultant{left:31% !important;top:80% !important}
+.hub-stage .hub-ai{left:19.5% !important;top:36% !important}
+.hub-stage .hub-center{left:50% !important;top:50% !important;transform:translate(-50%,-50%) !important;z-index:4 !important}
 @media(max-width:760px){
-  .hub-stage .hub-ai{top:6% !important;left:1% !important;right:auto !important;bottom:auto !important;transform:none !important}
-  .hub-stage .hub-ai:hover{transform:translateY(-3px) !important}
-  .hub-stage .hub-consultant{top:auto !important;bottom:6% !important;left:1% !important;right:auto !important;transform:none !important}
-  .hub-stage .hub-consultant:hover{transform:translateY(-3px) !important}
+ .hub-stage{height:600px !important}
+ .hub-stage .hub-ring.ring-a{width:58% !important;height:58% !important}
+ .hub-stage .hub-ring.ring-b{width:78% !important;height:78% !important}
+ .hub-stage .hub-link{width:116px !important;height:116px !important;padding:7px !important;gap:4px !important}
+ .hub-stage .hub-link i{width:27px !important;height:27px !important;font-size:16px !important}
+ .hub-stage .hub-link b{font-size:9px !important}
+ .hub-stage .hub-link small{font-size:7px !important}
+ .hub-stage .hub-link em{font-size:11px !important}
+ .hub-stage .hub-tenders{left:50% !important;top:11% !important}
+ .hub-stage .hub-contractor{left:80% !important;top:34% !important}
+ .hub-stage .hub-procurement{left:68% !important;top:78% !important}
+ .hub-stage .hub-consultant{left:32% !important;top:78% !important}
+ .hub-stage .hub-ai{left:20% !important;top:34% !important}
+ .hub-stage .hub-center{width:112px !important;height:112px !important}
+}
+@media(max-width:390px){
+ .hub-stage{height:570px !important}
+ .hub-stage .hub-link{width:104px !important;height:104px !important;padding:5px !important}
+ .hub-stage .hub-center{width:100px !important;height:100px !important}
+ .hub-stage .hub-contractor{left:80% !important}
+ .hub-stage .hub-procurement{left:68% !important}
+ .hub-stage .hub-consultant{left:32% !important}
+ .hub-stage .hub-ai{left:20% !important}
 }
 
 </style>
