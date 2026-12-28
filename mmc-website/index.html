@@ -293,6 +293,12 @@ body[dir=rtl] .hub-caption{direction:rtl}
 }
 .hub-stage .hub-link > em{position:absolute!important;z-index:3!important}
 
+/* Restore clear gateway photography while retaining circular solar layout */
+.hub-stage .hub-link .gateway-photo{filter:none !important;opacity:1 !important}
+.hub-stage .hub-link:after{background:linear-gradient(180deg,#061b2b08 0%,#061b2b28 48%,#061b2bc9 100%) !important}
+.hub-stage .hub-link i{background:#061b2b88 !important;text-shadow:0 1px 3px #000}
+.hub-stage .hub-link span{ text-shadow:0 1px 4px #000 !important}
+.hub-stage .hub-link b,.hub-stage .hub-link small{color:#fff !important;text-shadow:0 1px 4px #000 !important}
 /* Solar-system layout: MMC remains central, five gateways orbit symmetrically */
 .hub-stage{height:650px !important;overflow:hidden}
 .hub-stage .hub-ring.ring-a{width:48% !important;height:58% !important;border-style:solid !important;border-color:#73c8c455 !important}
