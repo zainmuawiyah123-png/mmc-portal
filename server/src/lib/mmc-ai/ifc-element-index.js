@@ -42,6 +42,20 @@ function inspectIfc(input,options={}){
   else if(unitType===".MASSUNIT."&&name===".GRAM."){dimension="weight";factor=base/1000;normalizedUnit="kg";}
   if(dimension&&Number.isFinite(factor))siUnitInfo.set(id,{id,unitType,dimension,factor,normalizedUnit,prefix:prefix==="$"?null:prefix,name});
  }
+ // Resolve common IFC conversion-based units (for example feet and inches)
+ // only when their conversion measure explicitly references a supported SI unit.
+ const conversionUnitInfo=new Map();
+ for(const [id,unit] of recordsById){
+  if(unit.type!=="IFCCONVERSIONBASEDUNIT")continue;
+  const unitType=unit.args[1],conversion=recordsById.get(ref(unit.args[3]));
+  if(!conversion||conversion.type!=="IFCMEASUREWITHUNIT")continue;
+  const measure=String(conversion.args[0]||"").match(/^[A-Z0-9_]+\\(([-+0-9.eE]+)\\)$/);
+  const baseUnit=siUnitInfo.get(ref(conversion.args[1]));
+  if(!measure||!baseUnit||baseUnit.unitType!==unitType)continue;
+  const amount=Number(measure[1]),factor=amount*baseUnit.factor;
+  if(!Number.isFinite(factor)||factor<=0)continue;
+  conversionUnitInfo.set(id,{id,unitType,dimension:baseUnit.dimension,factor,normalizedUnit:baseUnit.normalizedUnit,name:val(unit.args[2]),conversionBased:true});
+ }
  // Defaults must come from the project's IfcUnitAssignment, never from the
  // first SI unit encountered in the STEP file (which may be unrelated).
  const assignedUnitIds=new Set();
@@ -52,7 +66,7 @@ function inspectIfc(input,options={}){
  }
  const unitDefaults={};
  for(const unitId of assignedUnitIds){
-  const info=siUnitInfo.get(unitId);
+  const info=siUnitInfo.get(unitId)||conversionUnitInfo.get(unitId);
   if(info&&!unitDefaults[info.unitType])unitDefaults[info.unitType]=info;
  }
  const lengthInfo=unitDefaults[".LENGTHUNIT."];
@@ -61,7 +75,7 @@ function inspectIfc(input,options={}){
  const resolveQtoUnit=(quantityType,unitRef)=>{
   if(quantityType==="count")return {unitResolution:"not-applicable",normalizedUnit:"count"};
   const unitType=qtoUnitType[quantityType];if(!unitType)return {unitResolution:"unresolved-unsupported-quantity-unit"};
-  const info=unitRef?siUnitInfo.get(unitRef):unitDefaults[unitType];
+  const info=unitRef?(siUnitInfo.get(unitRef)||conversionUnitInfo.get(unitRef)):unitDefaults[unitType];
   if(!info||info.unitType!==unitType)return {unitResolution:"unresolved-not-normalized"};
   return {unitResolution:"resolved-si",normalizationFactor:info.factor,normalizedUnit:info.normalizedUnit,unitDefinitionRef:info.id||null};
  };
