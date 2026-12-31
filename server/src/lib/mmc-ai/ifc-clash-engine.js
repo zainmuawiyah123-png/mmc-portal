@@ -4,6 +4,42 @@ function overlaps(a,b,eps=1e-7){for(let i=0;i<3;i++)if(a[i][1]<b[i][0]-eps||b[i]
 function tri(mesh,offset){const ids=[mesh.indices[offset],mesh.indices[offset+1],mesh.indices[offset+2]],p=ids.map(i=>[mesh.positions[i*3],mesh.positions[i*3+1],mesh.positions[i*3+2]]);return p;}
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
 function separated(axis,a,b){const len=Math.hypot(...axis);if(len<1e-10)return false;const x=a.map(p=>dot(p,axis)),y=b.map(p=>dot(p,axis));return Math.max(...x)<Math.min(...y)-1e-8||Math.max(...y)<Math.min(...x)-1e-8;}
+function pointInTriangle3D(p,t,tol=1e-7){
+ const v0=sub(t[1],t[0]),v1=sub(t[2],t[0]),v2=sub(p,t[0]);
+ const d00=dot(v0,v0),d01=dot(v0,v1),d11=dot(v1,v1),d20=dot(v2,v0),d21=dot(v2,v1),den=d00*d11-d01*d01;
+ if(Math.abs(den)<1e-18)return false;
+ const v=(d11*d20-d01*d21)/den,w=(d00*d21-d01*d20)/den,u=1-v-w;
+ return u>=-tol&&v>=-tol&&w>=-tol;
+}
+function planeEdgeHits(triangle,planeTriangle,normal,tol){
+ const origin=planeTriangle[0],hits=[];
+ for(let i=0;i<3;i++){
+  const p=triangle[i],q=triangle[(i+1)%3],dp=dot(sub(p,origin),normal),dq=dot(sub(q,origin),normal);
+  if(Math.abs(dp)<=tol&&pointInTriangle3D(p,planeTriangle,tol))hits.push(p.slice());
+  if((dp< -tol&&dq>tol)||(dp>tol&&dq< -tol)){
+   const t=dp/(dp-dq),x=p.map((v,k)=>v+(q[k]-v)*t);
+   if(pointInTriangle3D(x,planeTriangle,tol))hits.push(x);
+  }
+ }
+ const unique=[];for(const p of hits)if(!unique.some(q=>Math.hypot(...sub(p,q))<=tol))unique.push(p);
+ return unique;
+}
+function triangleIntersectionEvidence(a,b){
+ const ea=sub(a[1],a[0]),eb=sub(a[2],a[0]),fa=sub(b[1],b[0]),fb=sub(b[2],b[0]);
+ const na=cross(ea,eb),nb=cross(fa,fb),la=Math.hypot(...na),lb=Math.hypot(...nb);
+ if(la<1e-12||lb<1e-12)return {geometryType:'degenerate-triangle',points:[]};
+ const crossNormals=cross(na,nb),parallel=Math.hypot(...crossNormals)<=la*lb*1e-9;
+ const planeGap=Math.abs(dot(sub(b[0],a[0]),na))/la;
+ if(parallel&&planeGap<=1e-7)return {geometryType:'coplanar-overlap-unresolved',points:[],note:'Coplanar overlap detected; exact polygon extraction is not implemented.'};
+ const tol=Math.max(1e-8,Math.max(la,lb)*1e-9);
+ const points=[...planeEdgeHits(a,b,nb,tol),...planeEdgeHits(b,a,na,tol)];
+ const unique=[];for(const p of points)if(!unique.some(q=>Math.hypot(...sub(p,q))<=tol))unique.push(p);
+ if(!unique.length)return {geometryType:'contact-unresolved',points:[]};
+ if(unique.length===1)return {geometryType:'point-contact',points:[unique[0]]};
+ let pair=[unique[0],unique[1]],max=-1;
+ for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){const d=dot(sub(unique[i],unique[j]),sub(unique[i],unique[j]));if(d>max){max=d;pair=[unique[i],unique[j]];}}
+ return {geometryType:max<=tol*tol?'point-contact':'intersection-segment',points:pair};
+}
 function triangleIntersection(a,b){
  const ea=[sub(a[1],a[0]),sub(a[2],a[1]),sub(a[0],a[2])],eb=[sub(b[1],b[0]),sub(b[2],b[1]),sub(b[0],b[2])],na=cross(ea[0],sub(a[2],a[0])),nb=cross(eb[0],sub(b[2],b[0]));
  const axes=[na,nb];for(const x of ea)for(const y of eb)axes.push(cross(x,y));for(const x of ea)axes.push(cross(x,na));for(const x of eb)axes.push(cross(x,nb));
@@ -66,7 +102,7 @@ function detectClashes(meshesA,meshesB,limits={}){
    for(let j=0;j<rightCount;j++){
     if(triangleTests>=maxTests){limited=true;break outer;}triangleTests++;
     const tb=tri(right,j*3);if(!overlaps(ba,triangleBounds(tb),clearanceDistance))continue;
-    if(triangleIntersection(ta,tb)){hit++;evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb};break;}if(clearanceDistance>0){const distance=triangleDistance(ta,tb);if(distance<=clearanceDistance&&(!near||distance<near.distance))near={triangleA:i,triangleB:j,distance,verticesA:ta,verticesB:tb};}
+    if(triangleIntersection(ta,tb)){hit++;evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb,...triangleIntersectionEvidence(ta,tb)};break;}if(clearanceDistance>0){const distance=triangleDistance(ta,tb);if(distance<=clearanceDistance&&(!near||distance<near.distance))near={triangleA:i,triangleB:j,distance,verticesA:ta,verticesB:tb};}
    }
   }
   let classification=hit?'surface-intersection':null;if(!hit&&left.closed&&right.closed){const remaining=Math.max(0,maxContainmentRayTests-containmentRayTests),ab=allVerticesInside(left,right,{maxRayTests:remaining}),ba=ab.inside?{inside:false,limited:false,rayTests:0}:allVerticesInside(right,left,{maxRayTests:remaining});containmentRayTests+=ab.rayTests+ba.rayTests;if(ab.limited||ba.limited)limited=true;if(ab.inside||ba.inside)classification='solid-containment';}if(!classification&&near)classification='clearance-violation';if(classification){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,clearanceEvidence:near,intersectingTrianglePairs:hit,classification,requiresEngineeringReview:true});}
@@ -75,4 +111,4 @@ function detectClashes(meshesA,meshesB,limits={}){
  const clashes=[...elements.values()];
  return {clashes,summary:{clashCount:clashes.length,elementComparisons,maxElementComparisons,broadPhaseElementPairs:broadPairs,triangleTests,maxTriangleTests:maxTests,containmentRayTests,maxContainmentRayTests,clearanceDistance,limited,method:'element aggregation + AABB broad phase + triangle SAT surface intersection + closed-solid containment ray test',falsePositiveControl:'triangle surface intersection; edge/vertex contact within tolerance may be reported',limitations:['فحص الخلوص اختياري ويعتمد على حد المسافة المدخل ووحدات الإحداثيات؛ لا يمثل متطلب كود أو مواصفة تلقائيًا.','اختبار الاحتواء متاح فقط عندما يكون كلا العنصرين مغلقين واتجاه المثلثات متسقًا.','الأسطح غير المثلثة أو التي لم تدخل حد المعالجة غير ممثلة.','تتطلب النتائج مراجعة مهندس BIM قبل إصدار قرار تنسيقي.']}};
 }
-module.exports={detectClashes,aggregateElements,closedMesh,pointInsideMesh,allVerticesInside,triangleDistance,pointTriangleDistance2,segmentDistance2};
+module.exports={detectClashes,aggregateElements,closedMesh,pointInsideMesh,allVerticesInside,triangleDistance,pointTriangleDistance2,segmentDistance2,triangleIntersectionEvidence};
