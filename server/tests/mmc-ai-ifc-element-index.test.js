@@ -62,3 +62,27 @@ test('preserves IFC opening relationships on the host element without guessing d
  assert.deepEqual(r.elements[0].voidOpenings,[{entityId:2,guid:'opening-guid',type:'IFCOPENINGELEMENT',name:'Window opening'}]);
  assert.equal(r.capabilities.quantityCalculation,false,'opening linkage is evidence, not an approved deduction rule');
 });
+
+test('normalizes IFC-reported length, area and volume quantities using referenced SI units',()=>{
+ const body=[
+  "#100=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);",
+  "#101=IFCSIUNIT(*,.AREAUNIT.,.MILLI.,.SQUARE_METRE.);",
+  "#102=IFCSIUNIT(*,.VOLUMEUNIT.,.MILLI.,.CUBIC_METRE.);",
+  "#1=IFCWALL('wall-unit-guid',$,'Wall',$,$,$,$,$,$);",
+  "#2=IFCRELDEFINESBYPROPERTIES('rel-unit-guid',$,$,$,(#1),#20);",
+  "#20=IFCELEMENTQUANTITY('qto-unit-guid',$,'BaseQuantities',$,$,(#21,#22,#23));",
+  "#21=IFCQUANTITYLENGTH('Length',$,$,1250.,#100);",
+  "#22=IFCQUANTITYAREA('Area',$,$,250000.,#101);",
+  "#23=IFCQUANTITYVOLUME('Volume',$,$,750000000.,#102);"
+ ].join(String.fromCharCode(10));
+ const r=inspectIfc(wrap(body));
+ const byType=Object.fromEntries(r.reportedQuantities.map(q=>[q.quantityType,q]));
+ assert.equal(byType.length.unitResolution,'resolved-si');
+ assert.equal(byType.length.normalizedValue,1.25);
+ assert.equal(byType.length.normalizedUnit,'m');
+ assert.equal(byType.area.normalizedValue,0.25);
+ assert.equal(byType.area.normalizedUnit,'m²');
+ assert.equal(byType.volume.normalizedValue,0.75);
+ assert.equal(byType.volume.normalizedUnit,'m³');
+ assert.equal(byType.length.value,1250,'raw IFC quantity remains available');
+});
