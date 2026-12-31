@@ -11,8 +11,14 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
     throw new TypeError('complete IFC inspection is required');
   }
   const elementsByGuid = new Map();
+  const elementsById = new Map();
   for (const element of inspection.elements) {
-    if (!element || !element.guid) continue;
+    if (!element) continue;
+    if (Number.isInteger(element.entityId)) {
+      if (elementsById.has(element.entityId)) throw new Error('Duplicate IFC entity id in element inventory: ' + element.entityId);
+      elementsById.set(element.entityId, element);
+    }
+    if (!element.guid) continue;
     if (elementsByGuid.has(element.guid)) throw new Error('Duplicate IFC GlobalId in element inventory: ' + element.guid);
     elementsByGuid.set(element.guid, element);
   }
@@ -26,8 +32,13 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
   let linkedElementCount = 0, reportedQuantityLinkCount = 0;
   const rows = geometryRows.map(row => {
     if (!row || typeof row !== 'object') throw new TypeError('geometry quantity row must be an object');
-    const element = row.guid ? elementsByGuid.get(row.guid) : null;
-    const reported = row.guid ? (quantitiesByGuid.get(row.guid) || []) : [];
+    // Prefer the globally unique IFC identity when supplied. If tessellation
+    // omitted GlobalId, the STEP ExpressID is a safe same-file fallback.
+    const element = row.guid
+      ? elementsByGuid.get(row.guid)
+      : Number.isInteger(row.expressID) ? (elementsById.get(row.expressID) || null) : null;
+    const resolvedGuid = element?.guid || row.guid || null;
+    const reported = resolvedGuid ? (quantitiesByGuid.get(resolvedGuid) || []) : [];
     if (element) linkedElementCount++;
     reportedQuantityLinkCount += reported.length;
     return {
