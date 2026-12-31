@@ -60,6 +60,25 @@ test('rejects missing, duplicate or mislabeled discipline models', async () => {
   await assert.rejects(detectDisciplineClashMatrix({ models: duplicate, buffers, ...dependencies }), /exactly one Architecture/);
 });
 
+test('accepts the UI architectural discipline alias as Architecture', async () => {
+  const { models, buffers } = fixtures();
+  models[0].discipline = 'architectural';
+  let conversions = 0;
+  const result = await detectDisciplineClashMatrix({
+    models, buffers,
+    convertIfcToGlb: async () => { conversions++; return { geometryMeshes: [], summary: { triangleCount: 0, limited: false } }; },
+    detectClashes: () => ({ clashes: [], summary: { clashCount: 0, limitations: [], limited: false } }),
+    assertSharedCoordinateReference: (a, b) => ({
+      targetCrs: 'EPSG:1234', mapUnitToMetres: 1,
+      mapConversionA: [0,0,0,1,0,1], mapConversionB: [0,0,0,1,0,1]
+    }),
+    applyMapConversionToMeshes: () => ({ applied: true })
+  });
+  assert.equal(conversions, 3);
+  assert.equal(result.models[0].discipline, 'architecture');
+  assert.equal(result.summary.pairCount, 3);
+});
+
 test('rejects invalid clearance rather than silently coercing it', async () => {
   const { models, buffers } = fixtures();
   await assert.rejects(detectDisciplineClashMatrix({
