@@ -191,3 +191,23 @@ test('surfaces IFC void-opening evidence in semantic takeoff without silently de
  assert.equal(row.semanticTakeoff.deductionsApplied,false);
  assert.ok(row.semanticTakeoff.limitations.some(x=>x.includes('IFCRELVOIDSELEMENT')));
 });
+
+test('calculates explicit IFC door and window geometric area without silently deducting host walls',()=>{
+ const inspection={lengthUnit:'mm',elements:[
+  {entityId:103,guid:'door-103',type:'IFCDOOR',propertySets:[{properties:[
+   {name:'OverallWidth',value:{type:'IFCLENGTHMEASURE',value:1000}},
+   {name:'OverallHeight',value:{type:'IFCLENGTHMEASURE',value:2100}}
+  ]}]},
+  {entityId:104,guid:'window-104',type:'IFCWINDOW',propertySets:[{properties:[
+   {name:'Width',value:{type:'IFCLENGTHMEASURE',value:1500}},
+   {name:'Height',value:{type:'IFCLENGTHMEASURE',value:1200}}
+  ]}]}
+ ],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[
+  {expressID:103,guid:'door-103'},{expressID:104,guid:'window-104'}
+ ],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.grossAreaM2,2.1);
+ assert.equal(result.rows[1].semanticTakeoff.grossAreaM2,1.8);
+ assert.equal(result.rows[0].semanticTakeoff.deductionsApplied,false);
+ assert.equal(result.rows[0].semanticTakeoff.reviewRequired,true);
+});
