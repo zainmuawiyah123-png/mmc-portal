@@ -217,6 +217,7 @@ test('IFC BIM workspace exposes geometry preview, selectable IFC element propert
  assert.match(html,/IFC 3D model loaded/);
  assert.match(html,/IFC 3D model is still loading/);
  assert.match(html,/IFC 3D preview could not be loaded/);
+ assert.ok(html.indexOf("viewer.setAttribute('src','/api/mmc-ai/projects/'+encodeURIComponent(id)+'/bim/models/'+encodeURIComponent(m.id)+'/ifc-preview');try{const rr=await fetch")<html.indexOf("Could not load IFC element properties."),'IFC geometry must begin loading before the full element inventory request finishes');
  assert.match(html,/delete viewer\.dataset\.ifcModelId/);
  assert.match(html,/Calculate IFC Quantities/);
  assert.match(html,/Detect Clashes/);
