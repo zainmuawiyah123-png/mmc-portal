@@ -69,3 +69,5 @@ router.post('/projects/:projectId/ms-project/import',xmlUpload.single('file'),wr
 }));
 
 module.exports=router;
+module.exports.parseMspXml=parseMspXml;
+module.exports.parseMspDuration=parseMspDuration;
