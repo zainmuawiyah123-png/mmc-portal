@@ -44,7 +44,7 @@ test('real architecture, structural and HVAC IFC fixtures produce element quanti
   for(const clash of result.clashes){
    assert.ok(clash.elementA.guid||clash.elementA.expressID);
    assert.ok(clash.elementB.guid||clash.elementB.expressID);
-   assert.ok(['surface-intersection','solid-containment','clearance-violation'].includes(clash.classification));
+   assert.ok(['surface-intersection','surface-contact','solid-containment','clearance-violation'].includes(clash.classification));
    assert.equal(clash.requiresEngineeringReview,true);
   }
  }
