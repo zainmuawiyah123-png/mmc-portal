@@ -34,7 +34,8 @@ function explicitLengthProperty(element, aliases) {
 }
 
 function deriveConservativeSemanticTakeoff(element, inspection) {
-  if (!element || !['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB', 'IFCBEAM', 'IFCCOLUMN', 'IFCDUCTSEGMENT', 'IFCPIPESEGMENT'].includes(element.type)) return null;
+  if (!element || !['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB', 'IFCBEAM', 'IFCCOLUMN', 'IFCDOOR', 'IFCWINDOW', 'IFCDUCTSEGMENT', 'IFCPIPESEGMENT'].includes(element.type)) return null;
+  const isDoorOrWindow = element.type === 'IFCDOOR' || element.type === 'IFCWINDOW';
   const isSlab = element.type === 'IFCSLAB';
   const isBeam = element.type === 'IFCBEAM';
   const isColumn = element.type === 'IFCCOLUMN';
@@ -44,6 +45,31 @@ function deriveConservativeSemanticTakeoff(element, inspection) {
   const isServiceRun = isDuct || isPipe;
   const unit = String(inspection.lengthUnit || '').toLowerCase();
   const factor = LENGTH_TO_METRES[unit];
+  if (isDoorOrWindow) {
+    const width = explicitLengthProperty(element, ['width', 'overallwidth', 'doorwidth', 'windowwidth']);
+    const height = explicitLengthProperty(element, ['height', 'overallheight', 'doorheight', 'windowheight']);
+    if (!factor) return { status: 'not-calculated-unsupported-project-length-unit', ruleId: 'OPENING-DOOR-WINDOW-AREA', reviewRequired: true };
+    if (!width.value || !height.value) return {
+      status: 'not-calculated-insufficient-explicit-dimensions',
+      ruleId: 'OPENING-DOOR-WINDOW-AREA',
+      missingEvidence: [width, height].filter(x => !x.value).map(x => x.reason),
+      reviewRequired: true
+    };
+    const grossAreaM2 = width.value * factor * height.value * factor;
+    return {
+      status: 'calculated-door-window-geometric-area-only',
+      method: 'ifc-explicit-door-window-width-height',
+      ruleId: 'OPENING-DOOR-WINDOW-AREA',
+      ruleVersion: '1.0',
+      formula: 'Geometric opening area = explicit IFC width × explicit IFC height',
+      inputs: { widthM: width.value * factor, heightM: height.value * factor, sourceLengthUnit: unit },
+      grossAreaM2: Number(grossAreaM2.toFixed(6)),
+      deductionsApplied: false,
+      reviewRequired: true,
+      evidence: { width: width.evidence, height: height.evidence },
+      limitations: ['This is door/window element geometry only; it is not automatically deducted from host wall quantities.', 'Confirm whether frame, leaf, rough opening and contractual measurement conventions require separate quantities.']
+    };
+  }
   if (isServiceRun) {
     const length = explicitLengthProperty(element, ['length', 'overalllength', 'segmentlength']);
     const firstSection = isPipe
