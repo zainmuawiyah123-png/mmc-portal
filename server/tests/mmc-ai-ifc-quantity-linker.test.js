@@ -13,7 +13,7 @@ test('links geometry to IFC inventory and declared QTO by exact GlobalId',()=>{
  assert.equal(result.rows[0].volume,3.9);
  assert.equal(result.rows[1].ifcEntityId,null);
  assert.equal(result.rows[1].ifcReportedQuantities.length,0);
- assert.deepEqual(result.summary,{geometryRowCount:2,inventoryElementCount:1,linkedElementCount:1,globalIdMatchCount:1,expressIdFallbackCount:0,unlinkedGeometryCount:1,reportedQuantityLinkCount:1,reportedQuantityCount:1,semanticDisciplineTakeoffCount:0,semanticDisciplineReviewRequiredCount:0,semanticTakeoffNotCalculatedCount:0,reportedAndCalculatedKeptSeparate:true});
+ assert.deepEqual(result.summary,{geometryRowCount:2,inventoryElementCount:1,linkedElementCount:1,globalIdMatchCount:1,expressIdFallbackCount:0,unlinkedGeometryCount:1,reportedQuantityLinkCount:1,reportedQuantityCount:1,semanticDisciplineTakeoffCount:0,semanticDisciplineReviewRequiredCount:1,semanticTakeoffNotCalculatedCount:1,reportedAndCalculatedKeptSeparate:true});
 });
 test('rejects duplicate IFC GlobalIds rather than silently joining ambiguous elements',()=>{
  assert.throws(()=>linkIfcQuantitiesToGeometry({geometryRows:[],inspection:{elements:[{guid:'dup'},{guid:'dup'}],reportedQuantities:[]}}),/Duplicate IFC GlobalId/);
@@ -44,7 +44,7 @@ test('derives conservative gross wall area and volume only from explicit IFC len
  assert.equal(takeoff.status,'calculated-gross-only-opening-deductions-not-applied');
  assert.equal(takeoff.grossAreaM2,18);
  assert.equal(takeoff.grossVolumeM3,3.6);
- assert.equal(takeoff.openingDeductionsApplied,false);
+ assert.equal(takeoff.deductionsApplied,false);
  assert.equal(takeoff.reviewRequired,true);
  assert.equal(result.rows[0].ifcReportedQuantities.length,0);
  assert.equal(result.rows[0].surfaceArea,20);
@@ -54,8 +54,8 @@ test('does not infer semantic wall dimensions from mesh bounds or generic proper
  const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:89,guid:'wall-89',dimensions:[6,0.2,3]}],inspection});
  assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
 });
-test('does not apply wall rules to non-wall IFC entities',()=>{
- const inspection={lengthUnit:'m',elements:[{entityId:90,guid:'slab-90',type:'IFCSLAB',propertySets:[]}],reportedQuantities:[]};
+test('does not apply wall or slab rules to unrelated IFC entities',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:90,guid:'slab-90',type:'IFCFLOWSEGMENT',propertySets:[]}],reportedQuantities:[]};
  const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:90,guid:'slab-90',volume:2}],inspection});
  assert.equal(result.rows[0].semanticTakeoff,null);
  assert.equal(result.rows[0].semanticTakeoffStatus,'generic_geometry_only_requires_discipline_rule');
