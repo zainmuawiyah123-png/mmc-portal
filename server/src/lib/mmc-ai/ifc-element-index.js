@@ -38,8 +38,8 @@ function inspectIfc(input,options={}){
   const unitType=unit.args[1],prefix=unit.args[2],name=unit.args[3],base=prefixFactors[prefix]||1;
   let dimension=null,factor=null,normalizedUnit=null;
   if(unitType===".LENGTHUNIT."&&name===".METRE."){dimension="length";factor=base;normalizedUnit="m";}
-  else if(unitType===".AREAUNIT."&&name===".SQUARE_METRE."){dimension="area";factor=base;normalizedUnit="m²";}
-  else if(unitType===".VOLUMEUNIT."&&name===".CUBIC_METRE."){dimension="volume";factor=base;normalizedUnit="m³";}
+  else if(unitType===".AREAUNIT."&&name===".SQUARE_METRE."){dimension="area";factor=base*base;normalizedUnit="m²";}
+  else if(unitType===".VOLUMEUNIT."&&name===".CUBIC_METRE."){dimension="volume";factor=base*base*base;normalizedUnit="m³";}
   else if(unitType===".MASSUNIT."&&name===".GRAM."){dimension="weight";factor=base/1000;normalizedUnit="kg";}
   if(dimension&&Number.isFinite(factor)){const info={id,unitType,dimension,factor,normalizedUnit,prefix:prefix==="$"?null:prefix,name};siUnitInfo.set(id,info);if(!unitDefaults[unitType])unitDefaults[unitType]=info;}
  }
