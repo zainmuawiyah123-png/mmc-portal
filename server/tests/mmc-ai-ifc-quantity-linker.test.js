@@ -13,7 +13,7 @@ test('links geometry to IFC inventory and declared QTO by exact GlobalId',()=>{
  assert.equal(result.rows[0].volume,3.9);
  assert.equal(result.rows[1].ifcEntityId,null);
  assert.equal(result.rows[1].ifcReportedQuantities.length,0);
- assert.deepEqual(result.summary,{geometryRowCount:2,inventoryElementCount:1,linkedElementCount:1,unlinkedGeometryCount:1,reportedQuantityLinkCount:1,reportedQuantityCount:1,reportedAndCalculatedKeptSeparate:true});
+ assert.deepEqual(result.summary,{geometryRowCount:2,inventoryElementCount:1,linkedElementCount:1,globalIdMatchCount:1,expressIdFallbackCount:0,unlinkedGeometryCount:1,reportedQuantityLinkCount:1,reportedQuantityCount:1,reportedAndCalculatedKeptSeparate:true});
 });
 test('rejects duplicate IFC GlobalIds rather than silently joining ambiguous elements',()=>{
  assert.throws(()=>linkIfcQuantitiesToGeometry({geometryRows:[],inspection:{elements:[{guid:'dup'},{guid:'dup'}],reportedQuantities:[]}}),/Duplicate IFC GlobalId/);
@@ -59,4 +59,26 @@ test('does not apply wall rules to non-wall IFC entities',()=>{
  const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:90,guid:'slab-90',volume:2}],inspection});
  assert.equal(result.rows[0].semanticTakeoff,null);
  assert.equal(result.rows[0].semanticTakeoffStatus,'generic_geometry_only_requires_discipline_rule');
+});
+
+test('rejects wall dimensions with unresolved IFC property unit overrides',()=>{
+ const inspection={lengthUnit:'mm',elements:[{entityId:91,guid:'wall-91',type:'IFCWALL',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:6000}},
+  {name:'Height',value:{type:'IFCLENGTHMEASURE',value:3000}},
+  {name:'Thickness',value:{type:'IFCLENGTHMEASURE',value:200},unitRef:999}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:91,guid:'wall-91'}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
+ assert.ok(result.rows[0].semanticTakeoff.missingEvidence.includes('unresolved-property-unit-override'));
+});
+test('refuses conflicting explicit wall dimensions',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:92,guid:'wall-92',type:'IFCWALL',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:6}},
+  {name:'OverallLength',value:{type:'IFCLENGTHMEASURE',value:7}},
+  {name:'Height',value:{type:'IFCLENGTHMEASURE',value:3}},
+  {name:'Thickness',value:{type:'IFCLENGTHMEASURE',value:0.2}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:92,guid:'wall-92'}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
+ assert.ok(result.rows[0].semanticTakeoff.missingEvidence.includes('conflicting-explicit-length-properties'));
 });
