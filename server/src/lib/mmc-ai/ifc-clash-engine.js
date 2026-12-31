@@ -24,13 +24,43 @@ function planeEdgeHits(triangle,planeTriangle,normal,tol){
  const unique=[];for(const p of hits)if(!unique.some(q=>Math.hypot(...sub(p,q))<=tol))unique.push(p);
  return unique;
 }
+function cross2(a,b){return a[0]*b[1]-a[1]*b[0];}
+function coplanarTriangleOverlap(a,b,normal){
+ const origin=a[0],normalLength=Math.hypot(...normal),n=normal.map(v=>v/normalLength);
+ const edge=sub(a[1],a[0]),edgeLength=Math.hypot(...edge);
+ if(edgeLength<1e-12)return {geometryType:'coplanar-overlap-unresolved',points:[],note:'Degenerate coplanar triangle.'};
+ const u=edge.map(v=>v/edgeLength),v=cross(n,u);
+ const project=p=>{const d=sub(p,origin);return [dot(d,u),dot(d,v)];};
+ const lift=p=>origin.map((x,i)=>x+u[i]*p[0]+v[i]*p[1]);
+ let subject=b.map(project),clip=a.map(project);
+ const signed=poly=>poly.reduce((sum,p,i)=>sum+cross2(p,poly[(i+1)%poly.length]),0)/2;
+ if(Math.abs(signed(subject))<1e-12||Math.abs(signed(clip))<1e-12)return {geometryType:'coplanar-overlap-unresolved',points:[],note:'Degenerate coplanar triangle.'};
+ if(signed(clip)<0)clip=clip.slice().reverse();
+ const eps=1e-8;
+ for(let i=0;i<clip.length&&subject.length;i++){
+  const p=clip[i],q=clip[(i+1)%clip.length],edge2=[q[0]-p[0],q[1]-p[1]],input=subject;subject=[];
+  for(let j=0;j<input.length;j++){
+   const current=input[j],previous=input[(j+input.length-1)%input.length];
+   const dc=cross2(edge2,[current[0]-p[0],current[1]-p[1]]),dp=cross2(edge2,[previous[0]-p[0],previous[1]-p[1]]);
+   const currentInside=dc>=-eps,previousInside=dp>=-eps;
+   if(currentInside!==previousInside){const denom=dp-dc;if(Math.abs(denom)>1e-15){const t=dp/denom;subject.push([previous[0]+(current[0]-previous[0])*t,previous[1]+(current[1]-previous[1])*t]);}}
+   if(currentInside)subject.push(current);
+  }
+ }
+ const polygon=[];
+ for(const p of subject){const point=lift(p);if(!polygon.some(q=>Math.hypot(...sub(point,q))<=eps))polygon.push(point);}
+ if(polygon.length<3)return {geometryType:'coplanar-touch-or-disjoint',points:[]};
+ let area=0;for(let i=0;i<subject.length;i++)area+=cross2(subject[i],subject[(i+1)%subject.length]);area=Math.abs(area)/2;
+ if(area<=eps*eps)return {geometryType:'coplanar-touch-or-disjoint',points:[]};
+ return {geometryType:'coplanar-overlap-polygon',points:polygon,areaSquareMapUnits:area};
+}
 function triangleIntersectionEvidence(a,b){
  const ea=sub(a[1],a[0]),eb=sub(a[2],a[0]),fa=sub(b[1],b[0]),fb=sub(b[2],b[0]);
  const na=cross(ea,eb),nb=cross(fa,fb),la=Math.hypot(...na),lb=Math.hypot(...nb);
  if(la<1e-12||lb<1e-12)return {geometryType:'degenerate-triangle',points:[]};
  const crossNormals=cross(na,nb),parallel=Math.hypot(...crossNormals)<=la*lb*1e-9;
  const planeGap=Math.abs(dot(sub(b[0],a[0]),na))/la;
- if(parallel&&planeGap<=1e-7)return {geometryType:'coplanar-overlap-unresolved',points:[],note:'Coplanar overlap detected; exact polygon extraction is not implemented.'};
+ if(parallel&&planeGap<=1e-7)return coplanarTriangleOverlap(a,b,na);
  const tol=Math.max(1e-8,Math.max(la,lb)*1e-9);
  const points=[...planeEdgeHits(a,b,nb,tol),...planeEdgeHits(b,a,na,tol)];
  const unique=[];for(const p of points)if(!unique.some(q=>Math.hypot(...sub(p,q))<=tol))unique.push(p);
