@@ -1,143 +1,57 @@
 'use strict';
-// IFC STEP inventory, element property sets, and explicit IfcElementQuantity extraction.
-const TYPES=new Set(['IFCWALL','IFCWALLSTANDARDCASE','IFCSLAB','IFCBEAM','IFCCOLUMN','IFCDOOR','IFCWINDOW','IFCROOF','IFCSTAIR','IFCFOOTING','IFCMEMBER','IFCPLATE','IFCCURTAINWALL','IFCPILE','IFCRAILING','IFCBUILDINGELEMENTPROXY','IFCFLOWSEGMENT','IFCFLOWFITTING','IFCFLOWTERMINAL','IFCDISTRIBUTIONPORT','IFCFLOWCONTROLLER','IFCFLOWMOVINGDEVICE','IFCFLOWSTORAGEDEVICE','IFCENERGYCONVERSIONDEVICE','IFCDUCTSEGMENT','IFCDUCTFITTING','IFCPIPESEGMENT','IFCPIPEFITTING','IFCCABLECARRIERSEGMENT','IFCCABLECARRIERFITTING','IFCCABLESEGMENT','IFCFURNISHINGELEMENT','IFCBUILDINGELEMENTPART','IFCOPENINGELEMENT','IFCREINFORCINGBAR','IFCREINFORCINGMESH','IFCMECHANICALFASTENER','IFCFASTENER','IFCTRANSPORTELEMENT','IFCSHADINGDEVICE','IFCGEOGRAPHICELEMENT','IFCANNOTATION','IFCSTAIRFLIGHT','IFCRAMP','IFCRAMPFLIGHT','IFCCHIMNEY','IFCCOVERING','IFCPILE','IFCFOOTING','IFCENERGYCONVERSIONDEVICE','IFCAIRTERMINAL','IFCSANITARYTERMINAL','IFCLIGHTFIXTURE','IFCELECTRICAPPLIANCE','IFCELECTRICDISTRIBUTIONBOARD','IFCSWITCHINGDEVICE','IFCPROTECTIVEDEVICE','IFCSENSOR','IFCACTUATOR','IFCALARM','IFCCONTROLLER','IFCPUMP','IFCFAN','IFCBOILER','IFCCHILLER','IFCCOIL','IFCFILTER','IFCDAMPER','IFCVALVE','IFCTANK','IFCHEATEXCHANGER']);
+// IFC STEP inventory and quantity/property linker. Geometry is deliberately
+// handled by WebIFC; this module preserves source identities and unit evidence.
+const TYPES=new Set(['IFCWALL','IFCWALLSTANDARDCASE','IFCSLAB','IFCBEAM','IFCCOLUMN','IFCDOOR','IFCWINDOW','IFCROOF','IFCSTAIR','IFCFOOTING','IFCMEMBER','IFCPLATE','IFCCURTAINWALL','IFCPILE','IFCRAILING','IFCBUILDINGELEMENTPROXY','IFCFLOWSEGMENT','IFCFLOWFITTING','IFCFLOWTERMINAL','IFCDUCTSEGMENT','IFCPIPESEGMENT','IFCDISTRIBUTIONPORT']);
 const SPATIAL=new Set(['IFCPROJECT','IFCSITE','IFCBUILDING','IFCBUILDINGSTOREY','IFCSPACE']);
+const NON_PRODUCTS=/^(IFCREL|IFCOWNERHISTORY$|IFCSIUNIT$|IFCCONVERSIONBASEDUNIT$|IFCDERIVEDUNIT$|IFCMEASUREWITHUNIT$|IFCDIMENSIONALEXPONENTS$|IFCUNITASSIGNMENT$|IFCCARTESIAN|IFCAXIS|IFCLOCALPLACEMENT$|IFCPRODUCTDEFINITIONSHAPE$|IFCSHAPEREPRESENTATION$|IFCGEOMETRIC|IFCPROPERTY|IFCELEMENTQUANTITY$|IFCQUANTITY|IFCMATERIAL|IFCSTYLE|IFCCOLOUR|IFCTRIANGULATED|IFCPOLYLOOP$|IFCFACE|IFCCLOSEDSHELL$|IFCOPENSHELL$|IFCSOLIDMODEL|IFCEXTRUDED|IFCMAPPEDITEM$|IFCREPRESENTATIONMAP$|IFCBOOLEAN|IFCPLANE$|IFCVECTOR$|IFCDIRECTION$|IFCPOINT|IFCLINE$|IFCCIRCLE$|IFCARC|IFCBSPLINE|IFCANNOTATION$|IFCTEXT|IFCUNIT$)/;
 function argsOf(s){const a=[];let q=false,d=0,p=0;for(let i=0;i<s.length;i++){const c=s[i];if(c==="'"){if(q&&s[i+1]==="'"){i++;continue;}q=!q;continue;}if(q)continue;if(c==='(')d++;else if(c===')')d--;else if(c===','&&d===0){a.push(s.slice(p,i).trim());p=i+1;}}a.push(s.slice(p).trim());return a;}
 const val=s=>!s||s==='$'||s==='*'?null:s[0]==="'"?s.slice(1,-1).replace(/''/g,"'"):s;
 const ref=s=>{const m=String(s||'').match(/^#(\d+)$/);return m?+m[1]:null;};
-const refs=s=>[...String(s||'').matchAll(/#(\d+)/g)].map(x=>Number(x[1]));
+const refs=s=>[...String(s||'').matchAll(/#(\d+)/g)].map(x=>+x[1]);
+function typedValue(raw){if(!raw||raw==='$')return null;const m=String(raw).match(/^([A-Z0-9_]+)\(([\s\S]*)\)$/);if(!m)return {type:null,value:val(raw)};const inner=m[2].trim();const n=Number(inner);return {type:m[1],value:Number.isFinite(n)?n:val(inner)};}
 function inspectIfc(input,options={}){
- const s=String(input||'');
- if(!/^\s*ISO-10303-21;/i.test(s)||!/END-ISO-10303-21;\s*$/i.test(s.trim()))throw new Error('Invalid IFC STEP envelope');
- const elements=[],spatial=[],counts={},recordsById=new Map();
- let quoted=false,depth=0,start=0,records=0;
- for(let i=0;i<s.length;i++){
-  const c=s[i];
-  if(c==="'"){if(quoted&&s[i+1]==="'"){i++;continue;}quoted=!quoted;continue;}
-  if(quoted)continue;
-  if(c==='(')depth++;else if(c===')')depth--;
-  else if(c===';'&&depth===0){
-   const line=s.slice(start,i+1).trim();start=i+1;
-   const m=line.match(/^#(\d+)\s*=\s*(IFC[A-Z0-9_]+)\s*\(([\s\S]*)\)\s*;$/i);
-   if(!m)continue;
-   const id=Number(m[1]),type=m[2].toUpperCase(),a=argsOf(m[3]);
-   records++;counts[type]=(counts[type]||0)+1;recordsById.set(id,{type,args:a});
-   if(!TYPES.has(type)&&!SPATIAL.has(type))continue;
-   const x={entityId:id,type,guid:val(a[0]),name:val(a[2]),description:val(a[3])};
-   if(TYPES.has(type)){x.objectType=val(a[4]);x.placementRef=ref(a[5]);x.representationRef=ref(a[6]);x.tag=val(a[7]);x.predefinedType=a[8]&&/^\.[A-Z0-9_]+\.$/i.test(a[8])?a[8].slice(1,-1):null;x.references=[...new Set(a.flatMap(v=>refs(v)))];elements.push(x);}
-   else spatial.push(x);
-  }
- }
- if(quoted||depth!==0)throw new Error('Malformed IFC STEP argument structure');
+ const s=String(input||'');if(!/^\s*ISO-10303-21;/i.test(s)||!/END-ISO-10303-21;\s*$/i.test(s.trim()))throw new Error('Invalid IFC STEP envelope');
+ const recordsById=new Map(),counts={};let q=false,d=0,start=0,records=0;
+ for(let i=0;i<s.length;i++){const c=s[i];if(c==="'"){if(q&&s[i+1]==="'"){i++;continue;}q=!q;continue;}if(q)continue;if(c==='(')d++;else if(c===')')d--;else if(c===';'&&d===0){const line=s.slice(start,i+1).trim();start=i+1;const m=line.match(/^#(\d+)\s*=\s*(IFC[A-Z0-9_]+)\s*\(([\s\S]*)\)\s*;$/i);if(!m)continue;const id=+m[1],type=m[2].toUpperCase(),args=argsOf(m[3]);records++;counts[type]=(counts[type]||0)+1;recordsById.set(id,{id,type,args});}}
+ if(q||d!==0)throw new Error('Malformed IFC STEP argument structure');
  const schema=((s.match(/FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i)||[])[1]||'unknown').toUpperCase();
- const prefixFactors={".EXA.":1e18,".PETA.":1e15,".TERA.":1e12,".GIGA.":1e9,".MEGA.":1e6,".KILO.":1e3,".HECTO.":1e2,".DECA.":1e1,".DECI.":1e-1,".CENTI.":1e-2,".MILLI.":1e-3,".MICRO.":1e-6,".NANO.":1e-9,".PICO.":1e-12};
- const siUnitInfo=new Map();
- for(const [id,unit] of recordsById){
-  if(unit.type!=="IFCSIUNIT")continue;
-  const unitType=unit.args[1],prefix=unit.args[2],name=unit.args[3],base=prefixFactors[prefix]||1;
-  let dimension=null,factor=null,normalizedUnit=null;
-  if(unitType===".LENGTHUNIT."&&name===".METRE."){dimension="length";factor=base;normalizedUnit="m";}
-  else if(unitType===".AREAUNIT."&&name===".SQUARE_METRE."){dimension="area";factor=base*base;normalizedUnit="m²";}
-  else if(unitType===".VOLUMEUNIT."&&name===".CUBIC_METRE."){dimension="volume";factor=base*base*base;normalizedUnit="m³";}
-  else if(unitType===".MASSUNIT."&&name===".GRAM."){dimension="weight";factor=base/1000;normalizedUnit="kg";}
-  if(dimension&&Number.isFinite(factor))siUnitInfo.set(id,{id,unitType,dimension,factor,normalizedUnit,prefix:prefix==="$"?null:prefix,name});
+ const prefixFactors={'.EXA.':1e18,'.PETA.':1e15,'.TERA.':1e12,'.GIGA.':1e9,'.MEGA.':1e6,'.KILO.':1e3,'.HECTO.':1e2,'.DECA.':1e1,'.DECI.':1e-1,'.CENTI.':1e-2,'.MILLI.':1e-3,'.MICRO.':1e-6,'.NANO.':1e-9,'.PICO.':1e-12};
+ const siUnits=new Map(),conversionUnits=new Map();
+ for(const [id,r] of recordsById){if(r.type!=='IFCSIUNIT')continue;const unitType=r.args[1],prefix=r.args[2],name=r.args[3],base=prefixFactors[prefix]||1;let dimension=null,factor=null,normalizedUnit=null;
+  if(unitType==='.LENGTHUNIT.'&&name==='.METRE.'){dimension='length';factor=base;normalizedUnit='m';}
+  else if(unitType==='.AREAUNIT.'&&name==='.SQUARE_METRE.'){dimension='area';factor=base*base;normalizedUnit='m²';}
+  else if(unitType==='.VOLUMEUNIT.'&&name==='.CUBIC_METRE.'){dimension='volume';factor=base*base*base;normalizedUnit='m³';}
+  else if(unitType==='.MASSUNIT.'&&name==='.GRAM.'){dimension='weight';factor=base/1000;normalizedUnit='kg';}
+  if(dimension&&Number.isFinite(factor))siUnits.set(id,{id,unitType,dimension,factor,normalizedUnit,prefix,name,conversionBased:false});
  }
- // Resolve common IFC conversion-based units (for example feet and inches)
- // only when their conversion measure explicitly references a supported SI unit.
- const conversionUnitInfo=new Map();
- for(const [id,unit] of recordsById){
-  if(unit.type!=="IFCCONVERSIONBASEDUNIT")continue;
-  const unitType=unit.args[1],conversion=recordsById.get(ref(unit.args[3]));
-  if(!conversion||conversion.type!=="IFCMEASUREWITHUNIT")continue;
-  const measure=String(conversion.args[0]||"").match(/^[A-Z0-9_]+\(([-+0-9.eE]+)\)$/);
-  const baseUnit=siUnitInfo.get(ref(conversion.args[1]));
-  if(!measure||!baseUnit||baseUnit.unitType!==unitType)continue;
-  const amount=Number(measure[1]),factor=amount*baseUnit.factor;
-  if(!Number.isFinite(factor)||factor<=0)continue;
-  conversionUnitInfo.set(id,{id,unitType,dimension:baseUnit.dimension,factor,normalizedUnit:baseUnit.normalizedUnit,name:val(unit.args[2]),conversionBased:true});
- }
- // Defaults must come from the project's IfcUnitAssignment, never from the
- // first SI unit encountered in the STEP file (which may be unrelated).
- const assignedUnitIds=new Set();
- for(const project of recordsById.values()){
-  if(project.type!=="IFCPROJECT")continue;
-  const assignment=recordsById.get(ref(project.args[8]));
-  if(assignment?.type==="IFCUNITASSIGNMENT")for(const unitId of refs(assignment.args[0]))assignedUnitIds.add(unitId);
- }
- const unitDefaults={};
- for(const unitId of assignedUnitIds){
-  const info=siUnitInfo.get(unitId)||conversionUnitInfo.get(unitId);
-  if(info&&!unitDefaults[info.unitType])unitDefaults[info.unitType]=info;
- }
- const lengthInfo=unitDefaults[".LENGTHUNIT."];
- const lengthUnit=lengthInfo?({".MILLI.":"mm",".CENTI.":"cm",".DECI.":"dm",".DECA.":"dam",".HECTO.":"hm",".KILO.":"km",".MICRO.":"um",".NANO.":"nm"}[lengthInfo.prefix]||"m"):"unknown";
- const qtoUnitType={length:".LENGTHUNIT.",area:".AREAUNIT.",volume:".VOLUMEUNIT.",weight:".MASSUNIT."};
- const resolveQtoUnit=(quantityType,unitRef)=>{
-  if(quantityType==="count")return {unitResolution:"not-applicable",normalizedUnit:"count"};
-  const unitType=qtoUnitType[quantityType];if(!unitType)return {unitResolution:"unresolved-unsupported-quantity-unit"};
-  const info=unitRef?(siUnitInfo.get(unitRef)||conversionUnitInfo.get(unitRef)):unitDefaults[unitType];
-  if(!info||info.unitType!==unitType)return {unitResolution:"unresolved-not-normalized"};
-  return {unitResolution:"resolved-si",normalizationFactor:info.factor,normalizedUnit:info.normalizedUnit,unitDefinitionRef:info.id||null};
- };
- const elementsById=new Map(elements.map(x=>[x.entityId,x]));
- const propertyValue=raw=>{
-  if(raw===undefined||raw==='$'||raw==='*')return null;
-  const text=String(raw).trim(),typed=text.match(/^([A-Z0-9_]+)\(([\s\S]*)\)$/);
-  if(typed){const inner=typed[2].trim();if(/^'.*'$/.test(inner))return {type:typed[1],value:val(inner)};if(Number.isFinite(Number(inner)))return {type:typed[1],value:Number(inner)};return {type:typed[1],value:inner};}
-  if(/^'.*'$/.test(text))return val(text);
-  if(/^\.(TRUE|FALSE|T|F|UNKNOWN)\.$/i.test(text))return text.toUpperCase();
-  if(Number.isFinite(Number(text)))return Number(text);
-  return text;
- };
- const listValues=raw=>{const text=String(raw||'').trim();return text.startsWith('(')&&text.endsWith(')')?argsOf(text.slice(1,-1)).map(propertyValue):[];};
- const propertySetsById=new Map();
- for(const [propertyId,property] of recordsById){
-  if(property.type!=='IFCPROPERTYSET')continue;
-  const propertyRows=[];
-  for(const propertyRef of refs(property.args[4])){
-   const p=recordsById.get(propertyRef);if(!p)continue;const a=p.args;
-   if(p.type==='IFCPROPERTYSINGLEVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),value:propertyValue(a[2]),unitRef:ref(a[3])});
-   else if(p.type==='IFCPROPERTYENUMERATEDVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),values:listValues(a[2]),enumerationRef:ref(a[3])});
-   else if(p.type==='IFCPROPERTYLISTVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),values:listValues(a[2]),unitRef:ref(a[3])});
-   else if(p.type==='IFCPROPERTYBOUNDEDVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),upperBound:propertyValue(a[2]),lowerBound:propertyValue(a[3]),unitRef:ref(a[4])});
-   else if(p.type==='IFCPROPERTYREFERENCEVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),usageName:val(a[2]),referencedEntity:ref(a[3])});
-   else propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),notice:'IFC property subtype retained; detailed decoding is not implemented.'});
-  }
-  propertySetsById.set(propertyId,{id:propertyId,guid:val(property.args[0]),name:val(property.args[2]),description:val(property.args[3]),properties:propertyRows});
- }
- for(const rel of recordsById.values()){
-  if(rel.type!=='IFCRELDEFINESBYPROPERTIES')continue;
-  const related=refs(rel.args[4]),definitionId=ref(rel.args[5]),definition=recordsById.get(definitionId);
-  if(!definition||definition.type!=='IFCPROPERTYSET')continue;
-  const set=propertySetsById.get(definitionId);if(!set)continue;
-  for(const elementId of related){const element=elementsById.get(elementId);if(element){if(!element.propertySets)element.propertySets=[];element.propertySets.push(set);}}
- }
- // Preserve explicit IFC void relationships so quantity rules can distinguish
- // gross dimensions from openings that are actually related to this element.
- for(const rel of recordsById.values()){
-  if(rel.type!=='IFCRELVOIDSELEMENT')continue;
-  const host=elementsById.get(ref(rel.args[4])),opening=elementsById.get(ref(rel.args[5]));
-  if(!host||!opening)continue;
-  if(!host.voidOpenings)host.voidOpenings=[];
-  host.voidOpenings.push({entityId:opening.entityId,guid:opening.guid||null,type:opening.type,name:opening.name||null});
- }
- const quantityRows=[],quantityKinds=new Set(['IFCQUANTITYLENGTH','IFCQUANTITYAREA','IFCQUANTITYVOLUME','IFCQUANTITYCOUNT','IFCQUANTITYWEIGHT','IFCQUANTITYTIME']);
- const quantityNames={IFCQUANTITYLENGTH:'length',IFCQUANTITYAREA:'area',IFCQUANTITYVOLUME:'volume',IFCQUANTITYCOUNT:'count',IFCQUANTITYWEIGHT:'weight',IFCQUANTITYTIME:'time'};
- for(const rel of recordsById.values()){
-  if(rel.type!=='IFCRELDEFINESBYPROPERTIES')continue;
-  const related=refs(rel.args[4]),qto=recordsById.get(ref(rel.args[5]));
-  if(!qto||qto.type!=='IFCELEMENTQUANTITY')continue;
-  for(const elementId of related){
-   const element=elementsById.get(elementId);if(!element)continue;
-   for(const quantityRef of refs(qto.args[5])){
-    const q=recordsById.get(quantityRef);if(!q||!quantityKinds.has(q.type))continue;
-    const isCount=q.type==='IFCQUANTITYCOUNT',raw=q.args[isCount?2:3];
-    if(raw==='$'||raw==='*'||!Number.isFinite(Number(raw)))continue;
-    const quantityType=quantityNames[q.type],unitRef=isCount?null:ref(q.args[2]),unit=resolveQtoUnit(quantityType,unitRef);quantityRows.push({elementId,elementGuid:element.guid||null,elementType:element.type,elementName:element.name||null,quantitySet:val(qto.args[2])||val(qto.args[4])||'Unnamed quantity set',quantityName:val(q.args[0])||'Unnamed quantity',quantityType,value:Number(raw),unitRef,unitResolution:unit.unitResolution,...(unit.normalizedUnit?{normalizedUnit:unit.normalizedUnit}:{}),...(Number.isFinite(unit.normalizationFactor)?{normalizedValue:Number((Number(raw)*unit.normalizationFactor).toFixed(9))}:{}),...(unit.unitDefinitionRef?{unitDefinitionRef:unit.unitDefinitionRef}:{}),...(unit.inferredFromProjectLengthUnit?{unitBasis:'derived-from-project-length-unit'}:{}),source:'ifc-reported',approved:false});
-   }
+ for(const [id,r] of recordsById){if(r.type!=='IFCCONVERSIONBASEDUNIT')continue;const unitType=r.args[1],measure=recordsById.get(ref(r.args[3]));if(!measure||measure.type!=='IFCMEASUREWITHUNIT')continue;const component=typedValue(measure.args[0]),baseId=ref(measure.args[1]),base=siUnits.get(baseId)||conversionUnits.get(baseId);if(!component||!Number.isFinite(Number(component.value))||!base||base.unitType!==unitType)continue;const factor=Number(component.value)*base.factor;if(!Number.isFinite(factor)||factor<=0)continue;conversionUnits.set(id,{id,unitType,dimension:base.dimension,factor,normalizedUnit:base.normalizedUnit,name:val(r.args[2]),conversionBased:true});}
+ const assignedIds=new Set(),hasProject=[...recordsById.values()].some(x=>x.type==='IFCPROJECT');
+ for(const project of recordsById.values()){if(project.type!=='IFCPROJECT')continue;const assignment=recordsById.get(ref(project.args[8]));if(assignment?.type==='IFCUNITASSIGNMENT')for(const id of refs(assignment.args[0]))assignedIds.add(id);}
+ const defaults={};for(const id of assignedIds){const u=siUnits.get(id)||conversionUnits.get(id);if(u&&!defaults[u.unitType])defaults[u.unitType]=u;}
+ // Compatibility for IFC snippets with no IfcProject: accept a unique SI unit.
+ if(!hasProject)for(const [id,u] of siUnits){if(u.unitType==='.LENGTHUNIT.'&&!defaults[u.unitType])defaults[u.unitType]=u;}
+ const length=defaults['.LENGTHUNIT.'];const unitLabel=u=>u?.conversionBased?'m':u?.prefix==='.MILLI.'?'mm':u?.prefix==='.CENTI.'?'cm':u?.prefix==='.DECI.'?'dm':u?.prefix==='.DECA.'?'dam':u?.prefix==='.HECTO.'?'hm':u?.prefix==='.KILO.'?'km':u?.prefix==='.MICRO.'?'um':u?.prefix==='.NANO.'?'nm':u?'m':'unknown';
+ const lengthUnit=unitLabel(length);
+ const quantityTypes={IFCQUANTITYLENGTH:{type:'length',valueIndex:3,unitType:'.LENGTHUNIT.'},IFCQUANTITYAREA:{type:'area',valueIndex:3,unitType:'.AREAUNIT.'},IFCQUANTITYVOLUME:{type:'volume',valueIndex:3,unitType:'.VOLUMEUNIT.'},IFCQUANTITYWEIGHT:{type:'weight',valueIndex:3,unitType:'.MASSUNIT.'},IFCQUANTITYTIME:{type:'time',valueIndex:3,unitType:'.TIMEUNIT.'},IFCQUANTITYCOUNT:{type:'count',valueIndex:2,unitType:null}};
+ const unitFor=(quantityType,unitId)=>{const spec=Object.values(quantityTypes).find(x=>x.type===quantityType);if(!spec||!spec.unitType)return null;return unitId?(siUnits.get(unitId)||conversionUnits.get(unitId)||null):defaults[spec.unitType]||null;};
+ const unitResolution=(quantityType,unitId)=>{if(quantityType==='count')return {unitResolution:'not-applicable',normalizedUnit:'count'};const spec=Object.values(quantityTypes).find(x=>x.type===quantityType);if(!spec||!spec.unitType)return {unitResolution:'unresolved-unsupported-quantity-unit'};const u=unitFor(quantityType,unitId);if(!u||u.unitType!==spec.unitType)return {unitResolution:unitId?'unresolved-unsupported-quantity-unit':'unresolved-not-normalized'};return {unitResolution:'resolved-si',normalizedValueFactor:u.factor,normalizedUnit:u.normalizedUnit,unitDefinitionRef:u.id};};
+ const elements=[],spatial=[],elementById=new Map(),propertySetsByElement=new Map(),reportedByElement=new Map(),voidsByHost=new Map();
+ const isElement=r=>TYPES.has(r.type)||(!NON_PRODUCTS.test(r.type)&&r.type.startsWith('IFC')&&!SPATIAL.has(r.type)&&!r.type.startsWith('IFCQUANTITY'));
+ for(const r of recordsById.values()){if(SPATIAL.has(r.type)){spatial.push({entityId:r.id,type:r.type,guid:val(r.args[0]),name:val(r.args[2]),description:val(r.args[3])});continue;}if(!isElement(r))continue;const a=r.args,x={entityId:r.id,type:r.type,guid:val(a[0]),name:val(a[2]),description:val(a[3]),objectType:val(a[4]),placementRef:ref(a[5]),representationRef:ref(a[6]),tag:val(a[7]),predefinedType:a[8]&&/^\.[A-Z0-9_]+\.$/i.test(a[8])?a[8].slice(1,-1):null,references:[...new Set(a.flatMap(refs))],propertySets:[],voidOpenings:[]};elements.push(x);elementById.set(r.id,x);}
+ const selected=options.elementId===undefined?null:Number(options.elementId);
+ const selectedRecord=selected?recordsById.get(selected):null;
+ if(selectedRecord&&!elementById.has(selected)&&isElement(selectedRecord)){const a=selectedRecord.args,x={entityId:selectedRecord.id,type:selectedRecord.type,guid:val(a[0]),name:val(a[2]),description:val(a[3]),objectType:val(a[4]),placementRef:ref(a[5]),representationRef:ref(a[6]),tag:val(a[7]),predefinedType:a[8]&&/^\.[A-Z0-9_]+\.$/.test(a[8])?a[8].slice(1,-1):null,references:[...new Set(a.flatMap(refs))],propertySets:[],voidOpenings:[]};elements.push(x);elementById.set(x.entityId,x);}
+ for(const r of recordsById.values()){
+  if(r.type==='IFCRELVOIDSELEMENT'){const host=elementById.get(ref(r.args[4])),opening=recordsById.get(ref(r.args[5]));if(host&&opening)host.voidOpenings.push({entityId:opening.id,guid:val(opening.args[0]),type:opening.type,name:val(opening.args[2])});}
+  if(r.type==='IFCRELDEFINESBYPROPERTIES'){const related=refs(r.args[4]),definition=recordsById.get(ref(r.args[5]));if(!definition)continue;
+   if(definition.type==='IFCELEMENTQUANTITY'){const qtoName=val(definition.args[2])||'Unnamed quantity set';for(const qid of refs(definition.args[5])){const qr=recordsById.get(qid),spec=quantityTypes[qr?.type];if(!spec)continue;const name=val(qr.args[0])||'Unnamed quantity',value=Number(qr.args[spec.valueIndex]),unitRef=spec.type==='count'?null:ref(qr.args[2]);if(!Number.isFinite(value))continue;const normalized=unitResolution(spec.type,unitRef),quantity={quantityEntityId:qid,quantitySetEntityId:definition.id,quantitySet:qtoName,quantityName:name,quantityType:spec.type,value,unitRef,approved:false,...normalized};if(normalized.normalizedValueFactor!==undefined){quantity.normalizedValue=Number((value*normalized.normalizedValueFactor).toFixed(9));delete quantity.normalizedValueFactor;}for(const elementId of related){const e=elementById.get(elementId);if(e){const list=reportedByElement.get(elementId)||[];list.push(quantity);reportedByElement.set(elementId,list);}}}}
+   else if(definition.type==='IFCPROPERTYSET'){const props=[];for(const pid of refs(definition.args[4])){const p=recordsById.get(pid);if(!p||!p.type.startsWith('IFCPROPERTY'))continue;const name=val(p.args[0]);if(!name)continue;let raw=null,unitRef=null;if(p.type==='IFCPROPERTYSINGLEVALUE'){raw=typedValue(p.args[2]);unitRef=ref(p.args[3]);}else if(p.type==='IFCPROPERTYENUMERATEDVALUE'){raw=typedValue((p.args[2]||'').replace(/^\((.*)\)$/,'$1'));}else if(p.type==='IFCPROPERTYLISTVALUE'){raw=typedValue((p.args[2]||'').replace(/^\((.*)\)$/,'$1'));}if(raw)props.push({name,value:raw,unitRef});}const set={entityId:definition.id,name:val(definition.args[2]),properties:props};for(const elementId of related){const list=propertySetsByElement.get(elementId)||[];list.push(set);propertySetsByElement.set(elementId,list);}}
   }
  }
- const elementRows=Number.isInteger(options.elementId)?(()=>{const known=elements.find(x=>x.entityId===options.elementId);if(known){if(!known.propertySets)known.propertySets=[];return [known];}const record=recordsById.get(options.elementId);if(!record||!/^IFC[A-Z0-9_]+$/.test(record.type)||SPATIAL.has(record.type))return [];const a=record.args;return [{entityId:options.elementId,type:record.type,guid:val(a[0]),name:val(a[2]),description:val(a[3]),objectType:val(a[4]),placementRef:ref(a[5]),representationRef:ref(a[6]),tag:val(a[7]),predefinedType:a[8]&&/^\.[A-Z0-9_]+\.$/i.test(a[8])?a[8].slice(1,-1):null,references:[...new Set(a.flatMap(v=>refs(v)))],propertySets:[]}];})():(options.includeAllElements?elements:elements.slice(0,1000));
- return {schema,records,entityCounts:counts,spatialStructure:spatial.slice(0,250),elements:elementRows,elementCount:elements.length,lengthUnit,identityCoverage:{guid:elements.filter(x=>x.guid).length,placement:elements.filter(x=>x.placementRef).length,representation:elements.filter(x=>x.representationRef).length},reportedQuantities:quantityRows,quantitySummary:{reportedItemCount:quantityRows.length,byType:quantityRows.reduce((a,x)=>(a[x.quantityType]=(a[x.quantityType]||0)+1,a),{}),geometryCalculated:false,requiresReview:true},capabilities:{entityInventory:true,stableGuidExtraction:true,propertySetExtraction:true,geometryReconstruction:false,ifcReportedQuantities:true,quantityCalculation:false,geometryQuantityCalculation:false,clashDetection:false},notice:'IFC STEP inventory, selected element property sets, and IFC-reported quantities are reported separately from geometry-derived preview measurements and cross-model clash analysis.'};
+ for(const e of elements){e.propertySets=propertySetsByElement.get(e.entityId)||[];e.voidOpenings=e.voidOpenings||[];}
+ const allQuantities=[];for(const [id,list] of reportedByElement){const e=elementById.get(id);for(const q of list)allQuantities.push({...q,elementId:id,elementGuid:e?.guid||null,elementName:e?.name||null,elementType:e?.type||null});}
+ const returnedElements=selected?elements.filter(x=>x.entityId===selected):options.includeAllElements?elements.slice(0,10000):elements.filter(x=>TYPES.has(x.type)).slice(0,1000);
+ const returnedQuantities=allQuantities.filter(q=>!selected||q.elementId===selected);
+ return {schema,records,entityCounts:counts,spatialStructure:spatial.slice(0,250),elements:returnedElements,elementCount:elements.length,reportedQuantities:returnedQuantities,lengthUnit,identityCoverage:{guid:elements.filter(x=>x.guid).length,placement:elements.filter(x=>x.placementRef).length,representation:elements.filter(x=>x.representationRef).length},capabilities:{entityInventory:true,stableGuidExtraction:true,geometryReconstruction:false,quantityCalculation:false,clashDetection:false},notice:'IFC STEP identity, declared QTO and property evidence only; geometry and contractual measurement rules are evaluated separately.'};
 }
 module.exports={inspectIfc};
