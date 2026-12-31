@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const http=require('node:http');
 const path=require('node:path');
 const {convertIfcToGlb}=require('../src/lib/mmc-ai/ifc-glb-preview');
+const {inspectIfc}=require('../src/lib/mmc-ai/ifc-element-index');
 const {chromium}=require('playwright');
 
 test('real Chromium model-viewer hit-testing resolves a clicked IFC surface to its original element identity',async()=>{
@@ -43,6 +44,13 @@ test('real Chromium model-viewer hit-testing resolves a clicked IFC surface to i
   assert.ok(expected.has(picked.name),'picked material must map to an IFC ExpressID embedded in the source GLB');
   assert.match(picked.name,/^MMC_IFC_EXPRESS_ID_\d+$/);
   assert.ok(picked.position,'picked point must expose a 3D position');
+  // Follow the real ExpressID produced by Chromium into the IFC STEP inspector,
+  // matching the element-specific payload consumed by the UI's /inspect endpoint.
+  const selectedId=Number(picked.name.match(/\\d+$/)[0]);
+  const inspection=inspectIfc(source.toString('utf8'),{elementId:selectedId});
+  assert.equal(inspection.elements.length,1,'picked ExpressID must resolve to exactly one IFC element');
+  assert.equal(inspection.elements[0].entityId,selectedId,'inspection response must preserve the picked IFC identity');
+  assert.ok(Array.isArray(inspection.elements[0].propertySets),'element inspection must expose a property-set collection');
  }finally{
   if(browser)await browser.close();
   await new Promise(resolve=>server.close(resolve));
