@@ -12,23 +12,27 @@ async function getApi(){
 }
 function align4(n){return (n+3)&~3;}
 function meshMeasures(positions,indices){
- let area=0,signedVolume=0;const edges=new Map();
- const origin=indices.length>=3?[positions[indices[0]*3],positions[indices[0]*3+1],positions[indices[0]*3+2]]:[0,0,0];
+ let area=0,signedVolume=0;const edges=new Map(),vertexIds=new Map();
+ const scale=(()=>{let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<positions.length;i+=3)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],positions[i+k]);hi[k]=Math.max(hi[k],positions[i+k]);}return Math.max(1,...hi.map((v,k)=>v-lo[k]));})();
+ const weldTolerance=scale*1e-7;
+ const welded=(index)=>{const x=positions[index*3],y=positions[index*3+1],z=positions[index*3+2],key=[x,y,z].map(v=>Math.round(v/weldTolerance)).join(':');let id=vertexIds.get(key);if(id===undefined){id=vertexIds.size;vertexIds.set(key,id);}return id;};
+ const first=indices.length>=3?indices[0]*3:0,origin=[positions[first]||0,positions[first+1]||0,positions[first+2]||0];
  for(let i=0;i+2<indices.length;i+=3){
   const ia=indices[i]*3,ib=indices[i+1]*3,ic=indices[i+2]*3;
   const ax=positions[ia],ay=positions[ia+1],az=positions[ia+2],bx=positions[ib],by=positions[ib+1],bz=positions[ib+2],cx=positions[ic],cy=positions[ic+1],cz=positions[ic+2];
   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
   const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,twiceArea=Math.hypot(nx,ny,nz);
-  if(!Number.isFinite(twiceArea)||twiceArea<1e-12)continue;
+  if(!Number.isFinite(twiceArea)||twiceArea<=weldTolerance*weldTolerance)continue;
   area+=twiceArea*0.5;
   const ar=[ax-origin[0],ay-origin[1],az-origin[2]],br=[bx-origin[0],by-origin[1],bz-origin[2]],cr=[cx-origin[0],cy-origin[1],cz-origin[2]];
   signedVolume+=(ar[0]*(br[1]*cr[2]-br[2]*cr[1])+ar[1]*(br[2]*cr[0]-br[0]*cr[2])+ar[2]*(br[0]*cr[1]-br[1]*cr[0]))/6;
-  for(const [u,v] of [[indices[i],indices[i+1]],[indices[i+1],indices[i+2]],[indices[i+2],indices[i]]]){
+  const ids=[welded(indices[i]),welded(indices[i+1]),welded(indices[i+2])];
+  for(const [u,v] of [[ids[0],ids[1]],[ids[1],ids[2]],[ids[2],ids[0]]]){
    const key=u<v?u+':'+v:v+':'+u,edge=edges.get(key)||{count:0,orientation:0};edge.count++;edge.orientation+=u<v?1:-1;edges.set(key,edge);
   }
  }
  const closed=edges.size>0&&[...edges.values()].every(edge=>edge.count===2&&edge.orientation===0);
- return {surfaceArea:area,closed,volume:Math.abs(signedVolume),triangleCount:Math.floor(indices.length/3)};
+ return {surfaceArea:area,closed,volume:closed?Math.abs(signedVolume):null,triangleCount:Math.floor(indices.length/3),weldedVertexCount:vertexIds.size};
 }
 function buildGlb(meshes){
  const chunks=[],views=[],accessors=[],gltfMeshes=[],nodes=[],materials=[],materialMap=new Map();let offset=0;
@@ -92,4 +96,4 @@ async function convertIfcToGlb(buffer,options={}){
  const geometryQuantities=[...byElement.values()].map(row=>({ ...row,volume:row.closed?row.volume:null,volumeStatus:row.closed?'closed-mesh-estimate':'not-reported-open-or-nonmanifold',dimensions:row.bounds.min.map((v,k)=>row.bounds.max[k]-v),method:'triangulated-surface-mesh',geometryUnit:'engine-coordinate-unit',surfaceAreaUnit:'engine-coordinate-unit-squared',volumeUnit:'engine-coordinate-unit-cubed',reviewRequired:true }));
  return {...result,geometryMeshes:meshes,geometryQuantities,summary:{...result.summary,geometryCount,elementQuantityCount:geometryQuantities.length,closedVolumeCount:geometryQuantities.filter(x=>x.volume!==null).length,limited:triangleCount>=maxTriangles||meshes.length>=MAX_GEOMETRIES,source:'ifc-geometry-preview'}};
 }
-module.exports={convertIfcToGlb};
+module.exports={convertIfcToGlb,meshMeasures};
