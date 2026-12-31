@@ -12,25 +12,24 @@ function triangleIntersection(a,b){
 function triangleBounds(t){return [0,1,2].map(k=>[Math.min(t[0][k],t[1][k],t[2][k]),Math.max(t[0][k],t[1][k],t[2][k])]);}
 function detectClashes(meshesA,meshesB,limits={}){
  const maxTests=Math.max(1000,Math.min(1000000,Number(limits.maxTriangleTests)||250000)),maxPairs=Math.max(1,Math.min(10000,Number(limits.maxElementPairs)||2000));
- const elements=new Map(),a=meshesA.map(m=>({...m,bounds:bounds(m)})),b=meshesB.map(m=>({...m,bounds:bounds(m)}));let triangleTests=0,broadPairs=0,clashes=[];
- for(const left of a)for(const right of b){
-  if(left.expressID===right.expressID||!overlaps(left.bounds,right.bounds))continue;broadPairs++;
-  let hit=0,evidence=null,limited=false;
+ const elements=new Map(),a=meshesA.map(m=>({...m,bounds:bounds(m)})),b=meshesB.map(m=>({...m,bounds:bounds(m)}));let triangleTests=0,broadPairs=0,limited=false;
+ outer: for(const left of a){for(const right of b){
+  if(left.expressID===right.expressID||!overlaps(left.bounds,right.bounds))continue;
+  if(broadPairs>=maxPairs){limited=true;break outer;}broadPairs++;
+  let hit=0,evidence=null;
   const leftCount=Math.floor(left.indices.length/3),rightCount=Math.floor(right.indices.length/3);
   for(let i=0;i<leftCount&&!hit;i++){
    const ta=tri(left,i*3),ba=triangleBounds(ta);
    for(let j=0;j<rightCount;j++){
-    if(++triangleTests>maxTests){limited=true;break;}
+    if(triangleTests>=maxTests){limited=true;break outer;}triangleTests++;
     const tb=tri(right,j*3);if(!overlaps(ba,triangleBounds(tb)))continue;
     if(triangleIntersection(ta,tb)){hit++;evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb};break;}
    }
-   if(limited)break;
   }
-  if(limited)break;
   if(hit){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,type:left.type,name:left.name},elementB:{expressID:right.expressID,type:right.type,name:right.name},intersectionEvidence:evidence,intersectingTrianglePairs:hit,classification:'surface-intersection',requiresEngineeringReview:true});}
-  if(elements.size>=maxPairs)break;
- }
- clashes=[...elements.values()];
- return {clashes,summary:{clashCount:clashes.length,broadPhaseElementPairs:broadPairs,triangleTests,maxTriangleTests:maxTests,limited:triangleTests>maxTests||broadPairs>maxPairs,method:'element AABB broad phase + triangle AABB + 3D triangle separating-axis intersection',falsePositiveControl:'triangle surface intersection; edge/vertex contact within tolerance may be reported',limitations:['لا يكتشف احتواء جسم مغلق داخل جسم آخر دون تقاطع سطحي.','لا يحسب خلوصًا هندسيًا أو مسافات قرب؛ هذا اختبار تقاطع أسطح فقط.','الأسطح غير المثلثة أو التي لم تدخل حد المعالجة غير ممثلة.','تتطلب النتائج مراجعة مهندس BIM قبل إصدار قرار تنسيقي.']}};
+  if(elements.size>=maxPairs){limited=true;break outer;}
+ }}
+ const clashes=[...elements.values()];
+ return {clashes,summary:{clashCount:clashes.length,broadPhaseElementPairs:broadPairs,triangleTests,maxTriangleTests:maxTests,limited,method:'element AABB broad phase + triangle AABB + 3D triangle separating-axis intersection',falsePositiveControl:'triangle surface intersection; edge/vertex contact within tolerance may be reported',limitations:['لا يكتشف احتواء جسم مغلق داخل جسم آخر دون تقاطع سطحي.','لا يحسب خلوصًا هندسيًا أو مسافات قرب؛ هذا اختبار تقاطع أسطح فقط.','الأسطح غير المثلثة أو التي لم تدخل حد المعالجة غير ممثلة.','تتطلب النتائج مراجعة مهندس BIM قبل إصدار قرار تنسيقي.']}};
 }
 module.exports={detectClashes};
