@@ -212,7 +212,7 @@ test('MMC AI production landing has no preview badge and keeps the demo, sign-in
 });
 
 
-test('IFC BIM workspace exposes real geometry preview, geometry quantities and cross-model clash actions',()=>{
+test('IFC BIM workspace exposes geometry preview, selectable IFC element properties, geometry quantities and cross-model clash actions',()=>{
  assert.match(html,/View IFC 3D/);
  assert.match(html,/Calculate IFC Quantities/);
  assert.match(html,/Detect Clashes/);
