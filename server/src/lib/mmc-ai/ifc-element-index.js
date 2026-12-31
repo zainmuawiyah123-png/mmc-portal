@@ -5,11 +5,11 @@ const TYPES=new Set(['IFCWALL','IFCWALLSTANDARDCASE','IFCSLAB','IFCBEAM','IFCCOL
 const SPATIAL=new Set(['IFCPROJECT','IFCSITE','IFCBUILDING','IFCBUILDINGSTOREY','IFCSPACE']);
 function argsOf(s){const a=[];let q=false,d=0,p=0;for(let i=0;i<s.length;i++){const c=s[i];if(c==="'"){if(q&&s[i+1]==="'"){i++;continue;}q=!q;continue;}if(q)continue;if(c==='(')d++;else if(c===')')d--;else if(c===','&&d===0){a.push(s.slice(p,i).trim());p=i+1;}}a.push(s.slice(p).trim());return a;}
 const val=s=>!s||s==='$'||s==='*'?null:s[0]==="'"?s.slice(1,-1).replace(/''/g,"'"):s;
-const ref=s=>{const m=String(s||'').match(/^#(\\d+)$/);return m?+m[1]:null;};
-const refs=s=>[...String(s||'').matchAll(/#(\\d+)/g)].map(x=>Number(x[1]));
+const ref=s=>{const m=String(s||'').match(/^#(\d+)$/);return m?+m[1]:null;};
+const refs=s=>[...String(s||'').matchAll(/#(\d+)/g)].map(x=>Number(x[1]));
 function inspectIfc(input){
  const s=String(input||'');
- if(!/^\\s*ISO-10303-21;/i.test(s)||!/END-ISO-10303-21;\\s*$/i.test(s.trim()))throw new Error('Invalid IFC STEP envelope');
+ if(!/^\s*ISO-10303-21;/i.test(s)||!/END-ISO-10303-21;\s*$/i.test(s.trim()))throw new Error('Invalid IFC STEP envelope');
  const elements=[],spatial=[],counts={},recordsById=new Map();
  let quoted=false,depth=0,start=0,records=0;
  for(let i=0;i<s.length;i++){
@@ -19,7 +19,7 @@ function inspectIfc(input){
   if(c==='(')depth++;else if(c===')')depth--;
   else if(c===';'&&depth===0){
    const line=s.slice(start,i+1).trim();start=i+1;
-   const m=line.match(/^#(\\d+)\\s*=\\s*(IFC[A-Z0-9_]+)\\s*\\(([\\s\\S]*)\\)\\s*;$/i);
+   const m=line.match(/^#(\d+)\s*=\s*(IFC[A-Z0-9_]+)\s*\(([\s\S]*)\)\s*;$/i);
    if(!m)continue;
    const id=Number(m[1]),type=m[2].toUpperCase(),a=argsOf(m[3]);
    records++;counts[type]=(counts[type]||0)+1;recordsById.set(id,{type,args:a});
@@ -27,14 +27,14 @@ function inspectIfc(input){
    const x={entityId:id,type,guid:val(a[0]),name:val(a[2]),description:val(a[3])};
    if(TYPES.has(type)){
     x.objectType=val(a[4]);x.placementRef=ref(a[5]);x.representationRef=ref(a[6]);x.tag=val(a[7]);
-    x.predefinedType=a[8]&&/^\\.[A-Z0-9_]+\\.$/i.test(a[8])?a[8].slice(1,-1):null;
+    x.predefinedType=a[8]&&/^\.[A-Z0-9_]+\.$/i.test(a[8])?a[8].slice(1,-1):null;
     x.references=[...new Set(a.flatMap(v=>refs(v)))];elements.push(x);
    }else spatial.push(x);
   }
  }
  if(quoted||depth!==0)throw new Error('Malformed IFC STEP argument structure');
- const schema=((s.match(/FILE_SCHEMA\\s*\\(\\s*\\(\\s*'([^']+)'/i)||[])[1]||'unknown').toUpperCase();
- const unitEntities=[...s.matchAll(/IFCSIUNIT\\s*\\(\\s*[^,]*,\\s*\\.LENGTHUNIT\\.\\s*,\\s*(\\$|\\.[A-Z]+\\.)?\\s*,\\s*\\.METRE\\.\\s*\\)/gi)].map(x=>x[1]||'NONE');
+ const schema=((s.match(/FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i)||[])[1]||'unknown').toUpperCase();
+ const unitEntities=[...s.matchAll(/IFCSIUNIT\s*\(\s*[^,]*,\s*\.LENGTHUNIT\.\s*,\s*(\$|\.[A-Z]+\.)?\s*,\s*\.METRE\.\s*\)/gi)].map(x=>x[1]||'NONE');
  const elementsById=new Map(elements.map(x=>[x.entityId,x]));
  const quantityRows=[];
  const quantityKinds=new Set(['IFCQUANTITYLENGTH','IFCQUANTITYAREA','IFCQUANTITYVOLUME','IFCQUANTITYCOUNT','IFCQUANTITYWEIGHT','IFCQUANTITYTIME']);
