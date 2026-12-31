@@ -12,7 +12,7 @@ function access(req,edit=false){const m=member(req.params.projectId,req.user.id)
 function audit(db,req,action,itemId,detail){db.prepare(`INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json) VALUES(?,?,?,?,?,?,?)`).run(uid('aial_'),req.params.projectId,req.user.id,action,'boq_item',itemId,JSON.stringify(detail||{}));}
 function clean(v,max){return String(v==null?'':v).trim().slice(0,max);}
 function number(v,label){const n=Number(v);if(!Number.isFinite(n)||n<0||n>1e12)throw E.validation(label+' يجب أن يكون رقماً موجباً صالحاً.');return n;}
-function itemView(x){return {...x,line_total:Number((x.quantity*x.rate).toFixed(3))};}
+function itemView(x){const missing=x.rate===null||x.rate===undefined;return {...x,rateMissing:missing,line_total:missing?null:Number((x.quantity*x.rate).toFixed(3))};}
 
 /** CSV import. XLSX is deliberately rejected until a real workbook parser is installed. */
 const multer=require('multer');
@@ -45,7 +45,7 @@ router.post('/projects/:projectId/boq/import',upload.single('file'),wrap(async(r
  for(let i=1;i<rows.length;i++){
   const row=rows[i],get=k=>index[k]<0?'':String(row[index[k]]??'').trim();
   const description=get('description'),unit=get('unit'),quantityRaw=get('quantity'),rateRaw=get('rate'),code=get('code');
-  const issues=[];const quantity=Number(quantityRaw),rate=rateRaw===''?0:Number(rateRaw);
+  const issues=[];const quantity=Number(quantityRaw),rate=rateRaw===''?null:Number(rateRaw);
   if(description.length<3)issues.push('وصف البند غير صالح');
   if(!unit)issues.push('الوحدة مطلوبة');
   if(!quantityRaw||!Number.isFinite(quantity)||quantity<0||quantity>1e12)issues.push('الكمية غير صالحة');
@@ -60,15 +60,15 @@ router.post('/projects/:projectId/boq/import',upload.single('file'),wrap(async(r
  const tx=db.transaction(items=>{for(const x of items){add.run(uid('aiboq_'),req.params.projectId,x.code,x.description,x.unit,x.quantity,x.rate,req.user.id);imported++;}});
  tx(valid);
  audit(db,req,'boq_items_imported',null,{imported,errors:errors.length,duplicates:duplicates.length,filename:req.file.originalname});
- res.status(201).json({summary:{imported,validItems:valid.length,errorRows:errors.length,duplicateRows:duplicates.length,missingRates:valid.filter(x=>!x.rate).length},errors,duplicates,warnings:[],sourceSheets:[],notice:'تم استيراد CSV إلى جدول المشروع. البنود والأسعار والكميات تتطلب مراجعة واعتماداً قبل الاستخدام التعاقدي.'});
+ res.status(201).json({summary:{imported,validItems:valid.length,errorRows:errors.length,duplicateRows:duplicates.length,missingRates:valid.filter(x=>x.rate===null).length},errors,duplicates,warnings:[],sourceSheets:[],notice:'تم استيراد CSV إلى جدول المشروع. البنود والأسعار والكميات تتطلب مراجعة واعتماداً قبل الاستخدام التعاقدي.'});
 }));
 
 router.get('/projects/:projectId/boq',wrap(async(req,res)=>{
  access(req);
  const rows=getDB().prepare(`SELECT id,project_id,item_code,description,unit,quantity,rate,source_takeoff_item_id,created_by,updated_at,created_at FROM ai_boq_items WHERE project_id=? ORDER BY created_at,id`).all(req.params.projectId).map(itemView);
- const total=Number(rows.reduce((s,x)=>s+x.line_total,0).toFixed(3));
+ const total=Number(rows.reduce((s,x)=>s+(x.rateMissing?0:x.line_total),0).toFixed(3));
  res.setHeader('Cache-Control','no-store');
- res.json({items:rows,summary:{itemCount:rows.length,total}});
+ res.json({items:rows,summary:{itemCount:rows.length,total,missingRates:rows.filter(x=>x.rateMissing).length}});
 }));
 router.post('/projects/:projectId/boq',wrap(async(req,res)=>{
  access(req,true);
