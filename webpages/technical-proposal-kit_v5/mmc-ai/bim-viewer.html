@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MMC BIM Studio — وضع المشاهدة</title>
-<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+
 <style>
 :root{color-scheme:dark;--bg:#0b1a2b;--card:#102640;--line:#27405c;--ink:#e8f0f8;--mut:#93a9bf;--blue:#2e9bd6}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Segoe UI,Tahoma,Arial,sans-serif}
@@ -68,10 +68,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
   const m=state.models.find(x=>x.id===id);if(!m)return;
   const url='/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent(m.id)+'/download?inline=1';
   if(m.model_format==='glb'){
-   $('viewer').innerHTML='<model-viewer id="model3d" camera-controls auto-rotate shadow-intensity="1" exposure="1" alt="معاينة نموذج BIM"></model-viewer>';
-   $('model3d').src=url;
+   $('viewer').innerHTML='<div style="padding:24px;color:#20364d"><strong>تم تسجيل النموذج.</strong><p>المعاينة الهندسية ثلاثية الأبعاد الآمنة لهذا الحساب قيد التجهيز. لا نرسل ملف GLB الأصلي إلى المتصفح لأن ذلك يتيح استخراجه وتنزيله.</p><p>يمكن عرض بيانات النموذج الأساسية أدناه.</p></div>';
    $('details').innerHTML='<table><tr><th>اسم النموذج</th><td>'+esc(m.original_name)+'</td></tr><tr><th>الصيغة</th><td>GLB</td></tr><tr><th>التخصص</th><td>'+esc(m.discipline||'—')+'</td></tr><tr><th>الحجم</th><td>'+esc(Math.round((m.size_bytes||0)/1024)+' KB')+'</td></tr><tr><th>تاريخ الإضافة</th><td>'+esc(m.created_at||'—')+'</td></tr><tr><th>حالة المعالجة</th><td>'+esc(m.processing_status||'بانتظار التحليل')+'</td></tr></table>';
-   status('المعاينة ثلاثية الأبعاد جاهزة. هذا الحساب يملك صلاحية المشاهدة فقط.');
+   status('بيانات النموذج متاحة للقراءة. العرض الهندسي ثلاثي الأبعاد لم يُفعّل بعد للحساب العادي حفاظاً على الملف الأصلي.');
   }else{
    $('viewer').innerHTML='<div style="padding:24px;color:#20364d">ملف IFC محفوظ. تتوفر بيانات الفحص أدناه؛ لا يوجد عارض هندسي IFC مدمج لهذه الصيغة في وضع المشاهدة الحالي.</div>';
    $('details').textContent='جارٍ قراءة بيانات IFC…';
