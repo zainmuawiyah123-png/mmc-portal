@@ -109,4 +109,4 @@ async function convertIfcToGlb(buffer,options={}){
  const geometryQuantities=measureElementMeshes(meshes);
  return {...result,geometryMeshes:meshes,geometryQuantities,summary:{...result.summary,geometryCount,elementQuantityCount:geometryQuantities.length,closedVolumeCount:geometryQuantities.filter(x=>x.volume!==null).length,limited:triangleCount>=maxTriangles||meshes.length>=MAX_GEOMETRIES,source:'ifc-geometry-preview'}};
 }
-module.exports={convertIfcToGlb,meshMeasures,measureElementMeshes};
+module.exports={convertIfcToGlb,meshMeasures,measureElementMeshes,buildGlb};
