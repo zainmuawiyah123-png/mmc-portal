@@ -62,3 +62,16 @@ test('does not report a clearance violation outside the configured threshold',()
  const r=detectClashes([a],[b],{clearanceDistance:0.25});
  assert.equal(r.clashes.length,0);
 });
+
+test('bounds disjoint element-pair scans and marks result incomplete',()=>{
+ const a=Array.from({length:40},(_,i)=>{const m=mesh(100+i,'IFCWALL',[[i*10,0,0],[i*10+1,0,0],[i*10,1,0]]);m.min=[i*10,0,0];m.max=[i*10+1,1,0];return m;});
+ const b=Array.from({length:40},(_,i)=>{const m=mesh(200+i,'IFCFLOWSEGMENT',[[10000+i*10,0,0],[10001+i*10,0,0],[10000+i*10,1,0]]);m.min=[10000+i*10,0,0];m.max=[10001+i*10,1,0];return m;});
+ const r=detectClashes(a,b,{maxElementComparisons:1000});
+ assert.equal(r.summary.elementComparisons,1000);assert.equal(r.summary.limited,true);assert.equal(r.clashes.length,0);
+});
+test('bounds solid-containment ray work and flags an incomplete containment test',()=>{
+ const outer=cubeMeshes(301,'IFCWALL',[0,0,0],[10,10,10]);
+ const inner=cubeMeshes(302,'IFCFLOWSEGMENT',[2,2,2],[3,3,3]);
+ const r=detectClashes(outer,inner,{maxContainmentRayTests:1000});
+ assert.equal(r.summary.limited,true);assert.equal(r.summary.containmentRayTests,0);
+});
