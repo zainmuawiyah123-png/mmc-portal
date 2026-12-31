@@ -48,3 +48,17 @@ test('aggregates repeated geometry fragments into a single element pair',()=>{
  const a=cubeMeshes(101,'IFCWALL',[0,0,0],[2,2,2]),b=cubeMeshes(202,'IFCFLOWSEGMENT',[1,1,1],[3,3,3]);
  const r=detectClashes(a,b);assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'surface-intersection');
 });
+
+test('reports a clearance violation for separated surfaces within the configured threshold',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[1,0,0],[0,1,0]]);
+ const b=mesh(20,'IFCFLOWSEGMENT',[[0,0,0.2],[1,0,0.2],[0,1,0.2]]);
+ const r=detectClashes([a],[b],{clearanceDistance:0.25});
+ assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'clearance-violation');
+ assert.ok(Math.abs(r.clashes[0].clearanceEvidence.distance-0.2)<1e-6);assert.equal(r.summary.clearanceDistance,0.25);
+});
+test('does not report a clearance violation outside the configured threshold',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[1,0,0],[0,1,0]]);
+ const b=mesh(20,'IFCFLOWSEGMENT',[[0,0,0.5],[1,0,0.5],[0,1,0.5]]);
+ const r=detectClashes([a],[b],{clearanceDistance:0.25});
+ assert.equal(r.clashes.length,0);
+});
