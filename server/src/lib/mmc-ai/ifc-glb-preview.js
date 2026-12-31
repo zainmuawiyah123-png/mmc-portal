@@ -56,8 +56,10 @@ function buildGlb(meshes){
   const normalAccessor=accessors.length;accessors.push({bufferView:normalView,componentType:5126,count:vertexCount,type:'VEC3'});
   const indexAccessor=accessors.length;accessors.push({bufferView:indexView,componentType:5125,count:item.indices.length,type:'SCALAR',min:[0],max:[Math.max(0,vertexCount-1)]});
   const color=item.color.map(v=>Math.max(0,Math.min(1,Number(v)||0)));while(color.length<4)color.push(1);
-  const key=color.join(',');
-  let material=materialMap.get(key);if(material===undefined){material=materials.length;materialMap.set(key,material);materials.push({name:'IFC material '+(material+1),pbrMetallicRoughness:{baseColorFactor:color,metallicFactor:0,roughnessFactor:0.82},doubleSided:true});}
+  // Keep a unique GLTF material per IFC ExpressID. model-viewer's
+  // materialFromPoint() can then resolve a clicked mesh to its IFC element.
+  const key=String(item.expressID)+':'+color.join(',');
+  let material=materialMap.get(key);if(material===undefined){material=materials.length;materialMap.set(key,material);materials.push({name:'MMC_IFC_EXPRESS_ID_'+item.expressID,pbrMetallicRoughness:{baseColorFactor:color,metallicFactor:0,roughnessFactor:0.82},doubleSided:true});}
   const meshIndex=gltfMeshes.length;gltfMeshes.push({name:item.name||('IFC element '+item.expressID),primitives:[{attributes:{POSITION:posAccessor,NORMAL:normalAccessor},indices:indexAccessor,material,mode:4,extras:{ifcExpressID:item.expressID,ifcType:item.type}}]});nodes.push({mesh:meshIndex,name:item.name||('IFC element '+item.expressID)});
  }
  const bin=Buffer.concat(chunks),json={asset:{version:'2.0',generator:'MMC IFC Geometry Preview'},scene:0,scenes:[{nodes:nodes.map((_,i)=>i)}],nodes,meshes:gltfMeshes,materials,buffers:[{byteLength:bin.length}],bufferViews:views,accessors};
