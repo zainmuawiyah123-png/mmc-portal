@@ -15,7 +15,8 @@ DATA;
 ENDSEC;
 END-ISO-10303-21;`;
 }
-const model={model_reference:'Project CRS / Origin 01'};\nfunction captureError(fn){try{fn();}catch(error){return error;}throw new Error('Expected operation to throw.');}
+const model={model_reference:'Project CRS / Origin 01'};
+function captureError(fn){try{fn();}catch(error){return error;}throw new Error('Expected operation to throw.');}
 
 test('requires an explicit shared model reference',()=>{
  assert.throws(()=>assertSharedCoordinateReference({model_reference:null},{model_reference:null},ifc(),ifc()),{code:'BIM_COORDINATE_REFERENCE_REQUIRED'});
