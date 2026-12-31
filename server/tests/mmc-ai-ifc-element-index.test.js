@@ -35,7 +35,7 @@ test('does not guess a project length unit when multiple length units are assign
   "#2=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);",
   "#3=IFCUNITASSIGNMENT((#1,#2));",
   "#4=IFCPROJECT('project-ambiguous',$,'Project',$,$,$,$,$,#3);"
- ].join('\\n')));
+ ].join('\n')));
  assert.equal(r.lengthUnit,'unknown');
  assert.equal(r.lengthUnitToMetres,null);
 });
@@ -43,7 +43,7 @@ test('does not guess a project unit when IfcProject references a missing unit as
  const r=inspectIfc(wrap([
   "#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);",
   "#2=IFCPROJECT('project-missing',$,'Project',$,$,$,$,$,#99);"
- ].join('\\n')));
+ ].join('\n')));
  assert.equal(r.lengthUnit,'unknown');
  assert.equal(r.lengthUnitToMetres,null);
 });
