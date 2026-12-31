@@ -266,10 +266,7 @@ function createApp() {
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
 // DXF reader is part of the MMC AI demo workspace. Only the isolated preview (MMC_AI_PREVIEW_PUBLIC) exposes this local-file test page without login; production continues to require the normal verified-account/demo entitlement.
-  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], (req, res, next) => {
-    if (process.env.MMC_AI_PREVIEW_PUBLIC) return sendFromWeb('mmc-ai/demo.html', res, next);
-    return requireMmcAiAccess(req, res, next);
-  });
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
 
   app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // Serve the current full MMC AI portal shell. The DXF reader is embedded
