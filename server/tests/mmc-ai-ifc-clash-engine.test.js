@@ -37,3 +37,14 @@ test('triangle-test hard cap stops both nested model loops and reports an incomp
  assert.equal(r.summary.triangleTests,1000);
  assert.equal(r.summary.limited,true);
 });
+
+function cubeMeshes(id,type,min,max){const [x0,y0,z0]=min,[x1,y1,z1]=max;const v=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],faces=[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[3,7,6],[3,6,2],[0,4,7],[0,7,3],[1,2,6],[1,6,5]];return faces.map(face=>{const points=face.map(i=>v[i]);return mesh(id,type,points);});}
+test('detects one closed solid fully contained inside another without surface intersection',()=>{
+ const outer=cubeMeshes(101,'IFCWALL',[0,0,0],[10,10,10]),inner=cubeMeshes(202,'IFCFLOWSEGMENT',[2,2,2],[3,3,3]);
+ const r=detectClashes(outer,inner);
+ assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'solid-containment');assert.equal(r.clashes[0].elementA.expressID,101);assert.equal(r.clashes[0].elementB.expressID,202);
+});
+test('aggregates repeated geometry fragments into a single element pair',()=>{
+ const a=cubeMeshes(101,'IFCWALL',[0,0,0],[2,2,2]),b=cubeMeshes(202,'IFCFLOWSEGMENT',[1,1,1],[3,3,3]);
+ const r=detectClashes(a,b);assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'surface-intersection');
+});
