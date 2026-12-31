@@ -255,7 +255,7 @@ test('IFC quantities keep element identity and IFC-reported QTO separate from ca
  assert.match(routes,/ifc-quantity-linker/);
  assert.match(routes,/linkIfcQuantitiesToGeometry/);
  assert.match(routes,/linkageSummary:linked\.summary/);
- assert.match(routes,/ifcReportedQuantities/);
+ assert.match(routes,/ifcReported:inspection\.reportedQuantities/);
  assert.match(routes,/approvedBoqModified:false/);
  assert.match(index,/options\.includeAllElements\?elements/);
  const linker=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-quantity-linker.js'),'utf8');
