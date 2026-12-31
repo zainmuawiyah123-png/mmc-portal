@@ -888,47 +888,100 @@ const loginLink=document.getElementById('mmcDemoLogin');
  const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n
 
 
-<script id="mmc-ai-single-section-navigation-v2">
+<script id="mmc-ai-single-section-navigation-v3">
 (()=>{
- const main=document.querySelector('main.main');if(!main)return;
+ const main=document.querySelector('main.main');
+ const content=main?.querySelector('.content');
+ if(!main||!content)return;
  const hidden='mmc-page-hidden';
- const aliases={boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
- const groups={
- overview:['overview'],drawings:['drawings','takeoffResultPanel'],takeoff:['takeoff'],boq:['boqPanel'],bim:['bimPanel'],
- schedule:['schedulePanel','msProjectIntegration','primaveraIntegration','scheduleGanttPanel','scheduleBoqCoveragePanel'],
- contracts:['claimsPanel'],correspondencePanel:['correspondencePanel'],risk:['riskPanel'],
- projects:['projectShowcase','projectGallery'],team:['team'],plans:['plans'],settings:['settings']
+ const pages={
+  overview:{ids:['overview'],title:'Dashboard'},
+  drawings:{ids:['drawings'],title:'Engineering Drawings'},
+  takeoff:{ids:['takeoff'],title:'Quantity Takeoff'},
+  boqPanel:{ids:['boqPanel'],title:'BOQ & Cost Estimate'},
+  bimPanel:{ids:['bimPanel'],title:'BIM Models'},
+  schedulePanel:{ids:['schedulePanel'],title:'Project Schedule'},
+  claimsPanel:{ids:['claimsPanel'],title:'Contracts & Claims'},
+  correspondencePanel:{ids:['correspondencePanel'],title:'Project Correspondence'},
+  riskPanel:{ids:['riskPanel'],title:'Risks & Reports'},
+  projectShowcase:{ids:['projectShowcase'],title:'Projects'},
+  team:{ids:['team'],title:'Team & Permissions'},
+  settings:{ids:['settings'],title:'Workspace Settings'},
+  plans:{ids:['plans'],title:'Plans & Pricing'}
  };
- const titles={overview:'Dashboard',drawings:'Engineering Drawings',takeoff:'Quantity Takeoff',boq:'BOQ & Cost Estimate',bim:'BIM Models',schedule:'Project Schedule',contracts:'Contracts & Claims',correspondencePanel:'Project Correspondence',risk:'Risks & Reports',projects:'Projects',team:'Team & Permissions',plans:'Plans & Pricing',settings:'Workspace Settings'};
- function setHidden(el,on){if(!el||el.matches('.topbar'))return;el.classList.toggle(hidden,on);if(on)el.setAttribute('aria-hidden','true');else el.removeAttribute('aria-hidden');}
+ const aliases={boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
+ const labelMap={
+  'project overview':'overview','drawings & quantities':'drawings','engineering drawings':'drawings',
+  'schedule & progress':'schedulePanel','project schedule':'schedulePanel',
+  'contracts & risk':'claimsPanel','contracts & claims':'claimsPanel',
+  'quantity takeoff':'takeoff','boq & cost estimate':'boqPanel','bim models':'bimPanel',
+  'risks & reports':'riskPanel','project correspondence':'correspondencePanel',
+  'site progress photos':'projectShowcase','projects':'projectShowcase'
+ };
+ const show=(el,on)=>{
+  if(!el||el.matches('.topbar'))return;
+  el.classList.toggle(hidden,!on);
+  if(on)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden','true');
+ };
+ function resolve(raw){
+  const key=aliases[raw]||raw;
+  if(pages[key])return key;
+  return Object.keys(pages).find(k=>pages[k].ids.includes(key))||null;
+ }
  function open(raw,write=true){
-  const key=aliases[raw]||raw;let group=groups[key];
-  if(!group)group=Object.keys(groups).find(k=>groups[k].includes(key));
-  if(!group)return false;
-  const targets=groups[group].map(id=>document.getElementById(id)).filter(Boolean);if(!targets.length)return false;
-  main.querySelectorAll('.'+hidden).forEach(el=>setHidden(el,false));
-  const keep=new Map();
-  for(const target of targets){let node=target;while(node&&node!==main){const parent=node.parentElement;if(!parent)break;if(!keep.has(parent))keep.set(parent,new Set());keep.get(parent).add(node);node=parent;}}
-  for(const [parent,children] of keep){for(const child of parent.children){if(parent===main&&child.matches('.topbar'))continue;setHidden(child,!children.has(child));}}
-  if(group==='overview'){
-   const dashboard=document.getElementById('overview');
-   const allowed=['welcome','cockpit','activity-illustrations','grid'];
-   if(dashboard)for(const child of dashboard.children){if(!allowed.some(c=>child.classList.contains(c)))setHidden(child,true);}
+  const key=resolve(raw);if(!key)return false;
+  if(key==='overview'){
+   for(const child of content.children){
+    const keep=child.matches('.welcome,.cockpit,.activity-illustrations,.grid');
+    show(child,keep);
+   }
+  }else{
+   const target=document.getElementById(pages[key].ids[0]);
+   if(!target||!content.contains(target))return false;
+   // Keep only the target and its ancestor path. Every sibling module is hidden.
+   let node=target;
+   while(node&&node!==content){
+    const parent=node.parentElement;if(!parent)break;
+    for(const sibling of parent.children)show(sibling,sibling===node);
+    node=parent;
+   }
+   // The content wrapper itself remains visible; its only visible branch is the target path.
   }
-  main.querySelectorAll('.nav a').forEach(a=>{const href=(a.getAttribute('href')||'').slice(1);const resolved=aliases[href]||href;a.classList.toggle('active',resolved===group||groups[group].includes(resolved));});
-  if(write)history.pushState({mmcAiPage:group},'','#'+group);
+  main.querySelectorAll('.nav a[href^="#"]').forEach(a=>{
+   const link=resolve(a.getAttribute('href').slice(1));
+   a.classList.toggle('active',link===key);
+  });
+  if(write)history.pushState({mmcAiPage:key},'','#'+key);
   window.scrollTo({top:0,behavior:'auto'});
-  document.title=(titles[group]||targets[0].querySelector('h1,h2,h3')?.textContent?.trim()||'MMC AI')+' | MMC AI';
+  document.title=pages[key].title+' | MMC AI';
+  const crumb=main.querySelector('.crumb');
+  if(crumb)crumb.innerHTML='MMC / <b>Construction Intelligence</b> / '+pages[key].title;
   return true;
  }
  document.addEventListener('click',event=>{
-  const a=event.target.closest('a[href^="#"]');if(!a)return;
-  const raw=(a.getAttribute('href')||'').slice(1),key=aliases[raw]||raw;
-  if(groups[key]||Object.keys(groups).some(k=>groups[k].includes(key))){event.preventDefault();event.stopImmediatePropagation();open(key,true);}
+  const a=event.target.closest('a[href^="#"]');
+  if(!a)return;
+  const key=resolve(a.getAttribute('href').slice(1));
+  if(!key)return;
+  event.preventDefault();event.stopImmediatePropagation();open(key,true);
  },true);
- window.addEventListener('popstate',()=>open((location.hash||'#overview').slice(1),false));
- window.addEventListener('hashchange',()=>open((location.hash||'#overview').slice(1),false));
- open((location.hash||'#overview').slice(1),false)||open('overview',false);
+ // The executive cockpit tiles were static articles, not links or buttons. Make them functional.
+ main.querySelectorAll('.cockpit-card').forEach(card=>{
+  const label=card.querySelector('strong')?.textContent?.trim().toLowerCase()||'';
+  const key=labelMap[label];
+  if(!key)return;
+  card.setAttribute('role','button');card.setAttribute('tabindex','0');card.style.cursor='pointer';
+  const activate=()=>open(key,true);
+  card.addEventListener('click',activate);
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate();}});
+ });
+ document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-mmc-section]');
+  if(button){const key=resolve(button.getAttribute('data-mmc-section'));if(key){event.preventDefault();open(key,true);}}
+ });
+ window.addEventListener('popstate',()=>open(location.hash.slice(1)||'overview',false));
+ window.addEventListener('hashchange',()=>open(location.hash.slice(1)||'overview',false));
+ if(!open(location.hash.slice(1)||'overview',false))open('overview',false);
  window.mmcAiOpenPage=open;
 })();
 </script></body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
