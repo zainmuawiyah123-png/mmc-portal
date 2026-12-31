@@ -13,7 +13,7 @@ test('links geometry to IFC inventory and declared QTO by exact GlobalId',()=>{
  assert.equal(result.rows[0].volume,3.9);
  assert.equal(result.rows[1].ifcEntityId,null);
  assert.equal(result.rows[1].ifcReportedQuantities.length,0);
- assert.deepEqual(result.summary,{geometryRowCount:2,inventoryElementCount:1,linkedElementCount:1,globalIdMatchCount:1,expressIdFallbackCount:0,unlinkedGeometryCount:1,reportedQuantityLinkCount:1,reportedQuantityCount:1,reportedAndCalculatedKeptSeparate:true});
+ assert.deepEqual(result.summary,{geometryRowCount:2,inventoryElementCount:1,linkedElementCount:1,globalIdMatchCount:1,expressIdFallbackCount:0,unlinkedGeometryCount:1,reportedQuantityLinkCount:1,reportedQuantityCount:1,semanticDisciplineTakeoffCount:0,semanticDisciplineReviewRequiredCount:0,semanticTakeoffNotCalculatedCount:0,reportedAndCalculatedKeptSeparate:true});
 });
 test('rejects duplicate IFC GlobalIds rather than silently joining ambiguous elements',()=>{
  assert.throws(()=>linkIfcQuantitiesToGeometry({geometryRows:[],inspection:{elements:[{guid:'dup'},{guid:'dup'}],reportedQuantities:[]}}),/Duplicate IFC GlobalId/);
