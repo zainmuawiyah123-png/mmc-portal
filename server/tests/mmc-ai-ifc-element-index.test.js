@@ -129,3 +129,23 @@ test('normalizes IFC conversion-based length units from explicit SI conversion f
  assert.equal(r.reportedQuantities[0].normalizedValue,3.048);
  assert.equal(r.reportedQuantities[0].normalizedUnit,'m');
 });
+
+test('uses the IFC project unit assignment when an element quantity omits its unit override',()=>{
+ const body=[
+  "#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);",
+  "#2=IFCSIUNIT(*,.AREAUNIT.,.MILLI.,.SQUARE_METRE.);",
+  "#3=IFCUNITASSIGNMENT((#1,#2));",
+  "#4=IFCPROJECT('project-defaults',$,'Project',$,$,$,$,$,#3);",
+  "#10=IFCWALL('wall-defaults',$,'Wall',$,$,$,$,$,$);",
+  "#11=IFCRELDEFINESBYPROPERTIES('rel-defaults',$,$,$,(#10),#20);",
+  "#20=IFCELEMENTQUANTITY('qto-defaults',$,'BaseQuantities',$,$,(#21,#22));",
+  "#21=IFCQUANTITYLENGTH('Length',$,$,2000.,$);",
+  "#22=IFCQUANTITYAREA('Area',$,$,5000000.,$);"
+ ].join(String.fromCharCode(10));
+ const r=inspectIfc(wrap(body));
+ const byType=Object.fromEntries(r.reportedQuantities.map(q=>[q.quantityType,q]));
+ assert.equal(byType.length.normalizedValue,2);
+ assert.equal(byType.length.normalizedUnit,'m');
+ assert.equal(byType.area.normalizedValue,5);
+ assert.equal(byType.area.normalizedUnit,'m²');
+});
