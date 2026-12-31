@@ -45,6 +45,10 @@ function quantityRecordFromMeasurement({
     }
   }
 
+  if (!SUPPORTED_MEASUREMENT_METHODS.has(measurement.method)) {
+    throw new TypeError('unsupported measurement.method: ' + measurement.method);
+  }
+
   // Kernels commonly return a structured input object; retain every named
   // input instead of rejecting it or flattening away nested evidence.
   let inputs;
@@ -81,7 +85,9 @@ function quantityRecordFromMeasurement({
             ? 'bim_element_takeoff'
             : measurement.method === 'cad_geometry'
               ? 'cad_geometry'
-              : 'rule_based_calculation',
+              : measurement.method === 'pdf_structural_schedule_takeoff'
+                ? 'schedule_takeoff'
+                : 'rule_based_calculation',
       ruleId: measurement.ruleId,
       ruleVersion: measurement.ruleVersion,
       formula: measurement.formula,
