@@ -92,6 +92,10 @@ function createApp() {
 
   // API-level MMC AI entitlement: every engineering API requires a live demo or paid contractor subscription.
   function requireMmcAiApiAccess(req,res,next){
+    // BIM read routes have their own authenticated, project-membership and read-only gate above.
+    // Do not apply the general paid/demo entitlement a second time to those routes.
+    const apiParts=String(req.originalUrl||'').split('?')[0].toLowerCase().split('/').filter(Boolean);
+    if(apiParts[0]==='api' && apiParts[1]==='mmc-ai' && apiParts[2]==='projects' && apiParts[4]==='bim') return next();
     const A=require('./lib/auth');
     const {checkTrial}=require('./lib/mmc-ai-demo');
     A.requireAuth(req,res,(err)=>{
@@ -293,7 +297,8 @@ function createApp() {
 
   app.get(['/mmc-ai/connect', '/mmc-ai/connect/', '/mmc-ai/connect.html'], (req, res, next) => sendFromWeb('mmc-ai/connect.html', res, next));
 
-  app.get('/mmc-ai/bim-studio.html', requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/bim-studio.html', res, next));
+  // Any authenticated account may open the BIM viewer shell; BIM APIs enforce project membership and read-only access separately.
+  app.get('/mmc-ai/bim-studio.html', requireMmcAiLogin, (req, res, next) => sendFromWeb('mmc-ai/bim-studio.html', res, next));
 
   app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // Serve the current full MMC AI portal shell. The DXF reader is embedded
