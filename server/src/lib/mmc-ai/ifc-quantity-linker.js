@@ -2,7 +2,8 @@
 
 /**
  * Joins IFC tessellated geometry rows to the IFC STEP inventory and declared
- * IfcElementQuantity rows using GlobalId. Reported QTO and calculated mesh
+ * IfcElementQuantity rows using GlobalId, with same-file ExpressID fallback
+ * only when geometry has no GlobalId. Reported QTO and calculated mesh
  * measurements remain separate and never overwrite one another.
  */
 function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
@@ -29,7 +30,7 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
     rows.push(quantity);
     quantitiesByGuid.set(quantity.elementGuid, rows);
   }
-  let linkedElementCount = 0, reportedQuantityLinkCount = 0;
+  let linkedElementCount = 0, reportedQuantityLinkCount = 0, globalIdMatchCount = 0, expressIdFallbackCount = 0;
   const rows = geometryRows.map(row => {
     if (!row || typeof row !== 'object') throw new TypeError('geometry quantity row must be an object');
     // Prefer the globally unique IFC identity when supplied. If tessellation
@@ -39,10 +40,15 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       : Number.isInteger(row.expressID) ? (elementsById.get(row.expressID) || null) : null;
     const resolvedGuid = element?.guid || row.guid || null;
     const reported = resolvedGuid ? (quantitiesByGuid.get(resolvedGuid) || []) : [];
-    if (element) linkedElementCount++;
+    if (element) {
+      linkedElementCount++;
+      if (row.guid) globalIdMatchCount++;
+      else expressIdFallbackCount++;
+    }
     reportedQuantityLinkCount += reported.length;
     return {
       ...row,
+      ifcIdentityMatch: element ? (row.guid ? 'global-id' : 'same-file-express-id') : 'unmatched',
       ifcEntityId: element?.entityId ?? null,
       ifcType: element?.type || row.type || null,
       ifcName: element?.name || row.name || null,
@@ -57,6 +63,8 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       geometryRowCount: rows.length,
       inventoryElementCount: inspection.elements.length,
       linkedElementCount,
+      globalIdMatchCount,
+      expressIdFallbackCount,
       unlinkedGeometryCount: rows.length - linkedElementCount,
       reportedQuantityLinkCount,
       reportedQuantityCount: inspection.reportedQuantities.length,
