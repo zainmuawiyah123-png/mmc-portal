@@ -3166,7 +3166,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     h += '</tbody></table>';
     if (layerStats().length > 150) h += '<p class="note">يُعرض أول 150 طبقة فقط.</p>';
     const uncls = rows.filter(l => !l.cat || l.cat === 'unclassified').length;
-    $('layersBox').innerHTML = (S.kind === 'pdf' ? '<p class="note">ملفات PDF لا تحمل أسماء طبقات عادةً فتظهر <b>ألواناً</b> — عيّن لكل لون فئته. الطبقات غير المصنّفة <b>لا تُحسب ولا تُنمذج</b>' + (uncls ? ' (عددها الآن ' + uncls + ')' : '') + '.</p>' : '<p class="note">التصنيف تلقائي من أسماء الطبقات؛ عدّله هنا إن كان خاطئاً. غير المصنّف لا يُحسب ولا يُنمذج.</p>') + h;
+    $('layersBox').innerHTML = (S.kind === 'pdf' ? '<p class="note">إذا احتوى PDF على طبقات CAD محفوظة (OCG) فستظهر أسماؤها الأصلية؛ وإلا ستظهر ألوان PDF كأسماء بديلة. ظهور «غير مصنّف» يعني أن اسم الطبقة موجود لكن لم يُربط بفئة هندسية بعد. الطبقات غير المصنّفة <b>لا تُحسب ولا تُنمذج</b>' + (uncls ? ' (عددها الآن ' + uncls + ')' : '') + '.</p>' : '<p class="note">التصنيف تلقائي من أسماء الطبقات؛ عدّله هنا إن كان خاطئاً. غير المصنّف لا يُحسب ولا يُنمذج.</p>') + h;
     $('layersBox').querySelectorAll('select[data-layer]').forEach(sel => sel.addEventListener('change', onMapChange));
   }
   function onMapChange(ev) {
