@@ -247,3 +247,23 @@ test('IFC geometry preview and analysis are protected as Professional-only compu
  assert.match(unitHelper,/sourceIfcLengthUnit/);
  assert.match(unitHelper,/conversionStatus/);
 });
+
+test('IFC quantities keep element identity and IFC-reported QTO separate from calculated mesh geometry',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
+ const index=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-element-index.js'),'utf8');
+ assert.match(routes,/includeAllElements:true/);
+ assert.match(routes,/elementByGuid/);
+ assert.match(routes,/reportedByGuid/);
+ assert.match(routes,/ifcReportedQuantities/);
+ assert.match(routes,/semanticTakeoffStatus:'generic_geometry_only_requires_discipline_rule'/);
+ assert.match(routes,/approvedBoqModified:false/);
+ assert.match(index,/options\.includeAllElements\?elements/);
+});
+
+test('IFC clash UI displays metric clearance and inspectable spatial evidence',()=>{
+ assert.match(html,/Show spatial evidence \(coordinates \/ triangle pair\)/);
+ assert.match(html,/clearanceEvidence\.distance\*mapUnitToMetres/);
+ assert.match(html,/areaSquareMetres/);
+ assert.match(html,/coordinateUnit='projected map units'/);
+ assert.match(html,/mapUnitToMetres=Number\(dd\.summary\.clearance/);
+});
