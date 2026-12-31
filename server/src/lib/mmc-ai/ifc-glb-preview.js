@@ -13,18 +13,22 @@ async function getApi(){
 function align4(n){return (n+3)&~3;}
 function meshMeasures(positions,indices){
  let area=0,signedVolume=0;const edges=new Map();
+ const origin=indices.length>=3?[positions[indices[0]*3],positions[indices[0]*3+1],positions[indices[0]*3+2]]:[0,0,0];
  for(let i=0;i+2<indices.length;i+=3){
-  const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
-  const ax=positions[a],ay=positions[a+1],az=positions[a+2],bx=positions[b],by=positions[b+1],bz=positions[b+2],cx=positions[c],cy=positions[c+1],cz=positions[c+2];
+  const ia=indices[i]*3,ib=indices[i+1]*3,ic=indices[i+2]*3;
+  const ax=positions[ia],ay=positions[ia+1],az=positions[ia+2],bx=positions[ib],by=positions[ib+1],bz=positions[ib+2],cx=positions[ic],cy=positions[ic+1],cz=positions[ic+2];
   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
-  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-  area+=Math.hypot(nx,ny,nz)*0.5;
-  signedVolume+=(ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx))/6;
+  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,twiceArea=Math.hypot(nx,ny,nz);
+  if(!Number.isFinite(twiceArea)||twiceArea<1e-12)continue;
+  area+=twiceArea*0.5;
+  const ar=[ax-origin[0],ay-origin[1],az-origin[2]],br=[bx-origin[0],by-origin[1],bz-origin[2]],cr=[cx-origin[0],cy-origin[1],cz-origin[2]];
+  signedVolume+=(ar[0]*(br[1]*cr[2]-br[2]*cr[1])+ar[1]*(br[2]*cr[0]-br[0]*cr[2])+ar[2]*(br[0]*cr[1]-br[1]*cr[0]))/6;
   for(const [u,v] of [[indices[i],indices[i+1]],[indices[i+1],indices[i+2]],[indices[i+2],indices[i]]]){
-   const key=u<v?u+':'+v:v+':'+u;edges.set(key,(edges.get(key)||0)+1);
+   const key=u<v?u+':'+v:v+':'+u,edge=edges.get(key)||{count:0,orientation:0};edge.count++;edge.orientation+=u<v?1:-1;edges.set(key,edge);
   }
  }
- return {surfaceArea:area,closed:edges.size>0&&[...edges.values()].every(n=>n===2),volume:Math.abs(signedVolume),triangleCount:Math.floor(indices.length/3)};
+ const closed=edges.size>0&&[...edges.values()].every(edge=>edge.count===2&&edge.orientation===0);
+ return {surfaceArea:area,closed,volume:Math.abs(signedVolume),triangleCount:Math.floor(indices.length/3)};
 }
 function buildGlb(meshes){
  const chunks=[],views=[],accessors=[],gltfMeshes=[],nodes=[],materials=[],materialMap=new Map();let offset=0;
