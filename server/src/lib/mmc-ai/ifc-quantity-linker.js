@@ -180,6 +180,13 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
     }
     reportedQuantityLinkCount += reported.length;
     const semanticTakeoff = deriveConservativeSemanticTakeoff(element, inspection);
+    const ifcVoidOpenings = Array.isArray(element?.voidOpenings) ? element.voidOpenings : [];
+    if (semanticTakeoff && ifcVoidOpenings.length) {
+      semanticTakeoff.openingCount = ifcVoidOpenings.length;
+      semanticTakeoff.openingDeductionStatus = 'reported-by-IFCRELVOIDSELEMENT-not-deducted';
+      semanticTakeoff.deductionsApplied = false;
+      semanticTakeoff.limitations = [...(semanticTakeoff.limitations || []), 'IFCRELVOIDSELEMENT openings are linked as evidence but are not deducted: opening geometry and the applicable contract measurement convention must be validated first.'];
+    }
     return {
       ...row,
       ifcIdentityMatch: element ? (row.guid ? 'global-id' : 'same-file-express-id') : 'unmatched',
@@ -187,6 +194,7 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       ifcType: element?.type || row.type || null,
       ifcName: element?.name || row.name || null,
       ifcPropertySets: element?.propertySets || [],
+      ifcVoidOpenings,
       ifcReportedQuantities: reported,
       semanticTakeoff,
       semanticTakeoffStatus: semanticTakeoff?.status || 'generic_geometry_only_requires_discipline_rule'
