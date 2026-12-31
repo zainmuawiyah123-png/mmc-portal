@@ -14,7 +14,7 @@ function detectClashes(meshesA,meshesB,limits={}){
  const maxTests=Math.max(1000,Math.min(1000000,Number(limits.maxTriangleTests)||250000)),maxPairs=Math.max(1,Math.min(10000,Number(limits.maxElementPairs)||2000));
  const elements=new Map(),a=meshesA.map(m=>({...m,bounds:bounds(m)})),b=meshesB.map(m=>({...m,bounds:bounds(m)}));let triangleTests=0,broadPairs=0,limited=false;
  outer: for(const left of a){for(const right of b){
-  if(left.expressID===right.expressID||!overlaps(left.bounds,right.bounds))continue;
+  if(!overlaps(left.bounds,right.bounds))continue;
   if(broadPairs>=maxPairs){limited=true;break outer;}broadPairs++;
   let hit=0,evidence=null;
   const leftCount=Math.floor(left.indices.length/3),rightCount=Math.floor(right.indices.length/3);
@@ -26,7 +26,7 @@ function detectClashes(meshesA,meshesB,limits={}){
     if(triangleIntersection(ta,tb)){hit++;evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb};break;}
    }
   }
-  if(hit){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,type:left.type,name:left.name},elementB:{expressID:right.expressID,type:right.type,name:right.name},intersectionEvidence:evidence,intersectingTrianglePairs:hit,classification:'surface-intersection',requiresEngineeringReview:true});}
+  if(hit){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,intersectingTrianglePairs:hit,classification:'surface-intersection',requiresEngineeringReview:true});}
   if(elements.size>=maxPairs){limited=true;break outer;}
  }}
  const clashes=[...elements.values()];
