@@ -13,7 +13,7 @@ function triangleBounds(t){return [0,1,2].map(k=>[Math.min(t[0][k],t[1][k],t[2][
 function aggregateElements(meshes){
  const groups=new Map();
  for(const m of meshes){let g=groups.get(m.expressID);if(!g){g={expressID:m.expressID,guid:m.guid||null,type:m.type,name:m.name,parts:[],vertexCount:0,indexCount:0,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};groups.set(m.expressID,g);}g.guid=g.guid||m.guid||null;g.parts.push(m);g.vertexCount+=m.positions.length/3;g.indexCount+=m.indices.length;for(let k=0;k<3;k++){g.min[k]=Math.min(g.min[k],m.min[k]);g.max[k]=Math.max(g.max[k],m.max[k]);}}
- return [...groups.values()].map(g=>{const positions=new Float32Array(g.vertexCount*3),indices=new Uint32Array(g.indexCount);let po=0,io=0,vo=0;for(const p of g.parts){positions.set(p.positions,po);po+=p.positions.length;for(let i=0;i<p.indices.length;i++)indices[io++]=p.indices[i]+vo;vo+=p.positions.length/3;}return {...g,positions,indices,bounds:g.min.map((v,k)=>[v,g.max[k]]),closed:closedMesh(positions,indices)};});
+ return [...groups.values()].map(g=>{const positions=new Float64Array(g.vertexCount*3),indices=new Uint32Array(g.indexCount);let po=0,io=0,vo=0;for(const p of g.parts){positions.set(p.positions,po);po+=p.positions.length;for(let i=0;i<p.indices.length;i++)indices[io++]=p.indices[i]+vo;vo+=p.positions.length/3;}return {...g,positions,indices,bounds:g.min.map((v,k)=>[v,g.max[k]]),closed:closedMesh(positions,indices)};});
 }
 function closedMesh(positions,indices){
  const scale=Math.max(1,...[0,1,2].map(k=>{let lo=Infinity,hi=-Infinity;for(let i=k;i<positions.length;i+=3){lo=Math.min(lo,positions[i]);hi=Math.max(hi,positions[i]);}return hi-lo;})),tol=scale*1e-7,ids=new Map(),edges=new Map();
