@@ -87,3 +87,47 @@ test('rejects invalid clearance rather than silently coercing it', async () => {
     assertSharedCoordinateReference: () => ({}), applyMapConversionToMeshes: () => ({})
   }), /Clearance/);
 });
+
+
+test('rejects pairwise coordinate registrations that disagree for the same discipline model', async () => {
+  const { models, buffers } = fixtures();
+  let call = 0;
+  await assert.rejects(detectDisciplineClashMatrix({
+    models, buffers,
+    convertIfcToGlb: async () => ({ geometryMeshes: [], summary: { triangleCount: 0, limited: false } }),
+    assertSharedCoordinateReference: (a, b) => {
+      call++;
+      const shift = call === 3 ? 999 : 100;
+      return {
+        targetCrs: 'EPSG:1234', mapUnitToMetres: 1,
+        mapConversionA: [a.id === 'model-0' ? 100 : a.id === 'model-1' ? 200 : shift, 0, 0, 1, 0, 1],
+        mapConversionB: [b.id === 'model-0' ? 100 : b.id === 'model-1' ? 200 : shift, 0, 0, 1, 0, 1]
+      };
+    },
+    applyMapConversionToMeshes: () => ({ applied: true }),
+    detectClashes: () => ({ clashes: [], summary: { clashCount: 0, limitations: [], limited: false } })
+  }), /Inconsistent IFC map conversion/);
+});
+
+test('marks each comparison and the matrix incomplete when any source geometry was truncated', async () => {
+  const { models, buffers } = fixtures();
+  const result = await detectDisciplineClashMatrix({
+    models, buffers,
+    convertIfcToGlb: async buffer => ({
+      geometryMeshes: [{ id: buffer.toString() }],
+      summary: { triangleCount: 12, limited: buffer.toString() === 'IFC-2' }
+    }),
+    assertSharedCoordinateReference: (a, b) => ({
+      targetCrs: 'EPSG:1234', mapUnitToMetres: 1,
+      mapConversionA: [0, 0, 0, 1, 0, 1], mapConversionB: [0, 0, 0, 1, 0, 1]
+    }),
+    applyMapConversionToMeshes: () => ({ applied: true }),
+    detectClashes: () => ({ clashes: [], summary: { clashCount: 0, limitations: [], limited: false } })
+  });
+  assert.equal(result.summary.limited, true);
+  assert.equal(result.comparisons.length, 3);
+  assert.deepEqual(result.comparisons.map(pair => pair.summary.limited), [false, true, true]);
+  assert.ok(result.comparisons.filter(pair => pair.summary.limited).every(pair =>
+    pair.summary.limitations.some(message => message.includes('truncated'))
+  ));
+});
