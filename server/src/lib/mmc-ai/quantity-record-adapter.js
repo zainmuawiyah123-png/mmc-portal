@@ -2,6 +2,32 @@
 
 const { createQuantityRecord } = require('./quantity-record');
 
+const SUPPORTED_MEASUREMENT_METHODS = new Set([
+  'average_end_area', 'prismoidal',
+  'rectangular_prism_with_explicit_void_deductions',
+  'bar_bending_schedule_theoretical_unit_weight',
+  'rectangular_slab_uniform_spacing_geometric_estimate',
+  'isolated_rectangular_footing_explicit_geometry',
+  'rectangular_column_explicit_schedule_estimate',
+  'rectangular_beam_explicit_schedule_estimate',
+  'rectangular_concrete_wall_with_explicit_opening_deductions',
+  'straight_flight_stair_waist_plus_triangular_step_prisms',
+  'rectangular_retaining_wall_stem_and_base',
+  'classified_wall_area_with_opening_deductions',
+  'straight_rectangular_duct_external_surface',
+  'measured_route_segments_with_explicit_allowance',
+  'classified_finish_surface_area',
+  'explicit_schedule_item_count',
+  'classified_symbol_or_schedule_aggregation',
+  'pipe_centerline_length_and_cylindrical_surface',
+  'cable_schedule_route_length',
+  'cable_tray_route_length_and_plan_cover',
+  'pdf_structural_schedule_takeoff',
+  'explicit schedule dimensions; net geometric volume',
+  'scheduled cut lengths; theoretical mass only; no laps, chairs, couplers, or waste.',
+  'bim_element_takeoff', 'cad_geometry'
+]);
+
 /**
  * Connect deterministic measurement output to the canonical auditable
  * quantity model. Explicit source drawing references remain mandatory.
@@ -24,7 +50,7 @@ function quantityRecordFromMeasurement({
   let inputs;
   if (Array.isArray(measurement.inputs)) inputs = measurement.inputs.map(input => ({ ...input }));
   else if (measurement.inputs && typeof measurement.inputs === 'object') {
-    inputs = Object.entries(measurement.inputs).map(([field, value]) => ({ field, value }));
+    inputs = Object.entries(measurement.inputs).map(([name, value]) => ({ name, value }));
   } else inputs = [];
   if (!inputs.length) throw new TypeError('measurement must retain its explicit calculation inputs');
 
