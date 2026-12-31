@@ -80,13 +80,18 @@ function aggregateElements(meshes){
  const groups=new Map();
  for(const m of meshes){
   if(!Number.isSafeInteger(m.expressID)||m.expressID<=0)throw new TypeError('Every IFC geometry fragment must have a positive ExpressID.');
-  if(!m.positions||!m.indices||!Array.isArray(m.min)||!Array.isArray(m.max)||m.min.length!==3||m.max.length!==3)throw new TypeError('IFC geometry fragment is missing positions, indices or 3D bounds.');
+  if(!m.positions||!m.indices||!Number.isSafeInteger(m.positions.length)||m.positions.length<9||m.positions.length%3!==0||!Number.isSafeInteger(m.indices.length)||m.indices.length<3||m.indices.length%3!==0)throw new TypeError('IFC geometry fragment must contain complete triangle positions and indices.');
+  const vertexCount=m.positions.length/3;
+  const fragmentMin=[Infinity,Infinity,Infinity],fragmentMax=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<m.positions.length;i++){const value=m.positions[i];if(!Number.isFinite(value))throw new TypeError('IFC geometry fragment contains non-finite vertex coordinates.');const axis=i%3;fragmentMin[axis]=Math.min(fragmentMin[axis],value);fragmentMax[axis]=Math.max(fragmentMax[axis],value);}
+  for(let i=0;i<m.indices.length;i++){const index=m.indices[i];if(!Number.isSafeInteger(index)||index<0||index>=vertexCount)throw new TypeError('IFC geometry fragment contains an out-of-range triangle index.');}
   let g=groups.get(m.expressID);
   if(!g){g={expressID:m.expressID,guid:m.guid||null,type:m.type,name:m.name,parts:[],vertexCount:0,indexCount:0,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};groups.set(m.expressID,g);}
   if(g.guid&&m.guid&&g.guid!==m.guid)throw new Error('IFC element GlobalId is inconsistent across clash geometry fragments.');
   if(g.type&&m.type&&g.type!==m.type)throw new Error('IFC element type is inconsistent across clash geometry fragments.');
-  g.guid=g.guid||m.guid||null;g.parts.push(m);g.vertexCount+=m.positions.length/3;g.indexCount+=m.indices.length;
-  for(let k=0;k<3;k++){if(!Number.isFinite(m.min[k])||!Number.isFinite(m.max[k])||m.min[k]>m.max[k])throw new TypeError('IFC geometry fragment has invalid 3D bounds.');g.min[k]=Math.min(g.min[k],m.min[k]);g.max[k]=Math.max(g.max[k],m.max[k]);}
+  g.guid=g.guid||m.guid||null;g.parts.push(m);g.vertexCount+=vertexCount;g.indexCount+=m.indices.length;
+  // Derive broad-phase bounds from validated vertices, not stale converter metadata.
+  for(let k=0;k<3;k++){g.min[k]=Math.min(g.min[k],fragmentMin[k]);g.max[k]=Math.max(g.max[k],fragmentMax[k]);}
  }
  return [...groups.values()].map(g=>{const positions=new Float64Array(g.vertexCount*3),indices=new Uint32Array(g.indexCount);let po=0,io=0,vo=0;for(const p of g.parts){positions.set(p.positions,po);po+=p.positions.length;for(let i=0;i<p.indices.length;i++)indices[io++]=p.indices[i]+vo;vo+=p.positions.length/3;}return {...g,positions,indices,bounds:g.min.map((v,k)=>[v,g.max[k]]),closed:closedMesh(positions,indices)};});
 }
