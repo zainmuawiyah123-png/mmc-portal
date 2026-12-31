@@ -82,3 +82,26 @@ test('refuses conflicting explicit wall dimensions',()=>{
  assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
  assert.ok(result.rows[0].semanticTakeoff.missingEvidence.includes('conflicting-explicit-length-properties'));
 });
+
+test('derives conservative gross slab plan area and volume from explicit IFC dimensions',()=>{
+ const inspection={lengthUnit:'mm',elements:[{entityId:93,guid:'slab-93',type:'IFCSLAB',propertySets:[{name:'Pset_SlabCommon',properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:8000}},
+  {name:'Width',value:{type:'IFCLENGTHMEASURE',value:6000}},
+  {name:'Thickness',value:{type:'IFCLENGTHMEASURE',value:250}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:93,guid:'slab-93',volume:11.8}],inspection});
+ const takeoff=result.rows[0].semanticTakeoff;
+ assert.equal(takeoff.status,'calculated-gross-slab-only-openings-and-voids-not-deducted');
+ assert.equal(takeoff.grossAreaM2,48);
+ assert.equal(takeoff.grossVolumeM3,12);
+ assert.equal(takeoff.deductionsApplied,false);
+ assert.equal(takeoff.reviewRequired,true);
+});
+test('does not calculate slab takeoff without an explicit thickness',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:94,guid:'slab-94',type:'IFCSLAB',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:8}},
+  {name:'Width',value:{type:'IFCLENGTHMEASURE',value:6}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:94,guid:'slab-94',dimensions:[8,6,0.25]}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
+});
