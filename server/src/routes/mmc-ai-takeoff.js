@@ -111,8 +111,8 @@ router.get('/projects/:projectId/takeoff/runs/:runId/layers',wrap(async(req,res)
  if(!run)throw E.notFound('نتيجة الحصر غير موجودة.');
  const items=db.prepare('SELECT entity_type,layer_name,quantity,unit,detail_json FROM ai_takeoff_items WHERE run_id=? ORDER BY entity_index').all(run.id)
   .map(item=>({...item,detail:JSON.parse(item.detail_json)}));
- const nativeLayers=summarizeTakeoffLayers(items);
  const state=loadRunLayerState(db,run.id);
+ const nativeLayers=summarizeTakeoffLayers(items,state.nativeDefinitions);
  const layers=[...nativeLayers,...state.layers];
  res.setHeader('Cache-Control','no-store');
  res.json({runId:run.id,layers,assignments:state.assignments,notice:'أسماء الطبقات الأصلية محفوظة كما وردت في DXF؛ الطبقات المنشأة والتصنيفات تنظيمية ولا تغير هندسة المصدر.'});
@@ -121,10 +121,10 @@ router.get('/projects/:projectId/takeoff/runs/:runId/layers',wrap(async(req,res)
 function loadRunLayerState(db,runId){
  const run=db.prepare('SELECT summary_json FROM ai_takeoff_runs WHERE id=?').get(runId);
  const summary=JSON.parse(run.summary_json||'{}');
- return {summary,layers:Array.isArray(summary.mmcLayerOverlay)?summary.mmcLayerOverlay:[],assignments:Array.isArray(summary.mmcLayerAssignments)?summary.mmcLayerAssignments:[]};
+ return {summary,layers:Array.isArray(summary.mmcLayerOverlay)?summary.mmcLayerOverlay:[],assignments:Array.isArray(summary.mmcLayerAssignments)?summary.mmcLayerAssignments:[],nativeDefinitions:summary.mmcNativeLayerDefinitions&&typeof summary.mmcNativeLayerDefinitions==='object'?summary.mmcNativeLayerDefinitions:{}};
 }
 function saveRunLayerState(db,projectId,runId,userId,state,action){
- db.prepare('UPDATE ai_takeoff_runs SET summary_json=? WHERE id=?').run(JSON.stringify({...state.summary,mmcLayerOverlay:state.layers,mmcLayerAssignments:state.assignments}),runId);
+ db.prepare('UPDATE ai_takeoff_runs SET summary_json=? WHERE id=?').run(JSON.stringify({...state.summary,mmcLayerOverlay:state.layers,mmcLayerAssignments:state.assignments,mmcNativeLayerDefinitions:state.nativeDefinitions}),runId);
  db.prepare('INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json) VALUES(?,?,?,?,?,?,?)')
  .run(uid('aial_'),projectId,userId,action,'takeoff_run',runId,JSON.stringify({userLayers:state.layers.length,assignments:state.assignments.length}));
 }
@@ -133,8 +133,9 @@ router.post('/projects/:projectId/takeoff/runs/:runId/layers',wrap(async(req,res
  const db=getDB(),run=db.prepare('SELECT id FROM ai_takeoff_runs WHERE id=? AND project_id=?').get(req.params.runId,req.params.projectId);
  if(!run)throw E.notFound('نتيجة الحصر غير موجودة.');
  const state=loadRunLayerState(db,run.id);
- const nativeNames=db.prepare('SELECT DISTINCT layer_name FROM ai_takeoff_items WHERE run_id=?').all(run.id).map(x=>String(x.layer_name||'0').toLocaleLowerCase('en-US'));
- if(nativeNames.includes(String(req.body?.name||'').trim().toLocaleLowerCase('en-US')))throw E.validation('اسم الطبقة موجود ضمن طبقات CAD الأصلية.');
+ const nativeItems=db.prepare('SELECT DISTINCT layer_name FROM ai_takeoff_items WHERE run_id=?').all(run.id).map(x=>({layer_name:String(x.layer_name||'0')}));
+ const nativeNames=summarizeTakeoffLayers(nativeItems,state.nativeDefinitions).map(x=>x.name.toLocaleLowerCase('en-US'));
+ if(nativeNames.includes(String(req.body?.name||'').trim().toLocaleLowerCase('en-US'))||state.layers.some(x=>x.name.toLocaleLowerCase('en-US')===String(req.body?.name||'').trim().toLocaleLowerCase('en-US')))throw E.validation('اسم الطبقة موجود بالفعل.');
  try{state.layers=createUserLayer(state.layers,req.body||{});}catch(err){throw E.validation(err.message);}
  saveRunLayerState(db,req.params.projectId,run.id,req.user.id,state,'takeoff_layer_created');
  res.status(201).json({layers:state.layers});
@@ -144,9 +145,20 @@ router.patch('/projects/:projectId/takeoff/runs/:runId/layers/:layerId',wrap(asy
  const db=getDB(),run=db.prepare('SELECT id FROM ai_takeoff_runs WHERE id=? AND project_id=?').get(req.params.runId,req.params.projectId);
  if(!run)throw E.notFound('نتيجة الحصر غير موجودة.');
  const state=loadRunLayerState(db,run.id);
- try{state.layers=updateLayer(state.layers,req.params.layerId,req.body||{});}catch(err){throw E.validation(err.message);}
+ const items=db.prepare('SELECT entity_type,layer_name,quantity,unit,detail_json FROM ai_takeoff_items WHERE run_id=? ORDER BY entity_index').all(run.id).map(item=>({...item,detail:JSON.parse(item.detail_json)}));
+ const nativeLayers=summarizeTakeoffLayers(items,state.nativeDefinitions);
+ const catalog=[...nativeLayers,...state.layers];
+ let updated;
+ try{updated=updateLayer(catalog,req.params.layerId,req.body||{});}catch(err){throw E.validation(err.message);}
+ const changed=updated.find(layer=>layer.id===req.params.layerId);
+ if(changed?.source==='native_dxf_layer'){
+  const sourceKey=String(changed.sourceName||'').toLocaleLowerCase('en-US');
+  state.nativeDefinitions={...state.nativeDefinitions,[sourceKey]:{name:changed.name,visible:changed.visible,color:changed.color,classification:changed.classification}};
+ }else{
+  state.layers=updated.filter(layer=>layer.source==='user');
+ }
  saveRunLayerState(db,req.params.projectId,run.id,req.user.id,state,'takeoff_layer_updated');
- res.json({layers:state.layers});
+ res.json({layers:updated});
 }));
 router.delete('/projects/:projectId/takeoff/runs/:runId/layers/:layerId',wrap(async(req,res)=>{
  const m=requireMember(req);if(!['owner','project_manager','engineer','quantity_surveyor'].includes(m.role))throw E.forbidden('لا تملك صلاحية حذف الطبقات.');
