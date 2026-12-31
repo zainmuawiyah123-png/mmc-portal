@@ -4,17 +4,13 @@ const assert=require('node:assert/strict');
 const {assertSharedCoordinateReference,normalizeReference,extractRegistration,applyMapConversionToMeshes}=require('../src/lib/mmc-ai/ifc-coordinate-registration');
 
 function ifc({crs='EPSG:1234',east=100,north=200,height=0,axisA=1,axisO=0,scale=1,mapUnit='#4',unitPrefix='$'}={}) {
- return \`ISO-10303-21;
-HEADER;
-FILE_SCHEMA(('IFC4'));
-ENDSEC;
-DATA;
-#1=IFCPROJECTEDCRS('\${crs}',$,$,$,$,$,\${mapUnit});
-#2=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,$,$);
-#3=IFCMAPCONVERSION(#2,#1,\${east},\${north},\${height},\${axisA},\${axisO},\${scale});
-#4=IFCSIUNIT(*,.LENGTHUNIT.,\${unitPrefix},.METRE.);
-ENDSEC;
-END-ISO-10303-21;\`;
+ return [
+  'ISO-10303-21;','HEADER;',"FILE_SCHEMA(('IFC4'));",'ENDSEC;','DATA;',
+  "#1=IFCPROJECTEDCRS('"+crs+"',$,$,$,$,$,"+mapUnit+");",
+  "#2=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,$,$);",
+  '#3=IFCMAPCONVERSION(#2,#1,'+[east,north,height,axisA,axisO,scale].join(',')+');',
+  '#4=IFCSIUNIT(*,.LENGTHUNIT.,'+unitPrefix+',.METRE.);','ENDSEC;','END-ISO-10303-21;'
+ ].join('\n');
 }
 const model={model_reference:'Project CRS / Origin 01'};
 function captureError(fn){try{fn();}catch(error){return error;}throw new Error('Expected operation to throw.');}
