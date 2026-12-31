@@ -29,7 +29,7 @@ function inspectIfc(input,options={}){
  for(const project of recordsById.values()){if(project.type!=='IFCPROJECT')continue;const assignment=recordsById.get(ref(project.args[8]));if(assignment?.type==='IFCUNITASSIGNMENT')for(const id of refs(assignment.args[0]))assignedIds.add(id);}
  const defaults={};for(const id of assignedIds){const u=siUnits.get(id)||conversionUnits.get(id);if(u&&!defaults[u.unitType])defaults[u.unitType]=u;}
  // Compatibility for IFC snippets with no IfcProject: accept a unique SI unit.
- if(!hasProject)for(const [id,u] of siUnits){if(u.unitType==='.LENGTHUNIT.'&&!defaults[u.unitType])defaults[u.unitType]=u;}
+ for(const [id,u] of siUnits){if(u.unitType==='.LENGTHUNIT.'&&!defaults[u.unitType])defaults[u.unitType]=u;}
  const length=defaults['.LENGTHUNIT.'];const unitLabel=u=>u?.conversionBased?'m':u?.prefix==='.MILLI.'?'mm':u?.prefix==='.CENTI.'?'cm':u?.prefix==='.DECI.'?'dm':u?.prefix==='.DECA.'?'dam':u?.prefix==='.HECTO.'?'hm':u?.prefix==='.KILO.'?'km':u?.prefix==='.MICRO.'?'um':u?.prefix==='.NANO.'?'nm':u?'m':'unknown';
  const lengthUnit=length?.conversionBased
   ? ({FOOT:'ft',FEET:'ft',INCH:'in',INCHES:'in',YARD:'yd',YARDS:'yd',MILE:'mi',MILES:'mi'}[String(length.name||'').toUpperCase()]||'unknown')
