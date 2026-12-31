@@ -96,6 +96,13 @@ function createApp() {
     // Do not apply the general paid/demo entitlement a second time to those routes.
     const apiParts=String(req.originalUrl||'').split('?')[0].toLowerCase().split('/').filter(Boolean);
     if(apiParts[0]==='api' && apiParts[1]==='mmc-ai' && apiParts[2]==='projects' && apiParts[4]==='bim') return next();
+    // Authenticated standard accounts need the membership-filtered project list for the BIM viewer.
+    if(req.method==='GET' && apiParts.join('/')==='api/mmc-ai/projects') {
+      const A=require('./lib/auth');
+      return A.requireAuth(req,res,(err)=>err
+        ? res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لمشاهدة مشاريع BIM.'}})
+        : next());
+    }
     const A=require('./lib/auth');
     const {checkTrial}=require('./lib/mmc-ai-demo');
     A.requireAuth(req,res,(err)=>{
