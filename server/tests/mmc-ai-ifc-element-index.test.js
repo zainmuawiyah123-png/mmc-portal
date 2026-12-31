@@ -4,3 +4,25 @@ const wrap=b=>"ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n"
 test('indexes IFC product identity, placement, representation and units',()=>{const r=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n#2=IFCCARTESIANPOINT((0.,0.,0.));\n#3=IFCAXIS2PLACEMENT3D(#2,$,$);\n#4=IFCPRODUCTDEFINITIONSHAPE($,$,());\n#5=IFCWALL('2XQ$n5SLP5MBLyLNEw7z3A',#99,'External wall','Wall description','Masonry',#3,#4,'W-01',.STANDARD.);\n#6=IFCBUILDINGSTOREY('storey',#99,'Level 01',$,$,#3,$,$,.ELEMENT.,3.0);"));assert.equal(r.schema,'IFC4');assert.equal(r.elementCount,1);const e=r.elements[0];assert.equal(e.guid,'2XQ$n5SLP5MBLyLNEw7z3A');assert.equal(e.name,'External wall');assert.equal(e.objectType,'Masonry');assert.equal(e.placementRef,3);assert.equal(e.representationRef,4);assert.equal(e.predefinedType,'STANDARD');assert.equal(r.lengthUnit,'mm');assert.equal(r.spatialStructure[0].name,'Level 01');assert.equal(r.capabilities.clashDetection,false);});
 test('handles nested STEP args and escaped apostrophes',()=>{const r=inspectIfc(wrap("#1=IFCWALL('g',#2,'Wall''s name','description (nested)','type',#3,#4,$,.NOTDEFINED.);"));assert.equal(r.elements[0].name,"Wall's name");assert.equal(r.elements[0].description,'description (nested)');});
 test('rejects a broken STEP envelope',()=>assert.throws(()=>inspectIfc('not an IFC file'),/Invalid IFC STEP envelope/));
+
+
+test('extracts IFC reported physical quantities using schema-specific value attributes',()=>{
+ const body=[
+ "#1=IFCWALL('wall-guid',$,'Wall',$,$,$,$,$,$);",
+ "#2=IFCRELDEFINESBYPROPERTIES('rel-guid',$,$,$,(#1),#20);",
+ "#20=IFCELEMENTQUANTITY('qto-guid',$,'BaseQuantities',$,$,(#21,#22,#23,#24,#25,#26));",
+ "#21=IFCQUANTITYLENGTH('Length',$,$,12.5,$);",
+ "#22=IFCQUANTITYAREA('Area',$,$,25.5,$);",
+ "#23=IFCQUANTITYVOLUME('Volume',$,$,7.25,$);",
+ "#24=IFCQUANTITYCOUNT('Count',$,4,$);",
+ "#25=IFCQUANTITYWEIGHT('Weight',$,$,900.0,$);",
+ "#26=IFCQUANTITYTIME('Time',$,$,3.5,$);"
+ ].join('\\n');
+ const r=inspectIfc(wrap(body));
+ assert.equal(r.reportedQuantities.length,6);
+ const byType=Object.fromEntries(r.reportedQuantities.map(q=>[q.quantityType,q]));
+ assert.equal(byType.length.value,12.5);assert.equal(byType.area.value,25.5);assert.equal(byType.volume.value,7.25);
+ assert.equal(byType.count.value,4);assert.equal(byType.count.unitRef,null);
+ assert.equal(byType.weight.value,900);assert.equal(byType.time.value,3.5);
+ assert.ok(r.reportedQuantities.every(q=>q.elementGuid==='wall-guid'&&q.approved===false));
+});
