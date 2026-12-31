@@ -26,3 +26,10 @@ test('extracts IFC reported physical quantities using schema-specific value attr
  assert.equal(byType.weight.value,900);assert.equal(byType.time.value,3.5);
  assert.ok(r.reportedQuantities.every(q=>q.elementGuid==='wall-guid'&&q.approved===false));
 });
+
+test('reads SI length units from parsed IFC records and handles absent prefixes',()=>{
+ const mm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);"));
+ const cm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.);"));
+ const m=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);"));
+ assert.equal(mm.lengthUnit,'mm');assert.equal(cm.lengthUnit,'cm');assert.equal(m.lengthUnit,'m');
+});
