@@ -29,6 +29,25 @@ test('extracts IFC reported physical quantities using schema-specific value attr
  assert.equal(r.reportedQuantities.find(q=>q.quantityType==='count').unitResolution,'not-applicable');
 });
 
+test('does not guess a project length unit when multiple length units are assigned',()=>{
+ const r=inspectIfc(wrap([
+  "#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);",
+  "#2=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);",
+  "#3=IFCUNITASSIGNMENT((#1,#2));",
+  "#4=IFCPROJECT('project-ambiguous',$,'Project',$,$,$,$,$,#3);"
+ ].join('\\n')));
+ assert.equal(r.lengthUnit,'unknown');
+ assert.equal(r.lengthUnitToMetres,null);
+});
+test('does not guess a project unit when IfcProject references a missing unit assignment',()=>{
+ const r=inspectIfc(wrap([
+  "#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);",
+  "#2=IFCPROJECT('project-missing',$,'Project',$,$,$,$,$,#99);"
+ ].join('\\n')));
+ assert.equal(r.lengthUnit,'unknown');
+ assert.equal(r.lengthUnitToMetres,null);
+});
+
 test('reads SI length units from parsed IFC records and handles absent prefixes',()=>{
  const mm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n#3=IFCPROJECT('project-mm',$,'Project',$,$,$,$,$,#2);"));
  const cm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n#3=IFCPROJECT('project-cm',$,'Project',$,$,$,$,$,#2);"));
