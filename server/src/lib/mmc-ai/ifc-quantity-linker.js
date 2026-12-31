@@ -143,7 +143,7 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       reportedQuantityCount: inspection.reportedQuantities.length,
       semanticDisciplineTakeoffCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.status.startsWith('calculated-')).length,
       semanticDisciplineReviewRequiredCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.reviewRequired).length,
-      semanticTakeoffNotCalculatedCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.status !== 'calculated-gross-only-opening-deductions-not-applied').length,
+      semanticTakeoffNotCalculatedCount: rows.filter(row => row.semanticTakeoff && !row.semanticTakeoff.status.startsWith('calculated-')).length,
       reportedAndCalculatedKeptSeparate: true
     }
   };
