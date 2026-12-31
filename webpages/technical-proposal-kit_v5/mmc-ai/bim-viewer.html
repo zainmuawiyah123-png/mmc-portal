@@ -45,6 +45,23 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
   <div id="elementProperties" class="note" style="margin-top:10px">اختر عنصراً لعرض خصائصه الكاملة.</div>
  </div>
 </section>
+<section class="card">
+ <h2 style="margin-top:0">حصر الكميات الهندسية من IFC</h2>
+ <p class="note">يعرض كميات IFC المبلّغ عنها وقياسات الشبكة الهندسية كلٌّ على حدة. النتائج أولية وتحتاج مراجعة مهندس، ولا تُعتمد تلقائياً في BOQ.</p>
+ <button id="calculateQuantities" type="button" disabled>حساب كميات النموذج المحدد</button>
+ <div id="quantityResults" class="note" style="margin-top:10px">اختر نموذج IFC ثم شغّل الحصر.</div>
+</section>
+<section class="card">
+ <h2 style="margin-top:0">كشف التعارضات بين التخصصات</h2>
+ <p class="note">اختر نموذجاً واحداً لكل تخصص. تُطبّق تحويلات MapConversion المعلنة؛ ولا يعني ذلك التحقق المساحي الميداني من صحة CRS.</p>
+ <div class="row">
+  <label>Architecture <select id="clashArchitecture"><option value="">اختر نموذج IFC</option></select></label>
+  <label>Structural <select id="clashStructural"><option value="">اختر نموذج IFC</option></select></label>
+  <label>HVAC <select id="clashHvac"><option value="">اختر نموذج IFC</option></select></label>
+  <button id="runClashMatrix" type="button" disabled>تشغيل مصفوفة التعارضات</button>
+ </div>
+ <div id="clashResults" class="note" style="margin-top:10px">يتطلب التشغيل ثلاثة نماذج IFC مختلفة.</div>
+</section>
 </main>
 <script>
 (()=>{
@@ -52,6 +69,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  async function api(url){const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error?.message||'تعذر تحميل البيانات ('+r.status+')');return d;}
  function status(s){$('status').textContent=s;}
+ const pretty=(target,value)=>{target.innerHTML='<pre>'+esc(JSON.stringify(value,null,2))+'</pre>';};
+ function refreshAnalysisControls(){
+  const current=state.models.find(x=>x.id===$('model').value);
+  $('calculateQuantities').disabled=!current||current.model_format!=='ifc';
+  const fields=[['clashArchitecture',['architecture','architectural']],['clashStructural',['structural']],['clashHvac',['hvac','mechanical']]];
+  for(const [id,aliases] of fields){const sel=$(id),prior=sel.value;sel.innerHTML='<option value="">اختر نموذج IFC</option>';state.models.filter(m=>m.model_format==='ifc'&&aliases.includes(String(m.discipline||'').toLowerCase())).forEach(m=>sel.add(new Option(m.original_name,m.id)));if([...sel.options].some(o=>o.value===prior))sel.value=prior;}
+  const selected=fields.map(([id])=>$(id).value).filter(Boolean);
+  $('runClashMatrix').disabled=selected.length!==3||new Set(selected).size!==3;
+ }
  function renderGeometry(preview){
   const host=$('viewer');host.innerHTML='<canvas aria-label="معاينة ثلاثية الأبعاد للنموذج" style="width:100%;height:100%;display:block;touch-action:none"></canvas><div style="position:absolute;bottom:12px;left:12px;background:#102640dd;color:white;padding:6px 10px;border-radius:7px;font-size:12px">اسحب للدوران · عجلة الفأرة للتكبير</div>';host.style.position='relative';
   const canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d');let yaw=.65,pitch=-.35,zoom=1,drag=null,triangles=[];
@@ -78,7 +104,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
   sel.innerHTML='<option value="">اختر النموذج</option>';
   state.models.forEach(m=>sel.add(new Option(m.original_name+' ('+String(m.model_format).toUpperCase()+')',m.id)));
   sel.disabled=!state.models.length;
-  status(state.models.length?'تم تحميل '+state.models.length+' نموذج. اختر نموذجاً للمشاهدة.':'لا توجد نماذج BIM محفوظة في هذا المشروع.');
+  status(state.models.length?'تم تحميل '+state.models.length+' نموذج. اختر نموذجاً للمشاهدة.':'لا توجد نماذج BIM محفوظة في هذا المشروع.');refreshAnalysisControls();
  }
  async function loadModel(id){
   const m=state.models.find(x=>x.id===id);if(!m)return;
@@ -103,9 +129,25 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
    status('تم تحميل بيانات IFC. اختر عنصراً من الفهرس لقراءة خصائصه التفصيلية.');
   }
  }
+ $('calculateQuantities').addEventListener('click',async()=>{
+  const modelId=$('model').value;if(!modelId)return;
+  const panel=$('quantityResults');panel.textContent='جارٍ حساب الكميات الهندسية والتحقق من الوحدات…';$('calculateQuantities').disabled=true;
+  try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent(modelId)+'/quantities');pretty(panel,{summary:d.summary,units:d.units,linkageSummary:d.linkageSummary,geometryCalculated:d.geometryCalculated,ifcReported:d.ifcReported,notice:'هذه قياسات أولية وليست BOQ معتمدة.'});}
+  catch(err){panel.textContent=err.message;}
+  finally{refreshAnalysisControls();}
+ });
+ for(const id of ['clashArchitecture','clashStructural','clashHvac'])$(id).addEventListener('change',refreshAnalysisControls);
+ $('runClashMatrix').addEventListener('click',async()=>{
+  const ids=['clashArchitecture','clashStructural','clashHvac'].map(id=>$(id).value);
+  if(ids.some(x=>!x)||new Set(ids).size!==3)return;
+  const panel=$('clashResults');panel.textContent='جارٍ تحويل النماذج وتطبيق التسجيل الإحداثي وفحص الأزواج الثلاثة…';$('runClashMatrix').disabled=true;
+  try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/clash-matrix?modelIds='+encodeURIComponent(ids.join(',')));pretty(panel,{summary:d.summary,comparisons:d.comparisons,notice:'راجع حالة limited وcoordinateRegistration قبل تفسير عدم وجود تعارضات.'});}
+  catch(err){panel.textContent=err.message;}
+  finally{refreshAnalysisControls();}
+ });
  $('elementSelect').addEventListener('change',async e=>{const id=e.target.value;if(!id)return;const panel=$('elementProperties');panel.textContent='جارٍ تحميل خصائص العنصر #'+id+'…';try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent($('model').value)+'/inspect?elementId='+encodeURIComponent(id));const el=(d.inspection?.elements||[])[0];if(!el)throw new Error('لم يُرجع الفاحص العنصر المطلوب.');panel.innerHTML='<h3>خصائص العنصر #'+esc(el.entityId??id)+'</h3><pre>'+esc(JSON.stringify(el,null,2))+'</pre>';}catch(err){panel.textContent=err.message;}});
  $('project').addEventListener('change',e=>e.target.value?loadModels(e.target.value).catch(x=>status(x.message)):loadProjects().catch(x=>status(x.message)));
- $('model').addEventListener('change',e=>e.target.value?loadModel(e.target.value).catch(x=>status(x.message)):null);
+ $('model').addEventListener('change',e=>{refreshAnalysisControls();e.target.value?loadModel(e.target.value).catch(x=>status(x.message)):null;});
  $('refresh').addEventListener('click',()=>loadProjects().catch(x=>status(x.message)));
  api('/api/auth/me').then(d=>{status('مرحباً '+(d.user?.name||'بك')+' — وضع المشاهدة فقط.');return loadProjects();}).catch(e=>status(e.message+' — تأكد من تسجيل الدخول على نفس نطاق المعاينة.'));
 })();
