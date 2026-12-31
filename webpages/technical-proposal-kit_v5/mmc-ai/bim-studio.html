@@ -2707,11 +2707,11 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     return 'PDF-COLOR-' + (hex2(r) + hex2(g) + hex2(b)).toUpperCase();
   }
 
-  async function extractPagePaths(page, pdfjsLib, opts) {
+  async function extractPagePaths(page, doc, pdfjsLib, opts) {
     const OPS = pdfjsLib.OPS;
     const ol = await page.getOperatorList();
     let ocConfig = null;
-    try { ocConfig = await page.pdfDocument?.getOptionalContentConfig?.(); } catch (_) { /* optional */ }
+    try { ocConfig = await doc?.getOptionalContentConfig?.(); } catch (_) { /* optional */ }
     const ocName = id => { try { const g = ocConfig && ocConfig.getGroup && ocConfig.getGroup(id); return g && g.name ? String(g.name) : null; } catch (_) { return null; } };
 
     let ctm = [1, 0, 0, 1, 0, 0]; const stack = [];
@@ -2855,7 +2855,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
       result.hints.push(...detectHints(strings, pn));
       if (!denominator) { info.skipped = 'scale_required'; continue; }
 
-      const paths = await extractPagePaths(page, pdfjsLib, { maxPaths });
+      const paths = await extractPagePaths(page, doc, pdfjsLib, { maxPaths });
       info.pathsRead = paths.length;
       if (paths.length >= maxPaths) result.warnings.push('Page ' + pn + ': path limit reached (' + maxPaths + ') — drawing is very dense; results are partial.');
       const mPerPt = PT_TO_MM * denominator / 1000;
