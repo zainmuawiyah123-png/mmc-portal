@@ -74,7 +74,7 @@ async function convertIfcToGlb(buffer,options={}){
       positions.set([px,py,pz],v*3);const tx=matrix[0]*nx+matrix[4]*ny+matrix[8]*nz,ty=matrix[1]*nx+matrix[5]*ny+matrix[9]*nz,tz=matrix[2]*nx+matrix[6]*ny+matrix[10]*nz,len=Math.hypot(tx,ty,tz)||1;normals.set([tx/len,ty/len,tz/len],v*3);
       min[0]=Math.min(min[0],px);min[1]=Math.min(min[1],py);min[2]=Math.min(min[2],pz);max[0]=Math.max(max[0],px);max[1]=Math.max(max[1],py);max[2]=Math.max(max[2],pz);
      }
-     const indices=new Uint32Array(takeTriangles*3);let used=0;for(let j=0;j<takeTriangles*3;j++){const idx=rawIndices[j];if(idx<vertexCount)indices[used++]=idx;}if(used<3)continue;
+     const indices=new Uint32Array(takeTriangles*3);let used=0;for(let j=0;j<takeTriangles*3;j+=3){const i0=rawIndices[j],i1=rawIndices[j+1],i2=rawIndices[j+2];if(i0>=vertexCount||i1>=vertexCount||i2>=vertexCount)continue;indices[used++]=i0;indices[used++]=i1;indices[used++]=i2;}if(used<3)continue;
      const color=placed.color?[placed.color.x,placed.color.y,placed.color.z,placed.color.w]:[0.72,0.78,0.84,1];
      meshes.push({expressID,guid:line.GlobalId?.value||line.GlobalId||null,type,name:line.Name?.value||line.Name||type,positions,normals,indices:used===indices.length?indices:indices.slice(0,used-used%3),min,max,color});triangleCount+=Math.floor(used/3);geometryCount++;
     }finally{geom.delete?.();}
