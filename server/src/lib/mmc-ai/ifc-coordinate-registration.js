@@ -107,13 +107,15 @@ function applyMapConversionToMeshes(meshes, registration) {
   if(!(axisLength>0)||!(scale>0))throw new Error('IfcMapConversion axis direction and scale must be positive');
   const a=axisA/axisLength,o=axisO/axisLength;
   for(const mesh of meshes){
-    const p=mesh.positions;
-    for(let i=0;i<p.length;i+=3){
-      const x=p[i],y=p[i+1],z=p[i+2];
-      p[i]=east+scale*(a*x-o*y);
-      p[i+1]=north+scale*(o*x+a*y);
-      p[i+2]=height+scale*z;
+    const source=mesh.positions, transformed=new Float64Array(source.length);
+    for(let i=0;i<source.length;i+=3){
+      const x=source[i],y=source[i+1],z=source[i+2];
+      transformed[i]=east+scale*(a*x-o*y);
+      transformed[i+1]=north+scale*(o*x+a*y);
+      transformed[i+2]=height+scale*z;
     }
+    mesh.positions=transformed;
+    const p=transformed;
     if(mesh.normals){
       const n=mesh.normals;
       for(let i=0;i<n.length;i+=3){
