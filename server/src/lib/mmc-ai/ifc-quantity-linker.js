@@ -58,7 +58,8 @@ function deriveConservativeSemanticTakeoff(element, inspection) {
     reviewRequired: true
   };
   const firstM = first.value * factor, secondM = second.value * factor, thicknessM = thickness.value * factor;
-  const grossAreaM2 = firstM * secondM, grossVolumeM3 = grossAreaM2 * thicknessM;
+  const grossAreaM2 = isFrameMember ? secondM * thicknessM : firstM * secondM;
+  const grossVolumeM3 = isFrameMember ? firstM * grossAreaM2 : grossAreaM2 * thicknessM;
   const labels = isSlab
     ? { first: 'length', second: 'width', area: 'Gross slab plan area' }
     : isFrameMember
