@@ -34,35 +34,46 @@ function explicitLengthProperty(element, aliases) {
 }
 
 function deriveConservativeSemanticTakeoff(element, inspection) {
-  if (!element || element.type !== 'IFCWALL' && element.type !== 'IFCWALLSTANDARDCASE') return null;
+  if (!element || !['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB'].includes(element.type)) return null;
+  const isSlab = element.type === 'IFCSLAB';
+  const ruleId = isSlab ? 'CONCRETE-SLAB-GROSS-DIMENSIONS' : 'MASONRY-WALL-GROSS-DIMENSIONS';
   const unit = String(inspection.lengthUnit || '').toLowerCase();
   const factor = LENGTH_TO_METRES[unit];
-  if (!factor) return { status: 'not-calculated-unsupported-project-length-unit', ruleId: 'MASONRY-WALL-GROSS-DIMENSIONS', reviewRequired: true };
-  const length = explicitLengthProperty(element, ['length', 'overalllength', 'walllength']);
-  const height = explicitLengthProperty(element, ['height', 'overallheight', 'wallheight']);
-  const thickness = explicitLengthProperty(element, ['thickness', 'nominalthickness', 'overallwidth']);
-  const missing = [length, height, thickness].filter(x => !x.value);
+  if (!factor) return { status: 'not-calculated-unsupported-project-length-unit', ruleId, reviewRequired: true };
+  const first = isSlab
+    ? explicitLengthProperty(element, ['length', 'overalllength', 'slablength'])
+    : explicitLengthProperty(element, ['length', 'overalllength', 'walllength']);
+  const second = isSlab
+    ? explicitLengthProperty(element, ['width', 'overallwidth', 'slabwidth'])
+    : explicitLengthProperty(element, ['height', 'overallheight', 'wallheight']);
+  const thickness = explicitLengthProperty(element, ['thickness', 'nominalthickness']);
+  const missing = [first, second, thickness].filter(x => !x.value);
   if (missing.length) return {
     status: 'not-calculated-insufficient-explicit-dimensions',
-    ruleId: 'MASONRY-WALL-GROSS-DIMENSIONS',
+    ruleId,
     missingEvidence: missing.map(x => x.reason),
     reviewRequired: true
   };
-  const lengthM = length.value * factor, heightM = height.value * factor, thicknessM = thickness.value * factor;
-  const grossAreaM2 = lengthM * heightM, grossVolumeM3 = grossAreaM2 * thicknessM;
+  const firstM = first.value * factor, secondM = second.value * factor, thicknessM = thickness.value * factor;
+  const grossAreaM2 = firstM * secondM, grossVolumeM3 = grossAreaM2 * thicknessM;
+  const labels = isSlab
+    ? { first: 'length', second: 'width', area: 'Gross slab plan area' }
+    : { first: 'length', second: 'height', area: 'Gross wall face area' };
   return {
-    status: 'calculated-gross-only-opening-deductions-not-applied',
-    method: 'ifc-explicit-wall-length-height-thickness',
-    ruleId: 'MASONRY-WALL-GROSS-DIMENSIONS',
+    status: isSlab ? 'calculated-gross-slab-only-openings-and-voids-not-deducted' : 'calculated-gross-only-opening-deductions-not-applied',
+    method: isSlab ? 'ifc-explicit-slab-length-width-thickness' : 'ifc-explicit-wall-length-height-thickness',
+    ruleId,
     ruleVersion: '1.0',
-    formula: 'Gross wall face area = explicit IFC length × explicit IFC height; gross volume = gross area × explicit thickness',
-    inputs: { lengthM, heightM, thicknessM, sourceLengthUnit: unit },
+    formula: labels.area + ' = explicit IFC ' + labels.first + ' × explicit IFC ' + labels.second + '; gross volume = gross area × explicit thickness',
+    inputs: { [labels.first + 'M']: firstM, [labels.second + 'M']: secondM, thicknessM, sourceLengthUnit: unit },
     grossAreaM2: Number(grossAreaM2.toFixed(6)),
     grossVolumeM3: Number(grossVolumeM3.toFixed(6)),
-    openingDeductionsApplied: false,
-    evidence: { length: length.evidence, height: height.evidence, thickness: thickness.evidence },
+    deductionsApplied: false,
+    evidence: { [labels.first]: first.evidence, [labels.second]: second.evidence, thickness: thickness.evidence },
     reviewRequired: true,
-    limitations: ['Opening deductions are not applied; this is gross geometry only.', 'Confirm the property semantics and contract measurement rules before BOQ use.']
+    limitations: isSlab
+      ? ['Openings, shafts, recesses, edge thickenings and slope corrections are not deducted or added.', 'Confirm structural measurement rules and property semantics before BOQ use.']
+      : ['Opening deductions are not applied; this is gross geometry only.', 'Confirm the property semantics and contract measurement rules before BOQ use.']
   };
 }
 
@@ -130,8 +141,8 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       unlinkedGeometryCount: rows.length - linkedElementCount,
       reportedQuantityLinkCount,
       reportedQuantityCount: inspection.reportedQuantities.length,
-      semanticWallTakeoffCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.status === 'calculated-gross-only-opening-deductions-not-applied').length,
-      semanticWallReviewRequiredCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.reviewRequired).length,
+      semanticDisciplineTakeoffCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.status.startsWith('calculated-')).length,
+      semanticDisciplineReviewRequiredCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.reviewRequired).length,
       semanticTakeoffNotCalculatedCount: rows.filter(row => row.semanticTakeoff && row.semanticTakeoff.status !== 'calculated-gross-only-opening-deductions-not-applied').length,
       reportedAndCalculatedKeptSeparate: true
     }
