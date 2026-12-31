@@ -34,7 +34,7 @@ function inspectIfc(input){
  }
  if(quoted||depth!==0)throw new Error('Malformed IFC STEP argument structure');
  const schema=((s.match(/FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i)||[])[1]||'unknown').toUpperCase();
- const unitEntities=[...s.matchAll(/IFCSIUNIT\s*\(\s*[^,]*,\s*\.LENGTHUNIT\.\s*,\s*(\$|\.[A-Z]+\.)?\s*,\s*\.METRE\.\s*\)/gi)].map(x=>x[1]||'NONE');
+ const unitEntities=[...recordsById.values()].filter(x=>x.type==='IFCSIUNIT'&&x.args[1]==='.LENGTHUNIT.'&&x.args[3]==='.METRE.').map(x=>x.args[2]||'NONE');
  const elementsById=new Map(elements.map(x=>[x.entityId,x]));
  const quantityRows=[];
  const quantityKinds=new Set(['IFCQUANTITYLENGTH','IFCQUANTITYAREA','IFCQUANTITYVOLUME','IFCQUANTITYCOUNT','IFCQUANTITYWEIGHT','IFCQUANTITYTIME']);
