@@ -119,7 +119,7 @@ function triangleDistance(a,b){
  return Math.sqrt(best);
 }
 function detectClashes(meshesA,meshesB,limits={}){
- const maxTests=Math.max(1000,Math.min(1000000,Number(limits.maxTriangleTests)||250000)),maxPairs=Math.max(1,Math.min(10000,Number(limits.maxElementPairs)||2000)),clearanceDistance=Math.max(0,Math.min(10,Number(limits.clearanceDistance)||0));
+ const maxTests=Math.max(1000,Math.min(1000000,Number(limits.maxTriangleTests)||250000)),maxPairs=Math.max(1,Math.min(10000,Number(limits.maxElementPairs)||2000)),clearanceDistance=limits.clearanceDistance===undefined?0:Number(limits.clearanceDistance);if(!Number.isFinite(clearanceDistance)||clearanceDistance<0)throw new TypeError('clearanceDistance must be a finite non-negative value in the model coordinate unit');
  const elements=new Map(),a=aggregateElements(meshesA),b=aggregateElements(meshesB);let triangleTests=0,broadPairs=0,elementComparisons=0,containmentRayTests=0,limited=false;const maxElementComparisons=Math.max(1000,Math.min(1000000,Number(limits.maxElementComparisons)||200000)),maxContainmentRayTests=Math.max(1,Math.min(1000000,Number(limits.maxContainmentRayTests)||100000));
  outer: for(const left of a){for(const right of b){
   if(elementComparisons>=maxElementComparisons){limited=true;break outer;}elementComparisons++;
