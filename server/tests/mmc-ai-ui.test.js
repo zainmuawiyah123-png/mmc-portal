@@ -103,6 +103,14 @@ test('PDF preflight and preliminary text extraction are separate actions',()=>{
  assert.match(html,/This check validates file integrity only/);
 });
 
+test('PDF vector reader resolves optional-content groups from the document proxy',()=>{
+ const studio=fs.readFileSync(path.join(webRoot,'mmc-ai/bim-studio.html'),'utf8');
+ assert.match(studio,/async function extractPagePaths\\(page, doc, pdfjsLib, opts\\)/);
+ assert.match(studio,/doc\\?\\.getOptionalContentConfig\\?\\.\\(\\)/);
+ assert.match(studio,/extractPagePaths\\(page, doc, pdfjsLib, \\{ maxPaths \\}\\)/);
+ assert.doesNotMatch(studio,/page\\.pdfDocument\\?\\.getOptionalContentConfig/);
+});
+
 test('PDF vector evidence endpoint is mounted, project-scoped and integrity-checked',()=>{
  const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-documents.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'../src/index.js'),'utf8');
