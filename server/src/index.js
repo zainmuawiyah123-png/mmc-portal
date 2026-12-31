@@ -125,11 +125,12 @@ function createApp() {
   // Mutating BIM operations remain Professional/demo/admin only. Raw IFC downloads stay gated;
   // GLB inline delivery is allowed because it is required for in-browser model viewing.
   function requireMmcAiBimAccess(req,res,next){
+    const requestPath = String(req.originalUrl || '').split('?')[0].toLowerCase();
+    const isModelDownload = requestPath.includes('/bim/models/') && requestPath.endsWith('/download');
     const isInlineModelView = req.method === 'GET'
-      && /\\/bim\\/models\\/[^/]+\\/download(?:\\?|$)/i.test(req.originalUrl || '')
+      && isModelDownload
       && String(req.query?.inline || '') === '1';
-    const isReadOnlyView = req.method === 'GET'
-      && !/\\/bim\\/models\\/[^/]+\\/download(?:\\?|$)/i.test(req.originalUrl || '');
+    const isReadOnlyView = req.method === 'GET' && !isModelDownload;
     if (!isReadOnlyView && !isInlineModelView) return requireMmcAiProfessional(req,res,next);
     const A=require('./lib/auth');
     return A.requireAuth(req,res,(err)=>{
