@@ -236,6 +236,9 @@ test('IFC geometry preview and analysis are protected as Professional-only compu
  const preview=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/ifc-preview'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/quantities'"));
  assert.match(preview,/requireBimOperations\(req\.user\)/);
  assert.match(routes,/p\.key='mmc_ai_professional'/);
- assert.match(routes,/geometryCoordinateUnit/);
- assert.match(routes,/sourceIfcLengthUnit/);
+ assert.match(routes,/ifc-quantity-units/);
+ const unitHelper=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-quantity-units.js'),'utf8');
+ assert.match(unitHelper,/geometryCoordinateUnit/);
+ assert.match(unitHelper,/sourceIfcLengthUnit/);
+ assert.match(unitHelper,/conversionStatus/);
 });
