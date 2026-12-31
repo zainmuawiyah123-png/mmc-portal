@@ -31,3 +31,32 @@ test('falls back to same-file ExpressID when geometry lacks GlobalId',()=>{
  assert.equal(result.rows[0].ifcReportedQuantities[0].value,12);
  assert.equal(result.summary.linkedElementCount,1);
 });
+
+test('derives conservative gross wall area and volume only from explicit IFC length properties',()=>{
+ const propertySets=[{name:'Pset_WallCommon',properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:6000}},
+  {name:'Height',value:{type:'IFCLENGTHMEASURE',value:3000}},
+  {name:'Thickness',value:{type:'IFCLENGTHMEASURE',value:200}}
+ ]}];
+ const inspection={lengthUnit:'mm',elements:[{entityId:88,guid:'wall-88',type:'IFCWALL',name:'Wall 88',propertySets}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:88,guid:'wall-88',surfaceArea:20,volume:3.4}],inspection});
+ const takeoff=result.rows[0].semanticTakeoff;
+ assert.equal(takeoff.status,'calculated-gross-only-opening-deductions-not-applied');
+ assert.equal(takeoff.grossAreaM2,18);
+ assert.equal(takeoff.grossVolumeM3,3.6);
+ assert.equal(takeoff.openingDeductionsApplied,false);
+ assert.equal(takeoff.reviewRequired,true);
+ assert.equal(result.rows[0].ifcReportedQuantities.length,0);
+ assert.equal(result.rows[0].surfaceArea,20);
+});
+test('does not infer semantic wall dimensions from mesh bounds or generic properties',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:89,guid:'wall-89',type:'IFCWALL',propertySets:[{properties:[{name:'Length',value:6},{name:'Height',value:3},{name:'Thickness',value:0.2}]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:89,guid:'wall-89',dimensions:[6,0.2,3]}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
+});
+test('does not apply wall rules to non-wall IFC entities',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:90,guid:'slab-90',type:'IFCSLAB',propertySets:[]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:90,guid:'slab-90',volume:2}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff,null);
+ assert.equal(result.rows[0].semanticTakeoffStatus,'generic_geometry_only_requires_discipline_rule');
+});
