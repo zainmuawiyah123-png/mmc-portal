@@ -6,6 +6,59 @@
  * only when geometry has no GlobalId. Reported QTO and calculated mesh
  * measurements remain separate and never overwrite one another.
  */
+const LENGTH_TO_METRES = { m: 1, cm: 0.01, mm: 0.001, dm: 0.1, dam: 10, hm: 100, km: 1000, um: 1e-6, nm: 1e-9 };
+
+function explicitLengthProperty(element, aliases) {
+  const matches = [];
+  for (const set of element.propertySets || []) {
+    for (const property of set.properties || []) {
+      const name = String(property.name || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      if (!aliases.includes(name)) continue;
+      const value = property.value;
+      if (!value || typeof value !== 'object' || !/LENGTHMEASURE$/i.test(String(value.type || ''))) continue;
+      const numeric = Number(value.value);
+      if (Number.isFinite(numeric) && numeric > 0) matches.push({ name: property.name, value: numeric, propertySet: set.name || null });
+    }
+  }
+  if (!matches.length) return { value: null, reason: 'missing-explicit-length-property' };
+  const distinct = [...new Set(matches.map(x => x.value))];
+  if (distinct.length !== 1) return { value: null, reason: 'conflicting-explicit-length-properties', matches };
+  return { value: distinct[0], evidence: matches };
+}
+
+function deriveConservativeSemanticTakeoff(element, inspection) {
+  if (!element || element.type !== 'IFCWALL' && element.type !== 'IFCWALLSTANDARDCASE') return null;
+  const unit = String(inspection.lengthUnit || '').toLowerCase();
+  const factor = LENGTH_TO_METRES[unit];
+  if (!factor) return { status: 'not-calculated-unsupported-project-length-unit', ruleId: 'MASONRY-WALL-GROSS-DIMENSIONS', reviewRequired: true };
+  const length = explicitLengthProperty(element, ['length', 'overalllength', 'walllength']);
+  const height = explicitLengthProperty(element, ['height', 'overallheight', 'wallheight']);
+  const thickness = explicitLengthProperty(element, ['thickness', 'nominalthickness', 'overallwidth']);
+  const missing = [length, height, thickness].filter(x => !x.value);
+  if (missing.length) return {
+    status: 'not-calculated-insufficient-explicit-dimensions',
+    ruleId: 'MASONRY-WALL-GROSS-DIMENSIONS',
+    missingEvidence: missing.map(x => x.reason),
+    reviewRequired: true
+  };
+  const lengthM = length.value * factor, heightM = height.value * factor, thicknessM = thickness.value * factor;
+  const grossAreaM2 = lengthM * heightM, grossVolumeM3 = grossAreaM2 * thicknessM;
+  return {
+    status: 'calculated-gross-only-opening-deductions-not-applied',
+    method: 'ifc-explicit-wall-length-height-thickness',
+    ruleId: 'MASONRY-WALL-GROSS-DIMENSIONS',
+    ruleVersion: '1.0',
+    formula: 'Gross wall face area = explicit IFC length × explicit IFC height; gross volume = gross area × explicit thickness',
+    inputs: { lengthM, heightM, thicknessM, sourceLengthUnit: unit },
+    grossAreaM2: Number(grossAreaM2.toFixed(6)),
+    grossVolumeM3: Number(grossVolumeM3.toFixed(6)),
+    openingDeductionsApplied: false,
+    evidence: { length: length.evidence, height: height.evidence, thickness: thickness.evidence },
+    reviewRequired: true,
+    limitations: ['Opening deductions are not applied; this is gross geometry only.', 'Confirm the property semantics and contract measurement rules before BOQ use.']
+  };
+}
+
 function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
   if (!Array.isArray(geometryRows)) throw new TypeError('geometryRows must be an array');
   if (!inspection || !Array.isArray(inspection.elements) || !Array.isArray(inspection.reportedQuantities)) {
@@ -54,7 +107,8 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       ifcName: element?.name || row.name || null,
       ifcPropertySets: element?.propertySets || [],
       ifcReportedQuantities: reported,
-      semanticTakeoffStatus: 'generic_geometry_only_requires_discipline_rule'
+      semanticTakeoff: deriveConservativeSemanticTakeoff(element, inspection),
+      semanticTakeoffStatus: deriveConservativeSemanticTakeoff(element, inspection)?.status || 'generic_geometry_only_requires_discipline_rule'
     };
   });
   return {
