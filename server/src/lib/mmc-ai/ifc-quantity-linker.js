@@ -309,8 +309,8 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       ifcPropertySets: element?.propertySets || [],
       ifcVoidOpenings,
       ifcReportedQuantities: reported,
-      semanticTakeoff,
-      semanticTakeoffStatus: semanticTakeoff?.status || 'generic_geometry_only_requires_discipline_rule'
+      semanticTakeoff: openingAdjustedTakeoff,
+      semanticTakeoffStatus: openingAdjustedTakeoff?.status || 'generic_geometry_only_requires_discipline_rule'
     };
   });
   return {
