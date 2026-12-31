@@ -6,6 +6,9 @@ const http=require('node:http');
 const path=require('node:path');
 const {convertIfcToGlb}=require('../src/lib/mmc-ai/ifc-glb-preview');
 const {inspectIfc}=require('../src/lib/mmc-ai/ifc-element-index');
+const {Router}=require('express');
+const express=require('express');
+const vm=require('node:vm');
 const {chromium}=require('playwright');
 
 test('real Chromium model-viewer hit-testing resolves a clicked IFC surface to its original element identity',async()=>{
