@@ -28,9 +28,17 @@ function inspectIfc(input,options={}){
  for(const [id,r] of recordsById){if(r.type!=='IFCCONVERSIONBASEDUNIT')continue;const unitType=enumToken(r.args[1]),measure=recordsById.get(ref(r.args[3]));if(!measure||measure.type!=='IFCMEASUREWITHUNIT')continue;const component=typedValue(measure.args[0]),baseId=ref(measure.args[1]),base=siUnits.get(baseId)||conversionUnits.get(baseId);if(!component||!Number.isFinite(Number(component.value))||!base||base.unitType!==unitType)continue;const factor=Number(component.value)*base.factor;if(!Number.isFinite(factor)||factor<=0)continue;conversionUnits.set(id,{id,unitType,dimension:base.dimension,factor,normalizedUnit:base.normalizedUnit,name:val(r.args[2]),conversionBased:true});}
  const assignedIds=new Set(),hasProject=[...recordsById.values()].some(x=>x.type==='IFCPROJECT');
  for(const project of recordsById.values()){if(project.type!=='IFCPROJECT')continue;const assignment=recordsById.get(ref(project.args[8]));if(assignment?.type==='IFCUNITASSIGNMENT')for(const id of refs(assignment.args[0]))assignedIds.add(id);}
- const defaults={};for(const id of assignedIds){const u=siUnits.get(id)||conversionUnits.get(id);if(u&&!defaults[u.unitType])defaults[u.unitType]=u;}
- // Compatibility for IFC snippets with no IfcProject: accept a unique SI unit.
- for(const [id,u] of siUnits){if(u.unitType==='.LENGTHUNIT.'&&!defaults[u.unitType])defaults[u.unitType]=u;}
+ const defaults={};
+ const uniqueUnitDefinitions=units=>{const byMeaning=new Map();for(const unit of units){if(!unit)continue;const key=[unit.unitType,unit.dimension,unit.factor,unit.normalizedUnit].join('|');if(!byMeaning.has(key))byMeaning.set(key,unit);}return [...byMeaning.values()];};
+ if(hasProject){
+  const candidates=[...assignedIds].map(id=>siUnits.get(id)||conversionUnits.get(id)).filter(Boolean);
+  for(const unitType of new Set(candidates.map(unit=>unit.unitType))){const unique=uniqueUnitDefinitions(candidates.filter(unit=>unit.unitType===unitType));if(unique.length===1)defaults[unitType]=unique[0];}
+ }else{
+  // IFC fragments without IfcProject are accepted only when their length
+  // unit is unambiguous; never select the first of several competing units.
+  const unique=uniqueUnitDefinitions([...siUnits.values()].filter(unit=>unit.unitType==='.LENGTHUNIT.'));
+  if(unique.length===1)defaults['.LENGTHUNIT.']=unique[0];
+ }
  const length=defaults['.LENGTHUNIT.'];const unitLabel=u=>u?.conversionBased?'m':u?.prefix==='.MILLI.'?'mm':u?.prefix==='.CENTI.'?'cm':u?.prefix==='.DECI.'?'dm':u?.prefix==='.DECA.'?'dam':u?.prefix==='.HECTO.'?'hm':u?.prefix==='.KILO.'?'km':u?.prefix==='.MICRO.'?'um':u?.prefix==='.NANO.'?'nm':u?'m':'unknown';
  const lengthUnit=length?.conversionBased
   ? ({FOOT:'ft',FEET:'ft',INCH:'in',INCHES:'in',YARD:'yd',YARDS:'yd',MILE:'mi',MILES:'mi'}[String(length.name||'').toUpperCase()]||'unknown')
