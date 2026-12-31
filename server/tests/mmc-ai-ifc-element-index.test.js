@@ -48,3 +48,15 @@ test('targeted element lookup resolves IFC product records outside the quantity 
  const spatial=inspectIfc(wrap(body),{elementId:2});
  assert.equal(spatial.elements.length,0);
 });
+
+test('preserves IFC opening relationships on the host element without guessing deductions',()=>{
+ const body=[
+  "#1=IFCWALL('wall-guid',$,'External wall',$,$,$,$,$,.STANDARD.);",
+  "#2=IFCOPENINGELEMENT('opening-guid',$,'Window opening',$,$,$,$,$,.OPENING.);",
+  "#3=IFCRELVOIDSELEMENT('void-rel',$,'Window void',$,#1,#2);"
+ ].join('\\n');
+ const r=inspectIfc(wrap(body),{elementId:1});
+ assert.equal(r.elements.length,1);
+ assert.deepEqual(r.elements[0].voidOpenings,[{entityId:2,guid:'opening-guid',type:'IFCOPENINGELEMENT',name:'Window opening'}]);
+ assert.equal(r.capabilities.quantityCalculation,false,'opening linkage is evidence, not an approved deduction rule');
+});
