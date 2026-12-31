@@ -48,7 +48,7 @@ function inspectIfc(input){
    const element=elementsById.get(elementId);if(!element)continue;
    for(const quantityRef of quantityRefs){
     const q=recordsById.get(quantityRef);if(!q||!quantityKinds.has(q.type))continue;
-    const valueIndex=q.type==='IFCQUANTITYCOUNT'?2:3,unitIndex=q.type==='IFCQUANTITYCOUNT'?null:2,raw=q.args[valueIndex];
+    const raw=q.args[2],unitIndex=q.type==='IFCQUANTITYCOUNT'?null:4;
     if(raw==='
    }
   }
