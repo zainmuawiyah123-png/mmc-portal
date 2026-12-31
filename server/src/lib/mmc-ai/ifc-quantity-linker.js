@@ -1,0 +1,57 @@
+'use strict';
+
+/**
+ * Joins IFC tessellated geometry rows to the IFC STEP inventory and declared
+ * IfcElementQuantity rows using GlobalId. Reported QTO and calculated mesh
+ * measurements remain separate and never overwrite one another.
+ */
+function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
+  if (!Array.isArray(geometryRows)) throw new TypeError('geometryRows must be an array');
+  if (!inspection || !Array.isArray(inspection.elements) || !Array.isArray(inspection.reportedQuantities)) {
+    throw new TypeError('complete IFC inspection is required');
+  }
+  const elementsByGuid = new Map();
+  for (const element of inspection.elements) {
+    if (!element || !element.guid) continue;
+    if (elementsByGuid.has(element.guid)) throw new Error('Duplicate IFC GlobalId in element inventory: ' + element.guid);
+    elementsByGuid.set(element.guid, element);
+  }
+  const quantitiesByGuid = new Map();
+  for (const quantity of inspection.reportedQuantities) {
+    if (!quantity || !quantity.elementGuid) continue;
+    const rows = quantitiesByGuid.get(quantity.elementGuid) || [];
+    rows.push(quantity);
+    quantitiesByGuid.set(quantity.elementGuid, rows);
+  }
+  let linkedElementCount = 0, reportedQuantityLinkCount = 0;
+  const rows = geometryRows.map(row => {
+    if (!row || typeof row !== 'object') throw new TypeError('geometry quantity row must be an object');
+    const element = row.guid ? elementsByGuid.get(row.guid) : null;
+    const reported = row.guid ? (quantitiesByGuid.get(row.guid) || []) : [];
+    if (element) linkedElementCount++;
+    reportedQuantityLinkCount += reported.length;
+    return {
+      ...row,
+      ifcEntityId: element?.entityId ?? null,
+      ifcType: element?.type || row.type || null,
+      ifcName: element?.name || row.name || null,
+      ifcPropertySets: element?.propertySets || [],
+      ifcReportedQuantities: reported,
+      semanticTakeoffStatus: 'generic_geometry_only_requires_discipline_rule'
+    };
+  });
+  return {
+    rows,
+    summary: {
+      geometryRowCount: rows.length,
+      inventoryElementCount: inspection.elements.length,
+      linkedElementCount,
+      unlinkedGeometryCount: rows.length - linkedElementCount,
+      reportedQuantityLinkCount,
+      reportedQuantityCount: inspection.reportedQuantities.length,
+      reportedAndCalculatedKeptSeparate: true
+    }
+  };
+}
+
+module.exports = { linkIfcQuantitiesToGeometry };
