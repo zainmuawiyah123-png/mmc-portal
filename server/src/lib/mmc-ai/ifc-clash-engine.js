@@ -10,9 +10,28 @@ function triangleIntersection(a,b){
  return !axes.some(axis=>separated(axis,a,b));
 }
 function triangleBounds(t){return [0,1,2].map(k=>[Math.min(t[0][k],t[1][k],t[2][k]),Math.max(t[0][k],t[1][k],t[2][k])]);}
+function aggregateElements(meshes){
+ const groups=new Map();
+ for(const m of meshes){let g=groups.get(m.expressID);if(!g){g={expressID:m.expressID,guid:m.guid||null,type:m.type,name:m.name,parts:[],vertexCount:0,indexCount:0,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};groups.set(m.expressID,g);}g.guid=g.guid||m.guid||null;g.parts.push(m);g.vertexCount+=m.positions.length/3;g.indexCount+=m.indices.length;for(let k=0;k<3;k++){g.min[k]=Math.min(g.min[k],m.min[k]);g.max[k]=Math.max(g.max[k],m.max[k]);}}
+ return [...groups.values()].map(g=>{const positions=new Float32Array(g.vertexCount*3),indices=new Uint32Array(g.indexCount);let po=0,io=0,vo=0;for(const p of g.parts){positions.set(p.positions,po);po+=p.positions.length;for(let i=0;i<p.indices.length;i++)indices[io++]=p.indices[i]+vo;vo+=p.positions.length/3;}return {...g,positions,indices,bounds:g.min.map((v,k)=>[v,g.max[k]]),closed:closedMesh(positions,indices)};});
+}
+function closedMesh(positions,indices){
+ const scale=Math.max(1,...[0,1,2].map(k=>{let lo=Infinity,hi=-Infinity;for(let i=k;i<positions.length;i+=3){lo=Math.min(lo,positions[i]);hi=Math.max(hi,positions[i]);}return hi-lo;})),tol=scale*1e-7,ids=new Map(),edges=new Map();
+ const id=i=>{const key=[positions[i*3],positions[i*3+1],positions[i*3+2]].map(v=>Math.round(v/tol)).join(':');if(!ids.has(key))ids.set(key,ids.size);return ids.get(key);};
+ for(let i=0;i+2<indices.length;i+=3){const a=id(indices[i]),b=id(indices[i+1]),d=id(indices[i+2]);for(const [u,v] of [[a,b],[b,d],[d,a]]){const k=u<v?u+':'+v:v+':'+u,e=edges.get(k)||{n:0,o:0};e.n++;e.o+=u<v?1:-1;edges.set(k,e);}}
+ return edges.size>0&&[...edges.values()].every(e=>e.n===2&&e.o===0);
+}
+function pointInsideMesh(point,mesh){
+ const dir=[1,0.3713906763541037,0.529103],hits=[];
+ for(let i=0;i+2<mesh.indices.length;i+=3){const t=tri(mesh,i),e1=sub(t[1],t[0]),e2=sub(t[2],t[0]),h=cross(dir,e2),det=dot(e1,h);if(Math.abs(det)<1e-10)continue;const inv=1/det,s=sub(point,t[0]),u=inv*dot(s,h);if(u<1e-9||u>1-1e-9)continue;const q=cross(s,e1),v=inv*dot(dir,q);if(v<1e-9||u+v>1-1e-9)continue;const distance=inv*dot(e2,q);if(distance>1e-8)hits.push(distance);}
+ hits.sort((a,b)=>a-b);const unique=hits.filter((v,i)=>i===0||Math.abs(v-hits[i-1])>1e-7);return unique.length%2===1;
+}
+function allVerticesInside(inner,outer){
+ for(let i=0;i<inner.positions.length;i+=3){if(!pointInsideMesh([inner.positions[i],inner.positions[i+1],inner.positions[i+2]],outer))return false;}return true;
+}
 function detectClashes(meshesA,meshesB,limits={}){
  const maxTests=Math.max(1000,Math.min(1000000,Number(limits.maxTriangleTests)||250000)),maxPairs=Math.max(1,Math.min(10000,Number(limits.maxElementPairs)||2000));
- const elements=new Map(),a=meshesA.map(m=>({...m,bounds:bounds(m)})),b=meshesB.map(m=>({...m,bounds:bounds(m)}));let triangleTests=0,broadPairs=0,limited=false;
+ const elements=new Map(),a=aggregateElements(meshesA),b=aggregateElements(meshesB);let triangleTests=0,broadPairs=0,limited=false;
  outer: for(const left of a){for(const right of b){
   if(!overlaps(left.bounds,right.bounds))continue;
   if(broadPairs>=maxPairs){limited=true;break outer;}broadPairs++;
@@ -26,10 +45,10 @@ function detectClashes(meshesA,meshesB,limits={}){
     if(triangleIntersection(ta,tb)){hit++;evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb};break;}
    }
   }
-  if(hit){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,intersectingTrianglePairs:hit,classification:'surface-intersection',requiresEngineeringReview:true});}
+  let classification=hit?'surface-intersection':null;if(!hit&&left.closed&&right.closed){if(allVerticesInside(left,right)||allVerticesInside(right,left))classification='solid-containment';}if(classification){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,intersectingTrianglePairs:hit,classification,requiresEngineeringReview:true});}
   if(elements.size>=maxPairs){limited=true;break outer;}
  }}
  const clashes=[...elements.values()];
- return {clashes,summary:{clashCount:clashes.length,broadPhaseElementPairs:broadPairs,triangleTests,maxTriangleTests:maxTests,limited,method:'element AABB broad phase + triangle AABB + 3D triangle separating-axis intersection',falsePositiveControl:'triangle surface intersection; edge/vertex contact within tolerance may be reported',limitations:['لا يكتشف احتواء جسم مغلق داخل جسم آخر دون تقاطع سطحي.','لا يحسب خلوصًا هندسيًا أو مسافات قرب؛ هذا اختبار تقاطع أسطح فقط.','الأسطح غير المثلثة أو التي لم تدخل حد المعالجة غير ممثلة.','تتطلب النتائج مراجعة مهندس BIM قبل إصدار قرار تنسيقي.']}};
+ return {clashes,summary:{clashCount:clashes.length,broadPhaseElementPairs:broadPairs,triangleTests,maxTriangleTests:maxTests,limited,method:'element aggregation + AABB broad phase + triangle SAT surface intersection + closed-solid containment ray test',falsePositiveControl:'triangle surface intersection; edge/vertex contact within tolerance may be reported',limitations:['لا يحسب خلوصًا هندسيًا أو مسافات قرب؛ لا تزال هذه الخاصية غير متاحة.','اختبار الاحتواء متاح فقط عندما يكون كلا العنصرين مغلقين واتجاه المثلثات متسقًا.','الأسطح غير المثلثة أو التي لم تدخل حد المعالجة غير ممثلة.','تتطلب النتائج مراجعة مهندس BIM قبل إصدار قرار تنسيقي.']}};
 }
-module.exports={detectClashes};
+module.exports={detectClashes,aggregateElements,closedMesh,pointInsideMesh};
