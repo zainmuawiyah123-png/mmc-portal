@@ -26,8 +26,10 @@ function pointInsideMesh(point,mesh){
  for(let i=0;i+2<mesh.indices.length;i+=3){const t=tri(mesh,i),e1=sub(t[1],t[0]),e2=sub(t[2],t[0]),h=cross(dir,e2),det=dot(e1,h);if(Math.abs(det)<1e-10)continue;const inv=1/det,s=sub(point,t[0]),u=inv*dot(s,h);if(u<1e-9||u>1-1e-9)continue;const q=cross(s,e1),v=inv*dot(dir,q);if(v<1e-9||u+v>1-1e-9)continue;const distance=inv*dot(e2,q);if(distance>1e-8)hits.push(distance);}
  hits.sort((a,b)=>a-b);const unique=hits.filter((v,i)=>i===0||Math.abs(v-hits[i-1])>1e-7);return unique.length%2===1;
 }
-function allVerticesInside(inner,outer){
- for(let i=0;i<inner.positions.length;i+=3){if(!pointInsideMesh([inner.positions[i],inner.positions[i+1],inner.positions[i+2]],outer))return false;}return true;
+function allVerticesInside(inner,outer,limits={}){
+ const maxVertices=Math.max(1,Number(limits.maxVertices)||5000),maxRayTests=Math.max(1,Number(limits.maxRayTests)||100000),vertexCount=inner.positions.length/3,triangleCount=Math.floor(outer.indices.length/3);
+ if(vertexCount>maxVertices||vertexCount*triangleCount>maxRayTests)return {inside:false,limited:true,rayTests:0};
+ let rayTests=0;for(let i=0;i<inner.positions.length;i+=3){rayTests+=triangleCount;if(!pointInsideMesh([inner.positions[i],inner.positions[i+1],inner.positions[i+2]],outer))return {inside:false,limited:false,rayTests};}return {inside:true,limited:false,rayTests};
 }
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function pointTriangleDistance2(p,a,b,c){
@@ -52,8 +54,9 @@ function triangleDistance(a,b){
 }
 function detectClashes(meshesA,meshesB,limits={}){
  const maxTests=Math.max(1000,Math.min(1000000,Number(limits.maxTriangleTests)||250000)),maxPairs=Math.max(1,Math.min(10000,Number(limits.maxElementPairs)||2000)),clearanceDistance=Math.max(0,Math.min(10,Number(limits.clearanceDistance)||0));
- const elements=new Map(),a=aggregateElements(meshesA),b=aggregateElements(meshesB);let triangleTests=0,broadPairs=0,limited=false;
+ const elements=new Map(),a=aggregateElements(meshesA),b=aggregateElements(meshesB);let triangleTests=0,broadPairs=0,elementComparisons=0,containmentRayTests=0,limited=false;const maxElementComparisons=Math.max(1000,Math.min(1000000,Number(limits.maxElementComparisons)||200000)),maxContainmentRayTests=Math.max(1000,Math.min(1000000,Number(limits.maxContainmentRayTests)||100000));
  outer: for(const left of a){for(const right of b){
+  if(elementComparisons>=maxElementComparisons){limited=true;break outer;}elementComparisons++;
   if(!overlaps(left.bounds,right.bounds,clearanceDistance))continue;
   if(broadPairs>=maxPairs){limited=true;break outer;}broadPairs++;
   let hit=0,evidence=null,near=null;
@@ -66,10 +69,10 @@ function detectClashes(meshesA,meshesB,limits={}){
     if(triangleIntersection(ta,tb)){hit++;evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb};break;}if(clearanceDistance>0){const distance=triangleDistance(ta,tb);if(distance<=clearanceDistance&&(!near||distance<near.distance))near={triangleA:i,triangleB:j,distance,verticesA:ta,verticesB:tb};}
    }
   }
-  let classification=hit?'surface-intersection':null;if(!hit&&left.closed&&right.closed){if(allVerticesInside(left,right)||allVerticesInside(right,left))classification='solid-containment';}if(!classification&&near)classification='clearance-violation';if(classification){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,clearanceEvidence:near,intersectingTrianglePairs:hit,classification,requiresEngineeringReview:true});}
+  let classification=hit?'surface-intersection':null;if(!hit&&left.closed&&right.closed){const remaining=Math.max(0,maxContainmentRayTests-containmentRayTests),ab=allVerticesInside(left,right,{maxRayTests:remaining}),ba=ab.inside?{inside:false,limited:false,rayTests:0}:allVerticesInside(right,left,{maxRayTests:remaining});containmentRayTests+=ab.rayTests+ba.rayTests;if(ab.limited||ba.limited)limited=true;if(ab.inside||ba.inside)classification='solid-containment';}if(!classification&&near)classification='clearance-violation';if(classification){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,clearanceEvidence:near,intersectingTrianglePairs:hit,classification,requiresEngineeringReview:true});}
   if(elements.size>=maxPairs){limited=true;break outer;}
  }}
  const clashes=[...elements.values()];
- return {clashes,summary:{clashCount:clashes.length,broadPhaseElementPairs:broadPairs,triangleTests,maxTriangleTests:maxTests,clearanceDistance,limited,method:'element aggregation + AABB broad phase + triangle SAT surface intersection + closed-solid containment ray test',falsePositiveControl:'triangle surface intersection; edge/vertex contact within tolerance may be reported',limitations:['فحص الخلوص اختياري ويعتمد على حد المسافة المدخل ووحدات الإحداثيات؛ لا يمثل متطلب كود أو مواصفة تلقائيًا.','اختبار الاحتواء متاح فقط عندما يكون كلا العنصرين مغلقين واتجاه المثلثات متسقًا.','الأسطح غير المثلثة أو التي لم تدخل حد المعالجة غير ممثلة.','تتطلب النتائج مراجعة مهندس BIM قبل إصدار قرار تنسيقي.']}};
+ return {clashes,summary:{clashCount:clashes.length,elementComparisons,maxElementComparisons,broadPhaseElementPairs:broadPairs,triangleTests,maxTriangleTests:maxTests,containmentRayTests,maxContainmentRayTests,clearanceDistance,limited,method:'element aggregation + AABB broad phase + triangle SAT surface intersection + closed-solid containment ray test',falsePositiveControl:'triangle surface intersection; edge/vertex contact within tolerance may be reported',limitations:['فحص الخلوص اختياري ويعتمد على حد المسافة المدخل ووحدات الإحداثيات؛ لا يمثل متطلب كود أو مواصفة تلقائيًا.','اختبار الاحتواء متاح فقط عندما يكون كلا العنصرين مغلقين واتجاه المثلثات متسقًا.','الأسطح غير المثلثة أو التي لم تدخل حد المعالجة غير ممثلة.','تتطلب النتائج مراجعة مهندس BIM قبل إصدار قرار تنسيقي.']}};
 }
-module.exports={detectClashes,aggregateElements,closedMesh,pointInsideMesh,triangleDistance,pointTriangleDistance2,segmentDistance2};
+module.exports={detectClashes,aggregateElements,closedMesh,pointInsideMesh,allVerticesInside,triangleDistance,pointTriangleDistance2,segmentDistance2};
