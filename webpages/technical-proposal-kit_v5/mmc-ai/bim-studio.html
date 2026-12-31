@@ -2902,6 +2902,10 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     // Preserve every native PDF optional-content layer, including groups with no measurable paths.
     for (const name of declaredOcLayers) if (!by.has(name)) by.set(name, { layer: name, count: 0, length_m: 0, area_m2: 0, source: 'pdf_optional_content' });
     result.layers = Array.from(by.values()).sort((a, b) => b.count - a.count || a.layer.localeCompare(b.layer));
+    const unassignedLayerRows = result.rows.filter(row => /^PDF-COLOR-[0-9A-F]{6}$/i.test(String(row.layer || ''))).length;
+    const nativeLayerRows = result.rows.length - unassignedLayerRows;
+    result.layerCoverage = { nativeOptionalContentLayers: declaredOcLayers.slice(), nativeLayerRows, unassignedLayerRows, unassignedLayerRatio: result.rows.length ? r(unassignedLayerRows / result.rows.length) : 0 };
+    if (unassignedLayerRows) result.warnings.push(unassignedLayerRows + ' vector paths have no native PDF layer association; they are grouped by colour and must not be treated as restored CAD layers.');
     result.extent = result.rows.length ? { widthM: r(allMaxX - allMinX), heightM: r(allMaxY - allMinY) } : null;
     result.metresPerUnit = 1; // geometry is already in metres
     if (!result.rows.length && !result.pages.some(p => p.skipped)) {
