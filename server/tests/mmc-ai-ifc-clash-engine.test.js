@@ -106,3 +106,17 @@ test('returns no coplanar overlap polygon for separated coplanar triangles',()=>
  assert.equal(evidence.geometryType,'coplanar-touch-or-disjoint');
  assert.deepEqual(evidence.points,[]);
 });
+
+test('supports clearance thresholds above ten projected map units',()=>{
+ const a=mesh(31,'IFCWALL',[[0,0,0],[1,0,0],[0,1,0]]);
+ const b=mesh(32,'IFCFLOWSEGMENT',[[0,0,15],[1,0,15],[0,1,15]]);
+ const result=detectClashes([a],[b],{clearanceDistance:20});
+ assert.equal(result.clashes.length,1);
+ assert.equal(result.clashes[0].classification,'clearance-violation');
+ assert.equal(result.summary.clearanceDistance,20);
+});
+test('rejects invalid clearance thresholds instead of silently clamping them',()=>{
+ const a=mesh(41,'IFCWALL',[[0,0,0],[1,0,0],[0,1,0]]);
+ assert.throws(()=>detectClashes([a],[a],{clearanceDistance:-1}),/finite non-negative/);
+ assert.throws(()=>detectClashes([a],[a],{clearanceDistance:Infinity}),/finite non-negative/);
+});
