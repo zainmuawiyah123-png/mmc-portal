@@ -46,7 +46,7 @@ test('real Chromium model-viewer hit-testing resolves a clicked IFC surface to i
   assert.ok(picked.position,'picked point must expose a 3D position');
   // Follow the real ExpressID produced by Chromium into the IFC STEP inspector,
   // matching the element-specific payload consumed by the UI's /inspect endpoint.
-  const selectedId=Number(picked.name.match(/\\d+$/)[0]);
+  const selectedId=Number(picked.name.slice('MMC_IFC_EXPRESS_ID_'.length));
   const inspection=inspectIfc(source.toString('utf8'),{elementId:selectedId});
   assert.equal(inspection.elements.length,1,'picked ExpressID must resolve to exactly one IFC element');
   assert.equal(inspection.elements[0].entityId,selectedId,'inspection response must preserve the picked IFC identity');
