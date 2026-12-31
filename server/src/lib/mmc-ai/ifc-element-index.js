@@ -30,24 +30,41 @@ function inspectIfc(input,options={}){
  }
  if(quoted||depth!==0)throw new Error('Malformed IFC STEP argument structure');
  const schema=((s.match(/FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i)||[])[1]||'unknown').toUpperCase();
- const unitEntities=[...recordsById.values()].filter(x=>x.type==='IFCSIUNIT'&&x.args[1]==='.LENGTHUNIT.'&&x.args[3]==='.METRE.').map(x=>x.args[2]||'NONE');
  const prefixFactors={".EXA.":1e18,".PETA.":1e15,".TERA.":1e12,".GIGA.":1e9,".MEGA.":1e6,".KILO.":1e3,".HECTO.":1e2,".DECA.":1e1,".DECI.":1e-1,".CENTI.":1e-2,".MILLI.":1e-3,".MICRO.":1e-6,".NANO.":1e-9,".PICO.":1e-12};
- const siUnitRows=[...recordsById.entries()].filter(([,x])=>x.type==="IFCSIUNIT");
- const siUnitInfo=new Map(),unitDefaults={};
- for(const [id,unit] of siUnitRows){
+ const siUnitInfo=new Map();
+ for(const [id,unit] of recordsById){
+  if(unit.type!=="IFCSIUNIT")continue;
   const unitType=unit.args[1],prefix=unit.args[2],name=unit.args[3],base=prefixFactors[prefix]||1;
   let dimension=null,factor=null,normalizedUnit=null;
   if(unitType===".LENGTHUNIT."&&name===".METRE."){dimension="length";factor=base;normalizedUnit="m";}
   else if(unitType===".AREAUNIT."&&name===".SQUARE_METRE."){dimension="area";factor=base*base;normalizedUnit="m²";}
   else if(unitType===".VOLUMEUNIT."&&name===".CUBIC_METRE."){dimension="volume";factor=base*base*base;normalizedUnit="m³";}
   else if(unitType===".MASSUNIT."&&name===".GRAM."){dimension="weight";factor=base/1000;normalizedUnit="kg";}
-  if(dimension&&Number.isFinite(factor)){const info={id,unitType,dimension,factor,normalizedUnit,prefix:prefix==="$"?null:prefix,name};siUnitInfo.set(id,info);if(!unitDefaults[unitType])unitDefaults[unitType]=info;}
+  if(dimension&&Number.isFinite(factor))siUnitInfo.set(id,{id,unitType,dimension,factor,normalizedUnit,prefix:prefix==="$"?null:prefix,name});
  }
- const lengthUnit=unitEntities.length?({".MILLI.":"mm",".CENTI.":"cm",".DECI.":"dm",".DECA.":"dam",".HECTO.":"hm",".KILO.":"km",".MICRO.":"um",".NANO.":"nm"}[unitEntities[0]]||"m"):"unknown";
- const defaultLengthInfo=unitDefaults[".LENGTHUNIT."];
- if(defaultLengthInfo){const factor=defaultLengthInfo.factor;if(!unitDefaults[".AREAUNIT."])unitDefaults[".AREAUNIT."]={dimension:"area",factor:factor*factor,normalizedUnit:"m²",inferredFromProjectLengthUnit:true};if(!unitDefaults[".VOLUMEUNIT."])unitDefaults[".VOLUMEUNIT."]={dimension:"volume",factor:factor*factor*factor,normalizedUnit:"m³",inferredFromProjectLengthUnit:true};}
+ // Defaults must come from the project's IfcUnitAssignment, never from the
+ // first SI unit encountered in the STEP file (which may be unrelated).
+ const assignedUnitIds=new Set();
+ for(const project of recordsById.values()){
+  if(project.type!=="IFCPROJECT")continue;
+  const assignment=recordsById.get(ref(project.args[8]));
+  if(assignment?.type==="IFCUNITASSIGNMENT")for(const unitId of refs(assignment.args[0]))assignedUnitIds.add(unitId);
+ }
+ const unitDefaults={};
+ for(const unitId of assignedUnitIds){
+  const info=siUnitInfo.get(unitId);
+  if(info&&!unitDefaults[info.unitType])unitDefaults[info.unitType]=info;
+ }
+ const lengthInfo=unitDefaults[".LENGTHUNIT."];
+ const lengthUnit=lengthInfo?({".MILLI.":"mm",".CENTI.":"cm",".DECI.":"dm",".DECA.":"dam",".HECTO.":"hm",".KILO.":"km",".MICRO.":"um",".NANO.":"nm"}[lengthInfo.prefix]||"m"):"unknown";
  const qtoUnitType={length:".LENGTHUNIT.",area:".AREAUNIT.",volume:".VOLUMEUNIT.",weight:".MASSUNIT."};
- const resolveQtoUnit=(quantityType,unitRef)=>{if(quantityType==="count")return {unitResolution:"not-applicable",normalizedUnit:"count"};const unitType=qtoUnitType[quantityType];if(!unitType)return {unitResolution:"unresolved-unsupported-quantity-unit"};const info=unitRef?siUnitInfo.get(unitRef):unitDefaults[unitType];if(!info||info.unitType&&info.unitType!==unitType)return {unitResolution:"unresolved-not-normalized"};return {unitResolution:"resolved-si",normalizationFactor:info.factor,normalizedUnit:info.normalizedUnit,unitDefinitionRef:info.id||null,inferredFromProjectLengthUnit:Boolean(info.inferredFromProjectLengthUnit)};};
+ const resolveQtoUnit=(quantityType,unitRef)=>{
+  if(quantityType==="count")return {unitResolution:"not-applicable",normalizedUnit:"count"};
+  const unitType=qtoUnitType[quantityType];if(!unitType)return {unitResolution:"unresolved-unsupported-quantity-unit"};
+  const info=unitRef?siUnitInfo.get(unitRef):unitDefaults[unitType];
+  if(!info||info.unitType!==unitType)return {unitResolution:"unresolved-not-normalized"};
+  return {unitResolution:"resolved-si",normalizationFactor:info.factor,normalizedUnit:info.normalizedUnit,unitDefinitionRef:info.id||null};
+ };
  const elementsById=new Map(elements.map(x=>[x.entityId,x]));
  const propertyValue=raw=>{
   if(raw===undefined||raw==='$'||raw==='*')return null;
