@@ -85,7 +85,7 @@ function inspectIfc(input,options={}){
     const q=recordsById.get(quantityRef);if(!q||!quantityKinds.has(q.type))continue;
     const isCount=q.type==='IFCQUANTITYCOUNT',raw=q.args[isCount?2:3];
     if(raw==='$'||raw==='*'||!Number.isFinite(Number(raw)))continue;
-    quantityRows.push({elementId,elementGuid:element.guid||null,elementType:element.type,elementName:element.name||null,quantitySet:val(qto.args[2])||val(qto.args[4])||'Unnamed quantity set',quantityName:val(q.args[0])||'Unnamed quantity',quantityType:quantityNames[q.type],value:Number(raw),unitRef:isCount?null:ref(q.args[2]),source:'ifc-reported',approved:false});
+    quantityRows.push({elementId,elementGuid:element.guid||null,elementType:element.type,elementName:element.name||null,quantitySet:val(qto.args[2])||val(qto.args[4])||'Unnamed quantity set',quantityName:val(q.args[0])||'Unnamed quantity',quantityType:quantityNames[q.type],value:Number(raw),unitRef:isCount?null:ref(q.args[2]),unitResolution:isCount?'not-applicable':'unresolved-not-normalized',source:'ifc-reported',approved:false});
    }
   }
  }
