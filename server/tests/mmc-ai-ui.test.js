@@ -261,7 +261,7 @@ test('IFC quantities keep element identity and IFC-reported QTO separate from ca
  const linker=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-quantity-linker.js'),'utf8');
  assert.match(linker,/Duplicate IFC GlobalId/);
  assert.ok(linker.includes('reportedAndCalculatedKeptSeparate: true'));
- assert.match(linker,/semanticTakeoffStatus\s*:\s*['"]generic_geometry_only_requires_discipline_rule['"]/);
+ assert.match(linker,/semanticTakeoffStatus\s*:\s*semanticTakeoff\?\.status\s*\|\|\s*['"]generic_geometry_only_requires_discipline_rule['"]/);\n  assert.match(linker,/deriveConservativeSemanticTakeoff/);\n  assert.match(linker,/CONCRETE-SLAB-GROSS-DIMENSIONS/);
 });
 
 test('IFC clash UI displays metric clearance and inspectable spatial evidence',()=>{
