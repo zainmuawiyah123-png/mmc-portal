@@ -44,7 +44,7 @@ function deriveConservativeSemanticTakeoff(element, inspection) {
   const isPipe = element.type === 'IFCPIPESEGMENT';
   const isServiceRun = isDuct || isPipe;
   const unit = String(inspection.lengthUnit || '').toLowerCase();
-  const factor = LENGTH_TO_METRES[unit];
+  const factor = Number.isFinite(inspection.lengthUnitToMetres) && inspection.lengthUnitToMetres > 0 ? inspection.lengthUnitToMetres : LENGTH_TO_METRES[unit];
   if (isDoorOrWindow) {
     const width = explicitLengthProperty(element, ['width', 'overallwidth', 'doorwidth', 'windowwidth']);
     const height = explicitLengthProperty(element, ['height', 'overallheight', 'doorheight', 'windowheight']);
