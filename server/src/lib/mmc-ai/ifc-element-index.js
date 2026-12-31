@@ -65,6 +65,7 @@ module.exports={inspectIfc};
   if(Number.isFinite(Number(raw)))return Number(raw);
   return raw;
  };
+ const listValues=(raw)=>{const value=String(raw||'').trim();if(!value.startsWith('(')||!value.endsWith(')'))return [];return argsOf(value.slice(1,-1)).map(propertyValue);};
  const propertySetsById=new Map();
  for(const [propertyId,property] of recordsById){
   if(property.type!=='IFCPROPERTYSET')continue;
@@ -73,8 +74,8 @@ module.exports={inspectIfc};
    const p=recordsById.get(propertyRef);if(!p)continue;
    const a=p.args;
    if(p.type==='IFCPROPERTYSINGLEVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),value:propertyValue(a[2]),unitRef:ref(a[3])});
-   else if(p.type==='IFCPROPERTYENUMERATEDVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),values:refs(a[2]).map(v=>{const item=recordsById.get(v);return item?{type:item.type,value:propertyValue(item.args[0])}:null;}).filter(Boolean),enumerationRef:ref(a[3])});
-   else if(p.type==='IFCPROPERTYLISTVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),values:refs(a[2]).map(v=>{const item=recordsById.get(v);return item?propertyValue(item.args[0]):null;})});
+   else if(p.type==='IFCPROPERTYENUMERATEDVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),values:listValues(a[2]),enumerationRef:ref(a[3])});
+   else if(p.type==='IFCPROPERTYLISTVALUE')propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),values:listValues(a[2])});
    else propertyRows.push({id:propertyRef,type:p.type,name:val(a[0]),description:val(a[1]),notice:'Property subtype retained as an IFC reference; value decoding is not implemented for this subtype.'});
   }
   propertySetsById.set(propertyId,{id:propertyId,guid:val(property.args[0]),name:val(property.args[2]),description:val(property.args[3]),properties:propertyRows});
