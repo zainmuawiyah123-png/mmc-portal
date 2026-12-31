@@ -26,6 +26,7 @@ on:
   push:
     branches:
       - 'work/mmc-ai-isolated-from-main-2026-12-26'
+      - 'work/mmc-bim-three-capabilities-2026-12-31'
     paths:
       - 'server/src/lib/mmc-ai/**'
       - 'server/src/routes/mmc-ai*.js'

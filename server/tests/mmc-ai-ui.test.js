@@ -69,6 +69,11 @@ test('BIM workspace supports issues, IFC and GLB uploads, inspection and preview
  assert.match(html,/<model-viewer id="bimModelCanvas"/);
  assert.match(html,/download\?inline=1/);
  assert.match(html,/id="bimViewerClose"/);
+ assert.match(html,/bimIfcElementProperties/);
+ assert.match(html,/materialFromPoint/);
+ assert.match(html,/positionAndNormalFromPoint/);
+ assert.match(html,/inspect\?elementId=/);
+ assert.match(html,/MMC_IFC_EXPRESS_ID_/);
 });
 
 test('project schedule updates progress and refreshes executive indicators',()=>{
@@ -204,4 +209,90 @@ test('MMC AI production landing has no preview badge and keeps the demo, sign-in
  assert.match(html,/حساب الدخول \/ Sign in/);
  assert.match(html,/id="mmcDxfOpen"/);
  assert.match(html,/DXF Drawing Reader &amp; Quantity Takeoff/);
+});
+
+
+test('IFC BIM workspace exposes geometry preview, selectable IFC element properties, geometry quantities and cross-model clash actions',()=>{
+ assert.match(html,/View IFC 3D/);
+ assert.match(html,/IFC 3D model loaded/);
+ assert.match(html,/IFC 3D model is still loading/);
+ assert.match(html,/IFC 3D preview could not be loaded/);
+ assert.ok(html.indexOf("viewer.setAttribute('src','/api/mmc-ai/projects/'+encodeURIComponent(id)+'/bim/models/'+encodeURIComponent(m.id)+'/ifc-preview');try{const rr=await fetch")<html.indexOf("Could not load IFC element properties."),'IFC geometry must begin loading before the full element inventory request finishes');
+ assert.match(html,/delete viewer\.dataset\.ifcModelId/);
+ assert.match(html,/Calculate IFC Quantities/);
+ assert.match(html,/Detect Clashes/);
+ assert.match(html,/Compare with IFC/);
+ assert.match(html,/bimIfcAnalysis/);
+ assert.match(html,/\/quantities/);
+ assert.match(html,/\/clashes\//);
+});
+
+test('IFC analysis routes enforce project membership and active MMC AI entitlement',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
+ assert.match(routes,/function requireBimOperations\(user\)/);
+ assert.match(routes,/p\.key='mmc_ai_professional'/);
+ const quantities=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/quantities'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/clashes/:otherModelId'"));
+ const clashes=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/clashes/:otherModelId'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/download'"));
+ assert.match(quantities,/requireBimOperations\(req\.user\)/);
+ assert.match(quantities,/member\(req\.params\.projectId,req\.user\)/);
+ assert.match(clashes,/requireBimOperations\(req\.user\)/);
+ assert.match(clashes,/member\(req\.params\.projectId,req\.user\)/);
+ assert.match(clashes,/a\.id===b\.id/);
+});
+
+
+test('IFC geometry preview and analysis are protected as Professional-only compute operations',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
+ const preview=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/ifc-preview'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/quantities'"));
+ assert.match(preview,/requireBimOperations\(req\.user\)/);
+ assert.match(routes,/p\.key='mmc_ai_professional'/);
+ assert.match(routes,/ifc-quantity-units/);
+ const unitHelper=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-quantity-units.js'),'utf8');
+ assert.match(unitHelper,/geometryCoordinateUnit/);
+ assert.match(unitHelper,/sourceIfcLengthUnit/);
+ assert.match(unitHelper,/conversionStatus/);
+});
+
+test('IFC quantities keep element identity and IFC-reported QTO separate from calculated mesh geometry',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
+ const index=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-element-index.js'),'utf8');
+ assert.match(routes,/includeAllElements:true/);
+ assert.match(routes,/ifc-quantity-linker/);
+ assert.match(routes,/linkIfcQuantitiesToGeometry/);
+ assert.match(routes,/linkageSummary:linked\.summary/);
+ assert.match(routes,/ifcReported:inspection\.reportedQuantities/);
+ assert.match(routes,/approvedBoqModified:false/);
+ assert.match(index,/options\.includeAllElements\?elements/);
+ const linker=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-quantity-linker.js'),'utf8');
+ assert.match(linker,/Duplicate IFC GlobalId/);
+ assert.ok(linker.includes('reportedAndCalculatedKeptSeparate: true'));
+ assert.match(linker,/semanticTakeoffStatus\s*:\s*openingAdjustedTakeoff\?\.status\s*\|\|\s*['"]generic_geometry_only_requires_discipline_rule['"]/);
+  assert.match(linker,/deriveConservativeSemanticTakeoff/);
+  assert.match(linker,/CONCRETE-SLAB-GROSS-DIMENSIONS/);
+});
+
+test('IFC clash UI displays metric clearance and inspectable spatial evidence',()=>{
+ assert.match(html,/Show spatial evidence \(coordinates \/ triangle pair\)/);
+ assert.match(html,/clearanceEvidence\.distance\*mapUnitToMetres/);
+ assert.match(html,/areaSquareMetres/);
+ assert.match(html,/coordinateUnit='projected map units'/);
+ assert.match(html,/mapUnitToMetres=Number\(dd\.summary\.clearance/);
+});
+
+
+test('IFC element selection fetches the selected server record and renders its full property sets safely',()=>{
+ const pick=html.indexOf("viewer.addEventListener('click',async event=>");
+ assert.ok(pick>=0,'viewer must register an asynchronous element-pick handler');
+ const handler=html.slice(pick,html.indexOf("viewer.setAttribute('src'",pick));
+ assert.match(handler,/materialFromPoint\(event\.clientX,event\.clientY\)/);
+ assert.match(handler,/MMC_IFC_EXPRESS_ID_/);
+ assert.match(handler,/\/inspect\?elementId=/);
+ assert.match(handler,/credentials:'same-origin'/);
+ assert.match(handler,/cache:'no-store'/);
+ assert.match(handler,/generation!==viewer\.dataset\.mmcModelGeneration/);
+ assert.match(handler,/request!==viewer\.dataset\.mmcPickRequest/);
+ assert.match(handler,/positionAndNormalFromPoint/);
+ assert.match(handler,/row\.propertySets\|\|\[\]/);
+ assert.match(handler,/set\.properties\|\|\[\]/);
+ assert.match(handler,/details\.append\(title,value\)/);
 });

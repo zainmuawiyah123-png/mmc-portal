@@ -4,15 +4,27 @@ on:
   push:
     branches:
       - feature/mmc-ai-construction-intelligence
+      - work/mmc-bim-three-capabilities-2026-12-31
+    paths:
+      - 'server/src/lib/mmc-ai/**'
+      - 'server/src/routes/mmc-ai*.js'
+      - 'server/tests/mmc-ai-*.test.js'
+      - 'server/tests/fixtures/**'
+      - 'server/package.json'
+      - 'server/package-lock.json'
+      - 'webpages/technical-proposal-kit_v5/mmc-ai/**'
+      - '.github/workflows/mmc-ai-quality.yml'
   pull_request:
     branches:
       - main
     paths:
       - 'server/src/lib/mmc-ai/**'
-      - 'server/src/routes/mmc-ai.js'
+      - 'server/src/routes/mmc-ai*.js'
       - 'server/tests/mmc-ai-*.test.js'
+      - 'server/tests/fixtures/**'
       - 'server/package.json'
-      - 'webpages/mmc-ai/**'
+      - 'server/package-lock.json'
+      - 'webpages/technical-proposal-kit_v5/mmc-ai/**'
       - '.github/workflows/mmc-ai-quality.yml'
 
 permissions:
@@ -21,6 +33,7 @@ permissions:
 jobs:
   mmc-ai-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: server
@@ -35,7 +48,18 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Install Poppler for real PDF extraction tests
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Install Chromium browser-test dependency
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install Chromium for browser tests
+        run: npx playwright install chromium
+      - name: Install Poppler and Tesseract for real PDF and drawing OCR tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara python3-pil
+          python3 -m pip install --user Pillow
       - name: Run MMC AI regression suite
         run: npm run test:mmc-ai
+      - name: Run real Chromium IFC surface-picking test
+        run: node --test tests/mmc-ai-ifc-browser-pick.test.js
+      - name: Run real Chromium IFC viewer inspection test
+        run: node --test tests/mmc-ai-ifc-viewer-inspection-ui.test.js
