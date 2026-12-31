@@ -532,50 +532,6 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
  const toast=document.getElementById('toast');let timer;
  function notify(msg){toast.textContent=msg;toast.style.display='block';clearTimeout(timer);timer=setTimeout(()=>toast.style.display='none',3800)}
 
- let activeProject=null,selectedTakeoffSourceId=null;
- const loginLink=document.getElementById('mmcDemoLogin');
- const loginNext='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(window.location.pathname+window.location.search+window.location.hash);
- if(loginLink)loginLink.href=loginNext;
- async function loadProjects(preferred){
-  const sel=document.getElementById('projectSelect');
-  try{
-   const r=await fetch('/api/mmc-ai/projects',{credentials:'same-origin',headers:{Accept:'application/json'}});
-   if(!r.ok)throw new Error(r.status===401?'Please sign in again.':'Could not load projects.');
-   const data=await r.json(),items=data.projects||[];
-   sel.innerHTML='';
-   if(!items.length){sel.innerHTML='<option value="">No projects yet</option>';activeProject=null;showProject(null);return;}
-   for(const p of items){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);}
-   const chosen=items.find(p=>p.id===preferred)||items[0];sel.value=chosen.id;await selectProject(chosen.id);
-  }catch(e){sel.innerHTML='<option value="">Could not load projects</option>';showProject(null);notify(e.message);}
- }
- function showProject(p){
-  const photo=document.getElementById('projectPhoto'),img=document.getElementById('projectCover');
-  const label=document.getElementById('photoLabel');
-  photo.classList.remove('has-image');img.removeAttribute('src');
-  document.getElementById('projectTitle').textContent=p?p.name:'Create your first project';
-  document.getElementById('projectDescription').textContent=p?(p.description||'Upload an actual site photo as the project cover and add dated photos to track construction progress.'):'Select a project to view its private site photos. The preview image is illustrative and is not linked to project data.';
-  document.getElementById('uploadProjectPhoto').disabled=!p;
-  document.getElementById('photoMeta').textContent=p?'No cover photo uploaded for this project yet.':'Preview image only; it is not associated with a project record.';
-  label.textContent=p?'Project Site Gallery':'Site Gallery Preview';
-  if(!p){img.src='assets/site-progress-foundation-rebar.jpeg';img.alt='Illustrative Site Gallery preview showing reinforced concrete foundation work';photo.classList.add('has-image');}
- }
- async function loadProjectGallery(id,images){
-  const host=document.getElementById('projectGalleryItems');host.replaceChildren();
-  if(!images.length){const p=document.createElement('p');p.className='note';p.textContent='No photos uploaded for this project yet.';host.appendChild(p);return;}
-  for(const item of images){
-   const card=document.createElement('div');card.style.cssText='min-width:190px;max-width:190px;border:1px solid var(--line);border-radius:10px;padding:8px;background:#10243d';
-   const img=document.createElement('img');img.alt=item.caption||item.original_name;img.loading='lazy';img.style.cssText='width:100%;height:112px;object-fit:cover;border-radius:7px;background:#eaf1f6';
-   img.src='/api/mmc-ai/projects/'+encodeURIComponent(id)+'/images/'+encodeURIComponent(item.id)+'/download';
-   const title=document.createElement('div');title.textContent=item.caption||item.original_name;title.style.cssText='font-size:11px;font-weight:600;margin:8px 0 4px;color:#dce8f3';
-   const date=document.createElement('div');date.textContent=item.captured_at||'Capture date not specified';date.style.cssText='font-size:10px;color:#91a8bd;margin-bottom:8px';
-   card.append(img,title,date);
-   if(item.is_cover){const badge=document.createElement('span');badge.textContent='Current Cover';badge.style.cssText='font-size:10px;color:#16734b';card.appendChild(badge);}
-   else{const btn=document.createElement('button');btn.type='button';btn.textContent='Set as Cover Photo';btn.style.cssText='font-size:10px;border:1px solid var(--line);border-radius:6px;padding:6px;background:#f5f8fb;color:#dce8f3;cursor:pointer';btn.addEventListener('click',async()=>{
-    try{const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/images/'+encodeURIComponent(item.id)+'/cover',{method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:<script>
-(function(){
- const toast=document.getElementById('toast');let timer;
- function notify(msg){toast.textContent=msg;toast.style.display='block';clearTimeout(timer);timer=setTimeout(()=>toast.style.display='none',3800)}
-
  let activeProject=null,selectedTakeoffSourceId=null;const projectBoqCache=new Map();
 const loginLink=document.getElementById('mmcDemoLogin');
  const loginNext='/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(window.location.pathname+window.location.search+window.location.hash);
@@ -1303,3 +1259,233 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
 }));
 })();
 </script>
+
+<script id="mmc-ai-language-switch">
+(()=>{
+ const button=document.getElementById('languageToggle');
+ if(!button)return;
+ let current='en';
+ const ar={
+  "Free public viewing, Standard project operations, or Professional engineering intelligence.":"عرض عام مجاني، أو تشغيل المشاريع عبر Standard، أو أدوات هندسية متقدمة عبر Professional.",
+  "PUBLIC VIEW":"عرض عام",
+  "Public viewing only · No account entitlement is granted.":"عرض عام فقط · لا يتم منح صلاحيات تشغيل للحساب.",
+  "View public MMC AI information and illustrative examples. No project editing, file processing, or saved workspace.":"عرض معلومات MMC AI العامة والأمثلة التوضيحية فقط، دون تعديل المشاريع أو معالجة الملفات أو مساحة عمل محفوظة.",
+  "Public product and feature information":"معلومات المنتج والميزات العامة",
+  "View illustrative examples":"عرض أمثلة توضيحية",
+  "No private project workspace":"لا توجد مساحة عمل خاصة للمشاريع",
+  "No drawing or file processing":"لا توجد معالجة للمخططات أو الملفات",
+  "STANDARD":"Standard",
+  "Standard Plan":"الباقة Standard",
+  "Core project operations for contractors, consultants and engineering offices.":"العمليات الأساسية للمشاريع للمقاولين والاستشاريين والمكاتب الهندسية.",
+  "Projects and workspaces for your account type":"مشاريع ومساحات عمل حسب نوع الحساب",
+  "BOQ, cost and commercial management":"إدارة جداول الكميات والتكلفة والشؤون التجارية",
+  "Project schedule and progress control":"البرنامج الزمني ومراقبة التقدم",
+  "Contracts, claims, risk and reports":"العقود والمطالبات والمخاطر والتقارير",
+  "Excludes drawing reading, quantity takeoff and BIM":"لا تشمل قراءة المخططات أو حصر الكميات أو BIM",
+  "Payment activation pending":"تفعيل الدفع قيد الإعداد",
+  "Everything in Standard":"جميع مزايا Standard",
+  "Engineering drawing reading and review":"قراءة المخططات الهندسية ومراجعتها",
+  "DXF / PDF quantity takeoff":"حصر الكميات من DXF وPDF",
+  "BIM 3D model review and coordination":"مراجعة وتنسيق نماذج BIM ثلاثية الأبعاد",
+  "Complete construction-intelligence workspace with advanced engineering tools.":"مساحة عمل متكاملة لذكاء الإنشاءات مع أدوات هندسية متقدمة.",
+  "Plan details are displayed for reference. Checkout and automatic account activation remain disabled until MMC AI's independent PayPal plans and verified webhook are connected.":"تفاصيل الباقات معروضة للتوضيح فقط. الدفع والتفعيل التلقائي متوقفان حتى ربط باقات MMC AI المستقلة والتحقق من Webhook.",
+  'Dashboard':'لوحة التحكم','Engineering Drawings':'المخططات الهندسية','Quantity Takeoff':'حصر الكميات',
+  'BOQ & Cost Estimate':'جدول الكميات والتكلفة','BIM Models':'نماذج BIM','Project Schedule':'البرنامج الزمني',
+  'Contracts & Claims':'العقود والمطالبات','Risks & Reports':'المخاطر والتقارير','WORKSPACE':'مساحة العمل',
+  'MANAGEMENT':'الإدارة','Projects':'المشاريع','Team & Permissions':'الفريق والصلاحيات','Settings':'الإعدادات',
+  'Construction Intelligence':'ذكاء إدارة الإنشاءات','Welcome to MMC AI':'مرحباً بك في MMC AI',
+  'AI-powered workspace for projects, drawings, quantities and engineering decisions.':'مساحة عمل مدعومة بالذكاء الاصطناعي للمشاريع والمخططات والكميات والقرارات الهندسية.',
+  '＋ New Project':'＋ مشروع جديد','Project Control Center':'مركز التحكم بالمشروع',
+  'One place to monitor engineering, delivery, cost and project risk.':'منصة واحدة لمتابعة الهندسة والتنفيذ والتكلفة ومخاطر المشروع.',
+  'Project overview':'نظرة عامة على المشروع','Progress, milestones and site records':'التقدم والمراحل وسجلات الموقع',
+  'Drawings & quantities':'المخططات والكميات','PDF review · DXF takeoff · BOQ':'مراجعة PDF · حصر DXF · جدول الكميات',
+  'Schedule & progress':'البرنامج الزمني والتقدم','CPM logic · critical activities':'منهجية CPM · الأنشطة الحرجة',
+  'Contracts & risk':'العقود والمخاطر','Events · claims · risk register':'الأحداث · المطالبات · سجل المخاطر',
+  'PROJECT DELIVERY':'تنفيذ المشروع','ENGINEERING':'الهندسة','PLANNING':'التخطيط','COMMERCIAL':'التجاري',
+  'Awaiting project':'بانتظار اختيار مشروع','Ready to review':'جاهز للمراجعة',
+  'No sample KPIs or invented project figures are displayed. Project indicators load from your secured workspace.':'لا نعرض مؤشرات تجريبية أو أرقاماً غير حقيقية. تُحمّل مؤشرات المشروع من مساحة العمل الآمنة.',
+  'Preview Environment':'بيئة معاينة','Project Showcase':'معرض المشروع','Project Under Construction':'مشروع قيد الإنشاء',
+  'Engineering in Progress':'الهندسة قيد التنفيذ','Reinforced concrete · exposed steel reinforcement · construction site':'خرسانة مسلحة · حديد تسليح ظاهر · موقع إنشاء',
+  'Illustrative photo · Peter Dyllong / Pexels':'صورة توضيحية · Peter Dyllong / Pexels',
+  'Plans & Pricing':'الباقات والأسعار','Demo Account':'حساب ديمو','Register':'التسجيل','SIMPLE & TRANSPARENT SUBSCRIPTIONS':'اشتراكات واضحة وبسيطة',
+  'Choose Your MMC AI Plan':'اختر باقة MMC AI','Start with two selected activities for free, or unlock the complete construction-intelligence workspace.':'ابدأ مجاناً بخدمتين من اختيارك، أو افتح جميع أدوات ذكاء إدارة الإنشاءات.',
+  'ACCOUNT TYPE':'نوع الحساب','Contractor':'مقاول','Consultant / Engineering Office':'استشاري / مكتب هندسي',
+  'For contractors: estimating, planning, delivery and commercial control.':'للمقاولين: التسعير والتخطيط والتنفيذ والإدارة التجارية.',
+  'For consultants: drawing review, quantity checks, BIM coordination and technical oversight.':'للاستشاريين: مراجعة المخططات والكميات وتنسيق BIM والإشراف الفني.',
+  'START FREE':'ابدأ مجاناً','Free Plan':'الباقة المجانية','Choose any two activities from the eight available tools. Keep using those two activities without a monthly fee.':'اختر خدمتين من أصل ثماني خدمات، واستخدمهما دون رسوم شهرية.',
+  '/ month':'/ شهرياً','Choose exactly two activities':'اختر خدمتين فقط','0 / 2 selected':'0 / 2 مختارة',
+  'Engineering Drawings':'المخططات الهندسية','Drawing review workspace':'مساحة مراجعة المخططات',
+  'Quantity Takeoff':'حصر الكميات','Quantity measurement tools':'أدوات قياس الكميات',
+  'BOQ & Cost Estimation':'جدول الكميات وتقدير التكلفة','Bill of quantities and pricing':'جدول الكميات والتسعير',
+  'BIM 3D Models':'نماذج BIM ثلاثية الأبعاد','Model coordination workspace':'مساحة تنسيق النماذج',
+  'Project Schedule / CPM':'البرنامج الزمني للمشروع / CPM','Planning and programme control':'التخطيط والتحكم بالبرنامج',
+  'Risk Management':'إدارة المخاطر','Project risk register':'سجل مخاطر المشروع',
+  'Contracts & Claims':'العقود والمطالبات','Contract events and claims':'أحداث العقود والمطالبات',
+  'Site Progress & Reports':'تقدم الموقع والتقارير','Progress and site reporting':'تقارير التقدم والموقع',
+  'Select Free Plan':'اختيار الباقة المجانية','PROFESSIONAL':'احترافية','Professional Plan':'الباقة الاحترافية',
+  'Complete access for contractors, consultants and engineering offices that need the full toolset.':'وصول كامل للمقاولين والاستشاريين والمكاتب الهندسية إلى جميع الأدوات.',
+  'FULL ACCESS':'وصول كامل','All eight engineering and project activities':'جميع الأنشطة الهندسية وإدارة المشاريع الثمانية',
+  'Projects and workspaces for your selected account type':'مشاريع ومساحات عمل حسب نوع الحساب',
+  'Drawing, quantity, cost and planning workspaces':'مساحات المخططات والكميات والتكلفة والتخطيط',
+  'BIM, risk, contracts, claims and site reporting':'BIM والمخاطر والعقود والمطالبات وتقارير الموقع',
+  'Professional reports and supported exports':'تقارير احترافية وصيغ التصدير المدعومة',
+  'Choose Professional':'اختيار الباقة الاحترافية',
+  'Subscription selection preview. Payment collection, account entitlement enforcement and automatic activation are not connected yet; no payment will be taken from this page.':'هذه معاينة لاختيار الاشتراك. لم يتم بعد ربط الدفع أو صلاحيات الحساب أو التفعيل التلقائي، ولن يتم تحصيل أي مبلغ من هذه الصفحة.'
+ };
+ const en={};Object.keys(ar).forEach(k=>en[ar[k]]=k);
+ function apply(lang){
+  current=lang;document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  let node;while((node=walker.nextNode())){const raw=node.nodeValue,trim=raw.trim();if(!trim)continue;const translated=lang==='ar'?ar[trim]:en[trim];if(translated)node.nodeValue=raw.replace(trim,translated);}
+  button.textContent=lang==='ar'?'English':'العربية';
+  button.setAttribute('aria-label',lang==='ar'?'Switch to English':'التبديل إلى العربية');
+ }
+ button.addEventListener('click',()=>apply(current==='en'?'ar':'en'));
+})();
+</script>
+
+
+<script id="mmc-ai-plan-selection">
+(()=>{
+ const role=document.getElementById('planRole'),note=document.getElementById('planRoleNote');
+ const feedback=document.getElementById('planFeedback');
+ const roleCopy={
+  contractor:'For contractors: estimating, planning, delivery and commercial control.',
+  consultant:'For consultants: drawing review, quantity checks, BIM coordination and technical oversight.'
+ };
+ role.addEventListener('change',()=>{note.textContent=roleCopy[role.value];});
+ feedback.textContent=document.documentElement.lang==='ar'
+  ?'تفاصيل الباقات معروضة للتوضيح فقط. الدفع والتفعيل التلقائي متوقفان حتى ربط باقات MMC AI المستقلة والتحقق من Webhook.'
+  :'Plan details are displayed for reference. Checkout and automatic account activation remain disabled until MMC AI\'s independent PayPal plans and verified webhook are connected.';
+})();
+</script>
+
+<div id="plansDialog" role="dialog" aria-modal="true" aria-labelledby="plansDialogTitle">
+ <div class="plans-dialog-shell">
+  <div class="plans-dialog-head"><strong id="plansDialogTitle">Plans & Pricing</strong><button type="button" class="plans-close" id="closePlans" aria-label="Close plans">✕ Close</button></div>
+ </div>
+</div>
+<script id="mmc-ai-plans-top-modal">
+(()=>{
+ const plans=document.getElementById('plans'),open=document.getElementById('openPlans');
+ const dialog=document.getElementById('plansDialog'),shell=dialog?.querySelector('.plans-dialog-shell');
+ const title=document.getElementById('plansDialogTitle'),close=document.getElementById('closePlans');
+ if(!plans||!open||!dialog||!shell||!title||!close)return;
+ shell.append(plans);
+ function show(){dialog.classList.add('open');document.body.style.overflow='hidden';close.focus();}
+ function hide(){dialog.classList.remove('open');document.body.style.overflow='';open.focus();}
+ open.addEventListener('click',show);close.addEventListener('click',hide);
+ dialog.addEventListener('click',e=>{if(e.target===dialog)hide();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog.classList.contains('open'))hide();});
+ document.querySelectorAll('.nav a[href="#plans"]').forEach(a=>a.addEventListener('click',show));
+ const lang=document.getElementById('languageToggle');
+ if(lang){const observer=new MutationObserver(()=>{title.textContent=document.documentElement.lang==='ar'?'الباقات والأسعار':'Plans & Pricing';close.textContent=document.documentElement.lang==='ar'?'✕ إغلاق':'✕ Close';});observer.observe(lang,{childList:true,characterData:true,subtree:true});}
+})();
+</script>
+<script id="mmc-ai-demo-trial-ui">
+(function(){
+ const frame=document.querySelector('.drawing-workspace iframe');
+ const locked=document.getElementById('mmcDxfLocked');
+ const openButton=document.getElementById('mmcDxfOpen');
+ const message=document.getElementById('mmcDxfAccessMessage');
+ if(!frame)return;
+ function showMessage(text){if(message)message.textContent=text;}
+ function revealReader(){
+  if(locked)locked.hidden=true;
+  frame.style.display='block';
+  if(frame.getAttribute('src')==='about:blank')frame.src=frame.dataset.src;
+  frame.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ async function activateAndOpen(){
+  if(openButton)openButton.disabled=true;
+  showMessage('جارٍ التحقق من صلاحية حساب MMC AI…');
+  try{
+   const response=await fetch('/api/mmc-ai-demo/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:'{}'});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||!data.active){
+    const reason=data.reason||'unknown';
+    const messages={
+     email_unverified:'يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل حساب الديمو.',
+     demo_registration_required:'هذا الحساب ليس حساب ديمو MMC AI. استخدم زر «حساب ديمو» أعلى الصفحة، أو سجّل الدخول بحساب MMC AI مدفوع.',
+     trial_used:'سبق استخدام التجربة لهذا البريد الإلكتروني. لا يمكن إنشاء تجربة ثانية.',
+     expired:'انتهت فترة التجربة لهذا الحساب.',
+     not_started:'لم يتم تفعيل التجربة بعد. أعد تسجيل الدخول بحساب الديمو.',
+     unknown:'تعذر التحقق من صلاحية الحساب. سجّل الدخول بحساب MMC AI ثم أعد المحاولة.'
+    };
+    showMessage(data.message||messages[reason]||messages.unknown);
+    return;
+   }
+   showMessage('');
+   revealReader();
+  }catch(error){
+   showMessage('تعذر الاتصال بخدمة MMC AI. تحقق من اتصالك ثم أعد المحاولة.');
+  }finally{
+   if(openButton)openButton.disabled=false;
+  }
+ }
+ const converterButton=document.getElementById('mmcPdfDxfOpen');
+ if(converterButton)converterButton.addEventListener('click',()=>{
+  const jumpToConverter=()=>{try{frame.contentWindow.location.hash='drawing-converter';}catch(_){}};
+  if(frame.getAttribute('src')==='about:blank'){
+   frame.addEventListener('load',jumpToConverter,{once:true});
+   if(openButton)openButton.click();
+  }else{
+   revealReader();
+   jumpToConverter();
+  }
+ });
+ if(openButton)openButton.addEventListener('click',async()=>{
+  openButton.disabled=true;
+  try{
+   const response=await fetch('/api/auth/me',{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+   const data=response.ok?await response.json().catch(()=>({})):null;
+   if(data?.user?.role==='admin'){showMessage('');revealReader();return;}
+  }catch(_){}
+  finally{openButton.disabled=false;}
+  await activateAndOpen();
+ });
+ // Never trigger login/entitlement checks on page load. The public services screen
+ // stays visible; access is checked only after the user explicitly opens the DXF reader.
+})();
+</script>
+<script id="mmc-ai-paypal-checkout">
+(()=>{
+ const feedback=document.getElementById('planFeedback'),standard=document.getElementById('selectStandardPlan'),professional=document.getElementById('selectProPlan');
+ const messages={
+  login:'Sign in with your MMC AI account to view subscription options.',
+  unavailable:'Checkout is not available yet. No subscription was activated and no payment was taken.',
+  active:'A paid MMC AI subscription is active on this account.',
+  standard:'Could not start the Standard subscription. Check the PayPal plan configuration.',
+  professional:'Could not start the Professional subscription. Check the PayPal plan configuration.'
+ };
+ const ar=document.documentElement.lang==='ar';
+ const msg=k=>ar?({login:'سجّل الدخول بحساب MMC AI لعرض خيارات الاشتراك.',unavailable:'الدفع غير متاح حالياً. لم يتم تفعيل أي اشتراك أو خصم أي مبلغ.',active:'اشتراك MMC AI مدفوع وفعّال على هذا الحساب.',standard:'تعذر بدء اشتراك Standard. تحقق من إعداد خطة PayPal.',professional:'تعذر بدء اشتراك Professional. تحقق من إعداد خطة PayPal.'})[k]:messages[k];
+ async function refresh(){
+  const response=await fetch('/api/billing/paypal/mmc-ai-plans',{credentials:'same-origin',cache:'no-store'});
+  if(response.status===401){feedback.textContent=msg('login');return;}
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||msg('unavailable'));
+  if(data.active){feedback.textContent=msg('active')+(data.activePlan?' ('+data.activePlan+')':'');standard.disabled=true;professional.disabled=true;return;}
+  if(!data.eligible||!data.configured){feedback.textContent=msg('unavailable');return;}
+  standard.disabled=!data.plans.mmc_ai_standard;
+  professional.disabled=!data.plans.mmc_ai_professional;
+  feedback.textContent=ar?'اختر الباقة المناسبة. سيتم تحويلك إلى PayPal، ولن تُفعّل الصلاحية إلا بعد التحقق من الدفع.':'Choose your plan. You will be redirected to PayPal; access activates only after payment is verified.';
+ }
+ async function start(key){
+  const button=key==='mmc_ai_standard'?standard:professional;button.disabled=true;
+  try{
+   const response=await fetch('/api/billing/paypal/create-plan-subscription',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({planKey:key})});
+   const data=await response.json();
+   if(!response.ok||!data.approvalUrl)throw new Error(data.message||msg(key==='mmc_ai_standard'?'standard':'professional'));
+   window.location.assign(data.approvalUrl);
+  }catch(error){feedback.textContent=error.message||msg('unavailable');button.disabled=false;}
+ }
+ standard.addEventListener('click',()=>start('mmc_ai_standard'));
+ professional.addEventListener('click',()=>start('mmc_ai_professional'));
+ const params=new URLSearchParams(window.location.search);
+ if(params.get('subscription')==='return'){feedback.textContent=ar?'تم الرجوع من PayPal. جارٍ التحقق من إشعار الدفع قبل تفعيل الصلاحية.':'Returned from PayPal. Waiting for verified payment notification before activating access.';let attempts=0;const poll=()=>refresh().catch(e=>{feedback.textContent=e.message||msg('unavailable');});const timer=setInterval(()=>{attempts++;poll();if(attempts>=12)clearInterval(timer);},5000);}
+ else if(params.get('subscription')==='cancel')feedback.textContent=ar?'تم إلغاء عملية الدفع. لم يتم تفعيل الاشتراك.':'Checkout was cancelled. No subscription was activated.';
+ refresh().catch(error=>{feedback.textContent=error.message||msg('unavailable');});
+})();
+</script>
+</body></html>
