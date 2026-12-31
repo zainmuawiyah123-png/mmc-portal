@@ -23,19 +23,19 @@ function parseCsv(text){
   if(quoted){if(c==='"'&&n==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}
   else if(c==='"')quoted=true;
   else if(c===','){row.push(cell);cell='';}
-  else if(c==='\\n'||c==='\\r'){if(c==='\\r'&&n==='\\n')i++;row.push(cell);cell='';if(row.some(v=>String(v).trim()))rows.push(row);row=[];}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&n==='\n')i++;row.push(cell);cell='';if(row.some(v=>String(v).trim()))rows.push(row);row=[];}
   else cell+=c;
  }
  if(quoted)throw E.validation('ملف CSV يحتوي على اقتباس غير مغلق.');
  row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);return rows;
 }
-function normHeader(v){return String(v||'').trim().toLowerCase().replace(/[\\s_\\-./()]+/g,'');}
+function normHeader(v){return String(v||'').trim().toLowerCase().replace(/[\s_\-./()]+/g,'');}
 router.post('/projects/:projectId/boq/import',upload.single('file'),wrap(async(req,res)=>{
  access(req,true);
  if(!req.file)throw E.validation('اختر ملف CSV أولاً.');
  const filename=String(req.file.originalname||'').toLowerCase();
  if(!filename.endsWith('.csv'))throw E.validation('الاستيراد المدعوم حالياً هو CSV فقط. احفظ ملف Excel بصيغة CSV UTF-8 ثم أعد رفعه.');
- const text=req.file.buffer.toString('utf8').replace(/^\\uFEFF/,'');
+ const text=req.file.buffer.toString('utf8').replace(/^\uFEFF/,'');
  const rows=parseCsv(text);if(rows.length<2)throw E.validation('ملف CSV لا يحتوي على صفوف بيانات.');
  const headers=rows[0].map(normHeader);
  const aliases={code:['itemno','itemcode','code','رقمالبند','رمزالبند'],description:['description','itemdescription','workdescription','الوصف','وصفالبند','البيان'],unit:['unit','uom','الوحدة'],quantity:['quantity','qty','الكمية'],rate:['unitrate','rate','price','سعرالوحدة','سعر']};
