@@ -48,6 +48,18 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  async function api(url){const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error?.message||'تعذر تحميل البيانات ('+r.status+')');return d;}
  function status(s){$('status').textContent=s;}
+ function renderGeometry(preview){
+  const host=$('viewer');host.innerHTML='<canvas aria-label="معاينة ثلاثية الأبعاد للنموذج" style="width:100%;height:100%;display:block;touch-action:none"></canvas><div style="position:absolute;bottom:12px;left:12px;background:#102640dd;color:white;padding:6px 10px;border-radius:7px;font-size:12px">اسحب للدوران · عجلة الفأرة للتكبير</div>';host.style.position='relative';
+  const canvas=host.querySelector('canvas'),ctx=canvas.getContext('2d');let yaw=.65,pitch=-.35,zoom=1,drag=null,triangles=[];
+  for(const mesh of preview.meshes||[]){const p=mesh.positions||[],idx=mesh.indices||[],m=mesh.matrix||[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];for(let i=0;i+2<idx.length;i+=3){const tri=[];for(let j=0;j<3;j++){const v=p[idx[i+j]];if(!v||v.length<3)continue;const x=v[0],y=v[1],z=v[2];tri.push([m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14]]);}if(tri.length===3)triangles.push(tri);}}
+  if(!triangles.length)throw new Error('لا توجد أسطح قابلة للرسم في المعاينة.');
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const t of triangles)for(const v of t)for(let k=0;k<3;k++){min[k]=Math.min(min[k],v[k]);max[k]=Math.max(max[k],v[k]);}const center=min.map((v,k)=>(v+max[k])/2),span=Math.max(...max.map((v,k)=>v-min[k]),.001);
+  function draw(){const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#e9eff5';ctx.fillRect(0,0,w,h);const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),scale=Math.min(w,h)*.72/span*zoom,cx=w/2,cyy=h/2;
+   const faces=triangles.map(t=>{const v=t.map(a=>{const x=a[0]-center[0],y=a[1]-center[1],z=a[2]-center[2],rx=x*cy-z*sy,rz=x*sy+z*cy,ry=y*cp-rz*sp,depth=y*sp+rz*cp;return [cx+rx*scale,cyy-ry*scale,depth];});return {v,z:(v[0][2]+v[1][2]+v[2][2])/3};}).sort((a,b)=>a.z-b.z);
+   for(const f of faces){const [a,b,c]=f.v,area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),light=Math.max(.22,Math.min(.85,.48+(area>0?.2:-.12)));ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.fillStyle='rgba(44,126,168,'+light+')';ctx.fill();ctx.strokeStyle='rgba(25,65,92,.24)';ctx.lineWidth=.55;ctx.stroke();}
+  }
+  canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.008;pitch=Math.max(-1.45,Math.min(1.45,pitch+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];draw();});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.35,Math.min(4,zoom*(e.deltaY<0?1.1:.9)));draw();},{passive:false});if(typeof ResizeObserver!=='undefined')new ResizeObserver(draw).observe(host);draw();
+ }
  async function loadProjects(){
   status('جارٍ تحميل المشاريع المصرح بها لهذا الحساب…');
   const d=await api('/api/mmc-ai/projects');const p=$('project');p.innerHTML='<option value="">اختر المشروع</option>';
@@ -68,9 +80,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
   const m=state.models.find(x=>x.id===id);if(!m)return;
   const url='/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent(m.id)+'/download?inline=1';
   if(m.model_format==='glb'){
-   $('viewer').innerHTML='<div style="padding:24px;color:#20364d"><strong>تم تسجيل النموذج.</strong><p>المعاينة الهندسية ثلاثية الأبعاد الآمنة لهذا الحساب قيد التجهيز. لا نرسل ملف GLB الأصلي إلى المتصفح لأن ذلك يتيح استخراجه وتنزيله.</p><p>يمكن عرض بيانات النموذج الأساسية أدناه.</p></div>';
-   $('details').innerHTML='<table><tr><th>اسم النموذج</th><td>'+esc(m.original_name)+'</td></tr><tr><th>الصيغة</th><td>GLB</td></tr><tr><th>التخصص</th><td>'+esc(m.discipline||'—')+'</td></tr><tr><th>الحجم</th><td>'+esc(Math.round((m.size_bytes||0)/1024)+' KB')+'</td></tr><tr><th>تاريخ الإضافة</th><td>'+esc(m.created_at||'—')+'</td></tr><tr><th>حالة المعالجة</th><td>'+esc(m.processing_status||'بانتظار التحليل')+'</td></tr></table>';
-   status('بيانات النموذج متاحة للقراءة. العرض الهندسي ثلاثي الأبعاد لم يُفعّل بعد للحساب العادي حفاظاً على الملف الأصلي.');
+   $('viewer').innerHTML='<div style="padding:24px;color:#20364d">جارٍ تجهيز المعاينة الهندسية المختصرة…</div>';
+   $('details').innerHTML='<table><tr><th>اسم النموذج</th><td>'+esc(m.original_name)+'</td></tr><tr><th>الصيغة</th><td>GLB</td></tr><tr><th>التخصص</th><td>'+esc(m.discipline||'—')+'</td></tr><tr><th>الحجم الأصلي</th><td>'+esc(Math.round((m.size_bytes||0)/1024)+' KB')+'</td></tr><tr><th>تاريخ الإضافة</th><td>'+esc(m.created_at||'—')+'</td></tr></table>';
+   const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent(m.id)+'/preview-geometry');
+   renderGeometry(d.preview);
+   status('تم عرض النموذج ثلاثي الأبعاد بوضع القراءة فقط. المعروض هندسة مشتقة ومخفّضة، وليس ملف GLB الأصلي.');
   }else{
    $('viewer').innerHTML='<div style="padding:24px;color:#20364d">ملف IFC محفوظ. تتوفر بيانات الفحص أدناه؛ لا يوجد عارض هندسي IFC مدمج لهذه الصيغة في وضع المشاهدة الحالي.</div>';
    $('details').textContent='جارٍ قراءة بيانات IFC…';
