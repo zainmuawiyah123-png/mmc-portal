@@ -72,7 +72,7 @@ test('BIM workspace supports issues, IFC and GLB uploads, inspection and preview
  assert.match(html,/bimIfcElementProperties/);
  assert.match(html,/materialFromPoint/);
  assert.match(html,/positionAndNormalFromPoint/);
- assert.match(html,/inspect\\?elementId=/);
+ assert.match(html,/inspect\?elementId=/);
  assert.match(html,/MMC_IFC_EXPRESS_ID_/);
 });
 
