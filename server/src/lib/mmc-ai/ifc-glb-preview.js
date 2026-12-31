@@ -75,7 +75,7 @@ async function convertIfcToGlb(buffer,options={}){
      }
      const indices=new Uint32Array(takeTriangles*3);let used=0;for(let j=0;j<takeTriangles*3;j++){const idx=rawIndices[j];if(idx<vertexCount)indices[used++]=idx;}if(used<3)continue;
      const color=placed.color?[placed.color.x,placed.color.y,placed.color.z,placed.color.w]:[0.72,0.78,0.84,1];
-     meshes.push({expressID,type,name:line.Name?.value||line.Name||type,positions,normals,indices:used===indices.length?indices:indices.slice(0,used-used%3),min,max,color});triangleCount+=Math.floor(used/3);geometryCount++;
+     meshes.push({expressID,guid:line.GlobalId?.value||line.GlobalId||null,type,name:line.Name?.value||line.Name||type,positions,normals,indices:used===indices.length?indices:indices.slice(0,used-used%3),min,max,color});triangleCount+=Math.floor(used/3);geometryCount++;
     }finally{geom.delete?.();}
    }
    flat.delete?.();
@@ -83,8 +83,8 @@ async function convertIfcToGlb(buffer,options={}){
  }finally{api.CloseModel(modelID);}
  if(!meshes.length)throw new Error('لم يعثر محرك IFC على أسطح مثلثية قابلة للعرض في هذا النموذج.');
  const result=buildGlb(meshes),byElement=new Map();
- for(const mesh of meshes){const measure=meshMeasures(mesh.positions,mesh.indices);let row=byElement.get(mesh.expressID);if(!row){row={expressID:mesh.expressID,guid:null,type:mesh.type,name:mesh.name,surfaceArea:0,closed:true,volume:0,triangleCount:0,bounds:{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]}};byElement.set(mesh.expressID,row);}row.surfaceArea+=measure.surfaceArea;row.closed=row.closed&&measure.closed;row.volume+=measure.volume;row.triangleCount+=measure.triangleCount;for(let k=0;k<3;k++){row.bounds.min[k]=Math.min(row.bounds.min[k],mesh.min[k]);row.bounds.max[k]=Math.max(row.bounds.max[k],mesh.max[k]);}}
- const geometryQuantities=[...byElement.values()].map(row=>({ ...row,volume:row.closed?row.volume:null,volumeStatus:row.closed?'closed-mesh-estimate':'not-reported-open-or-nonmanifold',dimensions:row.bounds.min.map((v,k)=>row.bounds.max[k]-v),method:'triangulated-surface-mesh',reviewRequired:true }));
+ for(const mesh of meshes){const measure=meshMeasures(mesh.positions,mesh.indices);let row=byElement.get(mesh.expressID);if(!row){row={expressID:mesh.expressID,guid:mesh.guid||null,type:mesh.type,name:mesh.name,surfaceArea:0,closed:true,volume:0,triangleCount:0,bounds:{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]}};byElement.set(mesh.expressID,row);}if(row.guid&&mesh.guid&&row.guid!==mesh.guid)throw new Error('IFC element GlobalId is inconsistent across geometry fragments.');row.guid=row.guid||mesh.guid||null;row.surfaceArea+=measure.surfaceArea;row.closed=row.closed&&measure.closed;row.volume+=measure.volume;row.triangleCount+=measure.triangleCount;for(let k=0;k<3;k++){row.bounds.min[k]=Math.min(row.bounds.min[k],mesh.min[k]);row.bounds.max[k]=Math.max(row.bounds.max[k],mesh.max[k]);}}
+ const geometryQuantities=[...byElement.values()].map(row=>({ ...row,volume:row.closed?row.volume:null,volumeStatus:row.closed?'closed-mesh-estimate':'not-reported-open-or-nonmanifold',dimensions:row.bounds.min.map((v,k)=>row.bounds.max[k]-v),method:'triangulated-surface-mesh',geometryUnit:'m',surfaceAreaUnit:'m2',volumeUnit:'m3',reviewRequired:true }));
  return {...result,geometryMeshes:meshes,geometryQuantities,summary:{...result.summary,geometryCount,elementQuantityCount:geometryQuantities.length,closedVolumeCount:geometryQuantities.filter(x=>x.volume!==null).length,limited:triangleCount>=maxTriangles||meshes.length>=MAX_GEOMETRIES,source:'ifc-geometry-preview'}};
 }
 module.exports={convertIfcToGlb};
