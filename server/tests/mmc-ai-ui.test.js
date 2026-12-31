@@ -205,3 +205,27 @@ test('MMC AI production landing has no preview badge and keeps the demo, sign-in
  assert.match(html,/id="mmcDxfOpen"/);
  assert.match(html,/DXF Drawing Reader &amp; Quantity Takeoff/);
 });
+
+
+test('IFC BIM workspace exposes real geometry preview, geometry quantities and cross-model clash actions',()=>{
+ assert.match(html,/View IFC 3D/);
+ assert.match(html,/Calculate IFC Quantities/);
+ assert.match(html,/Detect Clashes/);
+ assert.match(html,/Compare with IFC/);
+ assert.match(html,/bimIfcAnalysis/);
+ assert.match(html,/\/quantities/);
+ assert.match(html,/\/clashes\//);
+});
+
+test('IFC analysis routes enforce project membership and active MMC AI entitlement',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
+ assert.match(routes,/function requireBimOperations\(user\)/);
+ assert.match(routes,/A\.hasActivePaidSubscription\(user\.id,'mmc_ai'\)/);
+ const quantities=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/quantities'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/clashes/:otherModelId'"));
+ const clashes=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/clashes/:otherModelId'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/download'"));
+ assert.match(quantities,/requireBimOperations\(req\.user\)/);
+ assert.match(quantities,/member\(req\.params\.projectId,req\.user\)/);
+ assert.match(clashes,/requireBimOperations\(req\.user\)/);
+ assert.match(clashes,/member\(req\.params\.projectId,req\.user\)/);
+ assert.match(clashes,/a\.id===b\.id/);
+});
