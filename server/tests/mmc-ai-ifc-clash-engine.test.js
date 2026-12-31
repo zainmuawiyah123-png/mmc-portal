@@ -20,11 +20,13 @@ test('intersection evidence returns the spatial segment between two non-coplanar
  for(const p of evidence.points)assert.ok(Math.abs(p[2])<1e-7);
  assert.ok(evidence.points.every(p=>p[0]>=0&&p[1]>=0&&p[0]+p[1]<=2+1e-7));
 });
-test('coplanar triangle overlap is explicitly marked unresolved rather than given a fabricated point',()=>{
+test('coplanar triangle overlap returns a clipped polygon and its area',()=>{
  const a=[[0,0,0],[2,0,0],[0,2,0]],b=[[0.5,0.5,0],[1.5,0.5,0],[0.5,1.5,0]];
  const evidence=triangleIntersectionEvidence(a,b);
- assert.equal(evidence.geometryType,'coplanar-overlap-unresolved');
- assert.deepEqual(evidence.points,[]);
+ assert.equal(evidence.geometryType,'coplanar-overlap-polygon');
+ assert.equal(evidence.points.length,3);
+ assert.ok(Math.abs(evidence.areaSquareMapUnits-0.5)<1e-8);
+ for(const p of evidence.points)assert.ok(Math.abs(p[2])<1e-8);
 });
 test('triangle-level cross-discipline clash rejects disjoint triangles in overlapping broad-phase boxes',()=>{
  const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
