@@ -26,5 +26,10 @@ for(const [file,discipline] of cases){
   assert.equal(index.capabilities.geometryReconstruction,false);
   assert.equal(index.capabilities.quantityCalculation,false);
   assert.equal(index.capabilities.clashDetection,false);
+  if(discipline==='architecture'){
+   assert.ok(index.reportedQuantities.length>0,'should extract quantities declared in IfcElementQuantity');
+   assert.ok(index.reportedQuantities.some(q=>q.source==='ifc-reported'&&q.approved===false));
+   assert.equal(index.quantitySummary.geometryCalculated,false);
+  }
  });
 }
