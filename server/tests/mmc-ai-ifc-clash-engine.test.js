@@ -14,7 +14,7 @@ test('triangle-level cross-discipline clash detects intersecting surfaces',()=>{
 });
 test('triangle-level cross-discipline clash rejects disjoint triangles in overlapping broad-phase boxes',()=>{
  const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
- const b=mesh(20,'IFCFLOWSEGMENT',[[0,0,0.1],[2,0,0.1],[0,2,0.1]]);
+ const b=mesh(20,'IFCFLOWSEGMENT',[[2,2,0],[2,1.5,0],[1.5,2,0]]);
  const r=detectClashes([a],[b]);
  assert.equal(r.clashes.length,0);
  assert.equal(r.summary.broadPhaseElementPairs,1);
