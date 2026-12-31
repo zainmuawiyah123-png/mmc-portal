@@ -50,7 +50,7 @@ function buildGlb(meshes){
 }
 async function convertIfcToGlb(buffer,options={}){
  if(!Buffer.isBuffer(buffer)||buffer.length<32||buffer.length>80*1024*1024)throw new Error('حجم ملف IFC غير صالح للمعاينة.');
- const api=await getApi(),modelID=api.OpenModel(buffer,{COORDINATE_TO_ORIGIN:true});
+ const api=await getApi(),modelID=api.OpenModel(buffer,{COORDINATE_TO_ORIGIN:options.coordinateToOrigin!==false});
  if(modelID===-1)throw new Error('تعذر فتح ملف IFC بمحرك الهندسة.');
  const maxTriangles=Math.max(1000,Math.min(MAX_TRIANGLES,Number(options.maxTriangles)||100000));
  const meshes=[];let triangleCount=0,geometryCount=0;
