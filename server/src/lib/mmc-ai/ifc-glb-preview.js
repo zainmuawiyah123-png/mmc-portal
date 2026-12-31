@@ -56,6 +56,7 @@ async function convertIfcToGlb(buffer,options={}){
  const meshes=[];let triangleCount=0,geometryCount=0;
  try{
   api.StreamAllMeshes(modelID,flat=>{
+   try{
    if(meshes.length>=MAX_GEOMETRIES||triangleCount>=maxTriangles)return;
    const expressID=flat.expressID,line=api.GetLine(modelID,expressID)||{},type=api.GetNameFromTypeCode(line.type)||'IFC element';
    for(let i=0;i<flat.geometries.size()&&meshes.length<MAX_GEOMETRIES&&triangleCount<maxTriangles;i++){
@@ -78,7 +79,7 @@ async function convertIfcToGlb(buffer,options={}){
      meshes.push({expressID,guid:line.GlobalId?.value||line.GlobalId||null,type,name:line.Name?.value||line.Name||type,positions,normals,indices:used===indices.length?indices:indices.slice(0,used-used%3),min,max,color});triangleCount+=Math.floor(used/3);geometryCount++;
     }finally{geom.delete?.();}
    }
-   flat.delete?.();
+   }finally{flat.delete?.();}
   },true);
  }finally{api.CloseModel(modelID);}
  if(!meshes.length)throw new Error('لم يعثر محرك IFC على أسطح مثلثية قابلة للعرض في هذا النموذج.');
