@@ -1,7 +1,7 @@
 'use strict';
 
 function normalizeReference(value) {
-  return String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('en');
+  return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
 }
 
 function assertSharedCoordinateReference(modelA, modelB) {
