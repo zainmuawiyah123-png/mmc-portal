@@ -121,6 +121,23 @@ function createApp() {
     });
   }
 
+  // BIM Studio is viewable by authenticated MMC AI subscribers with project membership.
+  // Mutating BIM operations remain Professional/demo/admin only. Raw IFC downloads stay gated;
+  // GLB inline delivery is allowed because it is required for in-browser model viewing.
+  function requireMmcAiBimAccess(req,res,next){
+    const isInlineModelView = req.method === 'GET'
+      && /\\/bim\\/models\\/[^/]+\\/download(?:\\?|$)/i.test(req.originalUrl || '')
+      && String(req.query?.inline || '') === '1';
+    const isReadOnlyView = req.method === 'GET'
+      && !/\\/bim\\/models\\/[^/]+\\/download(?:\\?|$)/i.test(req.originalUrl || '');
+    if (!isReadOnlyView && !isInlineModelView) return requireMmcAiProfessional(req,res,next);
+    const A=require('./lib/auth');
+    return A.requireAuth(req,res,(err)=>{
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
+      return next();
+    });
+  }
+
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
   app.use('/api/public', publicBrowseRoutes);
@@ -180,7 +197,8 @@ function createApp() {
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
   app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
-  app.use(['/api/mmc-ai/projects/:projectId/documents/:documentId/takeoff','/api/mmc-ai/projects/:projectId/bim'], requireMmcAiProfessional);
+  app.use('/api/mmc-ai/projects/:projectId/documents/:documentId/takeoff', requireMmcAiProfessional);
+  app.use('/api/mmc-ai/projects/:projectId/bim', requireMmcAiBimAccess);
   // This in-memory, rate-limited PDF evidence endpoint is intentionally public;
   // mount it before the authenticated MMC AI API entitlement middleware.
   app.use('/api/mmc-ai', mmcAiPublicPreviewRoutes);
