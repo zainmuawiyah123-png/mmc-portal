@@ -1,0 +1,21 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {detectClashes}=require('../src/lib/mmc-ai/ifc-clash-engine');
+function mesh(expressID,type,points){const positions=new Float32Array(points.flat()),indices=new Uint32Array([0,1,2]);return {expressID,type,name:type,positions,indices,min:[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.min(...points.map(p=>p[2]))],max:[Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1])),Math.max(...points.map(p=>p[2]))]};}
+test('triangle-level cross-discipline clash detects intersecting surfaces',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
+ const b=mesh(20,'IFCFLOWSEGMENT',[[0.5,0.5,-1],[0.5,0.5,1],[1.5,0.5,0]]);
+ const r=detectClashes([a],[b]);
+ assert.equal(r.clashes.length,1);
+ assert.equal(r.clashes[0].classification,'surface-intersection');
+ assert.equal(r.clashes[0].elementA.expressID,10);
+ assert.equal(r.clashes[0].elementB.expressID,20);
+});
+test('triangle-level cross-discipline clash rejects disjoint triangles in overlapping broad-phase boxes',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
+ const b=mesh(20,'IFCFLOWSEGMENT',[[0,0,0.1],[2,0,0.1],[0,2,0.1]]);
+ const r=detectClashes([a],[b]);
+ assert.equal(r.clashes.length,0);
+ assert.equal(r.summary.broadPhaseElementPairs,1);
+});
