@@ -22,3 +22,12 @@ test('requires complete inspection and geometry arrays',()=>{
  assert.throws(()=>linkIfcQuantitiesToGeometry({geometryRows:{},inspection:{elements:[],reportedQuantities:[]}}),/geometryRows/);
  assert.throws(()=>linkIfcQuantitiesToGeometry({geometryRows:[],inspection:{elements:[]}}),/complete IFC inspection/);
 });
+
+test('falls back to same-file ExpressID when geometry lacks GlobalId',()=>{
+ const inspection={elements:[{entityId:77,guid:'wall-77',type:'IFCWALL',name:'Wall by ExpressID'}],reportedQuantities:[{elementGuid:'wall-77',quantityName:'NetArea',value:12,source:'ifc-reported',approved:false}]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:77,guid:null,surfaceArea:13}],inspection});
+ assert.equal(result.rows[0].ifcEntityId,77);
+ assert.equal(result.rows[0].ifcName,'Wall by ExpressID');
+ assert.equal(result.rows[0].ifcReportedQuantities[0].value,12);
+ assert.equal(result.summary.linkedElementCount,1);
+});
