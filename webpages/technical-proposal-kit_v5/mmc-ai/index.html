@@ -152,6 +152,40 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
 #plansDialog .plan-heading{padding-top:0}
 @media(max-width:600px){.topright{gap:6px!important}.plans-top-button{font-size:10px;padding:7px 8px}.lang-toggle{font-size:10px;padding:7px 8px}.status{display:none!important}#plansDialog{padding:12px 8px}#plansDialog .plans-dialog-shell{padding:12px;border-radius:13px}}
 </style>
+<style id="mmc-ai-unified-orange-theme">
+:root{--mmc-orange:#e87924;--mmc-orange-deep:#c85a16;--mmc-orange-light:#fff0df;--mmc-orange-line:#efbd91}
+body{background:linear-gradient(180deg,#fff0df 0%,#fff7ef 48%,#ffead7 100%)!important}
+.content{background:transparent!important}
+.welcome .eyebrow,.plan-heading .eyebrow{color:var(--mmc-orange)!important}
+.metric:before{background:linear-gradient(90deg,#e87924,#f5ae55)!important}
+.metricicon{background:#fff0df!important;color:#d9691c!important}
+.btn.primary,.plan-action,.aiinput button{background:linear-gradient(135deg,#e87924,#d9651c)!important;border-color:#d9651c!important;color:#fff!important}
+.btn.primary:hover,.plan-action:hover{filter:brightness(1.06)}
+#plans{background:linear-gradient(135deg,#f8a34d 0%,#e87924 55%,#d9651c 100%)!important;border:1px solid #d9651c!important;box-shadow:0 18px 42px #a94d1d30!important}
+#plans .plan-heading h2,#plans .plan-heading p,#plans .plan-heading .plan-role{color:#fff!important}
+#plans .plan-role select{background:#fff!important;color:#71320e!important;border-color:#f8d0ad!important}
+#plans .plan-card{background:#fffaf5!important;border:1px solid #f4c49f!important;box-shadow:0 10px 24px #9e4a1d22!important}
+#plans .plan-card h3,#plans .plan-price strong{color:#71320e!important}
+#plans .plan-card .plan-sub,#plans .plan-price span,#plans .plan-count,#plans .plan-role-note{color:#875638!important}
+#plans .plan-pill{background:#fff0df!important;border-color:#efbd91!important;color:#b95718!important}
+#plans .plan-activity{background:#fff5eb!important;border-color:#f2d2b8!important;color:#754321!important}
+#plans .plan-activity small{color:#956b4e!important}
+#plans .plan-features{color:#68452e!important}
+#plans .plan-features li:before{color:#d96b1e!important}
+#plans .plan-action.secondary{background:#fff0df!important;border-color:#e9a875!important;color:#9b4b17!important}
+#plans .plan-feedback{background:#fff7ef!important;border-color:#efc5a4!important;color:#754321!important}
+#plans .plan-recommended{background:#a94812!important;color:#fff!important}
+.plans-top-button{background:linear-gradient(135deg,#e87924,#c85a16)!important;border-color:#c85a16!important;color:#fff!important}
+#plansDialog{background:#a94d1d99!important}
+#plansDialog .plans-dialog-shell{background:linear-gradient(145deg,#fff0df,#ffe0c2)!important;border:1px solid #e9a875!important}
+#plansDialog .plans-dialog-head{color:#71320e!important}
+#plansDialog .plans-close{background:#e87924!important;border-color:#c85a16!important;color:#fff!important}
+.topright>a[href*="register.html"],.topright>a#mmcDemoLogin{background:linear-gradient(135deg,#e87924,#c85a16)!important;border:1px solid #c85a16!important;color:#fff!important}
+.topright>a[href*="register.html"]:hover,.topright>a#mmcDemoLogin:hover{filter:brightness(1.07)}
+/* Orange-tinted page backdrop behind all functional work sections */
+.cockpit{border-color:#e9ad78!important;box-shadow:0 12px 30px #9e4a1d1a!important}
+@media(max-width:600px){#plans{background:linear-gradient(145deg,#f8a34d,#d9651c)!important}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -863,190 +897,6 @@ const loginLink=document.getElementById('mmcDemoLogin');
  document.getElementById('riskActionAdd').addEventListener('click',async()=>{if(!selectedRiskId||!activeProject)return;const id=activeProject.project_id||activeProject.id,payload={title:document.getElementById('riskActionTitle').value,owner:document.getElementById('riskActionOwner').value,dueDate:document.getElementById('riskActionDue').value||null,notes:document.getElementById('riskActionNotes').value};try{const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/risks/'+encodeURIComponent(selectedRiskId)+'/actions',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),d=await r.json();if(!r.ok)throw new Error(d.message||'Could not add mitigation action.');for(const k of ['riskActionTitle','riskActionOwner','riskActionDue','riskActionNotes'])document.getElementById(k).value='';await loadRiskActions(selectedRiskId);notify('Mitigation action added.');}catch(e){notify(e.message);}});
  document.getElementById('riskExportCsv').addEventListener('click',()=>{if(!projectRiskRows.length){notify('No risk records to export.');return;}const cols=['risk_code','title','category','description','probability','impact','score','level','response_strategy','residual_probability','residual_impact','mitigation','trigger_condition','contingency_plan','owner_name','due_date','next_review_date','status','related_reference'];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv='\\ufeff'+[cols.join(','),...projectRiskRows.map(x=>cols.map(k=>q(k==='score'?x.probability*x.impact:k==='level'?(x.probability*x.impact>=15?'critical':x.probability*x.impact>=10?'high':x.probability*x.impact>=5?'moderate':'low'):x[k])).join(','))].join('\\r\\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='MMC-Risk-Register.csv';a.click();URL.revokeObjectURL(url);});
  document.getElementById('riskPrint').addEventListener('click',()=>{if(!activeProject){notify('Select a project first.');return;}const rows=projectRiskRows.map(x=>'<tr>'+[x.title,x.category,x.probability,x.impact,x.probability*x.impact,x.status,x.mitigation].map(v=>'<td>'+String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</td>').join('')+'</tr>').join('');const w=window.open('','_blank');if(!w){notify('Allow pop-ups to print the risk report.');return;}w.document.write('<html><head><title>MMC Risk Report</title><style>body{font:13px Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:7px;text-align:left}h1{font-size:20px}</style></head><body><h1>MMC AI · Risk Register Report</h1><p>Project: '+String(activeProject.name||'').replace(/[&<>"]/g,'')+' · Generated: '+new Date().toLocaleString()+'</p><p>Recorded risks only; no inferred or forecast figures.</p><table><thead><tr><th>Risk</th><th>Category</th><th>P</th><th>I</th><th>Score</th><th>Status</th><th>Mitigation</th></tr></thead><tbody>'+rows+'</tbody></table>\n\n</body></html>');w.document.close();w.focus();setTimeout(()=>w.print(),250);});
-})();
-</script>
-<script id="mmc-project-correspondence-ui">
-(()=>{
- const el=id=>document.getElementById(id),project=()=>window.mmcActiveProjectId||el('projectSelect')?.value||'';
- const note=el('corrStatusNote'),rows=el('corrRows');
- async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',...options});const d=await r.json().catch(()=>({message:'Invalid server response'}));if(!r.ok)throw new Error(d.message||d.error?.message||('HTTP '+r.status));return d;}
- function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- async function load(){const id=project();if(!id)return;try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/correspondence');const list=d.correspondence||[];rows.innerHTML=list.length?list.map(x=>'<tr><td>'+esc(x.communication_date||'—')+'</td><td>'+esc(x.correspondence_no||'—')+'</td><td>'+esc(x.direction==='incoming'?'Incoming':'Outgoing')+'</td><td>'+esc(x.sender)+'<br>→ '+esc(x.recipient)+'</td><td>'+esc(x.subject)+'</td><td>'+esc(x.reference_type||'—')+' '+esc(x.reference_text||'')+'</td><td>'+esc(x.response_status)+(x.response_due_date?' · Due '+esc(x.response_due_date):'')+'</td></tr>').join(''):'<tr><td colspan="7" style="text-align:center;padding:16px">No correspondence registered for this project.</td></tr>';note.textContent=list.length+' correspondence record(s) loaded.';}catch(e){note.textContent=e.message;}}
- el('corrSave')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');const p={direction:el('corrDirection').value,correspondenceNo:el('corrNo').value,communicationDate:el('corrDate').value||null,sender:el('corrSender').value,recipient:el('corrRecipient').value,subject:el('corrSubject').value,referenceType:el('corrRefType').value||null,referenceText:el('corrRefText').value,body:el('corrBody').value,responseDueDate:el('corrDue').value||null,responseStatus:el('corrStatus').value};await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/correspondence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});['corrNo','corrDate','corrSender','corrRecipient','corrSubject','corrRefText','corrDue','corrBody'].forEach(k=>el(k).value='');note.textContent='Correspondence registered.';await load();}catch(e){note.textContent=e.message;}});
- window.addEventListener('mmc-project-selected',load);el('projectSelect')?.addEventListener('change',load);if(project())load();
-})();
-</script>
-
-<script id="mmc-primavera-integration-ui">
-(()=>{
- const el=id=>document.getElementById(id),project=()=>window.mmcActiveProjectId||el('projectSelect')?.value||'';
- const report=el('primaveraReport'),status=el('primaveraStatus');
- async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',...options});const d=await r.json().catch(()=>({message:'Invalid server response'}));if(!r.ok)throw new Error(d.message||d.error?.message||('HTTP '+r.status));return d;}
- async function load(){const id=project();if(!id)return;try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera'),x=d.integration;el('primaveraProjectName').value=x.projectName||'';el('primaveraProjectId').value=x.projectId||'';el('primaveraMode').value=x.syncMode||'manual';el('primaveraEnabled').checked=!!x.enabled;status.textContent='File-based · Not connected · '+x.linkedActivities+' mapped';report.textContent='Primavera settings loaded. Run validation, then export approved activities as P6 XML.';}catch(e){report.textContent=e.message;}}
- window.addEventListener('mmc-project-selected',load);
- el('primaveraSave')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:el('primaveraEnabled').checked,p6ProjectName:el('primaveraProjectName').value,p6ProjectId:el('primaveraProjectId').value,format:'XML',syncMode:el('primaveraMode').value})});report.textContent='P6 settings saved. This does not create or send a Primavera file.';status.textContent='File-based · Not connected';}catch(e){report.textContent=e.message;}});
-
- el('primaveraImport')?.addEventListener('click',async()=>{
-  try{
-   const id=project(),file=el('primaveraImportFile')?.files?.[0];
-   if(!id)throw new Error('Select a project first.');
-   if(!file)throw new Error('Choose a P6 XML file first.');
-   const form=new FormData();form.append('file',file);
-   const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera/import',{method:'POST',credentials:'same-origin',body:form});
-   const d=await r.json().catch(()=>({}));
-   if(!r.ok)throw new Error(d?.error?.message||d?.message||('P6 import failed (HTTP '+r.status+').'));
-   report.textContent='Imported '+d.imported+' P6 activities and '+d.relationships+' relationships. '+d.notice;
-   window.dispatchEvent(new CustomEvent('mmc-project-selected',{detail:{projectId:id}}));
-  }catch(e){report.textContent=e.message;}
- });
- el('primaveraPreview')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});report.textContent='Validation: '+d.summary.ready+'/'+d.summary.activities+' ready · Excluded unapproved: '+(d.summary.excludedUnapproved||0)+' · Blockers: '+d.summary.blockers+' · Warnings: '+d.summary.warnings+'\nAuto-generated stable Activity IDs: '+((d.generatedActivityCodes||[]).length)+'\n'+[...(d.blockers||[]),...(d.warnings||[]),...(d.information||[])].map(x=>x.message).join('\n')+'\n\nP6 XML export is enabled when blockers are zero and integration settings are enabled. Durations export as 8 hours per approved working day.';el('primaveraExport').disabled=!!d.summary.blockers||!el('primaveraEnabled').checked;}catch(e){report.textContent=e.message;el('primaveraExport').disabled=true;}});
- el('primaveraExport')?.addEventListener('click',async()=>{let objectUrl=null;try{const id=project();if(!id)throw new Error('Select a project first.');if(!el('primaveraEnabled').checked)throw new Error('Enable and save Primavera settings first.');const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera/export',{method:'POST',credentials:'same-origin'});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||d.error?.message||('HTTP '+r.status));}const blob=await r.blob();if(!blob.size)throw new Error('The P6 XML file is empty.');objectUrl=URL.createObjectURL(blob);const a=document.createElement('a');a.href=objectUrl;a.download=(el('primaveraProjectId').value.trim()||'MMC-'+id)+'.xml';document.body.appendChild(a);a.click();a.remove();report.textContent='P6 XML file generated and downloaded. Activities: '+(r.headers.get('X-MMC-P6-Activities')||'—')+'. Duration conversion: 8 hours per approved working day. Import into Primavera P6 and verify the imported schedule before relying on it.';status.textContent='P6 XML generated · File-based';}catch(e){report.textContent=e.message;}finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}});
- const sel=el('projectSelect');if(sel){sel.addEventListener('change',load);const observer=new MutationObserver(()=>{if(project()){observer.disconnect();load();}});observer.observe(sel,{childList:true});}
- if(project())load();
-})();
-</script>
-<script id="mmc-cpm-pdf-export">
-(()=>{
- const button=document.getElementById("scheduleExportPdf");if(!button)return;
- const esc=v=>String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
- button.addEventListener("click",()=>{const d=window.mmcScheduleReportData;if(!d||!Array.isArray(d.tasks)||!d.tasks.length){notify("Add and approve at least one timed activity before exporting the CPM report.");return;}
- const tasks=d.tasks,days=Math.max(1,Number(d.analysis?.projectDurationWorkingDays)||1),byId=new Map(tasks.map(t=>[t.id,t]));
- const pred=t=>(t.predecessors||[]).map(id=>byId.get(id)?.name||id).join(", ")||"—";
- const kpi=(label,value)=>`<div class="mmc-print-kpi">${label}<b>${esc(value)}</b></div>`;
- const rows=tasks.map(t=>{const c=t.cpm||{};return `<tr><td>${esc(t.task_code||"—")}</td><td>${esc(t.name)}</td><td>${esc(t.boq_item_code||"—")}</td><td>${esc(t.boq_unit||"—")}</td><td>${esc(t.boq_quantity??"—")}</td><td>${esc(t.productivity_per_day??"—")}</td><td>${esc(t.proposed_duration_days??"—")}</td><td><b>${esc(t.duration_days)}</b></td><td>${esc(pred(t))}</td><td>${esc(c.es??"—")}</td><td>${esc(c.ef??"—")}</td><td>${esc(c.totalFloat??c.float??"—")}</td><td>${c.critical?"CRITICAL":"—"}</td><td>${esc(t.percent_complete??0)}%</td></tr>`}).join("");
- const gantt=tasks.map(t=>{const c=t.cpm||{},start=Math.max(0,Number(c.es)||0),dur=Math.max(0,Number(t.duration_days)||0),left=Math.min(100,start/days*100),width=Math.max(.5,dur/days*100);return `<div class="mmc-print-gantt-row"><div class="mmc-print-gantt-name">${esc(t.name)}</div><div class="mmc-print-track"><div class="mmc-print-bar ${c.critical?"critical":""}" style="left:${left}%;width:${Math.min(width,100-left)}%"></div></div></div>`}).join("");
- const ticks=Array.from({length:5},(_,i)=>`<span style="position:absolute;left:${i*25}%;transform:translateX(-50%);font-size:7px;color:#53677b">${Math.round(days*i/4)}</span>`).join("");
- const linked=new Set(tasks.map(t=>t.boq_item_id).filter(Boolean)).size;
- const generated=new Date().toLocaleString(document.documentElement.lang==="ar"?"ar-JO":"en-GB");
- const root=document.getElementById("mmcCpmPrintReport");root.innerHTML=`<header class="mmc-print-head"><div><div class="mmc-print-brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div class="mmc-print-sub">PROJECT PLANNING · CRITICAL PATH METHOD · BASELINE / CURRENT PROGRAMME</div></div><div style="text-align:right"><b>CPM SCHEDULE REPORT</b><div class="mmc-print-sub">${esc(d.projectName)} · ${esc(d.currency)}</div><div class="mmc-print-sub">Generated: ${esc(generated)}</div></div></header><div class="mmc-print-kpis">${kpi("PROJECT DURATION",days+" working days")}${kpi("ACTIVITIES",tasks.length)}${kpi("CRITICAL ACTIVITIES",d.analysis?.criticalTaskCount??0)}${kpi("BOQ ITEMS LINKED",linked)}</div><section class="mmc-print-section"><h3>1. CPM PROGRAMME · GANTT OVERVIEW</h3><div class="mmc-print-legend">Critical path activity (amber) &nbsp;&nbsp; Non-critical activity (blue) · Time scale in CPM working days.</div><div style="margin-left:198px;height:15px;position:relative;border-bottom:1px solid #c8d5e2">${ticks}</div>${gantt}</section><section class="mmc-print-section"><h3>2. ACTIVITY, LOGIC & FLOAT REGISTER</h3><table class="mmc-print-table"><thead><tr><th>Code</th><th>Activity</th><th>BOQ Ref.</th><th>Unit</th><th>BOQ Qty</th><th>Productivity / day</th><th>Proposed d</th><th>Approved d</th><th>Predecessors</th><th>ES</th><th>EF</th><th>Float</th><th>CP</th><th>Progress</th></tr></thead><tbody>${rows}</tbody></table></section><section class="mmc-print-section"><h3>3. PROGRAMME BASIS & LIMITATIONS</h3><p class="mmc-print-note">Durations are expressed in working days. BOQ-linked proposed durations use ceiling(BOQ quantity ÷ entered productivity per day). Approved durations and dependency logic are those saved in the project schedule at export time. The current CPM calculation does not apply public holidays, shift calendars, resource levelling or weather calendars. The report does not infer a calendar completion date unless a project start date and working calendar are configured.</p></section><section class="mmc-print-sign"><div>Prepared by / Planning Engineer</div><div>Reviewed by / Project Manager</div><div>Approved by / Client or Consultant</div></section><footer class="mmc-print-footer"><span>MMC AI · Controlled project record · Project ID: ${esc(d.projectId)}</span><span>Generated ${esc(d.generatedAt)}</span></footer>`;
- const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n</body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
- });
- button.disabled=false;
-})();
-</script>
-<script id="mmc-ai-single-section-navigation-v5">
-(()=> {
- const contentRoot=document.querySelector('main.main .content');
- if(!contentRoot) return;
- const pages={
-  overview:{ids:[],title:'Dashboard'},
-  drawings:{ids:['drawings','takeoffResultPanel'],title:'Engineering Drawings'},
-  takeoff:{ids:['takeoff'],title:'Quantity Takeoff'},
-  boqPanel:{ids:['boqPanel'],title:'BOQ & Cost Estimate'},
-  bimPanel:{ids:['bimPanel'],title:'BIM Models'},
-  schedulePanel:{ids:['schedulePanel'],title:'Project Schedule'},
-  claimsPanel:{ids:['claimsPanel'],title:'Contracts & Claims'},
-  correspondencePanel:{ids:['correspondencePanel'],title:'Project Correspondence'},
-  riskPanel:{ids:['riskPanel'],title:'Risks & Reports'},
-  projectShowcase:{ids:['projectShowcase'],title:'Projects'},
-  projectGallery:{ids:['projectGallery'],title:'Site Progress Photos'},
-  siteOperations:{ids:['siteOperationsPanel'],title:'Site Operations'},
-  team:{ids:['team'],title:'Team & Permissions'},
-  settings:{ids:['settings'],title:'Workspace Settings'},
-  plans:{ids:['plans'],title:'Plans & Pricing'}
- };
- const aliases={siteOperations:'siteOperations',boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
- const labelMap={
-  'project overview':'overview','drawings & quantities':'drawings','engineering drawings':'drawings',
-  'schedule & progress':'schedulePanel','project schedule':'schedulePanel',
-  'contracts & risk':'claimsPanel','contracts & claims':'claimsPanel',
-  'quantity takeoff':'takeoff','boq & cost estimate':'boqPanel','bim models':'bimPanel',
-  'risks & reports':'riskPanel','project correspondence':'correspondencePanel',
-  'site progress photos':'projectGallery','projects':'projectShowcase'
- };
- const hidden='mmc-page-hidden';
- const resolve=value=>{const key=aliases[value]||value;return pages[key]?key:null;};
- const setVisible=(node,visible)=>{
-  node.classList.toggle(hidden,!visible);
-  if(visible)node.removeAttribute('aria-hidden');else node.setAttribute('aria-hidden','true');
- };
- // A previously hidden descendant must be restored when its parent page opens.
- // Keep other registered page roots isolated, even when nested in that subtree.
- const registeredPageRoots=new Set(Object.values(pages).flatMap(page=>page.ids.map(id=>document.getElementById(id)).filter(Boolean)));
- const revealSelected=(node,selectedRoots)=>{
-  if(registeredPageRoots.has(node)&&!selectedRoots.has(node)){setVisible(node,false);return;}
-  setVisible(node,true);
-  Array.from(node.children).forEach(child=>revealSelected(child,selectedRoots));
- };
- function openPage(raw,write){
-  const key=resolve(raw);
-  if(!key)return false;
-  const targets=pages[key].ids.map(id=>document.getElementById(id));
-  if(key!=='overview' && (targets.some(node=>!node||!contentRoot.contains(node)))) return false;
-  const targetSet=new Set(targets);
-  const hasTarget=node=>targetSet.has(node)||targets.some(target=>node.contains(target));
-  function isolate(node){
-   if(targetSet.has(node)){revealSelected(node,targetSet);return;}
-   if(!hasTarget(node)){setVisible(node,false);return;}
-   setVisible(node,true);
-   Array.from(node.children).forEach(isolate);
-  }
-  if(key==='overview'){
-   Array.from(contentRoot.children).forEach(node=>{
-    const keep=node.matches('.welcome,.cockpit,.activity-illustrations,.grid');
-    if(keep)revealSelected(node,new Set());else setVisible(node,false);
-   });
-  }else{
-   Array.from(contentRoot.children).forEach(isolate);
-  }
-  document.querySelectorAll('.sidebar .nav a[href^="#"]').forEach(a=>{
-   a.classList.toggle('active',resolve(a.getAttribute('href').slice(1))===key);
-  });
-  if(write)history.pushState({mmcAiPage:key},'','#'+key);
-  window.scrollTo(0,0);
-  document.title=pages[key].title+' | MMC AI';
-  const crumb=document.querySelector('main.main .crumb');
-  if(crumb)crumb.innerHTML='MMC / <b>Construction Intelligence</b> / '+pages[key].title;
-  contentRoot.setAttribute('data-mmc-active-page',key);
-  return true;
- }
- document.addEventListener('click',event=>{
-  const anchor=event.target.closest&&event.target.closest('a[href^="#"]');
-  if(anchor){
-   const key=resolve(anchor.getAttribute('href').slice(1));
-   if(key && openPage(key,true)){event.preventDefault();event.stopPropagation();return;}
-  }
-  const control=event.target.closest&&event.target.closest('[data-mmc-section],.cockpit-card');
-  if(control){
-   const raw=control.getAttribute('data-mmc-section')||
-    labelMap[control.querySelector('strong')?.textContent?.trim().toLowerCase()||''];
-   if(raw && openPage(raw,true)){event.preventDefault();event.stopPropagation();}
-  }
- },true);
- document.querySelectorAll('.cockpit-card').forEach(card=>{
-  const label=card.querySelector('strong')?.textContent?.trim().toLowerCase()||'';
-  const key=labelMap[label];
-  if(key){card.setAttribute('role','button');card.setAttribute('tabindex','0');card.style.cursor='pointer';}
-  card.addEventListener('keydown',event=>{
-   if((event.key==='Enter'||event.key===' ')&&key){event.preventDefault();openPage(key,true);}
-  });
- });
- window.addEventListener('popstate',()=>openPage(location.hash.slice(1)||'overview',false));
- window.addEventListener('hashchange',()=>openPage(location.hash.slice(1)||'overview',false));
- openPage(location.hash.slice(1)||'overview',false);
- window.mmcAiOpenPage=openPage;
-})();
-</script>
-
-<script id="mmc-project-report-export">
-(()=> {
- const button=document.getElementById('exportProjectPdf'),scope=document.getElementById('projectPdfScope');if(!button||!scope)return;
- const labels={project:'Project Overview',boq:'Bill of Quantities & Rates',schedule:'Schedule & Activities',risks:'Risk Register & Management',contractEvents:'Contract Events & Claims',documents:'Documents & Drawings',bimIssues:'BIM Coordination Issues',sitePhotos:'Site Photos & Progress Log',members:'Project Members & Permissions',auditLog:'Audit Trail'};
- const esc=v=>String(v??'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
- const nice=k=>String(k).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
- const table=rows=>{if(!rows.length)return '<div class="mmc-rpt-empty">No records have been registered in this section.</div>';const cols=[...new Set(rows.flatMap(x=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x):['Record']))];return '<table class="mmc-rpt-table"><thead><tr>'+cols.map(c=>'<th>'+esc(nice(c))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(x=>'<tr>'+cols.map(c=>'<td>'+esc(x&&typeof x==='object'?(x[c]&&typeof x[c]==='object'?JSON.stringify(x[c]):x[c]):x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';};
- const render=(key,value)=>{const title=labels[key]||nice(key);if(Array.isArray(value))return '<section class="mmc-rpt-section"><h2>'+esc(title)+' · '+value.length+' records</h2>'+table(value)+'</section>';if(value&&typeof value==='object'){return '<section class="mmc-rpt-section"><h2>'+esc(title)+'</h2><table class="mmc-rpt-table"><tbody>'+Object.entries(value).map(([k,v])=>'<tr><th>'+esc(nice(k))+'</th><td>'+esc(v&&typeof v==='object'?JSON.stringify(v):v)+'</td></tr>').join('')+'</tbody></table></section>';}return '<section class="mmc-rpt-section"><h2>'+esc(title)+'</h2><p>'+esc(value)+'</p></section>';};
- const sync=()=>{button.disabled=!document.getElementById('allProjectDataJson')?.textContent.trim();};setInterval(sync,600);
- button.addEventListener('click',()=>{const raw=document.getElementById('allProjectDataJson')?.textContent;if(!raw){notify('Refresh project data before exporting.');return;}let payload;try{payload=JSON.parse(raw);}catch(e){notify('Project data is not ready. Refresh and try again.');return;}
- const project=payload.data?.project||{},selected=scope.value,sections=selected==='all'?Object.entries(payload.data||{}):[[selected,payload.data?.[selected]]];if(!sections.length||sections.every(([,v])=>v===undefined)){notify('No records are available for this report section.');return;}
- const count=payload.counts||{},kpis=selected==='all'?[['BOQ Items',count.boq??0],['Schedule Activities',count.schedule??0],['Risk Records',count.risks??0],['Contract Events',count.contractEvents??0]]:[['Records',Array.isArray(payload.data[selected])?payload.data[selected].length:1],['Project',project.name||'—'],['Currency',project.currency||'—'],['Status',project.status||'—']];
- const root=document.getElementById('mmcProjectReportPrint'),stamp=new Date().toLocaleString();root.innerHTML='<header class="mmc-rpt-head"><div><div class="mmc-rpt-brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div class="mmc-rpt-muted">PROJECT MANAGEMENT · ENGINEERING · COMMERCIAL CONTROL</div></div><div style="text-align:right"><b>'+esc(selected==='all'?'COMPLETE PROJECT REPORT':labels[selected]||selected)+'</b><div class="mmc-rpt-muted">'+esc(project.name||'Project')+' · '+esc(project.currency||'')+'</div><div class="mmc-rpt-muted">Generated: '+esc(stamp)+'</div></div></header><div class="mmc-rpt-kpis">'+kpis.map(([k,v])=>'<div class="mmc-rpt-kpi">'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'+sections.map(([k,v])=>render(k,v)).join('')+'<p class="mmc-rpt-note">This report reflects the project records available to the signed-in user at the time of export. Empty registers remain empty; no sample or estimated records are added. File sections contain metadata only; original binary documents and photos are not embedded. Any calculations or engineering outputs remain subject to review and approval by the responsible project team.</p><footer class="mmc-rpt-footer"><span>MMC AI · Project ID: '+esc(project.id||project.project_id||'—')+'</span><span>Data snapshot: '+esc(payload.generatedAt||stamp)+'</span></footer>';
- window.print();
- });
-})();
-</script>
-</body></html>');w.document.close();w.focus();w.print();});
-
  document.getElementById('riskAdd').addEventListener('click',async()=>{
   if(!activeProject){notify('Select a project first.');return;}const id=activeProject.project_id||activeProject.id;
   const payload={title:document.getElementById('riskTitle').value,category:document.getElementById('riskCategory').value,probability:document.getElementById('riskProbability').value,impact:document.getElementById('riskImpact').value,description:document.getElementById('riskDescription').value,mitigation:document.getElementById('riskMitigation').value};
@@ -1131,50 +981,15 @@ const loginLink=document.getElementById('mmcDemoLogin');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='MMC-BOQ-'+String(activeProject?.name||'Project').replace(/[^a-z0-9-_]+/gi,'-')+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  });
- document.getElementById('boqPrint').addEventListener('click',()=>{
-  const items=exportBoqItems();if(!items.length){notify('Select a project with BOQ items before printing.');return;}
-  const esc=v=>String(v??'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const rows=items.map(x=>'<tr><td>'+esc(x.item_code||'—')+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.unit)+'</td><td class="num">'+esc(x.quantity)+'</td><td class="num">'+(x.rateMissing?'Not quoted':esc(Number(x.rate).toFixed(3)))+'</td><td class="num">'+(x.rateMissing?'—':esc(Number(x.line_total).toFixed(3)))+'</td></tr>').join('');
-  const total=items.reduce((sum,x)=>sum+(x.rateMissing?0:Number(x.line_total)||0),0),missing=items.filter(x=>x.rateMissing).length;
-  const w=window.open('','_blank');if(!w){notify('Allow pop-ups for this site, then try printing again.');return;}
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>MMC BOQ</title><style>body{font:12px Arial,sans-serif;color:#172b40;margin:18mm}header{display:flex;justify-content:space-between;border-bottom:2px solid #183653;padding-bottom:12px;margin-bottom:16px}.brand{font-weight:700;font-size:18px;color:#183653}h1{font-size:20px;margin:8px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5df;padding:7px;text-align:left;vertical-align:top}th{background:#eaf1f8}.num{text-align:right;white-space:nowrap}.summary{margin:12px 0;padding:10px;background:#f3f6f9}.foot{margin-top:20px;font-size:10px;color:#667}@page{size:A4 landscape;margin:12mm}thead{display:table-header-group}tr{break-inside:avoid}</style>
-<style id="mmc-ai-unified-orange-theme">
-:root{--mmc-orange:#e87924;--mmc-orange-deep:#c85a16;--mmc-orange-light:#fff0df;--mmc-orange-line:#efbd91}
-body{background:linear-gradient(180deg,#fff0df 0%,#fff7ef 48%,#ffead7 100%)!important}
-.content{background:transparent!important}
-.welcome .eyebrow,.plan-heading .eyebrow{color:var(--mmc-orange)!important}
-.metric:before{background:linear-gradient(90deg,#e87924,#f5ae55)!important}
-.metricicon{background:#fff0df!important;color:#d9691c!important}
-.btn.primary,.plan-action,.aiinput button{background:linear-gradient(135deg,#e87924,#d9651c)!important;border-color:#d9651c!important;color:#fff!important}
-.btn.primary:hover,.plan-action:hover{filter:brightness(1.06)}
-#plans{background:linear-gradient(135deg,#f8a34d 0%,#e87924 55%,#d9651c 100%)!important;border:1px solid #d9651c!important;box-shadow:0 18px 42px #a94d1d30!important}
-#plans .plan-heading h2,#plans .plan-heading p,#plans .plan-heading .plan-role{color:#fff!important}
-#plans .plan-role select{background:#fff!important;color:#71320e!important;border-color:#f8d0ad!important}
-#plans .plan-card{background:#fffaf5!important;border:1px solid #f4c49f!important;box-shadow:0 10px 24px #9e4a1d22!important}
-#plans .plan-card h3,#plans .plan-price strong{color:#71320e!important}
-#plans .plan-card .plan-sub,#plans .plan-price span,#plans .plan-count,#plans .plan-role-note{color:#875638!important}
-#plans .plan-pill{background:#fff0df!important;border-color:#efbd91!important;color:#b95718!important}
-#plans .plan-activity{background:#fff5eb!important;border-color:#f2d2b8!important;color:#754321!important}
-#plans .plan-activity small{color:#956b4e!important}
-#plans .plan-features{color:#68452e!important}
-#plans .plan-features li:before{color:#d96b1e!important}
-#plans .plan-action.secondary{background:#fff0df!important;border-color:#e9a875!important;color:#9b4b17!important}
-#plans .plan-feedback{background:#fff7ef!important;border-color:#efc5a4!important;color:#754321!important}
-#plans .plan-recommended{background:#a94812!important;color:#fff!important}
-.plans-top-button{background:linear-gradient(135deg,#e87924,#c85a16)!important;border-color:#c85a16!important;color:#fff!important}
-#plansDialog{background:#a94d1d99!important}
-#plansDialog .plans-dialog-shell{background:linear-gradient(145deg,#fff0df,#ffe0c2)!important;border:1px solid #e9a875!important}
-#plansDialog .plans-dialog-head{color:#71320e!important}
-#plansDialog .plans-close{background:#e87924!important;border-color:#c85a16!important;color:#fff!important}
-.topright>a[href*="register.html"],.topright>a#mmcDemoLogin{background:linear-gradient(135deg,#e87924,#c85a16)!important;border:1px solid #c85a16!important;color:#fff!important}
-.topright>a[href*="register.html"]:hover,.topright>a#mmcDemoLogin:hover{filter:brightness(1.07)}
-/* Orange-tinted page backdrop behind all functional work sections */
-.cockpit{border-color:#e9ad78!important;box-shadow:0 12px 30px #9e4a1d1a!important}
-@media(max-width:600px){#plans{background:linear-gradient(145deg,#f8a34d,#d9651c)!important}}
-</style>
-</head><body><header><div><div class="brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div>Bill of Quantities</div></div><div style="text-align:right"><b>'+esc(activeProject?.name||'Project')+'</b><br>Printed: '+esc(new Date().toLocaleString())+'</div></header><h1>Bill of Quantities & Cost Estimate</h1><div class="summary">Items: '+items.length+' · Priced total: '+total.toFixed(3)+' '+esc(activeProject?.currency||'')+' · Missing rates: '+missing+'</div><table><thead><tr><th>Item No.</th><th>Description</th><th>Unit</th><th>Quantity</th><th>Unit Rate</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><p class="foot">Rates marked Not quoted were not provided in the source BOQ and are excluded from the priced total. This report reflects the saved project BOQ at print time.</p></body></html>');
-  w.document.close();w.focus();setTimeout(()=>w.print(),350);
- });
+  document.getElementById('boqPrint').addEventListener('click',()=>{
+   const items=exportBoqItems();if(!items.length){notify('Select a project with BOQ items before printing.');return;}
+   const esc=v=>String(v??'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+   const rows=items.map(x=>'<tr><td>'+esc(x.item_code||'—')+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.unit)+'</td><td class="num">'+esc(x.quantity)+'</td><td class="num">'+(x.rateMissing?'Not quoted':esc(Number(x.rate).toFixed(3)))+'</td><td class="num">'+(x.rateMissing?'—':esc(Number(x.line_total).toFixed(3)))+'</td></tr>').join('');
+   const total=items.reduce((sum,x)=>sum+(x.rateMissing?0:Number(x.line_total)||0),0),missing=items.filter(x=>x.rateMissing).length;
+   const w=window.open('','_blank');if(!w){notify('Allow pop-ups for this site, then try printing again.');return;}
+   const html='<!doctype html><html><head><meta charset="utf-8"><title>MMC BOQ</title><style>body{font:12px Arial,sans-serif;color:#172b40;margin:18mm}header{display:flex;justify-content:space-between;border-bottom:2px solid #183653;padding-bottom:12px;margin-bottom:16px}.brand{font-weight:700;font-size:18px;color:#183653}h1{font-size:20px;margin:8px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5df;padding:7px;text-align:left;vertical-align:top}th{background:#eaf1f8}.num{text-align:right;white-space:nowrap}.summary{margin:12px 0;padding:10px;background:#f3f6f9}.foot{margin-top:20px;font-size:10px;color:#667}@page{size:A4 landscape;margin:12mm}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><header><div><div class="brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div>Bill of Quantities</div></div><div style="text-align:right"><b>'+esc(activeProject?.name||'Project')+'</b><br>Printed: '+esc(new Date().toLocaleString())+'</div></header><h1>Bill of Quantities & Cost Estimate</h1><div class="summary">Items: '+items.length+' · Priced total: '+total.toFixed(3)+' '+esc(activeProject?.currency||'')+' · Missing rates: '+missing+'</div><table><thead><tr><th>Item No.</th><th>Description</th><th>Unit</th><th>Quantity</th><th>Unit Rate</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><p class="foot">Rates marked Not quoted were not provided in the source BOQ and are excluded from the priced total. This report reflects the saved project BOQ at print time.</p></body></html>';
+   w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),350);
+  });
  document.getElementById('boqAdd').addEventListener('click',async()=>{
   if(!activeProject){notify('Select a project first.');return;}
   const id=activeProject.project_id||activeProject.id;
@@ -1404,7 +1219,186 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
 }));
 })();
 </script>
+<script id="mmc-project-correspondence-ui">
+(()=>{
+ const el=id=>document.getElementById(id),project=()=>window.mmcActiveProjectId||el('projectSelect')?.value||'';
+ const note=el('corrStatusNote'),rows=el('corrRows');
+ async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',...options});const d=await r.json().catch(()=>({message:'Invalid server response'}));if(!r.ok)throw new Error(d.message||d.error?.message||('HTTP '+r.status));return d;}
+ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+ async function load(){const id=project();if(!id)return;try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/correspondence');const list=d.correspondence||[];rows.innerHTML=list.length?list.map(x=>'<tr><td>'+esc(x.communication_date||'—')+'</td><td>'+esc(x.correspondence_no||'—')+'</td><td>'+esc(x.direction==='incoming'?'Incoming':'Outgoing')+'</td><td>'+esc(x.sender)+'<br>→ '+esc(x.recipient)+'</td><td>'+esc(x.subject)+'</td><td>'+esc(x.reference_type||'—')+' '+esc(x.reference_text||'')+'</td><td>'+esc(x.response_status)+(x.response_due_date?' · Due '+esc(x.response_due_date):'')+'</td></tr>').join(''):'<tr><td colspan="7" style="text-align:center;padding:16px">No correspondence registered for this project.</td></tr>';note.textContent=list.length+' correspondence record(s) loaded.';}catch(e){note.textContent=e.message;}}
+ el('corrSave')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');const p={direction:el('corrDirection').value,correspondenceNo:el('corrNo').value,communicationDate:el('corrDate').value||null,sender:el('corrSender').value,recipient:el('corrRecipient').value,subject:el('corrSubject').value,referenceType:el('corrRefType').value||null,referenceText:el('corrRefText').value,body:el('corrBody').value,responseDueDate:el('corrDue').value||null,responseStatus:el('corrStatus').value};await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/correspondence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});['corrNo','corrDate','corrSender','corrRecipient','corrSubject','corrRefText','corrDue','corrBody'].forEach(k=>el(k).value='');note.textContent='Correspondence registered.';await load();}catch(e){note.textContent=e.message;}});
+ window.addEventListener('mmc-project-selected',load);el('projectSelect')?.addEventListener('change',load);if(project())load();
+})();
+</script>
 
+<script id="mmc-primavera-integration-ui">
+(()=>{
+ const el=id=>document.getElementById(id),project=()=>window.mmcActiveProjectId||el('projectSelect')?.value||'';
+ const report=el('primaveraReport'),status=el('primaveraStatus');
+ async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',...options});const d=await r.json().catch(()=>({message:'Invalid server response'}));if(!r.ok)throw new Error(d.message||d.error?.message||('HTTP '+r.status));return d;}
+ async function load(){const id=project();if(!id)return;try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera'),x=d.integration;el('primaveraProjectName').value=x.projectName||'';el('primaveraProjectId').value=x.projectId||'';el('primaveraMode').value=x.syncMode||'manual';el('primaveraEnabled').checked=!!x.enabled;status.textContent='File-based · Not connected · '+x.linkedActivities+' mapped';report.textContent='Primavera settings loaded. Run validation, then export approved activities as P6 XML.';}catch(e){report.textContent=e.message;}}
+ window.addEventListener('mmc-project-selected',load);
+ el('primaveraSave')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:el('primaveraEnabled').checked,p6ProjectName:el('primaveraProjectName').value,p6ProjectId:el('primaveraProjectId').value,format:'XML',syncMode:el('primaveraMode').value})});report.textContent='P6 settings saved. This does not create or send a Primavera file.';status.textContent='File-based · Not connected';}catch(e){report.textContent=e.message;}});
+
+ el('primaveraImport')?.addEventListener('click',async()=>{
+  try{
+   const id=project(),file=el('primaveraImportFile')?.files?.[0];
+   if(!id)throw new Error('Select a project first.');
+   if(!file)throw new Error('Choose a P6 XML file first.');
+   const form=new FormData();form.append('file',file);
+   const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera/import',{method:'POST',credentials:'same-origin',body:form});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(d?.error?.message||d?.message||('P6 import failed (HTTP '+r.status+').'));
+   report.textContent='Imported '+d.imported+' P6 activities and '+d.relationships+' relationships. '+d.notice;
+   window.dispatchEvent(new CustomEvent('mmc-project-selected',{detail:{projectId:id}}));
+  }catch(e){report.textContent=e.message;}
+ });
+ el('primaveraPreview')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});report.textContent='Validation: '+d.summary.ready+'/'+d.summary.activities+' ready · Excluded unapproved: '+(d.summary.excludedUnapproved||0)+' · Blockers: '+d.summary.blockers+' · Warnings: '+d.summary.warnings+'\nAuto-generated stable Activity IDs: '+((d.generatedActivityCodes||[]).length)+'\n'+[...(d.blockers||[]),...(d.warnings||[]),...(d.information||[])].map(x=>x.message).join('\n')+'\n\nP6 XML export is enabled when blockers are zero and integration settings are enabled. Durations export as 8 hours per approved working day.';el('primaveraExport').disabled=!!d.summary.blockers||!el('primaveraEnabled').checked;}catch(e){report.textContent=e.message;el('primaveraExport').disabled=true;}});
+ el('primaveraExport')?.addEventListener('click',async()=>{let objectUrl=null;try{const id=project();if(!id)throw new Error('Select a project first.');if(!el('primaveraEnabled').checked)throw new Error('Enable and save Primavera settings first.');const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/primavera/export',{method:'POST',credentials:'same-origin'});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.message||d.error?.message||('HTTP '+r.status));}const blob=await r.blob();if(!blob.size)throw new Error('The P6 XML file is empty.');objectUrl=URL.createObjectURL(blob);const a=document.createElement('a');a.href=objectUrl;a.download=(el('primaveraProjectId').value.trim()||'MMC-'+id)+'.xml';document.body.appendChild(a);a.click();a.remove();report.textContent='P6 XML file generated and downloaded. Activities: '+(r.headers.get('X-MMC-P6-Activities')||'—')+'. Duration conversion: 8 hours per approved working day. Import into Primavera P6 and verify the imported schedule before relying on it.';status.textContent='P6 XML generated · File-based';}catch(e){report.textContent=e.message;}finally{if(objectUrl)URL.revokeObjectURL(objectUrl);}});
+ const sel=el('projectSelect');if(sel){sel.addEventListener('change',load);const observer=new MutationObserver(()=>{if(project()){observer.disconnect();load();}});observer.observe(sel,{childList:true});}
+ if(project())load();
+})();
+</script>
+<script id="mmc-cpm-pdf-export">
+(()=>{
+ const button=document.getElementById("scheduleExportPdf");if(!button)return;
+ const esc=v=>String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ button.addEventListener("click",()=>{const d=window.mmcScheduleReportData;if(!d||!Array.isArray(d.tasks)||!d.tasks.length){notify("Add and approve at least one timed activity before exporting the CPM report.");return;}
+ const tasks=d.tasks,days=Math.max(1,Number(d.analysis?.projectDurationWorkingDays)||1),byId=new Map(tasks.map(t=>[t.id,t]));
+ const pred=t=>(t.predecessors||[]).map(id=>byId.get(id)?.name||id).join(", ")||"—";
+ const kpi=(label,value)=>`<div class="mmc-print-kpi">${label}<b>${esc(value)}</b></div>`;
+ const rows=tasks.map(t=>{const c=t.cpm||{};return `<tr><td>${esc(t.task_code||"—")}</td><td>${esc(t.name)}</td><td>${esc(t.boq_item_code||"—")}</td><td>${esc(t.boq_unit||"—")}</td><td>${esc(t.boq_quantity??"—")}</td><td>${esc(t.productivity_per_day??"—")}</td><td>${esc(t.proposed_duration_days??"—")}</td><td><b>${esc(t.duration_days)}</b></td><td>${esc(pred(t))}</td><td>${esc(c.es??"—")}</td><td>${esc(c.ef??"—")}</td><td>${esc(c.totalFloat??c.float??"—")}</td><td>${c.critical?"CRITICAL":"—"}</td><td>${esc(t.percent_complete??0)}%</td></tr>`}).join("");
+ const gantt=tasks.map(t=>{const c=t.cpm||{},start=Math.max(0,Number(c.es)||0),dur=Math.max(0,Number(t.duration_days)||0),left=Math.min(100,start/days*100),width=Math.max(.5,dur/days*100);return `<div class="mmc-print-gantt-row"><div class="mmc-print-gantt-name">${esc(t.name)}</div><div class="mmc-print-track"><div class="mmc-print-bar ${c.critical?"critical":""}" style="left:${left}%;width:${Math.min(width,100-left)}%"></div></div></div>`}).join("");
+ const ticks=Array.from({length:5},(_,i)=>`<span style="position:absolute;left:${i*25}%;transform:translateX(-50%);font-size:7px;color:#53677b">${Math.round(days*i/4)}</span>`).join("");
+ const linked=new Set(tasks.map(t=>t.boq_item_id).filter(Boolean)).size;
+ const generated=new Date().toLocaleString(document.documentElement.lang==="ar"?"ar-JO":"en-GB");
+ const root=document.getElementById("mmcCpmPrintReport");root.innerHTML=`<header class="mmc-print-head"><div><div class="mmc-print-brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div class="mmc-print-sub">PROJECT PLANNING · CRITICAL PATH METHOD · BASELINE / CURRENT PROGRAMME</div></div><div style="text-align:right"><b>CPM SCHEDULE REPORT</b><div class="mmc-print-sub">${esc(d.projectName)} · ${esc(d.currency)}</div><div class="mmc-print-sub">Generated: ${esc(generated)}</div></div></header><div class="mmc-print-kpis">${kpi("PROJECT DURATION",days+" working days")}${kpi("ACTIVITIES",tasks.length)}${kpi("CRITICAL ACTIVITIES",d.analysis?.criticalTaskCount??0)}${kpi("BOQ ITEMS LINKED",linked)}</div><section class="mmc-print-section"><h3>1. CPM PROGRAMME · GANTT OVERVIEW</h3><div class="mmc-print-legend">Critical path activity (amber) &nbsp;&nbsp; Non-critical activity (blue) · Time scale in CPM working days.</div><div style="margin-left:198px;height:15px;position:relative;border-bottom:1px solid #c8d5e2">${ticks}</div>${gantt}</section><section class="mmc-print-section"><h3>2. ACTIVITY, LOGIC & FLOAT REGISTER</h3><table class="mmc-print-table"><thead><tr><th>Code</th><th>Activity</th><th>BOQ Ref.</th><th>Unit</th><th>BOQ Qty</th><th>Productivity / day</th><th>Proposed d</th><th>Approved d</th><th>Predecessors</th><th>ES</th><th>EF</th><th>Float</th><th>CP</th><th>Progress</th></tr></thead><tbody>${rows}</tbody></table></section><section class="mmc-print-section"><h3>3. PROGRAMME BASIS & LIMITATIONS</h3><p class="mmc-print-note">Durations are expressed in working days. BOQ-linked proposed durations use ceiling(BOQ quantity ÷ entered productivity per day). Approved durations and dependency logic are those saved in the project schedule at export time. The current CPM calculation does not apply public holidays, shift calendars, resource levelling or weather calendars. The report does not infer a calendar completion date unless a project start date and working calendar are configured.</p></section><section class="mmc-print-sign"><div>Prepared by / Planning Engineer</div><div>Reviewed by / Project Manager</div><div>Approved by / Client or Consultant</div></section><footer class="mmc-print-footer"><span>MMC AI · Controlled project record · Project ID: ${esc(d.projectId)}</span><span>Generated ${esc(d.generatedAt)}</span></footer>`;
+ const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n</body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
+ });
+ button.disabled=false;
+})();
+</script>
+<script id="mmc-ai-single-section-navigation-v5">
+(()=> {
+ const contentRoot=document.querySelector('main.main .content');
+ if(!contentRoot) return;
+ const pages={
+  overview:{ids:[],title:'Dashboard'},
+  drawings:{ids:['drawings','takeoffResultPanel'],title:'Engineering Drawings'},
+  takeoff:{ids:['takeoff'],title:'Quantity Takeoff'},
+  boqPanel:{ids:['boqPanel'],title:'BOQ & Cost Estimate'},
+  bimPanel:{ids:['bimPanel'],title:'BIM Models'},
+  schedulePanel:{ids:['schedulePanel'],title:'Project Schedule'},
+  claimsPanel:{ids:['claimsPanel'],title:'Contracts & Claims'},
+  correspondencePanel:{ids:['correspondencePanel'],title:'Project Correspondence'},
+  riskPanel:{ids:['riskPanel'],title:'Risks & Reports'},
+  projectShowcase:{ids:['projectShowcase'],title:'Projects'},
+  projectGallery:{ids:['projectGallery'],title:'Site Progress Photos'},
+  siteOperations:{ids:['siteOperationsPanel'],title:'Site Operations'},
+  team:{ids:['team'],title:'Team & Permissions'},
+  settings:{ids:['settings'],title:'Workspace Settings'},
+  plans:{ids:['plans'],title:'Plans & Pricing'}
+ };
+ const aliases={siteOperations:'siteOperations',boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
+ const labelMap={
+  'project overview':'overview','drawings & quantities':'drawings','engineering drawings':'drawings',
+  'schedule & progress':'schedulePanel','project schedule':'schedulePanel',
+  'contracts & risk':'claimsPanel','contracts & claims':'claimsPanel',
+  'quantity takeoff':'takeoff','boq & cost estimate':'boqPanel','bim models':'bimPanel',
+  'risks & reports':'riskPanel','project correspondence':'correspondencePanel',
+  'site progress photos':'projectGallery','projects':'projectShowcase'
+ };
+ const hidden='mmc-page-hidden';
+ const resolve=value=>{const key=aliases[value]||value;return pages[key]?key:null;};
+ const setVisible=(node,visible)=>{
+  node.classList.toggle(hidden,!visible);
+  if(visible)node.removeAttribute('aria-hidden');else node.setAttribute('aria-hidden','true');
+ };
+ // A previously hidden descendant must be restored when its parent page opens.
+ // Keep other registered page roots isolated, even when nested in that subtree.
+ const registeredPageRoots=new Set(Object.values(pages).flatMap(page=>page.ids.map(id=>document.getElementById(id)).filter(Boolean)));
+ const revealSelected=(node,selectedRoots)=>{
+  if(registeredPageRoots.has(node)&&!selectedRoots.has(node)){setVisible(node,false);return;}
+  setVisible(node,true);
+  Array.from(node.children).forEach(child=>revealSelected(child,selectedRoots));
+ };
+ function openPage(raw,write){
+  const key=resolve(raw);
+  if(!key)return false;
+  const targets=pages[key].ids.map(id=>document.getElementById(id));
+  if(key!=='overview' && (targets.some(node=>!node||!contentRoot.contains(node)))) return false;
+  const targetSet=new Set(targets);
+  const hasTarget=node=>targetSet.has(node)||targets.some(target=>node.contains(target));
+  function isolate(node){
+   if(targetSet.has(node)){revealSelected(node,targetSet);return;}
+   if(!hasTarget(node)){setVisible(node,false);return;}
+   setVisible(node,true);
+   Array.from(node.children).forEach(isolate);
+  }
+  if(key==='overview'){
+   Array.from(contentRoot.children).forEach(node=>{
+    const keep=node.matches('.welcome,.cockpit,.activity-illustrations,.grid');
+    if(keep)revealSelected(node,new Set());else setVisible(node,false);
+   });
+  }else{
+   Array.from(contentRoot.children).forEach(isolate);
+  }
+  document.querySelectorAll('.sidebar .nav a[href^="#"]').forEach(a=>{
+   a.classList.toggle('active',resolve(a.getAttribute('href').slice(1))===key);
+  });
+  if(write)history.pushState({mmcAiPage:key},'','#'+key);
+  window.scrollTo(0,0);
+  document.title=pages[key].title+' | MMC AI';
+  const crumb=document.querySelector('main.main .crumb');
+  if(crumb)crumb.innerHTML='MMC / <b>Construction Intelligence</b> / '+pages[key].title;
+  contentRoot.setAttribute('data-mmc-active-page',key);
+  return true;
+ }
+ document.addEventListener('click',event=>{
+  const anchor=event.target.closest&&event.target.closest('a[href^="#"]');
+  if(anchor){
+   const key=resolve(anchor.getAttribute('href').slice(1));
+   if(key && openPage(key,true)){event.preventDefault();event.stopPropagation();return;}
+  }
+  const control=event.target.closest&&event.target.closest('[data-mmc-section],.cockpit-card');
+  if(control){
+   const raw=control.getAttribute('data-mmc-section')||
+    labelMap[control.querySelector('strong')?.textContent?.trim().toLowerCase()||''];
+   if(raw && openPage(raw,true)){event.preventDefault();event.stopPropagation();}
+  }
+ },true);
+ document.querySelectorAll('.cockpit-card').forEach(card=>{
+  const label=card.querySelector('strong')?.textContent?.trim().toLowerCase()||'';
+  const key=labelMap[label];
+  if(key){card.setAttribute('role','button');card.setAttribute('tabindex','0');card.style.cursor='pointer';}
+  card.addEventListener('keydown',event=>{
+   if((event.key==='Enter'||event.key===' ')&&key){event.preventDefault();openPage(key,true);}
+  });
+ });
+ window.addEventListener('popstate',()=>openPage(location.hash.slice(1)||'overview',false));
+ window.addEventListener('hashchange',()=>openPage(location.hash.slice(1)||'overview',false));
+ openPage(location.hash.slice(1)||'overview',false);
+ window.mmcAiOpenPage=openPage;
+})();
+</script>
+
+<script id="mmc-project-report-export">
+(()=> {
+ const button=document.getElementById('exportProjectPdf'),scope=document.getElementById('projectPdfScope');if(!button||!scope)return;
+ const labels={project:'Project Overview',boq:'Bill of Quantities & Rates',schedule:'Schedule & Activities',risks:'Risk Register & Management',contractEvents:'Contract Events & Claims',documents:'Documents & Drawings',bimIssues:'BIM Coordination Issues',sitePhotos:'Site Photos & Progress Log',members:'Project Members & Permissions',auditLog:'Audit Trail'};
+ const esc=v=>String(v??'—').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const nice=k=>String(k).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+ const table=rows=>{if(!rows.length)return '<div class="mmc-rpt-empty">No records have been registered in this section.</div>';const cols=[...new Set(rows.flatMap(x=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x):['Record']))];return '<table class="mmc-rpt-table"><thead><tr>'+cols.map(c=>'<th>'+esc(nice(c))+'</th>').join('')+'</tr></thead><tbody>'+rows.map(x=>'<tr>'+cols.map(c=>'<td>'+esc(x&&typeof x==='object'?(x[c]&&typeof x[c]==='object'?JSON.stringify(x[c]):x[c]):x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';};
+ const render=(key,value)=>{const title=labels[key]||nice(key);if(Array.isArray(value))return '<section class="mmc-rpt-section"><h2>'+esc(title)+' · '+value.length+' records</h2>'+table(value)+'</section>';if(value&&typeof value==='object'){return '<section class="mmc-rpt-section"><h2>'+esc(title)+'</h2><table class="mmc-rpt-table"><tbody>'+Object.entries(value).map(([k,v])=>'<tr><th>'+esc(nice(k))+'</th><td>'+esc(v&&typeof v==='object'?JSON.stringify(v):v)+'</td></tr>').join('')+'</tbody></table></section>';}return '<section class="mmc-rpt-section"><h2>'+esc(title)+'</h2><p>'+esc(value)+'</p></section>';};
+ const sync=()=>{button.disabled=!document.getElementById('allProjectDataJson')?.textContent.trim();};setInterval(sync,600);
+ button.addEventListener('click',()=>{const raw=document.getElementById('allProjectDataJson')?.textContent;if(!raw){notify('Refresh project data before exporting.');return;}let payload;try{payload=JSON.parse(raw);}catch(e){notify('Project data is not ready. Refresh and try again.');return;}
+ const project=payload.data?.project||{},selected=scope.value,sections=selected==='all'?Object.entries(payload.data||{}):[[selected,payload.data?.[selected]]];if(!sections.length||sections.every(([,v])=>v===undefined)){notify('No records are available for this report section.');return;}
+ const count=payload.counts||{},kpis=selected==='all'?[['BOQ Items',count.boq??0],['Schedule Activities',count.schedule??0],['Risk Records',count.risks??0],['Contract Events',count.contractEvents??0]]:[['Records',Array.isArray(payload.data[selected])?payload.data[selected].length:1],['Project',project.name||'—'],['Currency',project.currency||'—'],['Status',project.status||'—']];
+ const root=document.getElementById('mmcProjectReportPrint'),stamp=new Date().toLocaleString();root.innerHTML='<header class="mmc-rpt-head"><div><div class="mmc-rpt-brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div class="mmc-rpt-muted">PROJECT MANAGEMENT · ENGINEERING · COMMERCIAL CONTROL</div></div><div style="text-align:right"><b>'+esc(selected==='all'?'COMPLETE PROJECT REPORT':labels[selected]||selected)+'</b><div class="mmc-rpt-muted">'+esc(project.name||'Project')+' · '+esc(project.currency||'')+'</div><div class="mmc-rpt-muted">Generated: '+esc(stamp)+'</div></div></header><div class="mmc-rpt-kpis">'+kpis.map(([k,v])=>'<div class="mmc-rpt-kpi">'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'+sections.map(([k,v])=>render(k,v)).join('')+'<p class="mmc-rpt-note">This report reflects the project records available to the signed-in user at the time of export. Empty registers remain empty; no sample or estimated records are added. File sections contain metadata only; original binary documents and photos are not embedded. Any calculations or engineering outputs remain subject to review and approval by the responsible project team.</p><footer class="mmc-rpt-footer"><span>MMC AI · Project ID: '+esc(project.id||project.project_id||'—')+'</span><span>Data snapshot: '+esc(payload.generatedAt||stamp)+'</span></footer>';
+ window.print();
+ });
+})();
+</script>
 <script id="mmc-ms-project-integration-ui">
 (()=>{
  const el=id=>document.getElementById(id),project=()=>window.mmcActiveProjectId||el('projectSelect')?.value||'';
