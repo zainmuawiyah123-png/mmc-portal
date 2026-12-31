@@ -83,21 +83,50 @@ function assertSharedCoordinateReference(modelA, modelB, ifcA, ifcB) {
     error.code='BIM_IFC_GEOREFERENCING_REQUIRED';
     throw error;
   }
-  const sameTarget=registrationA.target===registrationB.target;
-  const sameTransform=registrationA.transform.every((v,i)=>Math.abs(v-registrationB.transform[i])<=1e-9);
-  if(!sameTarget||!sameTransform){
-    const error=new Error('بيانات IfcProjectedCRS أو تحويل IfcMapConversion مختلفة بين النموذجين. لا يمكن مقارنة الإحداثيات المحلية قبل توحيد التحويل المكاني.');
+  if(registrationA.target!==registrationB.target){
+    const error=new Error('مرجع IfcProjectedCRS مختلف بين النموذجين؛ لا يمكن تحويلهما إلى مرجع مشترك موثوق.');
     error.code='BIM_IFC_GEOREFERENCING_MISMATCH';
     throw error;
   }
   return {
     declaredReference: referenceA,
-    validation: 'matching-ifc-projected-crs-and-map-conversion',
+    validation: 'matching-target-ifc-projected-crs',
     geometricallyVerified: false,
     targetCrs: registrationA.target,
-    mapConversion: registrationA.transform,
-    notice: 'تم التحقق من تطابق تعريف CRS وتحويل MapConversion المعلنَين في الملفين فقط؛ لم يتم إثبات صحة مواقع العناصر أو تطبيق التحويل على هندسة النموذج.'
+    mapConversionA: registrationA.transform,
+    mapConversionB: registrationB.transform,
+    notice: 'تم التحقق من تطابق CRS الهدف. يجب تطبيق MapConversion الخاص بكل نموذج على هندسته قبل المقارنة.'
   };
 }
 
-module.exports = { normalizeReference, splitStepArgs, stepRecords, extractRegistration, assertSharedCoordinateReference };
+function applyMapConversionToMeshes(meshes, registration) {
+  const t=registration&&registration.transform;
+  if(!Array.isArray(t)||t.length!==6||t.some(v=>!Number.isFinite(v)))throw new Error('Invalid IFC MapConversion transform');
+  const [east,north,height,axisA,axisO,scale]=t;
+  const axisLength=Math.hypot(axisA,axisO);
+  if(!(axisLength>0)||!(scale>0))throw new Error('IfcMapConversion axis direction and scale must be positive');
+  const a=axisA/axisLength,o=axisO/axisLength;
+  for(const mesh of meshes){
+    const p=mesh.positions;
+    for(let i=0;i<p.length;i+=3){
+      const x=p[i],y=p[i+1],z=p[i+2];
+      p[i]=east+scale*(a*x-o*y);
+      p[i+1]=north+scale*(o*x+a*y);
+      p[i+2]=height+scale*z;
+    }
+    if(mesh.normals){
+      const n=mesh.normals;
+      for(let i=0;i<n.length;i+=3){
+        const x=n[i],y=n[i+1];
+        n[i]=a*x-o*y;n[i+1]=o*x+a*y;
+      }
+    }
+    mesh.min=[Infinity,Infinity,Infinity];mesh.max=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<p.length;i+=3)for(let k=0;k<3;k++){
+      mesh.min[k]=Math.min(mesh.min[k],p[i+k]);mesh.max[k]=Math.max(mesh.max[k],p[i+k]);
+    }
+  }
+  return {targetCrs:registration.target,applied:true,transform:t.slice()};
+}
+
+module.exports = { normalizeReference, splitStepArgs, stepRecords, extractRegistration, assertSharedCoordinateReference, applyMapConversionToMeshes };
