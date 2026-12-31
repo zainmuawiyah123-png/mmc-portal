@@ -997,7 +997,8 @@ const RULES = Object.freeze({
       return pack('lighting', { method: 'entity_count', ruleId: 'LIGHT-COUNT', formula: 'Count of lighting symbols / blocks' }, rows, {
         assumptions: ['Each entity counted once', 'Luminaire type from schedule, not layer name'],
         proposed: [{ key: 'count', label: { ar: 'عدد نقاط الإنارة', en: 'Light points' }, value: count, unit: 'nr' }]
-      });    }
+      });
+    }
   },
 
   power_devices: {
@@ -1996,7 +1997,8 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     excavation: 'excavation depth is not in plan',
     backfill: 'backfill depth is not in plan',
     grading: 'levels are not in plan',
-    ceilings: 'ceiling level is not in plan',    finishes: 'finish thickness is not in plan',
+    ceilings: 'ceiling level is not in plan',
+    finishes: 'finish thickness is not in plan',
     lawn: 'landscape surface — no solid', planting: 'landscape surface — no solid', trees: 'point symbol',
     annotation_or_pattern: 'annotation / hatch — excluded'
   };
@@ -2995,7 +2997,8 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
   let CHOICES = null;
 
   // ───────── file loading ─────────
-  async function loadFile(file) {    const ext = (/\.[^.]+$/.exec(file.name) || [''])[0].toLowerCase();
+  async function loadFile(file) {
+    const ext = (/\.[^.]+$/.exec(file.name) || [''])[0].toLowerCase();
     if (ext !== '.dxf' && ext !== '.pdf') { toast('الملف يجب أن يكون DXF أو PDF', 'err'); return; }
     resetAll();
     S.file = file; S.kind = ext.slice(1);
