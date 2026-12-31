@@ -165,6 +165,98 @@ function deriveConservativeSemanticTakeoff(element, inspection) {
   };
 }
 
+
+/**
+ * Deduct only openings explicitly related to a host wall by
+ * IFCRELVOIDSELEMENT and carrying unambiguous IFC length properties.
+ * Wall face area uses width × height. Wall volume is deducted only when
+ * the opening depth is explicitly provided and does not exceed wall
+ * thickness. Missing/ambiguous evidence is reported, never guessed.
+ */
+function applyExplicitWallOpeningDeductions(takeoff, host, voidOpenings, inspection) {
+  if (!takeoff || !['IFCWALL', 'IFCWALLSTANDARDCASE'].includes(host?.type) || !voidOpenings.length) return takeoff;
+  const unit = String(inspection.lengthUnit || '').toLowerCase();
+  const factor = Number.isFinite(inspection.lengthUnitToMetres) && inspection.lengthUnitToMetres > 0
+    ? inspection.lengthUnitToMetres : LENGTH_TO_METRES[unit];
+  const elementsById = new Map((inspection.elements || []).filter(Boolean).map(item => [item.entityId, item]));
+  const seen = new Set();
+  const applied = [], skipped = [];
+  let deductedAreaM2 = 0, deductedVolumeM3 = 0;
+  const grossAreaM2 = Number(takeoff.grossAreaM2);
+  const grossVolumeM3 = Number(takeoff.grossVolumeM3);
+  const wallThicknessM = Number(takeoff.inputs?.thicknessM);
+  if (!factor || !Number.isFinite(grossAreaM2) || grossAreaM2 <= 0) {
+    return { ...takeoff, openingCount: voidOpenings.length, openingDeductionStatus: 'not-applied-unresolved-host-units-or-area', deductionsApplied: false };
+  }
+  for (const link of voidOpenings) {
+    const identity = link.entityId ?? link.guid;
+    if (identity !== null && identity !== undefined && seen.has(identity)) continue;
+    if (identity !== null && identity !== undefined) seen.add(identity);
+    const opening = elementsById.get(link.entityId) || link;
+    const width = explicitLengthProperty(opening, ['width', 'overallwidth', 'openingwidth']);
+    const height = explicitLengthProperty(opening, ['height', 'overallheight', 'openingheight']);
+    const depth = explicitLengthProperty(opening, ['depth', 'overalldepth', 'openingdepth', 'thickness']);
+    if (!width.value || !height.value) {
+      skipped.push({ entityId: link.entityId ?? null, guid: link.guid || null, reason: 'missing-or-ambiguous-explicit-opening-width-height', width: width.reason, height: height.reason });
+      continue;
+    }
+    const widthM = width.value * factor, heightM = height.value * factor;
+    const areaM2 = widthM * heightM;
+    if (!Number.isFinite(areaM2) || areaM2 <= 0 || deductedAreaM2 + areaM2 > grossAreaM2 + 1e-9) {
+      skipped.push({ entityId: link.entityId ?? null, guid: link.guid || null, reason: 'opening-area-exceeds-remaining-host-wall-area' });
+      continue;
+    }
+    deductedAreaM2 += areaM2;
+    let volumeM3 = 0, volumeStatus = 'not-deducted-opening-depth-not-explicit';
+    if (depth.value && Number.isFinite(wallThicknessM) && wallThicknessM > 0) {
+      const depthM = depth.value * factor;
+      if (depthM > 0 && depthM <= wallThicknessM + 1e-9) {
+        volumeM3 = areaM2 * depthM;
+        volumeStatus = 'deducted-explicit-opening-prism';
+        deductedVolumeM3 += volumeM3;
+      } else {
+        volumeStatus = 'not-deducted-opening-depth-outside-host-wall-thickness';
+      }
+    }
+    applied.push({
+      entityId: link.entityId ?? null, guid: link.guid || null,
+      widthM: Number(widthM.toFixed(6)), heightM: Number(heightM.toFixed(6)),
+      areaM2: Number(areaM2.toFixed(6)),
+      ...(depth.value ? { depthM: Number((depth.value * factor).toFixed(6)) } : {}),
+      volumeM3: Number(volumeM3.toFixed(6)), volumeStatus,
+      evidence: { width: width.evidence, height: height.evidence, ...(depth.value ? { depth: depth.evidence } : {}) }
+    });
+  }
+  const areaApplied = deductedAreaM2 > 0;
+  const netAreaM2 = Math.max(0, grossAreaM2 - deductedAreaM2);
+  const netVolumeM3 = Number.isFinite(grossVolumeM3)
+    ? Math.max(0, grossVolumeM3 - deductedVolumeM3) : null;
+  return {
+    ...takeoff,
+    status: areaApplied ? 'calculated-net-wall-area-with-explicit-opening-deductions' : takeoff.status,
+    openingCount: voidOpenings.length,
+    openingDeductionStatus: areaApplied
+      ? (skipped.length ? 'partially-applied-explicit-ifc-opening-dimensions' : 'applied-explicit-ifc-opening-dimensions')
+      : 'not-applied-no-unambiguous-opening-dimensions',
+    deductedOpeningAreaM2: Number(deductedAreaM2.toFixed(6)),
+    netAreaM2: Number(netAreaM2.toFixed(6)),
+    grossAreaM2: Number(grossAreaM2.toFixed(6)),
+    deductedOpeningVolumeM3: Number(deductedVolumeM3.toFixed(6)),
+    netVolumeM3: Number.isFinite(netVolumeM3) ? Number(netVolumeM3.toFixed(6)) : null,
+    deductionsApplied: areaApplied,
+    volumeDeductionsApplied: deductedVolumeM3 > 0,
+    appliedOpeningDeductions: applied,
+    skippedOpeningDeductions: skipped,
+    reviewRequired: true,
+    limitations: [
+      ...(takeoff.limitations || []).filter(x => !String(x).includes('Opening deductions are not applied')),
+      'Only IFCRELVOIDSELEMENT openings with explicit, unambiguous IFC width and height are deducted from wall face area.',
+      'Wall volume is deducted only when an explicit opening depth is available and is no greater than host wall thickness; otherwise volume remains gross.',
+      'Door/window frame, reveal, sill, lintel, contractual minimum deduction thresholds and non-wall/slab opening conventions are not inferred.'
+    ]
+  };
+}
+
 function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
   if (!Array.isArray(geometryRows)) throw new TypeError('geometryRows must be an array');
   if (!inspection || !Array.isArray(inspection.elements) || !Array.isArray(inspection.reportedQuantities)) {
@@ -207,12 +299,7 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
     reportedQuantityLinkCount += reported.length;
     const semanticTakeoff = deriveConservativeSemanticTakeoff(element, inspection);
     const ifcVoidOpenings = Array.isArray(element?.voidOpenings) ? element.voidOpenings : [];
-    if (semanticTakeoff && ifcVoidOpenings.length) {
-      semanticTakeoff.openingCount = ifcVoidOpenings.length;
-      semanticTakeoff.openingDeductionStatus = 'reported-by-IFCRELVOIDSELEMENT-not-deducted';
-      semanticTakeoff.deductionsApplied = false;
-      semanticTakeoff.limitations = [...(semanticTakeoff.limitations || []), 'IFCRELVOIDSELEMENT openings are linked as evidence but are not deducted: opening geometry and the applicable contract measurement convention must be validated first.'];
-    }
+    const openingAdjustedTakeoff = applyExplicitWallOpeningDeductions(semanticTakeoff, element, ifcVoidOpenings, inspection);
     return {
       ...row,
       ifcIdentityMatch: element ? (row.guid ? 'global-id' : 'same-file-express-id') : 'unmatched',
