@@ -45,3 +45,5 @@ jobs:
         run: npm run test:mmc-ai
       - name: Run real Chromium IFC surface-picking test
         run: node --test tests/mmc-ai-ifc-browser-pick.test.js
+      - name: Run real Chromium IFC viewer inspection test
+        run: node --test tests/mmc-ai-ifc-viewer-inspection-ui.test.js
