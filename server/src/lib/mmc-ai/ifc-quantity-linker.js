@@ -42,10 +42,12 @@ function deriveConservativeSemanticTakeoff(element, inspection) {
   const isDuct = element.type === 'IFCDUCTSEGMENT';
   const isPipe = element.type === 'IFCPIPESEGMENT';
   const isServiceRun = isDuct || isPipe;
+  const unit = String(inspection.lengthUnit || '').toLowerCase();
+  const factor = LENGTH_TO_METRES[unit];
   if (isServiceRun) {
     const length = explicitLengthProperty(element, ['length', 'overalllength', 'segmentlength']);
     const firstSection = isPipe
-      ? explicitLengthProperty(element, ['outerdiameter', 'nominaldiameter', 'diameter'])
+      ? explicitLengthProperty(element, ['outerdiameter'])
       : explicitLengthProperty(element, ['width', 'overallwidth', 'outsidewidth']);
     const secondSection = isDuct
       ? explicitLengthProperty(element, ['height', 'overallheight', 'outsideheight'])
@@ -87,8 +89,6 @@ function deriveConservativeSemanticTakeoff(element, inspection) {
     };
   }
   const ruleId = isSlab ? 'CONCRETE-SLAB-GROSS-DIMENSIONS' : isBeam ? 'STRUCTURAL-BEAM-GROSS-PRISM' : isColumn ? 'STRUCTURAL-COLUMN-GROSS-PRISM' : 'MASONRY-WALL-GROSS-DIMENSIONS';
-  const unit = String(inspection.lengthUnit || '').toLowerCase();
-  const factor = LENGTH_TO_METRES[unit];
   if (!factor) return { status: 'not-calculated-unsupported-project-length-unit', ruleId, reviewRequired: true };
   const first = explicitLengthProperty(element, ['length', 'overalllength', isSlab ? 'slablength' : 'walllength']);
   const second = isSlab || isFrameMember
