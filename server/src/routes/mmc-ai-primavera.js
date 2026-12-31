@@ -9,6 +9,8 @@ const crypto=require('crypto');
 const {getDB,uid}=require('../db');
 const {E,wrap}=require('../lib/errors');
 const A=require('../lib/auth');
+const multer=require('multer');
+const p6Upload=multer({storage:multer.memoryStorage(),limits:{fileSize:8*1024*1024,files:1},fileFilter(req,file,cb){if(!/\.xml$/i.test(file.originalname||''))return cb(E.validation('ارفع ملف Primavera P6 بصيغة XML.'));cb(null,true);}});
 const router=express.Router();
 router.use(A.requireAuth);
 const EDIT=new Set(['owner','project_manager','engineer']);
@@ -178,4 +180,50 @@ router.post('/projects/:projectId/primavera/export',wrap(async(req,res)=>{
  res.send(xml);
 }));
 
+
+function p6Decode(v){return String(v??'').replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');}
+function p6Tag(block,name){const re=new RegExp('<(?:[A-Za-z0-9_]+:)?'+name+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[A-Za-z0-9_]+:)?'+name+'\\s*>','i');const m=String(block||'').match(re);return m?p6Decode(m[1].replace(/<[^>]+>/g,'').trim()):'';}
+function parseP6Xml(xml){
+ const source=String(xml||'');
+ if(source.length>8*1024*1024)throw E.validation('حجم ملف Primavera XML يتجاوز 8 ميغابايت.');
+ if(/<!DOCTYPE|<!ENTITY/i.test(source))throw E.validation('ملفات XML التي تحتوي تعريفات خارجية أو DOCTYPE غير مسموحة.');
+ if(!/<(?:[A-Za-z0-9_]+:)?APIBusinessObjects\b/i.test(source))throw E.validation('الملف ليس بصيغة Primavera P6 API Business Objects XML التي يدعمها MMC حالياً.');
+ const projects=[...source.matchAll(/<(?:[A-Za-z0-9_]+:)?Project\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9_]+:)?Project\s*>/gi)].map(m=>m[1]);
+ if(!projects.length)throw E.validation('لا يحتوي ملف P6 على مشروع.');
+ const project=projects[0],projectId=p6Tag(project,'Id')||null,projectName=p6Tag(project,'Name')||null;
+ const activities=[...source.matchAll(/<(?:[A-Za-z0-9_]+:)?Activity\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9_]+:)?Activity\s*>/gi)].map(m=>m[1]);
+ if(!activities.length)throw E.validation('لا يحتوي ملف P6 على أنشطة.');
+ const tasks=activities.map(block=>{
+  const objectId=p6Tag(block,'ObjectId'),activityId=p6Tag(block,'Id'),name=p6Tag(block,'Name'),hours=Number(p6Tag(block,'PlannedDuration')),pct=Number(p6Tag(block,'PhysicalPercentComplete')||p6Tag(block,'DurationPercentComplete')||p6Tag(block,'PercentComplete')||0),start=p6Tag(block,'PlannedStartDate').slice(0,10);
+  if(!objectId||!activityId||!name||name.length>240||!Number.isFinite(hours)||hours<0||hours>36500*8||!Number.isFinite(pct)||pct<0||pct>100)throw E.validation('يوجد نشاط P6 ينقصه ObjectId أو Activity ID أو اسم أو مدة صالحة.');
+  return {objectId,activityId,name:name.slice(0,240),durationDays:Math.ceil(hours/8),percentComplete:Math.round(pct),plannedStart:/^\d{4}-\d{2}-\d{2}$/.test(start)?start:null};
+ });
+ const byObject=new Map();for(const t of tasks){if(byObject.has(t.objectId))throw E.validation('ملف P6 يحتوي ObjectId مكرراً.');byObject.set(t.objectId,t);}
+ const relationships=[...source.matchAll(/<(?:[A-Za-z0-9_]+:)?Relationship\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9_]+:)?Relationship\s*>/gi)].map(m=>({pred:p6Tag(m[1],'PredecessorActivityObjectId'),succ:p6Tag(m[1],'SuccessorActivityObjectId'),type:p6Tag(m[1],'Type')||'Finish to Start'}));
+ for(const rel of relationships){if(!byObject.has(rel.pred)||!byObject.has(rel.succ))throw E.validation('يوجد رابط علاقة في ملف P6 يشير إلى نشاط غير موجود.');if(!/finish\s*to\s*start/i.test(rel.type))throw E.validation('يدعم استيراد MMC الحالي علاقات Finish-to-Start فقط.');}
+ return {projectId,projectName,tasks,relationships};
+}
+router.post('/projects/:projectId/primavera/import',p6Upload.single('file'),wrap(async(req,res)=>{
+ access(req,true);if(!req.file)throw E.validation('اختر ملف Primavera P6 XML أولاً.');
+ const parsed=parseP6Xml(req.file.buffer.toString('utf8')),db=getDB(),pid=req.params.projectId,cfg=ensure(db,pid,req.user.id);
+ if(!cfg.enabled)throw E.conflict('فعّل إعدادات تكامل Primavera واحفظها قبل الاستيراد.');
+ if(cfg.p6_project_id&&parsed.projectId&&cfg.p6_project_id!==parsed.projectId)throw E.conflict('معرّف مشروع P6 في الملف لا يطابق المشروع المحفوظ.');
+ const old=db.prepare('SELECT schedule_task_id,external_activity_id FROM ai_primavera_activity_links WHERE project_id=?').all(pid),byExternal=new Map(old.filter(x=>x.external_activity_id).map(x=>[String(x.external_activity_id),x.schedule_task_id])),ids=new Map();
+ for(const t of parsed.tasks){let id=byExternal.get(String(t.activityId));if(!id)id=uid('aisch_');ids.set(t.objectId,id);}
+ const predFor=new Map(parsed.tasks.map(t=>[ids.get(t.objectId),parsed.relationships.filter(x=>x.succ===t.objectId).map(x=>ids.get(x.pred))]));
+ const existing=db.prepare('SELECT id,name,duration_days,predecessors_json FROM ai_schedule_tasks WHERE project_id=?').all(pid),imported=new Set(ids.values()),validation=existing.filter(x=>!imported.has(x.id)).map(x=>({...x,predecessors:JSON.parse(x.predecessors_json||'[]')}));
+ for(const t of parsed.tasks)validation.push({id:ids.get(t.objectId),name:t.name,duration_days:t.durationDays,predecessors:predFor.get(ids.get(t.objectId))});
+ try{require('../lib/mmc-ai/schedule-engine').calculateCriticalPath(validation);}catch(e){throw E.validation('تعذر استيراد شبكة علاقات P6: '+e.message);}
+ const runId=uid('p6run_');db.transaction(()=>{
+  const up=db.prepare("INSERT INTO ai_schedule_tasks(id,project_id,task_code,name,duration_days,predecessors_json,planned_start,percent_complete,status,created_by,duration_source,duration_approved_by,duration_approved_at) VALUES(?,?,?,?,?,?,?,?,?,?,'manual',NULL,NULL) ON CONFLICT(id) DO UPDATE SET task_code=excluded.task_code,name=excluded.name,duration_days=excluded.duration_days,predecessors_json=excluded.predecessors_json,planned_start=excluded.planned_start,percent_complete=excluded.percent_complete,status=excluded.status,updated_at=unixepoch(),duration_approved_by=NULL,duration_approved_at=NULL");
+  const link=db.prepare("INSERT INTO ai_primavera_activity_links(id,project_id,schedule_task_id,external_activity_id,sync_status,last_synced_at) VALUES(?,?,?,?, 'synced',unixepoch()) ON CONFLICT(project_id,schedule_task_id) DO UPDATE SET external_activity_id=excluded.external_activity_id,sync_status='synced',last_synced_at=unixepoch(),updated_at=unixepoch()");
+  for(const t of parsed.tasks){const id=ids.get(t.objectId),status=t.percentComplete>=100?'completed':t.percentComplete>0?'in_progress':'planned';up.run(id,pid,t.activityId,t.name,t.durationDays,JSON.stringify(predFor.get(id)),t.plannedStart,t.percentComplete,status,req.user.id);link.run(uid('p6link_'),pid,id,t.activityId);}
+  db.prepare("INSERT INTO ai_primavera_sync_runs(id,project_id,actor_user_id,direction,status,format,summary_json,finished_at) VALUES(?,?,?,'p6_to_mmc','succeeded','XML',?,unixepoch())").run(runId,pid,req.user.id,JSON.stringify({activities:parsed.tasks.length,relationships:parsed.relationships.length,projectId:parsed.projectId,projectName:parsed.projectName,approvedDurations:0}));
+  if(parsed.projectId||parsed.projectName)db.prepare('UPDATE ai_primavera_projects SET p6_project_id=COALESCE(?,p6_project_id),p6_project_name=COALESCE(?,p6_project_name),updated_at=unixepoch() WHERE project_id=?').run(parsed.projectId,parsed.projectName,pid);
+  audit(db,req,'primavera_xml_imported',runId,{activities:parsed.tasks.length,relationships:parsed.relationships.length,projectId:parsed.projectId});
+ })();
+ res.json({ok:true,runId,imported:parsed.tasks.length,relationships:parsed.relationships.length,notice:'تم استيراد أنشطة وعلاقات P6. مدد الأنشطة المستوردة غير معتمدة تلقائياً؛ راجعها واعتمدها قبل التصدير.'});
+}));
+
 module.exports=router;
+module.exports.parseP6Xml=parseP6Xml;
