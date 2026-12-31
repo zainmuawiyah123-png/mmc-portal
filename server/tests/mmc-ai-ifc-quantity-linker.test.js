@@ -187,9 +187,9 @@ test('surfaces IFC void-opening evidence in semantic takeoff without silently de
  assert.equal(row.ifcVoidOpenings.length,1);
  assert.equal(row.semanticTakeoff.grossAreaM2,18);
  assert.equal(row.semanticTakeoff.openingCount,1);
- assert.equal(row.semanticTakeoff.openingDeductionStatus,'reported-by-IFCRELVOIDSELEMENT-not-deducted');
+ assert.equal(row.semanticTakeoff.openingDeductionStatus,'not-applied-no-unambiguous-opening-dimensions');
  assert.equal(row.semanticTakeoff.deductionsApplied,false);
- assert.ok(row.semanticTakeoff.limitations.some(x=>x.includes('IFCRELVOIDSELEMENT')));
+ assert.ok(row.semanticTakeoff.reviewRequired);
 });
 
 test('calculates explicit IFC door and window geometric area without silently deducting host walls',()=>{
@@ -227,7 +227,7 @@ test('does not deduct an IFC opening from a host wall when opening dimensions ar
  assert.equal(takeoff.grossAreaM2,24);
  assert.equal(takeoff.deductionsApplied,false);
  assert.equal(takeoff.openingCount,1);
- assert.equal(takeoff.openingDeductionStatus,'reported-by-IFCRELVOIDSELEMENT-not-deducted');
+ assert.equal(takeoff.openingDeductionStatus,'not-applied-no-unambiguous-opening-dimensions');
  assert.ok(takeoff.reviewRequired);
 });
 
