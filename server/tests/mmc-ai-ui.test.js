@@ -278,3 +278,21 @@ test('IFC clash UI displays metric clearance and inspectable spatial evidence',(
  assert.match(html,/coordinateUnit='projected map units'/);
  assert.match(html,/mapUnitToMetres=Number\(dd\.summary\.clearance/);
 });
+
+
+test('IFC element selection fetches the selected server record and renders its full property sets safely',()=>{
+ const pick=html.indexOf("viewer.addEventListener('click',async event=>");
+ assert.ok(pick>=0,'viewer must register an asynchronous element-pick handler');
+ const handler=html.slice(pick,html.indexOf("viewer.setAttribute('src'",pick));
+ assert.match(handler,/materialFromPoint\(event\.clientX,event\.clientY\)/);
+ assert.match(handler,/MMC_IFC_EXPRESS_ID_/);
+ assert.match(handler,/\/inspect\?elementId=/);
+ assert.match(handler,/credentials:'same-origin'/);
+ assert.match(handler,/cache:'no-store'/);
+ assert.match(handler,/generation!==viewer\.dataset\.mmcModelGeneration/);
+ assert.match(handler,/request!==viewer\.dataset\.mmcPickRequest/);
+ assert.match(handler,/positionAndNormalFromPoint/);
+ assert.match(handler,/row\.propertySets\|\|\[\]/);
+ assert.match(handler,/set\.properties\|\|\[\]/);
+ assert.match(handler,/details\.append\(title,value\)/);
+});
