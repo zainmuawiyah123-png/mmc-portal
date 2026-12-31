@@ -296,3 +296,18 @@ test('IFC element selection fetches the selected server record and renders its f
  assert.match(handler,/set\.properties\|\|\[\]/);
  assert.match(handler,/details\.append\(title,value\)/);
 });
+
+
+test('PDF vector reader resolves CAD optional-content layer names from the document proxy',()=>{
+ const start=html.indexOf('async function extractPagePaths(page, pdfjsLib, opts, ocConfig = null)');
+ const end=html.indexOf('async function readPdfDrawing(data, options = {})');
+ assert.ok(start>=0&&end>start,'PDF vector path extractor must accept the document OCG config');
+ const extractor=html.slice(start,end);
+ const reader=html.slice(end,html.indexOf('return { readPdfDrawing',end)>0?html.indexOf('return { readPdfDrawing',end):end+30000);
+ assert.match(extractor,/ocConfig\.getGroup\(id\)/);
+ assert.match(extractor,/OPS\.beginMarkedContentProps/);
+ assert.match(extractor,/args\[0\]\s*===\s*'OC'/);
+ assert.match(reader,/doc\.getOptionalContentConfig\(\)/);
+ assert.match(reader,/extractPagePaths\(page, pdfjsLib, \{ maxPaths \}, documentOcConfig\)/);
+ assert.doesNotMatch(extractor,/page\.pdfDocument/);
+});
