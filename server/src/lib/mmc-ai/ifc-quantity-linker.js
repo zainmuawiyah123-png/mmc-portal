@@ -99,6 +99,7 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       else expressIdFallbackCount++;
     }
     reportedQuantityLinkCount += reported.length;
+    const semanticTakeoff = deriveConservativeSemanticTakeoff(element, inspection);
     return {
       ...row,
       ifcIdentityMatch: element ? (row.guid ? 'global-id' : 'same-file-express-id') : 'unmatched',
@@ -107,8 +108,8 @@ function linkIfcQuantitiesToGeometry({ geometryRows, inspection } = {}) {
       ifcName: element?.name || row.name || null,
       ifcPropertySets: element?.propertySets || [],
       ifcReportedQuantities: reported,
-      semanticTakeoff: deriveConservativeSemanticTakeoff(element, inspection),
-      semanticTakeoffStatus: deriveConservativeSemanticTakeoff(element, inspection)?.status || 'generic_geometry_only_requires_discipline_rule'
+      semanticTakeoff,
+      semanticTakeoffStatus: semanticTakeoff?.status || 'generic_geometry_only_requires_discipline_rule'
     };
   });
   return {
