@@ -1,4 +1,5 @@
 'use strict';
+require('../src/routes/mmc-ai-site-operations'); // verifies route module loads
 const test=require('node:test');const assert=require('node:assert/strict');
 const fs=require('fs'),path=require('path');
 test('site operations migration defines isolated project-scoped tables',()=>{const s=fs.readFileSync(path.join(__dirname,'../src/migrate.js'),'utf8');for(const t of ['ai_site_requests','ai_site_diaries','ai_site_meetings','ai_site_meeting_actions','ai_delay_events','ai_bim_clash_runs'])assert.match(s,new RegExp('CREATE TABLE IF NOT EXISTS '+t));assert.match(s,/upgradeMmcAiSiteOperations\(db\)/);});
