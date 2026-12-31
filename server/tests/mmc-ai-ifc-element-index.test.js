@@ -122,7 +122,7 @@ test('normalizes IFC conversion-based length units from explicit SI conversion f
   "#11=IFCRELDEFINESBYPROPERTIES('rel-feet',$,$,$,(#10),#20);",
   "#20=IFCELEMENTQUANTITY('qto-feet',$,'BaseQuantities',$,$,(#21));",
   "#21=IFCQUANTITYLENGTH('Length',$,$,10.,#4);"
- ].join('\\n');
+ ].join('\n');
  const r=inspectIfc(wrap(body));
  assert.equal(r.lengthUnit,'m');
  assert.equal(r.reportedQuantities[0].unitResolution,'resolved-si');
