@@ -64,6 +64,15 @@ function inspectIfc(input,options={}){
   const set=propertySetsById.get(definitionId);if(!set)continue;
   for(const elementId of related){const element=elementsById.get(elementId);if(element){if(!element.propertySets)element.propertySets=[];element.propertySets.push(set);}}
  }
+ // Preserve explicit IFC void relationships so quantity rules can distinguish
+ // gross dimensions from openings that are actually related to this element.
+ for(const rel of recordsById.values()){
+  if(rel.type!=='IFCRELVOIDSELEMENT')continue;
+  const host=elementsById.get(ref(rel.args[4])),opening=elementsById.get(ref(rel.args[5]));
+  if(!host||!opening)continue;
+  if(!host.voidOpenings)host.voidOpenings=[];
+  host.voidOpenings.push({entityId:opening.entityId,guid:opening.guid||null,type:opening.type,name:opening.name||null});
+ }
  const quantityRows=[],quantityKinds=new Set(['IFCQUANTITYLENGTH','IFCQUANTITYAREA','IFCQUANTITYVOLUME','IFCQUANTITYCOUNT','IFCQUANTITYWEIGHT','IFCQUANTITYTIME']);
  const quantityNames={IFCQUANTITYLENGTH:'length',IFCQUANTITYAREA:'area',IFCQUANTITYVOLUME:'volume',IFCQUANTITYCOUNT:'count',IFCQUANTITYWEIGHT:'weight',IFCQUANTITYTIME:'time'};
  for(const rel of recordsById.values()){
