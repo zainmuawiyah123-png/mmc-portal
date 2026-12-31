@@ -7,6 +7,7 @@ const path=require('node:path');
 // Test the exact MMC AI page served by Docker's WEB_ROOT in production.
 const webRoot=path.join(__dirname,'../../webpages/technical-proposal-kit_v5');
 const html=fs.readFileSync(path.join(webRoot,'mmc-ai/index.html'),'utf8');
+const bimStudio=fs.readFileSync(path.join(webRoot,'mmc-ai/bim-studio.html'),'utf8');
 const homeAr=fs.readFileSync(path.join(webRoot,'index-ar.html'),'utf8');
 const homeEn=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
 
@@ -299,10 +300,10 @@ test('IFC element selection fetches the selected server record and renders its f
 
 
 test('PDF vector reader resolves CAD optional-content layer names from the document proxy',()=>{
- const start=html.indexOf('async function extractPagePaths(page, pdfjsLib, opts, ocConfig = null)');
+ const start=bimStudio.indexOf('async function extractPagePaths(page, pdfjsLib, opts, ocConfig = null)');
  const end=html.indexOf('async function readPdfDrawing(data, options = {})');
  assert.ok(start>=0&&end>start,'PDF vector path extractor must accept the document OCG config');
- const extractor=html.slice(start,end);
+ const extractor=bimStudio.slice(start,end);
  const reader=html.slice(end,html.indexOf('return { readPdfDrawing',end)>0?html.indexOf('return { readPdfDrawing',end):end+30000);
  assert.match(extractor,/ocConfig\.getGroup\(id\)/);
  assert.match(extractor,/OPS\.beginMarkedContentProps/);
