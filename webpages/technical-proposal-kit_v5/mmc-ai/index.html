@@ -322,39 +322,10 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <div class="tablewrap"><table style="width:100%"><thead><tr><th>Activity</th><th>Duration</th><th>Predecessors</th><th>Early Start</th><th>Early Finish</th><th>Float</th><th>Critical Path</th><th>Progress & Status</th></tr></thead><tbody id="scheduleRows"><tr><td colspan="8" style="text-align:center;padding:18px">No activities yet.</td></tr></tbody></table></div>
    <p class="note">Current CPM analysis calculates working days and dependencies only; public holidays, shift calendars and resource constraints are not applied.</p>
   </div></section>
-<section id="msProjectIntegration" style="margin:0 0 14px;padding:14px;border:1px solid #34516e;border-radius:10px;background:#10243d">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><strong>Microsoft Project Integration · XML</strong><span id="msProjectStatus" class="note">File-based · Not connected</span></div>
-    <p class="note">Exchange the approved MMC programme with Microsoft Project Desktop using an XML file. This is not a live desktop connection.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0">
-     <input id="msProjectName" placeholder="External MS Project name" style="padding:9px;border:1px solid var(--line);border-radius:7px">
-     <input id="msProjectUid" placeholder="External Project UID (optional)" style="padding:9px;border:1px solid var(--line);border-radius:7px">
-     <select id="msProjectMode" style="padding:9px;border:1px solid var(--line);border-radius:7px"><option value="manual">Manual sync</option><option value="approved_only">Approved activities only</option></select>
-     <label style="display:flex;align-items:center;gap:8px;font-size:12px"><input id="msProjectEnabled" type="checkbox"> Enable MS Project XML exchange</label>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="msProjectSave" type="button" class="btn">Save Integration Settings</button><button id="msProjectPreview" type="button" class="btn">Validate Schedule</button><button id="msProjectExport" type="button" class="btn primary">Export MS Project XML</button></div>
-    <div id="msProjectReport" class="note" aria-live="polite" style="white-space:pre-wrap;margin-top:9px">Select a project to load integration settings.</div>
-   </section>
-<section id="primaveraIntegration" style="margin:0 0 14px;padding:14px;border:1px solid #34516e;border-radius:10px;background:#10243d">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><strong>Primavera P6 Professional · Integration</strong><span id="primaveraStatus" class="note">File-based · Not connected</span></div>
-    <p class="note">MMC AI → Primavera P6. This stage supports project mapping and schedule validation only. P6 XML export remains disabled until a real P6-compatible file is generated and verified; no live desktop connection is claimed.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0">
-     <input id="primaveraProjectName" placeholder="Primavera P6 project name" style="padding:9px;border:1px solid var(--line);border-radius:7px">
-     <input id="primaveraProjectId" placeholder="P6 Project ID (optional)" style="padding:9px;border:1px solid var(--line);border-radius:7px">
-     <select id="primaveraMode" style="padding:9px;border:1px solid var(--line);border-radius:7px"><option value="manual">Validate all activities</option><option value="approved_only">Approved activities only</option></select>
-     <label style="display:flex;align-items:center;gap:8px;font-size:12px"><input id="primaveraEnabled" type="checkbox"> Enable Primavera integration settings</label>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="primaveraSave" type="button" class="btn">Save P6 Settings</button><button id="primaveraPreview" type="button" class="btn primary">Validate for Primavera P6</button><button id="primaveraExport" type="button" class="btn" disabled title="Run validation before creating a P6 XML file">Export Primavera P6 XML</button></div>
-    <div id="primaveraReport" class="note" aria-live="polite" style="white-space:pre-wrap;margin-top:9px">Select a project to load Primavera integration settings.</div>
-   </section>
-<section id="scheduleGanttPanel" style="margin:14px 0;padding:13px;border:1px solid var(--line);border-radius:10px;background:#0b1e33">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><strong>Programme Gantt · CPM working days</strong><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="scheduleGanttMeta" class="note">No calculated activities yet.</span><button id="scheduleExportPdf" type="button" class="btn primary">Export CPM PDF / Print</button></div></div>
-    <div id="scheduleGantt" style="overflow:auto;margin-top:10px"><div class="note">Activities will appear here after they are created and assigned durations.</div></div>
-   </section>
-<section id="scheduleBoqCoveragePanel" style="margin:14px 0;padding:13px;border:1px solid var(--line);border-radius:10px;background:#10243d">
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><strong>BOQ Coverage Register · All imported items</strong><span id="scheduleBoqCoverageMeta" class="note">Waiting for project BOQ…</span></div>
-    <div class="tablewrap" style="margin-top:9px"><table style="width:100%;min-width:760px"><thead><tr><th>Item No.</th><th>Section</th><th>Description</th><th>Unit</th><th>Quantity</th><th>Schedule Link</th><th>Action</th></tr></thead><tbody id="scheduleBoqCoverageRows"><tr><td colspan="7">Select a project to load BOQ items.</td></tr></tbody></table></div>
-    <p class="note">Every imported BOQ item is listed as a reference. No activity duration or execution sequence is invented; create an activity only after entering an approved productivity or manual duration.</p>
-   </section>
+
+
+
+
 <section class="panel" id="correspondencePanel" style="margin:18px 0"><div class="panelhead"><h2>Project Correspondence · مراسلات المشروع المتبادلة</h2><span>INCOMING · OUTGOING · RESPONSE TRACKING</span></div><div style="padding:14px">
    <p class="note">سجل مستقل للمراسلات الواردة والصادرة، مع ربطها بمرجع تعاقدي أو مطالبة أو أمر تغيير أو خطر أو نشاط. لا يتم إرسال البريد من هذه الصفحة؛ هي سجل ومتابعة للمراسلات المسجلة.</p>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px">
@@ -488,7 +459,7 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
    <section class="panel"><div class="panelhead"><h2>Project Documents & Drawings</h2><span>SECURE PROJECT DOCUMENTS</span></div><div class="uploadbox"><label class="drop" for="drawingFile"><div class="cloud">⇧</div><strong>Upload a drawing or document to the current project</strong><small>PDF · DXF · PNG · JPG<br>Up to 25 MB · Private project storage</small><input id="drawingFile" type="file" accept=".pdf,.dxf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" hidden></label><div class="filemsg" id="filemsg"></div><div id="projectDocuments" style="margin-top:14px"><p class="note">Select a project to view its documents.</p></div><p class="note">Secure upload and storage are available. Uploaded documents are marked “Received”; automated analysis is not claimed until PDF/DXF processing and measurement calibration are complete.</p></div></section>
   </div>
 
-<section id="plans" aria-labelledby="plansTitle">
+<section class="panel" id="team" style="margin:18px 0"><div class="panelhead"><h2>Team & Permissions</h2><span>WORKSPACE ACCESS</span></div><div style="padding:18px"><p class="note">Team membership and role administration are not connected to this preview page yet. Existing project records and permissions have not been changed.</p></div></section><section class="panel" id="settings" style="margin:18px 0"><div class="panelhead"><h2>Workspace Settings</h2><span>ACCOUNT & PREFERENCES</span></div><div style="padding:18px"><p class="note">Use the language control in the top bar for the interface language. Account sign-in and demo access remain available from the top bar.</p></div></section><section id="plans" aria-labelledby="plansTitle">
   <div class="plan-heading">
    <div><div class="eyebrow">SIMPLE & TRANSPARENT SUBSCRIPTIONS</div><h2 id="plansTitle">Choose Your MMC AI Plan</h2><p>Free public viewing, Standard project operations, or Professional engineering intelligence.</p></div>
    <label class="plan-role">ACCOUNT TYPE
@@ -915,68 +886,52 @@ const loginLink=document.getElementById('mmcDemoLogin');
  const generated=new Date().toLocaleString(document.documentElement.lang==="ar"?"ar-JO":"en-GB");
  const root=document.getElementById("mmcCpmPrintReport");root.innerHTML=`<header class="mmc-print-head"><div><div class="mmc-print-brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div class="mmc-print-sub">PROJECT PLANNING · CRITICAL PATH METHOD · BASELINE / CURRENT PROGRAMME</div></div><div style="text-align:right"><b>CPM SCHEDULE REPORT</b><div class="mmc-print-sub">${esc(d.projectName)} · ${esc(d.currency)}</div><div class="mmc-print-sub">Generated: ${esc(generated)}</div></div></header><div class="mmc-print-kpis">${kpi("PROJECT DURATION",days+" working days")}${kpi("ACTIVITIES",tasks.length)}${kpi("CRITICAL ACTIVITIES",d.analysis?.criticalTaskCount??0)}${kpi("BOQ ITEMS LINKED",linked)}</div><section class="mmc-print-section"><h3>1. CPM PROGRAMME · GANTT OVERVIEW</h3><div class="mmc-print-legend">Critical path activity (amber) &nbsp;&nbsp; Non-critical activity (blue) · Time scale in CPM working days.</div><div style="margin-left:198px;height:15px;position:relative;border-bottom:1px solid #c8d5e2">${ticks}</div>${gantt}</section><section class="mmc-print-section"><h3>2. ACTIVITY, LOGIC & FLOAT REGISTER</h3><table class="mmc-print-table"><thead><tr><th>Code</th><th>Activity</th><th>BOQ Ref.</th><th>Unit</th><th>BOQ Qty</th><th>Productivity / day</th><th>Proposed d</th><th>Approved d</th><th>Predecessors</th><th>ES</th><th>EF</th><th>Float</th><th>CP</th><th>Progress</th></tr></thead><tbody>${rows}</tbody></table></section><section class="mmc-print-section"><h3>3. PROGRAMME BASIS & LIMITATIONS</h3><p class="mmc-print-note">Durations are expressed in working days. BOQ-linked proposed durations use ceiling(BOQ quantity ÷ entered productivity per day). Approved durations and dependency logic are those saved in the project schedule at export time. The current CPM calculation does not apply public holidays, shift calendars, resource levelling or weather calendars. The report does not infer a calendar completion date unless a project start date and working calendar are configured.</p></section><section class="mmc-print-sign"><div>Prepared by / Planning Engineer</div><div>Reviewed by / Project Manager</div><div>Approved by / Client or Consultant</div></section><footer class="mmc-print-footer"><span>MMC AI · Controlled project record · Project ID: ${esc(d.projectId)}</span><span>Generated ${esc(d.generatedAt)}</span></footer>`;
  const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n
-<script id="mmc-ai-single-section-navigation">
+
+
+<script id="mmc-ai-single-section-navigation-v2">
 (()=>{
- const root=document.querySelector('.content#overview');
- if(!root)return;
- const aliases={overview:'overview',drawings:'drawings',takeoff:'takeoff',boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
- const hiddenClass='mmc-page-hidden';
- const titles={overview:'MMC AI Workspace',drawings:'Engineering Drawing Viewer',takeoff:'Quantity Takeoff Register',boqPanel:'Bill of Quantities & Cost Estimate',bimPanel:'BIM Coordination Review',schedulePanel:'Project Schedule & Critical Path',msProjectIntegration:'Microsoft Project Integration',primaveraIntegration:'Primavera P6 Integration',scheduleGanttPanel:'Schedule Gantt',scheduleBoqCoveragePanel:'Schedule & BOQ Coverage',correspondencePanel:'Project Correspondence',riskPanel:'Risk Register & Management',claimsPanel:'Contract Events & Claims',contractMasterPanel:'Contract Particulars',projectShowcase:'Project Workspace',plans:'Plans & Pricing'};
- const clear=()=>document.querySelectorAll('.'+hiddenClass).forEach(el=>el.classList.remove(hiddenClass));
- function openPage(raw,writeHash=true){
-  const key=aliases[raw]||raw;
-  const target=document.getElementById(key);
-  if(!target)return false;
-  clear();
-  if(key==='overview'){
-   [...root.children].forEach(el=>{
-    const keep=el.matches('.welcome,.cockpit,.grid,.activity-grid,.overview-grid,.quick-actions,.metrics,.metric-grid,.dashboard-grid,.project-showcase');
-    if(!keep)el.classList.add(hiddenClass);
-   });
-  }else if(root.contains(target)){
-   let node=target;
-   while(node&&node!==root){
-    const parent=node.parentElement;
-    if(!parent)break;
-    [...parent.children].forEach(sibling=>{if(sibling!==node)sibling.classList.add(hiddenClass);});
-    node=parent;
-   }
-  }else{
-   root.classList.add(hiddenClass);
-   const plans=document.getElementById('plans');
-   if(plans&&target!==plans)return false;
+ const main=document.querySelector('main.main');if(!main)return;
+ const hidden='mmc-page-hidden';
+ const aliases={boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
+ const groups={
+ overview:['overview'],drawings:['drawings','takeoffResultPanel'],takeoff:['takeoff'],boq:['boqPanel'],bim:['bimPanel'],
+ schedule:['schedulePanel','msProjectIntegration','primaveraIntegration','scheduleGanttPanel','scheduleBoqCoveragePanel'],
+ contracts:['claimsPanel'],correspondencePanel:['correspondencePanel'],risk:['riskPanel'],
+ projects:['projectShowcase','projectGallery'],team:['team'],plans:['plans'],settings:['settings']
+ };
+ const titles={overview:'Dashboard',drawings:'Engineering Drawings',takeoff:'Quantity Takeoff',boq:'BOQ & Cost Estimate',bim:'BIM Models',schedule:'Project Schedule',contracts:'Contracts & Claims',correspondencePanel:'Project Correspondence',risk:'Risks & Reports',projects:'Projects',team:'Team & Permissions',plans:'Plans & Pricing',settings:'Workspace Settings'};
+ function setHidden(el,on){if(!el||el.matches('.topbar'))return;el.classList.toggle(hidden,on);if(on)el.setAttribute('aria-hidden','true');else el.removeAttribute('aria-hidden');}
+ function open(raw,write=true){
+  const key=aliases[raw]||raw;let group=groups[key];
+  if(!group)group=Object.keys(groups).find(k=>groups[k].includes(key));
+  if(!group)return false;
+  const targets=groups[group].map(id=>document.getElementById(id)).filter(Boolean);if(!targets.length)return false;
+  main.querySelectorAll('.'+hidden).forEach(el=>setHidden(el,false));
+  const keep=new Map();
+  for(const target of targets){let node=target;while(node&&node!==main){const parent=node.parentElement;if(!parent)break;if(!keep.has(parent))keep.set(parent,new Set());keep.get(parent).add(node);node=parent;}}
+  for(const [parent,children] of keep){for(const child of parent.children){if(parent===main&&child.matches('.topbar'))continue;setHidden(child,!children.has(child));}}
+  if(group==='overview'){
+   const dashboard=document.getElementById('overview');
+   const allowed=['welcome','cockpit','activity-illustrations','grid'];
+   if(dashboard)for(const child of dashboard.children){if(!allowed.some(c=>child.classList.contains(c)))setHidden(child,true);}
   }
-  document.querySelectorAll('.nav a').forEach(a=>{
-   const href=(a.getAttribute('href')||'').slice(1);
-   a.classList.toggle('active',(aliases[href]||href)===key);
-  });
-  if(writeHash)history.pushState({mmcAiPage:key},'', '#'+key);
+  main.querySelectorAll('.nav a').forEach(a=>{const href=(a.getAttribute('href')||'').slice(1);const resolved=aliases[href]||href;a.classList.toggle('active',resolved===group||groups[group].includes(resolved));});
+  if(write)history.pushState({mmcAiPage:group},'','#'+group);
   window.scrollTo({top:0,behavior:'auto'});
-  document.title=(titles[key]||target.querySelector('h1,h2,h3')?.textContent?.trim()||'MMC AI')+' | MMC AI';
+  document.title=(titles[group]||targets[0].querySelector('h1,h2,h3')?.textContent?.trim()||'MMC AI')+' | MMC AI';
   return true;
  }
  document.addEventListener('click',event=>{
-  const a=event.target.closest('a[href^="#"]');
-  if(!a)return;
-  const raw=(a.getAttribute('href')||'').slice(1);
-  const key=aliases[raw]||raw;
-  const target=document.getElementById(key);
-  if(!target)return;
-  if(target===root||root.contains(target)||key==='plans'){
-   event.preventDefault();
-   event.stopImmediatePropagation();
-   openPage(key,true);
-  }
+  const a=event.target.closest('a[href^="#"]');if(!a)return;
+  const raw=(a.getAttribute('href')||'').slice(1),key=aliases[raw]||raw;
+  if(groups[key]||Object.keys(groups).some(k=>groups[k].includes(key))){event.preventDefault();event.stopImmediatePropagation();open(key,true);}
  },true);
- window.addEventListener('popstate',()=>openPage((location.hash||'#overview').slice(1),false));
- window.addEventListener('hashchange',()=>openPage((location.hash||'#overview').slice(1),false));
- const initial=(location.hash||'#overview').slice(1);
- openPage(initial,false)||openPage('overview',false);
- window.mmcAiOpenPage=openPage;
+ window.addEventListener('popstate',()=>open((location.hash||'#overview').slice(1),false));
+ window.addEventListener('hashchange',()=>open((location.hash||'#overview').slice(1),false));
+ open((location.hash||'#overview').slice(1),false)||open('overview',false);
+ window.mmcAiOpenPage=open;
 })();
-</script>
-
-</body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
+</script></body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
  });
  button.disabled=false;
 })();
