@@ -211,3 +211,40 @@ test('calculates explicit IFC door and window geometric area without silently de
  assert.equal(result.rows[0].semanticTakeoff.deductionsApplied,false);
  assert.equal(result.rows[0].semanticTakeoff.reviewRequired,true);
 });
+
+
+test('does not deduct an IFC opening from a host wall when opening dimensions are absent', () => {
+ const inspection={lengthUnit:'m',elements:[
+  {entityId:201,guid:'host-wall-201',type:'IFCWALL',propertySets:[{name:'Pset_WallCommon',properties:[
+   {name:'Length',value:{type:'IFCLENGTHMEASURE',value:8}},
+   {name:'Height',value:{type:'IFCLENGTHMEASURE',value:3}},
+   {name:'Thickness',value:{type:'IFCLENGTHMEASURE',value:0.25}}
+  ]}],voidOpenings:[{entityId:202,guid:'opening-202',type:'IFCOPENINGELEMENT',name:'Unmeasured opening'}]},
+  {entityId:202,guid:'opening-202',type:'IFCOPENINGELEMENT',propertySets:[]}
+ ],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:201,guid:'host-wall-201'}],inspection});
+ const takeoff=result.rows[0].semanticTakeoff;
+ assert.equal(takeoff.grossAreaM2,24);
+ assert.equal(takeoff.deductionsApplied,false);
+ assert.equal(takeoff.openingCount,1);
+ assert.equal(takeoff.openingDeductionStatus,'reported-by-IFCRELVOIDSELEMENT-not-deducted');
+ assert.ok(takeoff.reviewRequired);
+});
+
+test('keeps reported net IFC quantities separate from gross dimensions and opening evidence', () => {
+ const inspection={lengthUnit:'m',elements:[
+  {entityId:211,guid:'wall-net-211',type:'IFCWALL',propertySets:[{properties:[
+   {name:'Length',value:{type:'IFCLENGTHMEASURE',value:5}},
+   {name:'Height',value:{type:'IFCLENGTHMEASURE',value:3}},
+   {name:'Thickness',value:{type:'IFCLENGTHMEASURE',value:0.2}}
+  ]}],voidOpenings:[{entityId:212,guid:'opening-212',type:'IFCOPENINGELEMENT'}]}
+ ],reportedQuantities:[{elementId:211,elementGuid:'wall-net-211',quantityName:'NetVolume',quantityType:'volume',value:2.4,normalizedValue:2.4,normalizedUnit:'m³',source:'ifc-reported',approved:false}]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:211,guid:'wall-net-211',volume:3}],inspection});
+ const row=result.rows[0];
+ assert.equal(row.semanticTakeoff.grossAreaM2,15);
+ assert.equal(row.semanticTakeoff.grossVolumeM3,3);
+ assert.equal(row.semanticTakeoff.deductionsApplied,false);
+ assert.equal(row.ifcReportedQuantities[0].normalizedValue,2.4);
+ assert.equal(row.ifcReportedQuantities[0].approved,false);
+ assert.equal(row.volume,3,'mesh volume remains distinct from semantic and reported quantities');
+});
