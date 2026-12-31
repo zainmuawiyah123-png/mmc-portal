@@ -54,7 +54,7 @@ test('preserves IFC opening relationships on the host element without guessing d
   "#1=IFCWALL('wall-guid',$,'External wall',$,$,$,$,$,.STANDARD.);",
   "#2=IFCOPENINGELEMENT('opening-guid',$,'Window opening',$,$,$,$,$,.OPENING.);",
   "#3=IFCRELVOIDSELEMENT('void-rel',$,'Window void',$,#1,#2);"
- ].join('\\n');
+ ].join(String.fromCharCode(10));
  const r=inspectIfc(wrap(body),{elementId:1});
  assert.equal(r.elements.length,1);
  assert.deepEqual(r.elements[0].voidOpenings,[{entityId:2,guid:'opening-guid',type:'IFCOPENINGELEMENT',name:'Window opening'}]);
