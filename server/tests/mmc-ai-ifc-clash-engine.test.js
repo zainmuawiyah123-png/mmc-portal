@@ -131,3 +131,11 @@ test('rejects conflicting IFC types sharing one ExpressID within a model',()=>{
  const fragment=mesh(56,'IFCSLAB',[[0,0,1],[1,0,1],[0,1,1]]);
  assert.throws(()=>detectClashes([a,fragment],[]),/type is inconsistent/);
 });
+
+test('shares the containment ray-test budget across both nesting directions',()=>{
+ const a=[...cubeMeshes(701,'IFCWALL',[1,1,1],[2,2,2]),...cubeMeshes(701,'IFCWALL',[0,0,0],[10,10,10])];
+ const b=[...cubeMeshes(702,'IFCFLOWSEGMENT',[0.5,0.5,0.5],[2.5,2.5,2.5]),...cubeMeshes(702,'IFCFLOWSEGMENT',[20,20,20],[21,21,21])];
+ const result=detectClashes(a,b,{maxContainmentRayTests:400});
+ assert.ok(result.summary.containmentRayTests<=400);
+ assert.equal(result.summary.limited,true);
+});
