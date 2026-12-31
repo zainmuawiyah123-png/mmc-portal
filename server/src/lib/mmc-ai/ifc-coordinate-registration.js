@@ -1,10 +1,68 @@
 'use strict';
 
 function normalizeReference(value) {
-  return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
+  return String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('en');
 }
 
-function assertSharedCoordinateReference(modelA, modelB) {
+function splitStepArgs(source) {
+  const args=[]; let quoted=false, depth=0, start=0;
+  for(let i=0;i<source.length;i++){
+    const c=source[i];
+    if(c==="'" ){ if(quoted && source[i+1]==="'"){i++;continue;} quoted=!quoted; continue; }
+    if(quoted) continue;
+    if(c==='(') depth++;
+    else if(c===')') depth--;
+    else if(c===',' && depth===0){args.push(source.slice(start,i).trim());start=i+1;}
+  }
+  args.push(source.slice(start).trim());
+  return args;
+}
+
+function stepRecords(source) {
+  const text=String(source||'');
+  if(!/^\\s*ISO-10303-21;/i.test(text)||!/END-ISO-10303-21;\\s*$/i.test(text.trim())) throw new Error('Invalid IFC STEP envelope');
+  const records=new Map(); let quoted=false,depth=0,start=0;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(c==="'"){if(quoted&&text[i+1]==="'"){i++;continue;}quoted=!quoted;continue;}
+    if(quoted)continue;
+    if(c==='(')depth++;
+    else if(c===')')depth--;
+    else if(c===';'&&depth===0){
+      const line=text.slice(start,i+1).trim();start=i+1;
+      const match=line.match(/^#(\\d+)\\s*=\\s*(IFC[A-Z0-9_]+)\\s*\\(([\\s\\S]*)\\)\\s*;$/i);
+      if(match)records.set(Number(match[1]),{type:match[2].toUpperCase(),args:splitStepArgs(match[3])});
+    }
+  }
+  if(quoted||depth!==0)throw new Error('Malformed IFC STEP structure');
+  return records;
+}
+
+function ref(value){const m=String(value||'').match(/^#(\\d+)$/);return m?Number(m[1]):null;}
+function scalar(value, fallback){if(value==='$'||value==='*'||value===undefined)return fallback;const n=Number(value);return Number.isFinite(n)?n:null;}
+function projectedCrsSignature(records, id) {
+  const crs=records.get(id);
+  if(!crs||crs.type!=='IFCPROJECTEDCRS')return null;
+  const a=crs.args;
+  const unitId=ref(a[6]);
+  let unitSignature=null;
+  if(unitId){const unit=records.get(unitId);if(!unit)return null;unitSignature=unit.type+':'+unit.args.join('|');}
+  return JSON.stringify({name:a[0],description:a[1],geodeticDatum:a[2],verticalDatum:a[3],mapProjection:a[4],mapZone:a[5],unit:unitSignature});
+}
+function extractRegistration(ifcText) {
+  const records=stepRecords(ifcText);
+  const maps=[...records.values()].filter(x=>x.type==='IFCMAPCONVERSION');
+  if(maps.length!==1)return null;
+  const map=maps[0],sourceId=ref(map.args[0]),targetId=ref(map.args[1]);
+  if(!sourceId||!records.has(sourceId)||!targetId)return null;
+  const target=projectedCrsSignature(records,targetId);
+  if(!target)return null;
+  const values=[scalar(map.args[2],0),scalar(map.args[3],0),scalar(map.args[4],0),scalar(map.args[5],1),scalar(map.args[6],0),scalar(map.args[7],1)];
+  if(values.some(x=>x===null))return null;
+  return {target,transform:values,method:map.type};
+}
+
+function assertSharedCoordinateReference(modelA, modelB, ifcA, ifcB) {
   const referenceA = String(modelA?.model_reference || '').trim();
   const referenceB = String(modelB?.model_reference || '').trim();
   if (!referenceA || !referenceB) {
@@ -17,12 +75,29 @@ function assertSharedCoordinateReference(modelA, modelB) {
     error.code = 'BIM_COORDINATE_REFERENCE_MISMATCH';
     throw error;
   }
+  let registrationA,registrationB;
+  try { registrationA=extractRegistration(ifcA); registrationB=extractRegistration(ifcB); }
+  catch (_) { registrationA=null; registrationB=null; }
+  if(!registrationA||!registrationB){
+    const error=new Error('لا يمكن كشف التعارضات بأمان: يجب أن يحتوي كلا ملفي IFC على IfcProjectedCRS وIfcMapConversion واحد صالح؛ لم يتم التحقق من التسجيل المكاني.');
+    error.code='BIM_IFC_GEOREFERENCING_REQUIRED';
+    throw error;
+  }
+  const sameTarget=registrationA.target===registrationB.target;
+  const sameTransform=registrationA.transform.every((v,i)=>Math.abs(v-registrationB.transform[i])<=1e-9);
+  if(!sameTarget||!sameTransform){
+    const error=new Error('بيانات IfcProjectedCRS أو تحويل IfcMapConversion مختلفة بين النموذجين. لا يمكن مقارنة الإحداثيات المحلية قبل توحيد التحويل المكاني.');
+    error.code='BIM_IFC_GEOREFERENCING_MISMATCH';
+    throw error;
+  }
   return {
     declaredReference: referenceA,
-    validation: 'matching-user-declared-reference',
-    geometricallyVerified: false,
-    notice: 'تطابق المرجع المعلن شرط أولي فقط؛ لا يثبت وحده صحة التحويل أو تطابق CRS ونقطة الأصل والدوران.'
+    validation: 'matching-ifc-projected-crs-and-map-conversion',
+    geometricallyVerified: true,
+    targetCrs: registrationA.target,
+    mapConversion: registrationA.transform,
+    notice: 'تم التحقق من تطابق تعريف CRS وتحويل MapConversion في الملفين؛ تظل مراجعة وحدات النموذج ومواقع العناصر الفعلية مطلوبة.'
   };
 }
 
-module.exports = { normalizeReference, assertSharedCoordinateReference };
+module.exports = { normalizeReference, splitStepArgs, stepRecords, extractRegistration, assertSharedCoordinateReference };
