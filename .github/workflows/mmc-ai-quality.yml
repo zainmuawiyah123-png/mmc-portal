@@ -35,7 +35,13 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Install Chromium browser-test dependency
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install Chromium for real IFC picking test
+        run: npx playwright install --with-deps chromium
       - name: Install Poppler for real PDF extraction tests
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Run MMC AI regression suite
         run: npm run test:mmc-ai
+      - name: Run real Chromium IFC surface-picking test
+        run: node --test tests/mmc-ai-ifc-browser-pick.test.js
