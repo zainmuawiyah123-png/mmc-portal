@@ -85,6 +85,8 @@ test('bounds disjoint element-pair scans and marks result incomplete',()=>{
  const r=detectClashes(a,b,{maxElementComparisons:1000});
  assert.equal(r.summary.elementComparisons,1000);assert.equal(r.summary.limited,true);assert.equal(r.clashes.length,0);
 });
+test('zero remaining containment ray budget is exhausted rather than replaced by the default',()=>{const inner={positions:new Float32Array([0,0,0]),indices:new Uint32Array([0,0,0])},outer={positions:new Float32Array([0,0,0]),indices:new Uint32Array([0,0,0])};const result=allVerticesInside(inner,outer,{maxVertices:10,maxRayTests:0});assert.deepEqual(result,{inside:false,limited:true,rayTests:0});});
+test('rejects invalid containment budgets',()=>{const mesh={positions:new Float32Array([0,0,0]),indices:new Uint32Array([0,0,0])};assert.throws(()=>allVerticesInside(mesh,mesh,{maxRayTests:-1}),/finite non-negative/);assert.throws(()=>allVerticesInside(mesh,mesh,{maxVertices:Infinity}),/finite non-negative/);});
 test('bounds solid-containment ray work before point-in-solid iteration',()=>{
  const inner={positions:new Float32Array(36),indices:new Uint32Array([0,1,2,3,4,5,6,7,8,9,10,11])};
  const outer={positions:new Float32Array(36),indices:new Uint32Array([0,1,2,3,4,5,6,7,8,9,10,11])};
