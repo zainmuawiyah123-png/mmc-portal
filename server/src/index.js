@@ -125,19 +125,19 @@ function createApp() {
     });
   }
 
-  // Read-only BIM viewing is available to authenticated project members.
-  // All write operations and original-file downloads require an active paid MMC AI subscription;
+  // Read-only BIM metadata/IFC inspection is available to authenticated project members.
+  // Original IFC/GLB bytes, write operations and exports require an active paid MMC AI subscription;
   // admin retains full access. Demo/trial access does not unlock BIM operations.
   function requireMmcAiBimAccess(req,res,next){
     const requestPath = String(req.originalUrl || '').split('?')[0].toLowerCase();
     const isModelDownload = requestPath.includes('/bim/models/') && requestPath.endsWith('/download');
-    const isInlineModelView = req.method === 'GET' && isModelDownload
-      && String(req.query?.inline || '') === '1';
+    // Never stream the original GLB/IFC bytes to a standard account: inline browser delivery
+    // is still retrievable from network tools. Original model delivery is paid/admin only.
     const isReadOnlyView = req.method === 'GET' && !isModelDownload;
     const A=require('./lib/auth');
     return A.requireAuth(req,res,(err)=>{
       if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لمشاهدة نماذج BIM.'}});
-      if(isReadOnlyView || isInlineModelView) return next();
+      if(isReadOnlyView) return next();
       try {
         if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'mmc_ai')) return next();
         return res.status(403).json({error:{code:'MMC_AI_PAID_SUBSCRIPTION_REQUIRED',message:'يلزم اشتراك MMC AI مدفوع وفعّال لتشغيل BIM أو تنزيل النموذج.'}});
