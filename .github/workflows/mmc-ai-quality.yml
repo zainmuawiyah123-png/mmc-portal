@@ -52,8 +52,8 @@ jobs:
         run: npm install --no-save --no-package-lock playwright
       - name: Install Chromium for browser tests
         run: npx playwright install chromium
-      - name: Install Poppler for real PDF extraction tests
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Install Poppler and Tesseract for real PDF and drawing OCR tests
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara
       - name: Run MMC AI regression suite
         run: npm run test:mmc-ai
       - name: Run real Chromium IFC surface-picking test
