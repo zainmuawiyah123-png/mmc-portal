@@ -29,6 +29,7 @@ async function call(user,method,url,body){
  return {status:r.status,data};
 }
 const uniq=()=>Math.random().toString(36).slice(2,10);
+function makeGlb(){const b=Buffer.alloc(36);[0,0,0,1,0,0,0,1,0].forEach((v,i)=>b.writeFloatLE(v,i*4));const j=Buffer.from(JSON.stringify({asset:{version:'2.0'},buffers:[{byteLength:36}],bufferViews:[{buffer:0,byteOffset:0,byteLength:36}],accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3'}],meshes:[{primitives:[{attributes:{POSITION:0}}]}],nodes:[{mesh:0}],scenes:[{nodes:[0]}],scene:0}));const pad=x=>Buffer.concat([x,Buffer.alloc((4-x.length%4)%4)]),jp=pad(j),bp=pad(b),n=12+8+jp.length+8+bp.length,h=Buffer.alloc(12),jh=Buffer.alloc(8),bh=Buffer.alloc(8);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(n,8);jh.writeUInt32LE(jp.length);jh.writeUInt32LE(0x4e4f534a,4);bh.writeUInt32LE(bp.length);bh.writeUInt32LE(0x004e4942,4);return Buffer.concat([h,jh,jp,bh,bp]);}
 async function upload(user,projectId,name,bytes){
  const form=new FormData();form.append('file',new Blob([bytes]),name);
  const r=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/documents',{method:'POST',headers:{...(jar[user]?{Cookie:jar[user]}:{})},body:form});
@@ -175,10 +176,10 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  const inspect=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+inspectModel.data.model.id+'/inspect');assert.equal(inspect.status,200,JSON.stringify(inspect.data));assert.equal(inspect.data.inspection.schema,'IFC4');assert.equal(inspect.data.inspection.buildingElementCount,2);assert.equal(inspect.data.inspection.lengthUnit,'m');assert.equal(inspect.data.inspection.records,4);
  const inspectOutsider=await call('ai-outsider','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+inspectModel.data.model.id+'/inspect');assert.equal(inspectOutsider.status,404);
 
- const modelOutsider=await call('ai-outsider','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelOutsider.status,404); const glbBytes=Buffer.alloc(12);glbBytes.write('glTF',0,'ascii');glbBytes.writeUInt32LE(2,4);glbBytes.writeUInt32LE(12,8);
+ const modelOutsider=await call('ai-outsider','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelOutsider.status,404); const glbBytes=makeGlb();
  const glbModel=await uploadBimModel('ai-owner',projectId,'coordination.glb',glbBytes,{modelReference:'GLB-COORD-R01'});assert.equal(glbModel.status,201,JSON.stringify(glbModel.data));assert.equal(glbModel.data.model.model_format,'glb');
  const modelList2=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelList2.data.summary.glb,1);
- const glbPreview=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download?inline=1',{headers:{Cookie:jar['ai-owner']}});assert.equal(glbPreview.status,403);
+ const glbPreview=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download?inline=1',{headers:{Cookie:jar['ai-owner']}});assert.equal(glbPreview.status,403);const geometryPreview=await call('ai-viewer','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/preview-geometry');assert.equal(geometryPreview.status,200,JSON.stringify(geometryPreview.data));assert.equal(geometryPreview.data.preview.summary.triangleCount,1);assert.equal(geometryPreview.data.preview.reduced,true);const viewerOriginal=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download',{headers:{Cookie:jar['ai-viewer']}});assert.equal(viewerOriginal.status,403);
 
  const bimList=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/issues');assert.equal(bimList.status,200);assert.equal(bimList.data.summary.high,1);
  const bimViewer=await call('ai-viewer','POST','/api/mmc-ai/projects/'+projectId+'/bim/issues',{title:'Viewer not permitted',description:'This should be rejected'});assert.equal(bimViewer.status,403);
