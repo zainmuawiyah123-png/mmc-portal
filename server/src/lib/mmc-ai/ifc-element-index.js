@@ -49,7 +49,7 @@ function inspectIfc(input,options={}){
   if(unit.type!=="IFCCONVERSIONBASEDUNIT")continue;
   const unitType=unit.args[1],conversion=recordsById.get(ref(unit.args[3]));
   if(!conversion||conversion.type!=="IFCMEASUREWITHUNIT")continue;
-  const measure=String(conversion.args[0]||"").match(/^[A-Z0-9_]+\\(([-+0-9.eE]+)\\)$/);
+  const measure=String(conversion.args[0]||"").match(/^[A-Z0-9_]+\(([-+0-9.eE]+)\)$/);
   const baseUnit=siUnitInfo.get(ref(conversion.args[1]));
   if(!measure||!baseUnit||baseUnit.unitType!==unitType)continue;
   const amount=Number(measure[1]),factor=amount*baseUnit.factor;
