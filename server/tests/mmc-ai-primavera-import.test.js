@@ -1,4 +1,5 @@
 'use strict';
+require('../src/routes/mmc-ai-primavera'); // verifies route module loads
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {parseP6Xml}=require('../src/routes/mmc-ai-primavera');
