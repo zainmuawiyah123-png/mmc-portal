@@ -139,3 +139,12 @@ test('shares the containment ray-test budget across both nesting directions',()=
  assert.ok(result.summary.containmentRayTests<=400);
  assert.equal(result.summary.limited,true);
 });
+
+test('classifies isolated point contact separately from a penetrating surface clash',()=>{
+ const a=mesh(801,'IFCWALL',[[0,0,0],[1,0,0],[0,1,0]]);
+ const b=mesh(802,'IFCFLOWSEGMENT',[[1,0,0],[2,0,0],[1,1,0]]);
+ const result=detectClashes([a],[b]);
+ assert.equal(result.clashes.length,1);
+ assert.equal(result.clashes[0].classification,'surface-contact');
+ assert.equal(result.clashes[0].intersectionEvidence.geometryType,'point-contact');
+});
