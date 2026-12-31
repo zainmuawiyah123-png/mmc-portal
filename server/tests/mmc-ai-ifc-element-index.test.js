@@ -124,7 +124,8 @@ test('normalizes IFC conversion-based length units from explicit SI conversion f
   "#21=IFCQUANTITYLENGTH('Length',$,$,10.,#4);"
  ].join('\n');
  const r=inspectIfc(wrap(body));
- assert.equal(r.lengthUnit,'m');
+ assert.equal(r.lengthUnit,'ft');
+ assert.equal(r.lengthUnitToMetres,0.3048);
  assert.equal(r.reportedQuantities[0].unitResolution,'resolved-si');
  assert.equal(r.reportedQuantities[0].normalizedValue,3.048);
  assert.equal(r.reportedQuantities[0].normalizedUnit,'m');
