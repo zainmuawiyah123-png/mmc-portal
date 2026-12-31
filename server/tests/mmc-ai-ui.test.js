@@ -108,6 +108,9 @@ test('PDF vector reader resolves optional-content groups from the document proxy
  assert.ok(studio.includes('async function extractPagePaths(page, doc, pdfjsLib, opts)'));
  assert.ok(studio.includes('doc?.getOptionalContentConfig?.()'));
  assert.ok(studio.includes('extractPagePaths(page, doc, pdfjsLib, { maxPaths })'));
+ assert.ok(studio.includes('ocConfig && ocConfig.getGroups && ocConfig.getGroups()'));
+ assert.ok(studio.includes("if (!by.has(name)) by.set(name, { layer: name, count: 0, length_m: 0, area_m2: 0, source: 'pdf_optional_content' })"));
+ assert.ok(studio.includes("if (mc[i]) return mc[i]"), 'native PDF OCG names must remain unprefixed in takeoff rows');
  assert.ok(!studio.includes('page.pdfDocument?.getOptionalContentConfig'));
 });
 
