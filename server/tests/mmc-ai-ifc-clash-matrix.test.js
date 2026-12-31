@@ -80,6 +80,23 @@ test('accepts the UI architectural discipline alias as Architecture', async () =
   assert.equal(result.summary.pairCount, 3);
 });
 
+test('accepts the UI mechanical discipline alias as HVAC', async () => {
+  const { models, buffers } = fixtures();
+  models[2].discipline = 'mechanical';
+  const result = await detectDisciplineClashMatrix({
+    models, buffers,
+    convertIfcToGlb: async () => ({ geometryMeshes: [], summary: { triangleCount: 0, limited: false } }),
+    detectClashes: () => ({ clashes: [], summary: { clashCount: 0, limitations: [], limited: false } }),
+    assertSharedCoordinateReference: () => ({
+      targetCrs: 'EPSG:1234', mapUnitToMetres: 1,
+      mapConversionA: [0,0,0,1,0,1], mapConversionB: [0,0,0,1,0,1]
+    }),
+    applyMapConversionToMeshes: () => ({ applied: true })
+  });
+  assert.equal(result.models[2].discipline, 'hvac');
+  assert.equal(result.summary.pairCount, 3);
+});
+
 test('rejects invalid clearance rather than silently coercing it', async () => {
   const { models, buffers } = fixtures();
   await assert.rejects(detectDisciplineClashMatrix({
