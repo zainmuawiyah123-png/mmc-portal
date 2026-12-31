@@ -9,6 +9,7 @@ html{scroll-behavior:smooth;scroll-padding-top:82px}section[id],.panel[id]{scrol
 .project-showcase{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin:0 0 18px;background:#10243d;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 3px 12px #18365408}.project-photo{min-height:285px;background:linear-gradient(135deg,#dce8f1,#b8cbd9);position:relative;overflow:hidden}.project-photo img{width:100%;height:100%;min-height:285px;object-fit:cover;display:none}.project-photo .photo-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#45617a;background:linear-gradient(135deg,#eaf1f6,#cbdbe7)}.photo-empty strong{display:block;font-size:17px;margin-bottom:8px}.photo-empty span{font-size:11px;line-height:1.8}.project-info{padding:22px;display:flex;flex-direction:column;justify-content:center;gap:13px}.project-info .eyebrow{margin:0}.project-info h2{font-size:20px;margin:0;color:#18334f}.project-info p{font-size:12px;color:#718096;line-height:1.8;margin:0}.project-tools{display:flex;gap:8px;flex-wrap:wrap}.project-tools select{min-width:0;flex:1;border:1px solid var(--line);border-radius:8px;padding:10px;color:#dce8f3;background:#10243d}.photo-meta{font-size:10px;color:#8493a2}.photo-label{position:absolute;bottom:12px;right:12px;background:#10243ddc;color:#fff;padding:7px 10px;border-radius:7px;font-size:10px}.project-photo.has-image .photo-empty{display:none}.project-photo.has-image img{display:block}@media(max-width:850px){.project-showcase{grid-template-columns:1fr}.project-photo,.project-photo img{min-height:220px}.project-info{padding:18px}}.hidden{display:none!important}
 @media(max-width:1050px){.app{grid-template-columns:210px 1fr}.grid{grid-template-columns:repeat(2,1fr)}.panels{grid-template-columns:1fr}.lower{grid-template-columns:1fr}}
 @media(max-width:700px){.app{display:block}.sidebar{display:none}.topbar{padding:0 16px;height:58px}.content{padding:22px 15px}.welcome{display:block}.actions{margin-top:16px}.welcome h1{font-size:23px}.grid{gap:9px}.metric{padding:13px}.metric strong{font-size:21px}.plan{height:230px}.topright{gap:9px}.status{font-size:9px}.crumb{font-size:10px}}
+.mmc-page-hidden{display:none!important}
 </style>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 <style id="mmc-ai-dark-dashboard">
@@ -913,7 +914,69 @@ const loginLink=document.getElementById('mmcDemoLogin');
  const linked=new Set(tasks.map(t=>t.boq_item_id).filter(Boolean)).size;
  const generated=new Date().toLocaleString(document.documentElement.lang==="ar"?"ar-JO":"en-GB");
  const root=document.getElementById("mmcCpmPrintReport");root.innerHTML=`<header class="mmc-print-head"><div><div class="mmc-print-brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div class="mmc-print-sub">PROJECT PLANNING · CRITICAL PATH METHOD · BASELINE / CURRENT PROGRAMME</div></div><div style="text-align:right"><b>CPM SCHEDULE REPORT</b><div class="mmc-print-sub">${esc(d.projectName)} · ${esc(d.currency)}</div><div class="mmc-print-sub">Generated: ${esc(generated)}</div></div></header><div class="mmc-print-kpis">${kpi("PROJECT DURATION",days+" working days")}${kpi("ACTIVITIES",tasks.length)}${kpi("CRITICAL ACTIVITIES",d.analysis?.criticalTaskCount??0)}${kpi("BOQ ITEMS LINKED",linked)}</div><section class="mmc-print-section"><h3>1. CPM PROGRAMME · GANTT OVERVIEW</h3><div class="mmc-print-legend">Critical path activity (amber) &nbsp;&nbsp; Non-critical activity (blue) · Time scale in CPM working days.</div><div style="margin-left:198px;height:15px;position:relative;border-bottom:1px solid #c8d5e2">${ticks}</div>${gantt}</section><section class="mmc-print-section"><h3>2. ACTIVITY, LOGIC & FLOAT REGISTER</h3><table class="mmc-print-table"><thead><tr><th>Code</th><th>Activity</th><th>BOQ Ref.</th><th>Unit</th><th>BOQ Qty</th><th>Productivity / day</th><th>Proposed d</th><th>Approved d</th><th>Predecessors</th><th>ES</th><th>EF</th><th>Float</th><th>CP</th><th>Progress</th></tr></thead><tbody>${rows}</tbody></table></section><section class="mmc-print-section"><h3>3. PROGRAMME BASIS & LIMITATIONS</h3><p class="mmc-print-note">Durations are expressed in working days. BOQ-linked proposed durations use ceiling(BOQ quantity ÷ entered productivity per day). Approved durations and dependency logic are those saved in the project schedule at export time. The current CPM calculation does not apply public holidays, shift calendars, resource levelling or weather calendars. The report does not infer a calendar completion date unless a project start date and working calendar are configured.</p></section><section class="mmc-print-sign"><div>Prepared by / Planning Engineer</div><div>Reviewed by / Project Manager</div><div>Approved by / Client or Consultant</div></section><footer class="mmc-print-footer"><span>MMC AI · Controlled project record · Project ID: ${esc(d.projectId)}</span><span>Generated ${esc(d.generatedAt)}</span></footer>`;
- const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n</body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
+ const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n
+<script id="mmc-ai-single-section-navigation">
+(()=>{
+ const root=document.querySelector('.content#overview');
+ if(!root)return;
+ const aliases={overview:'overview',drawings:'drawings',takeoff:'takeoff',boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
+ const hiddenClass='mmc-page-hidden';
+ const titles={overview:'MMC AI Workspace',drawings:'Engineering Drawing Viewer',takeoff:'Quantity Takeoff Register',boqPanel:'Bill of Quantities & Cost Estimate',bimPanel:'BIM Coordination Review',schedulePanel:'Project Schedule & Critical Path',msProjectIntegration:'Microsoft Project Integration',primaveraIntegration:'Primavera P6 Integration',scheduleGanttPanel:'Schedule Gantt',scheduleBoqCoveragePanel:'Schedule & BOQ Coverage',correspondencePanel:'Project Correspondence',riskPanel:'Risk Register & Management',claimsPanel:'Contract Events & Claims',contractMasterPanel:'Contract Particulars',projectShowcase:'Project Workspace',plans:'Plans & Pricing'};
+ const clear=()=>document.querySelectorAll('.'+hiddenClass).forEach(el=>el.classList.remove(hiddenClass));
+ function openPage(raw,writeHash=true){
+  const key=aliases[raw]||raw;
+  const target=document.getElementById(key);
+  if(!target)return false;
+  clear();
+  if(key==='overview'){
+   [...root.children].forEach(el=>{
+    const keep=el.matches('.welcome,.cockpit,.grid,.activity-grid,.overview-grid,.quick-actions,.metrics,.metric-grid,.dashboard-grid,.project-showcase');
+    if(!keep)el.classList.add(hiddenClass);
+   });
+  }else if(root.contains(target)){
+   let node=target;
+   while(node&&node!==root){
+    const parent=node.parentElement;
+    if(!parent)break;
+    [...parent.children].forEach(sibling=>{if(sibling!==node)sibling.classList.add(hiddenClass);});
+    node=parent;
+   }
+  }else{
+   root.classList.add(hiddenClass);
+   const plans=document.getElementById('plans');
+   if(plans&&target!==plans)return false;
+  }
+  document.querySelectorAll('.nav a').forEach(a=>{
+   const href=(a.getAttribute('href')||'').slice(1);
+   a.classList.toggle('active',(aliases[href]||href)===key);
+  });
+  if(writeHash)history.pushState({mmcAiPage:key},'', '#'+key);
+  window.scrollTo({top:0,behavior:'auto'});
+  document.title=(titles[key]||target.querySelector('h1,h2,h3')?.textContent?.trim()||'MMC AI')+' | MMC AI';
+  return true;
+ }
+ document.addEventListener('click',event=>{
+  const a=event.target.closest('a[href^="#"]');
+  if(!a)return;
+  const raw=(a.getAttribute('href')||'').slice(1);
+  const key=aliases[raw]||raw;
+  const target=document.getElementById(key);
+  if(!target)return;
+  if(target===root||root.contains(target)||key==='plans'){
+   event.preventDefault();
+   event.stopImmediatePropagation();
+   openPage(key,true);
+  }
+ },true);
+ window.addEventListener('popstate',()=>openPage((location.hash||'#overview').slice(1),false));
+ window.addEventListener('hashchange',()=>openPage((location.hash||'#overview').slice(1),false));
+ const initial=(location.hash||'#overview').slice(1);
+ openPage(initial,false)||openPage('overview',false);
+ window.mmcAiOpenPage=openPage;
+})();
+</script>
+
+</body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
  });
  button.disabled=false;
 })();
