@@ -117,6 +117,9 @@ test('derives conservative gross prismatic beam volume from explicit section dim
  assert.equal(q.status,'calculated-gross-prismatic-member-volume-only');
  assert.equal(q.grossAreaM2,0.15);
  assert.equal(q.grossVolumeM3,0.9);
+ assert.equal(q.inputs.lengthM,6);
+ assert.equal(q.inputs.crossSectionWidthM,0.3);
+ assert.equal(q.inputs.thicknessM,0.5);
  assert.equal(q.reviewRequired,true);
 });
 test('derives conservative gross prismatic column volume from explicit section dimensions',()=>{
