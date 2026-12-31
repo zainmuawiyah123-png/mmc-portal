@@ -166,3 +166,37 @@ test('rejects non-numeric block circle center coordinates', () => {
   const insert = ['0','INSERT','2','TEST_BLOCK','10','0','20','0'].join('\n');
   assert.throws(() => takeoffDxf(dxfWithBlock(block, insert)), /non-numeric geometry/i);
 });
+
+
+test('preserves native CAD layer names on legacy POLYLINE VERTEX SEQEND sequences', () => {
+  const ent = [
+    '0','POLYLINE','8','A-WALL','70','1',
+    '0','VERTEX','10','0','20','0',
+    '0','VERTEX','10','4','20','0',
+    '0','VERTEX','10','4','20','3',
+    '0','VERTEX','10','0','20','3',
+    '0','SEQEND',
+    '0','LINE','8','STR-COLS','10','10','20','0','11','10','21','5'
+  ].join('\\n');
+  const result = takeoffDxf(dxf(ent));
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[0].layer, 'A-WALL');
+  assert.equal(result.rows[0].area_m2, 12);
+  assert.equal(result.rows[1].layer, 'STR-COLS');
+  assert.equal(result.byLayer['A-WALL'].entities, 1);
+  assert.equal(result.byLayer['STR-COLS'].length_m, 5);
+  assert.equal(result.summary.unsupportedEntities, 0);
+});
+
+test('inherits INSERT layer for block entities assigned to layer 0 without changing explicit child layers', () => {
+  const block = [
+    '0','LINE','8','0','10','0','20','0','11','2','21','0',
+    '0','LINE','8','A-DOOR','10','0','20','1','11','2','21','1'
+  ].join('\\n');
+  const insert = ['0','INSERT','2','TEST_BLOCK','8','A-WALL','10','5','20','5'].join('\\n');
+  const result = takeoffDxf(dxfWithBlock(block, insert));
+  assert.deepEqual(result.rows.map(row => row.layer), ['A-WALL','A-DOOR']);
+  assert.equal(result.byLayer.A_WALL, undefined);
+  assert.equal(result.byLayer['A-WALL'].length_m, 2);
+  assert.equal(result.byLayer['A-DOOR'].length_m, 2);
+});
