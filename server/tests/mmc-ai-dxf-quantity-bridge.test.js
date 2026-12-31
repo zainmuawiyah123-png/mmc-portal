@@ -54,3 +54,32 @@ test('does not invent area for open geometry or classify unsupported entities', 
     classifications:{ OPEN:{discipline:'civil',system:'road',description:'Area',measureAs:'area'} }
   }), /does not contain the selected area/);
 });
+
+
+test('native DXF layer display edits retain stable source identity and can be reconstructed', () => {
+  const { summarizeTakeoffLayers } = require('../src/lib/mmc-ai/drawing-layer-summary');
+  const items = [
+    { layer_name: 'A-WALL', entity_type: 'LINE', quantity: 2, unit: 'm', detail: { length_m: 2 } },
+    { layer_name: 'A-WALL', entity_type: 'LINE', quantity: 3, unit: 'm', detail: { length_m: 3 } }
+  ];
+  const original = summarizeTakeoffLayers(items);
+  assert.equal(original[0].id, 'native:a-wall');
+  assert.equal(original[0].sourceName, 'A-WALL');
+  const definitions = {
+    'a-wall': {
+      name: 'Walls - Ground Floor',
+      visible: false,
+      color: '#123456',
+      classification: { discipline: 'architectural', system: 'partitions' }
+    }
+  };
+  const edited = summarizeTakeoffLayers(items, definitions);
+  assert.equal(edited[0].id, 'native:a-wall');
+  assert.equal(edited[0].sourceName, 'A-WALL');
+  assert.equal(edited[0].name, 'Walls - Ground Floor');
+  assert.equal(edited[0].visible, false);
+  assert.equal(edited[0].color, '#123456');
+  assert.equal(edited[0].classification.system, 'partitions');
+  assert.equal(edited[0].entityCount, 2);
+  assert.equal(edited[0].lengths_m, 5);
+});
