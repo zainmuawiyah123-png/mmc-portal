@@ -53,7 +53,10 @@ jobs:
       - name: Install Chromium for browser tests
         run: npx playwright install chromium
       - name: Install Poppler and Tesseract for real PDF and drawing OCR tests
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara python3-pil
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara python3-pil
+          python3 -m pip install --user Pillow
       - name: Run MMC AI regression suite
         run: npm run test:mmc-ai
       - name: Run real Chromium IFC surface-picking test
