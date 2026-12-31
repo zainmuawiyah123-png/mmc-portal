@@ -1241,7 +1241,7 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
    await loadProjectDocuments(id);
   }catch(err){box.textContent=err.message;}finally{e.target.value='';}
  });
- document.querySelectorAll('.nav a').forEach(a=>a.addEventListener('click',e=>{
+ document.querySelectorAll('.nav a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{
   e.preventDefault();
   const key=(a.getAttribute('href')||'').slice(1);
   const targets={overview:'overview',drawings:'drawings',takeoff:'takeoff',boq:'boqPanel',bim:'bimPanel',schedule:'schedulePanel',contracts:'claimsPanel',risk:'riskPanel',projects:'projectShowcase'};
