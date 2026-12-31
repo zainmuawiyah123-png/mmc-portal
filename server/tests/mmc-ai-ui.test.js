@@ -260,7 +260,7 @@ test('IFC quantities keep element identity and IFC-reported QTO separate from ca
  assert.match(index,/options\.includeAllElements\?elements/);
  const linker=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-quantity-linker.js'),'utf8');
  assert.match(linker,/Duplicate IFC GlobalId/);
- assert.match(linker,/reportedAndCalculatedKeptSeparate\\s*:\\s*true/);
+ assert.ok(linker.includes('reportedAndCalculatedKeptSeparate: true'));
  assert.match(linker,/semanticTakeoffStatus:'generic_geometry_only_requires_discipline_rule'/);
 });
 
