@@ -888,15 +888,16 @@ const loginLink=document.getElementById('mmcDemoLogin');
  const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n
 
 
-<script id="mmc-ai-single-section-navigation-v3">
+<script id="mmc-ai-single-section-navigation-v4">
 (()=>{
  const main=document.querySelector('main.main');
  const content=main?.querySelector('.content');
  if(!main||!content)return;
  const hidden='mmc-page-hidden';
+ // Each page owns one or more real DOM roots. Related roots stay together.
  const pages={
   overview:{ids:['overview'],title:'Dashboard'},
-  drawings:{ids:['drawings'],title:'Engineering Drawings'},
+  drawings:{ids:['drawings','takeoffResultPanel'],title:'Engineering Drawings'},
   takeoff:{ids:['takeoff'],title:'Quantity Takeoff'},
   boqPanel:{ids:['boqPanel'],title:'BOQ & Cost Estimate'},
   bimPanel:{ids:['bimPanel'],title:'BIM Models'},
@@ -905,6 +906,7 @@ const loginLink=document.getElementById('mmcDemoLogin');
   correspondencePanel:{ids:['correspondencePanel'],title:'Project Correspondence'},
   riskPanel:{ids:['riskPanel'],title:'Risks & Reports'},
   projectShowcase:{ids:['projectShowcase'],title:'Projects'},
+  projectGallery:{ids:['projectGallery'],title:'Site Progress Photos'},
   team:{ids:['team'],title:'Team & Permissions'},
   settings:{ids:['settings'],title:'Workspace Settings'},
   plans:{ids:['plans'],title:'Plans & Pricing'}
@@ -916,7 +918,7 @@ const loginLink=document.getElementById('mmcDemoLogin');
   'contracts & risk':'claimsPanel','contracts & claims':'claimsPanel',
   'quantity takeoff':'takeoff','boq & cost estimate':'boqPanel','bim models':'bimPanel',
   'risks & reports':'riskPanel','project correspondence':'correspondencePanel',
-  'site progress photos':'projectShowcase','projects':'projectShowcase'
+  'site progress photos':'projectGallery','projects':'projectShowcase'
  };
  const show=(el,on)=>{
   if(!el||el.matches('.topbar'))return;
@@ -936,16 +938,23 @@ const loginLink=document.getElementById('mmcDemoLogin');
     show(child,keep);
    }
   }else{
-   const target=document.getElementById(pages[key].ids[0]);
-   if(!target||!content.contains(target))return false;
-   // Keep only the target and its ancestor path. Every sibling module is hidden.
-   let node=target;
-   while(node&&node!==content){
-    const parent=node.parentElement;if(!parent)break;
-    for(const sibling of parent.children)show(sibling,sibling===node);
-    node=parent;
-   }
-   // The content wrapper itself remains visible; its only visible branch is the target path.
+   const targets=pages[key].ids.map(id=>document.getElementById(id)).filter(el=>el&&content.contains(el));
+   if(targets.length!==pages[key].ids.length)return false;
+   // Build the union of all ancestor paths, so grouped sections remain together
+   // while every unrelated sibling branch is hidden.
+   const keepByParent=new Map();
+   targets.forEach(target=>{
+    let node=target;
+    while(node&&node!==content){
+     const parent=node.parentElement;if(!parent)break;
+     if(!keepByParent.has(parent))keepByParent.set(parent,new Set());
+     keepByParent.get(parent).add(node);
+     node=parent;
+    }
+   });
+   keepByParent.forEach((keep,parent)=>{
+    Array.from(parent.children).forEach(child=>show(child,keep.has(child)));
+   });
   }
   document.querySelectorAll('.sidebar .nav a[href^="#"]').forEach(a=>{
    const link=resolve(a.getAttribute('href').slice(1));
@@ -965,7 +974,6 @@ const loginLink=document.getElementById('mmcDemoLogin');
   if(!key)return;
   event.preventDefault();event.stopImmediatePropagation();open(key,true);
  },true);
- // The executive cockpit tiles were static articles, not links or buttons. Make them functional.
  main.querySelectorAll('.cockpit-card').forEach(card=>{
   const label=card.querySelector('strong')?.textContent?.trim().toLowerCase()||'';
   const key=labelMap[label];
