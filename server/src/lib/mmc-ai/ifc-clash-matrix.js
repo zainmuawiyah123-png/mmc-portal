@@ -21,7 +21,8 @@ async function detectDisciplineClashMatrix({
   const byDiscipline = new Map();
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
-    const discipline = String(model.discipline || '').trim().toLowerCase();
+    const rawDiscipline = String(model.discipline || '').trim().toLowerCase();
+    const discipline = rawDiscipline === 'architectural' ? 'architecture' : rawDiscipline;
     if (!DISCIPLINES.includes(discipline) || byDiscipline.has(discipline)) {
       throw new Error('Select exactly one Architecture, Structural and HVAC IFC model');
     }
