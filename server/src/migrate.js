@@ -1825,6 +1825,68 @@ function upgradeMSProject(db) {
  * document, BOQ and audit rows.
  */
 
+
+/** MMC AI site operations: RFIs/submittals, diaries, meetings/actions, delay evidence and geometric clash review. */
+function upgradeMmcAiSiteOperations(db) {
+ db.exec(\`
+  CREATE TABLE IF NOT EXISTS ai_site_requests (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   record_type TEXT NOT NULL CHECK(record_type IN ('rfi','submittal')),
+   reference_no TEXT, subject TEXT NOT NULL, description TEXT NOT NULL,
+   discipline TEXT, submitted_by TEXT, assigned_to TEXT, due_date TEXT,
+   status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','submitted','under_review','answered','approved','rejected','closed')),
+   response TEXT, responded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+   created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_site_requests_project ON ai_site_requests(project_id,record_type,status,created_at DESC);
+  CREATE TABLE IF NOT EXISTS ai_site_diaries (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   diary_date TEXT NOT NULL, weather TEXT, manpower_json TEXT NOT NULL DEFAULT '{}',
+   equipment_json TEXT NOT NULL DEFAULT '[]', work_performed TEXT NOT NULL,
+   delays TEXT NOT NULL DEFAULT '', instructions TEXT NOT NULL DEFAULT '',
+   safety_notes TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+   UNIQUE(project_id,diary_date)
+  );
+  CREATE TABLE IF NOT EXISTS ai_site_meetings (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   meeting_date TEXT NOT NULL, meeting_type TEXT NOT NULL DEFAULT 'site',
+   title TEXT NOT NULL, attendees_json TEXT NOT NULL DEFAULT '[]', minutes TEXT NOT NULL DEFAULT '',
+   created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_site_meetings_project ON ai_site_meetings(project_id,meeting_date DESC);
+  CREATE TABLE IF NOT EXISTS ai_site_meeting_actions (
+   id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES ai_site_meetings(id) ON DELETE CASCADE,
+   project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   action TEXT NOT NULL, owner_name TEXT, due_date TEXT,
+   status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','completed','overdue','cancelled')),
+   notes TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_site_actions_project ON ai_site_meeting_actions(project_id,status,due_date);
+  CREATE TABLE IF NOT EXISTS ai_delay_events (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   event_code TEXT, title TEXT NOT NULL, event_date TEXT, notice_date TEXT,
+   cause TEXT NOT NULL, affected_activities_json TEXT NOT NULL DEFAULT '[]',
+   evidence_reference TEXT, claimed_days INTEGER NOT NULL DEFAULT 0 CHECK(claimed_days>=0),
+   assessed_days INTEGER CHECK(assessed_days IS NULL OR assessed_days>=0),
+   status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','notice_sent','submitted','under_review','accepted','rejected','closed')),
+   created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_delay_events_project ON ai_delay_events(project_id,status,event_date);
+  CREATE TABLE IF NOT EXISTS ai_bim_clash_runs (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   tolerance REAL NOT NULL DEFAULT 0, element_count INTEGER NOT NULL DEFAULT 0,
+   clash_count INTEGER NOT NULL DEFAULT 0, source_label TEXT NOT NULL DEFAULT 'submitted_bounding_boxes',
+   result_json TEXT NOT NULL DEFAULT '[]', created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+ \`);
+}
+
 function migrate(dbPath = config.DB_PATH) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
@@ -1875,6 +1937,7 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeMmcAiContractManagement(db);
   upgradePrimaveraP6(db);
   upgradeMSProject(db);
+  upgradeMmcAiSiteOperations(db);
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
   upgradePayPalBilling(db);
