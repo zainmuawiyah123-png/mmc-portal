@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { detectDisciplineClashMatrix } = require('../src/lib/mmc-ai/ifc-clash-matrix');
+const { detectClashes } = require('../src/lib/mmc-ai/ifc-clash-engine');
 
 function fixtures() {
   const models = ['architecture', 'structural', 'hvac'].map((discipline, i) => ({
@@ -130,4 +131,40 @@ test('marks each comparison and the matrix incomplete when any source geometry w
   assert.ok(result.comparisons.filter(pair => pair.summary.limited).every(pair =>
     pair.summary.limitations.some(message => message.includes('truncated'))
   ));
+});
+
+
+test('runs real triangle clash detection for all three discipline pairs and returns spatial evidence', async () => {
+  const { models, buffers } = fixtures();
+  const result = await detectDisciplineClashMatrix({
+    models, buffers,
+    convertIfcToGlb: async buffer => ({
+      geometryMeshes: [{
+        expressID: buffer.toString() === 'IFC-0' ? 101 : buffer.toString() === 'IFC-1' ? 201 : 301,
+        guid: buffer.toString() + '-guid',
+        type: 'IFCWALL',
+        name: buffer.toString() + ' element',
+        positions: [0,0,0, 2,0,0, 0,2,0],
+        indices: [0,1,2]
+      }],
+      summary: { triangleCount: 1, limited: false }
+    }),
+    assertSharedCoordinateReference: (a,b) => ({
+      targetCrs: 'EPSG:1234', mapUnitToMetres: 1,
+      mapConversionA: [0,0,0,1,0,1], mapConversionB: [0,0,0,1,0,1]
+    }),
+    applyMapConversionToMeshes: () => ({ applied: true }),
+    detectClashes
+  });
+  assert.equal(result.summary.pairCount, 3);
+  assert.equal(result.summary.totalClashes, 3);
+  for (const pair of result.comparisons) {
+    assert.equal(pair.summary.clashCount, 1);
+    assert.equal(pair.clashes[0].classification, 'surface-intersection');
+    assert.equal(pair.clashes[0].elementA.guid.startsWith('IFC-'), true);
+    assert.equal(pair.clashes[0].elementB.guid.startsWith('IFC-'), true);
+    assert.equal(pair.clashes[0].intersectionEvidence.geometryType, 'coplanar-overlap-polygon');
+    assert.ok(pair.clashes[0].intersectionEvidence.points.length >= 3);
+    assert.equal(pair.summary.coordinateRegistration.transformsApplied, true);
+  }
 });
