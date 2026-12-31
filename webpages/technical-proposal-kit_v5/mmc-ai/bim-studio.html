@@ -997,8 +997,7 @@ const RULES = Object.freeze({
       return pack('lighting', { method: 'entity_count', ruleId: 'LIGHT-COUNT', formula: 'Count of lighting symbols / blocks' }, rows, {
         assumptions: ['Each entity counted once', 'Luminaire type from schedule, not layer name'],
         proposed: [{ key: 'count', label: { ar: 'عدد نقاط الإنارة', en: 'Light points' }, value: count, unit: 'nr' }]
-      });
-    }
+      });    }
   },
 
   power_devices: {
@@ -1997,8 +1996,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     excavation: 'excavation depth is not in plan',
     backfill: 'backfill depth is not in plan',
     grading: 'levels are not in plan',
-    ceilings: 'ceiling level is not in plan',
-    finishes: 'finish thickness is not in plan',
+    ceilings: 'ceiling level is not in plan',    finishes: 'finish thickness is not in plan',
     lawn: 'landscape surface — no solid', planting: 'landscape surface — no solid', trees: 'point symbol',
     annotation_or_pattern: 'annotation / hatch — excluded'
   };
@@ -2707,11 +2705,11 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     return 'PDF-COLOR-' + (hex2(r) + hex2(g) + hex2(b)).toUpperCase();
   }
 
-  async function extractPagePaths(page, pdfjsLib, opts) {
+  async function extractPagePaths(page, pdfjsLib, opts, ocConfig = null) {
     const OPS = pdfjsLib.OPS;
     const ol = await page.getOperatorList();
-    let ocConfig = null;
-    try { ocConfig = await page.pdfDocument?.getOptionalContentConfig?.(); } catch (_) { /* optional */ }
+    // Optional-content groups belong to the PDF document, not PageProxy.
+    // The caller supplies the document-level config so CAD layer names survive extraction.
     const ocName = id => { try { const g = ocConfig && ocConfig.getGroup && ocConfig.getGroup(id); return g && g.name ? String(g.name) : null; } catch (_) { return null; } };
 
     let ctm = [1, 0, 0, 1, 0, 0]; const stack = [];
@@ -2834,6 +2832,14 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     const maxRows = options.maxRows || 60000, maxPaths = options.maxPaths || 400000;
     const bytes = data instanceof Uint8Array ? data.slice() : new Uint8Array(data.slice ? data.slice(0) : data);
     const doc = await pdfjsLib.getDocument({ data: bytes, useSystemFonts: true, isEvalSupported: false, verbosity: 0 }).promise;
+    // PDF optional-content groups (OCGs) are exposed by PDFDocumentProxy.
+    // Fetch once per document and pass the same name map to every page.
+    let documentOcConfig = null;
+    try {
+      if (typeof doc.getOptionalContentConfig === 'function') {
+        documentOcConfig = await doc.getOptionalContentConfig();
+      }
+    } catch (_) { /* retain colour fallback only when the document has no readable OCG config */ }
     const pageNumbers = (options.pages && options.pages.length) ? options.pages : Array.from({ length: doc.numPages }, (_, i) => i + 1);
     const userScale = Number(options.scaleDenominator) > 0 ? Number(options.scaleDenominator) : null;
     const result = { engine: 'mmc-pdf-vector-reader-v1', pageCount: doc.numPages, pages: [], rows: [], layers: [], hints: [], warnings: [], limitations: [] };
@@ -2855,7 +2861,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
       result.hints.push(...detectHints(strings, pn));
       if (!denominator) { info.skipped = 'scale_required'; continue; }
 
-      const paths = await extractPagePaths(page, pdfjsLib, { maxPaths });
+      const paths = await extractPagePaths(page, pdfjsLib, { maxPaths }, documentOcConfig);
       info.pathsRead = paths.length;
       if (paths.length >= maxPaths) result.warnings.push('Page ' + pn + ': path limit reached (' + maxPaths + ') — drawing is very dense; results are partial.');
       const mPerPt = PT_TO_MM * denominator / 1000;
@@ -2989,8 +2995,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
   let CHOICES = null;
 
   // ───────── file loading ─────────
-  async function loadFile(file) {
-    const ext = (/\.[^.]+$/.exec(file.name) || [''])[0].toLowerCase();
+  async function loadFile(file) {    const ext = (/\.[^.]+$/.exec(file.name) || [''])[0].toLowerCase();
     if (ext !== '.dxf' && ext !== '.pdf') { toast('الملف يجب أن يكون DXF أو PDF', 'err'); return; }
     resetAll();
     S.file = file; S.kind = ext.slice(1);
