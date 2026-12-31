@@ -27,7 +27,7 @@ function pointInsideMesh(point,mesh){
  hits.sort((a,b)=>a-b);const unique=hits.filter((v,i)=>i===0||Math.abs(v-hits[i-1])>1e-7);return unique.length%2===1;
 }
 function allVerticesInside(inner,outer,limits={}){
- const maxVertices=Math.max(1,Number(limits.maxVertices)||5000),maxRayTests=Math.max(1,Number(limits.maxRayTests)||100000),vertexCount=inner.positions.length/3,triangleCount=Math.floor(outer.indices.length/3);
+ const maxVertices=Math.max(1,Number(limits.maxVertices)||5000),maxRayTests=Math.max(1,Math.min(1000000,Number(limits.maxRayTests)||100000)),vertexCount=inner.positions.length/3,triangleCount=Math.floor(outer.indices.length/3);
  if(vertexCount>maxVertices||vertexCount*triangleCount>maxRayTests)return {inside:false,limited:true,rayTests:0};
  let rayTests=0;for(let i=0;i<inner.positions.length;i+=3){rayTests+=triangleCount;if(!pointInsideMesh([inner.positions[i],inner.positions[i+1],inner.positions[i+2]],outer))return {inside:false,limited:false,rayTests};}return {inside:true,limited:false,rayTests};
 }
