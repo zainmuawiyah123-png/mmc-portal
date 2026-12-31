@@ -7,7 +7,7 @@ function argsOf(s){const a=[];let q=false,d=0,p=0;for(let i=0;i<s.length;i++){co
 const val=s=>!s||s==='$'||s==='*'?null:s[0]==="'"?s.slice(1,-1).replace(/''/g,"'"):s;
 const ref=s=>{const m=String(s||'').match(/^#(\d+)$/);return m?+m[1]:null;};
 const refs=s=>[...String(s||'').matchAll(/#(\d+)/g)].map(x=>Number(x[1]));
-function inspectIfc(input){
+function inspectIfc(input,options={}){
  const s=String(input||'');
  if(!/^\s*ISO-10303-21;/i.test(s)||!/END-ISO-10303-21;\s*$/i.test(s.trim()))throw new Error('Invalid IFC STEP envelope');
  const elements=[],spatial=[],counts={},recordsById=new Map();
@@ -54,6 +54,6 @@ function inspectIfc(input){
    }
   }
  }
- return {schema,records,entityCounts:counts,spatialStructure:spatial.slice(0,250),elements:elements.slice(0,1000),elementCount:elements.length,lengthUnit:unitEntities.length?({'.MILLI.':'mm','.CENTI.':'cm','.DECI.':'dm','.DECA.':'dam','.HECTO.':'hm','.KILO.':'km','.MICRO.':'um','.NANO.':'nm'}[unitEntities[0]]||'m'):'unknown',identityCoverage:{guid:elements.filter(x=>x.guid).length,placement:elements.filter(x=>x.placementRef).length,representation:elements.filter(x=>x.representationRef).length},reportedQuantities:quantityRows,quantitySummary:{reportedItemCount:quantityRows.length,byType:quantityRows.reduce((a,x)=>(a[x.quantityType]=(a[x.quantityType]||0)+1,a),{}),geometryCalculated:false,requiresReview:true},capabilities:{entityInventory:true,stableGuidExtraction:true,geometryReconstruction:false,ifcReportedQuantities:true,quantityCalculation:false,geometryQuantityCalculation:false,clashDetection:false},notice:'This report covers IFC STEP inventory and IFC-reported quantities only. Separate MMC BIM geometry services provide 3D preview, mesh-derived measurements and cross-model surface-intersection analysis; see their separate reports and limitations.'};
+ return {schema,records,entityCounts:counts,spatialStructure:spatial.slice(0,250),elements:Number.isInteger(options.elementId)?elements.filter(x=>x.entityId===options.elementId).slice(0,1):elements.slice(0,1000),elementCount:elements.length,lengthUnit:unitEntities.length?({'.MILLI.':'mm','.CENTI.':'cm','.DECI.':'dm','.DECA.':'dam','.HECTO.':'hm','.KILO.':'km','.MICRO.':'um','.NANO.':'nm'}[unitEntities[0]]||'m'):'unknown',identityCoverage:{guid:elements.filter(x=>x.guid).length,placement:elements.filter(x=>x.placementRef).length,representation:elements.filter(x=>x.representationRef).length},reportedQuantities:quantityRows,quantitySummary:{reportedItemCount:quantityRows.length,byType:quantityRows.reduce((a,x)=>(a[x.quantityType]=(a[x.quantityType]||0)+1,a),{}),geometryCalculated:false,requiresReview:true},capabilities:{entityInventory:true,stableGuidExtraction:true,geometryReconstruction:false,ifcReportedQuantities:true,quantityCalculation:false,geometryQuantityCalculation:false,clashDetection:false},notice:'This report covers IFC STEP inventory and IFC-reported quantities only. Separate MMC BIM geometry services provide 3D preview, mesh-derived measurements and cross-model surface-intersection analysis; see their separate reports and limitations.'};
 }
 module.exports={inspectIfc};
