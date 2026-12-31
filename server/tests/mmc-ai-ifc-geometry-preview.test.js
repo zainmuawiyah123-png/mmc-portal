@@ -17,6 +17,23 @@ for(const file of ['building-architecture.ifc','building-structural.ifc','buildi
   assert.ok(result.summary.triangleCount>0);
   assert.ok(result.summary.vertexCount>0);
   assert.equal(result.summary.source,'ifc-geometry-preview');
+  // Verify the exact GLB identity contract consumed by model-viewer's
+  // materialFromPoint() click handler, not merely that triangles exist.
+  const jsonLength=result.buffer.readUInt32LE(12);
+  const gltf=JSON.parse(result.buffer.toString('utf8',20,20+jsonLength).replace(/[\\u0000\\u0020]+$/g,''));
+  assert.ok(gltf.meshes.length>0,'IFC GLB must contain selectable mesh records');
+  for(const mesh of gltf.meshes){
+   const expressID=mesh.extras?.ifcExpressID;
+   assert.ok(Number.isSafeInteger(expressID)&&expressID>0,'each GLB mesh must retain its IFC ExpressID');
+   assert.ok(mesh.extras.ifcGlobalId,'each GLB mesh must retain its IFC GlobalId');
+   assert.ok(mesh.primitives.length>0);
+   for(const primitive of mesh.primitives){
+    const material=gltf.materials[primitive.material];
+    assert.equal(material?.name,'MMC_IFC_EXPRESS_ID_'+expressID,'picked material name must resolve to its source IFC element');
+    assert.equal(primitive.extras?.ifcExpressID,expressID,'primitive and mesh IFC identity must agree');
+    assert.equal(primitive.extras?.ifcGlobalId,mesh.extras.ifcGlobalId,'primitive and mesh GlobalId must agree');
+   }
+  }
   const preview=readGlb(result.buffer,{maxTriangles:12000});
   assert.ok(preview.summary.meshCount>0);
   assert.ok(preview.summary.triangleCount>0);
