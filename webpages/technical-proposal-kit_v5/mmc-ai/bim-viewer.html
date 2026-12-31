@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MMC BIM Studio — وضع المشاهدة</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1a2b;--card:#102640;--line:#27405c;--ink:#e8f0f8;--mut:#93a9bf;--blue:#2e9bd6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Segoe UI,Tahoma,Arial,sans-serif}
+header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}main{max-width:1200px;margin:auto;padding:18px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,button{background:#0a1c31;color:var(--ink);border:1px solid #355675;border-radius:8px;padding:9px 12px;font:inherit}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+label{color:var(--mut);font-size:12px;display:grid;gap:5px}
+#viewer{height:min(68vh,680px);min-height:320px;background:#e9eff5;border-radius:10px;overflow:hidden}
+model-viewer{width:100%;height:100%;background:#e9eff5;--poster-color:#e9eff5}
+.note{color:var(--mut);font-size:12px}.status{padding:10px 12px;border:1px solid #355675;border-radius:8px;background:#0c2035}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:right;padding:8px;border-bottom:1px solid #27405c;vertical-align:top}th{color:var(--mut);width:34%}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;border-radius:8px;max-height:420px;overflow:auto}
+.hidden{display:none!important}
+</style></head>
+<body>
+<header><h1>MMC BIM Studio</h1><span>وضع المشاهدة فقط · لا تشغيل · لا تنزيل · لا تصدير</span></header>
+<main>
+<section class="card">
+ <div class="row">
+  <label>المشروع <select id="project"><option value="">جارٍ تحميل المشاريع…</option></select></label>
+  <label>النموذج <select id="model" disabled><option value="">اختر مشروعاً أولاً</option></select></label>
+  <button id="refresh" type="button">تحديث القائمة</button>
+ </div>
+ <p id="status" class="status">جارٍ التحقق من الحساب وتحميل المشاريع…</p>
+</section>
+<section class="card">
+ <h2 style="margin-top:0">معاينة النموذج</h2>
+ <div id="viewer"><div style="padding:24px;color:#20364d">اختر مشروعاً ونموذجاً لعرضه هنا.</div></div>
+ <p class="note">المعاينة مخصصة للمشاهدة داخل MMC. لا تتوفر أدوات تعديل أو حصر أو تصدير أو روابط تنزيل.</p>
+</section>
+<section class="card">
+ <h2 style="margin-top:0">بيانات النموذج</h2>
+ <div id="details" class="note">اختر نموذجاً لعرض بياناته.</div>
+</section>
+</main>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id), state={project:null,models:[]};
+ const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ async function api(url){const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error?.message||'تعذر تحميل البيانات ('+r.status+')');return d;}
+ function status(s){$('status').textContent=s;}
+ async function loadProjects(){
+  status('جارٍ تحميل المشاريع المصرح بها لهذا الحساب…');
+  const d=await api('/api/mmc-ai/projects');const p=$('project');p.innerHTML='<option value="">اختر المشروع</option>';
+  (d.projects||[]).forEach(x=>p.add(new Option(x.name+' — '+x.role,x.id)));
+  $('model').innerHTML='<option value="">اختر مشروعاً أولاً</option>';$('model').disabled=true;
+  $('viewer').innerHTML='<div style="padding:24px;color:#20364d">اختر مشروعاً ونموذجاً لعرضه هنا.</div>';$('details').textContent='اختر نموذجاً لعرض بياناته.';
+  status((d.projects||[]).length?'اختر المشروع لعرض النماذج المسجلة.':'لا توجد مشاريع مرتبطة بهذا الحساب. اطلب من مدير المشروع إضافتك كعضو مشاهدة.');
+ }
+ async function loadModels(pid){
+  state.project=pid;state.models=[];const sel=$('model');sel.disabled=true;sel.innerHTML='<option value="">جارٍ تحميل النماذج…</option>';
+  const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(pid)+'/bim/models');state.models=d.models||[];
+  sel.innerHTML='<option value="">اختر النموذج</option>';
+  state.models.forEach(m=>sel.add(new Option(m.original_name+' ('+String(m.model_format).toUpperCase()+')',m.id)));
+  sel.disabled=!state.models.length;
+  status(state.models.length?'تم تحميل '+state.models.length+' نموذج. اختر نموذجاً للمشاهدة.':'لا توجد نماذج BIM محفوظة في هذا المشروع.');
+ }
+ async function loadModel(id){
+  const m=state.models.find(x=>x.id===id);if(!m)return;
+  const url='/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent(m.id)+'/download?inline=1';
+  if(m.model_format==='glb'){
+   $('viewer').innerHTML='<model-viewer id="model3d" camera-controls auto-rotate shadow-intensity="1" exposure="1" alt="معاينة نموذج BIM"></model-viewer>';
+   $('model3d').src=url;
+   $('details').innerHTML='<table><tr><th>اسم النموذج</th><td>'+esc(m.original_name)+'</td></tr><tr><th>الصيغة</th><td>GLB</td></tr><tr><th>التخصص</th><td>'+esc(m.discipline||'—')+'</td></tr><tr><th>الحجم</th><td>'+esc(Math.round((m.size_bytes||0)/1024)+' KB')+'</td></tr><tr><th>تاريخ الإضافة</th><td>'+esc(m.created_at||'—')+'</td></tr><tr><th>حالة المعالجة</th><td>'+esc(m.processing_status||'بانتظار التحليل')+'</td></tr></table>';
+   status('المعاينة ثلاثية الأبعاد جاهزة. هذا الحساب يملك صلاحية المشاهدة فقط.');
+  }else{
+   $('viewer').innerHTML='<div style="padding:24px;color:#20364d">ملف IFC محفوظ. تتوفر بيانات الفحص أدناه؛ لا يوجد عارض هندسي IFC مدمج لهذه الصيغة في وضع المشاهدة الحالي.</div>';
+   $('details').textContent='جارٍ قراءة بيانات IFC…';
+   const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent(m.id)+'/inspect');
+   const report=d.inspection||{};
+   $('details').innerHTML='<table><tr><th>اسم النموذج</th><td>'+esc(m.original_name)+'</td></tr><tr><th>الصيغة</th><td>IFC</td></tr><tr><th>التخصص</th><td>'+esc(m.discipline||'—')+'</td></tr><tr><th>عدد السجلات</th><td>'+esc(report.records||0)+'</td></tr><tr><th>المخطط</th><td>'+esc(report.schema||'—')+'</td></tr><tr><th>وحدة الطول</th><td>'+esc(report.lengthUnit||'—')+'</td></tr></table><h3>ملخص أنواع العناصر</h3><pre>'+esc(JSON.stringify(report.entityCounts||report.counts||{},null,2))+'</pre><h3>فهرس العناصر</h3><pre>'+esc(JSON.stringify((report.elements||report.items||[]).slice(0,300),null,2))+'</pre>';
+   status('تم تحميل بيانات IFC للقراءة فقط. لا يتاح تنزيل الملف.');
+  }
+ }
+ $('project').addEventListener('change',e=>e.target.value?loadModels(e.target.value).catch(x=>status(x.message)):loadProjects().catch(x=>status(x.message)));
+ $('model').addEventListener('change',e=>e.target.value?loadModel(e.target.value).catch(x=>status(x.message)):null);
+ $('refresh').addEventListener('click',()=>loadProjects().catch(x=>status(x.message)));
+ api('/api/auth/me').then(d=>{status('مرحباً '+(d.user?.name||'بك')+' — وضع المشاهدة فقط.');return loadProjects();}).catch(e=>status(e.message+' — تأكد من تسجيل الدخول على نفس نطاق المعاينة.'));
+})();
+</script></body></html>
