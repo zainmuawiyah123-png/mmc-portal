@@ -125,21 +125,23 @@ function createApp() {
     });
   }
 
-  // BIM Studio is viewable by authenticated MMC AI subscribers with project membership.
-  // Mutating BIM operations remain Professional/demo/admin only. Raw IFC downloads stay gated;
-  // GLB inline delivery is allowed because it is required for in-browser model viewing.
+  // Read-only BIM viewing is available to authenticated project members.
+  // All write operations and original-file downloads require an active paid MMC AI subscription;
+  // admin retains full access. Demo/trial access does not unlock BIM operations.
   function requireMmcAiBimAccess(req,res,next){
     const requestPath = String(req.originalUrl || '').split('?')[0].toLowerCase();
     const isModelDownload = requestPath.includes('/bim/models/') && requestPath.endsWith('/download');
-    const isInlineModelView = req.method === 'GET'
-      && isModelDownload
+    const isInlineModelView = req.method === 'GET' && isModelDownload
       && String(req.query?.inline || '') === '1';
     const isReadOnlyView = req.method === 'GET' && !isModelDownload;
-    if (!isReadOnlyView && !isInlineModelView) return requireMmcAiProfessional(req,res,next);
     const A=require('./lib/auth');
     return A.requireAuth(req,res,(err)=>{
-      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
-      return next();
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لمشاهدة نماذج BIM.'}});
+      if(isReadOnlyView || isInlineModelView) return next();
+      try {
+        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'mmc_ai')) return next();
+        return res.status(403).json({error:{code:'MMC_AI_PAID_SUBSCRIPTION_REQUIRED',message:'يلزم اشتراك MMC AI مدفوع وفعّال لتشغيل BIM أو تنزيل النموذج.'}});
+      } catch(e){ return next(e); }
     });
   }
 
@@ -297,8 +299,17 @@ function createApp() {
 
   app.get(['/mmc-ai/connect', '/mmc-ai/connect/', '/mmc-ai/connect.html'], (req, res, next) => sendFromWeb('mmc-ai/connect.html', res, next));
 
-  // Any authenticated account may open the BIM viewer shell; BIM APIs enforce project membership and read-only access separately.
-  app.get('/mmc-ai/bim-studio.html', requireMmcAiLogin, (req, res, next) => sendFromWeb('mmc-ai/bim-studio.html', res, next));
+  // Standard accounts receive a read-only model viewer. Admin and paid MMC AI subscribers
+  // receive the operational studio; demo/trial status alone is not sufficient.
+  app.get('/mmc-ai/bim-studio.html', requireMmcAiLogin, (req, res, next) => {
+    const A=require('./lib/auth');
+    try {
+      if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'mmc_ai')) {
+        return sendFromWeb('mmc-ai/bim-studio.html', res, next);
+      }
+      return sendFromWeb('mmc-ai/bim-viewer.html', res, next);
+    } catch(e){ return next(e); }
+  });
 
   app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // Serve the current full MMC AI portal shell. The DXF reader is embedded
