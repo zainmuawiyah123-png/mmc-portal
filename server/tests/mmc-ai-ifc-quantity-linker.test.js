@@ -248,3 +248,61 @@ test('keeps reported net IFC quantities separate from gross dimensions and openi
  assert.equal(row.ifcReportedQuantities[0].approved,false);
  assert.equal(row.volume,3,'mesh volume remains distinct from semantic and reported quantities');
 });
+
+
+test('deducts explicit IFCRELVOIDSELEMENT opening width and height from host wall net face area',()=>{
+ const props=(items)=>[{name:'Pset',properties:items.map(([name,value])=>({name,value:{type:'IFCLENGTHMEASURE',value}}))}];
+ const inspection={lengthUnit:'mm',lengthUnitToMetres:0.001,elements:[
+  {entityId:301,guid:'wall-301',type:'IFCWALL',propertySets:props([['Length',6000],['Height',3000],['Thickness',200]]),voidOpenings:[{entityId:302,guid:'opening-302',type:'IFCOPENINGELEMENT'}]},
+  {entityId:302,guid:'opening-302',type:'IFCOPENINGELEMENT',propertySets:props([['Width',1000],['Height',2100],['Depth',200]])}
+ ],reportedQuantities:[]};
+ const row=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:301,guid:'wall-301'}],inspection}).rows[0];
+ const q=row.semanticTakeoff;
+ assert.equal(q.grossAreaM2,18);
+ assert.equal(q.deductedOpeningAreaM2,2.1);
+ assert.equal(q.netAreaM2,15.9);
+ assert.equal(q.deductedOpeningVolumeM3,0.42);
+ assert.equal(q.netVolumeM3,3.18);
+ assert.equal(q.deductionsApplied,true);
+ assert.equal(q.volumeDeductionsApplied,true);
+ assert.equal(q.appliedOpeningDeductions.length,1);
+ assert.equal(q.openingDeductionStatus,'applied-explicit-ifc-opening-dimensions');
+});
+
+test('deducts wall face area but preserves gross volume when opening depth is missing',()=>{
+ const props=(items)=>[{properties:items.map(([name,value])=>({name,value:{type:'IFCLENGTHMEASURE',value}}))}];
+ const inspection={lengthUnit:'m',elements:[
+  {entityId:311,guid:'wall-311',type:'IFCWALL',propertySets:props([['Length',5],['Height',3],['Thickness',0.2]]),voidOpenings:[{entityId:312,guid:'opening-312'}]},
+  {entityId:312,guid:'opening-312',type:'IFCOPENINGELEMENT',propertySets:props([['Width',1],['Height',2]])}
+ ],reportedQuantities:[]};
+ const q=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:311,guid:'wall-311'}],inspection}).rows[0].semanticTakeoff;
+ assert.equal(q.netAreaM2,13);
+ assert.equal(q.deductedOpeningVolumeM3,0);
+ assert.equal(q.netVolumeM3,3);
+ assert.equal(q.volumeDeductionsApplied,false);
+ assert.equal(q.deductionsApplied,true);
+});
+
+test('does not deduct an opening with missing or conflicting dimensions and reports it',()=>{
+ const props=(items)=>[{properties:items.map(([name,value])=>({name,value:{type:'IFCLENGTHMEASURE',value}}))}];
+ const inspection={lengthUnit:'m',elements:[
+  {entityId:321,guid:'wall-321',type:'IFCWALL',propertySets:props([['Length',5],['Height',3],['Thickness',0.2]]),voidOpenings:[{entityId:322,guid:'opening-322'}]},
+  {entityId:322,guid:'opening-322',type:'IFCOPENINGELEMENT',propertySets:props([['Width',1],['OverallWidth',1.2],['Height',2]])}
+ ],reportedQuantities:[]};
+ const q=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:321,guid:'wall-321'}],inspection}).rows[0].semanticTakeoff;
+ assert.equal(q.deductionsApplied,false);
+ assert.equal(q.netAreaM2,15);
+ assert.equal(q.skippedOpeningDeductions[0].reason,'missing-or-ambiguous-explicit-opening-width-height');
+});
+
+test('does not allow opening deductions to exceed remaining gross host wall area',()=>{
+ const props=(items)=>[{properties:items.map(([name,value])=>({name,value:{type:'IFCLENGTHMEASURE',value}}))}];
+ const inspection={lengthUnit:'m',elements:[
+  {entityId:331,guid:'wall-331',type:'IFCWALL',propertySets:props([['Length',2],['Height',2],['Thickness',0.2]]),voidOpenings:[{entityId:332,guid:'opening-332'}]},
+  {entityId:332,guid:'opening-332',type:'IFCOPENINGELEMENT',propertySets:props([['Width',3],['Height',2]])}
+ ],reportedQuantities:[]};
+ const q=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:331,guid:'wall-331'}],inspection}).rows[0].semanticTakeoff;
+ assert.equal(q.deductionsApplied,false);
+ assert.equal(q.netAreaM2,4);
+ assert.equal(q.skippedOpeningDeductions[0].reason,'opening-area-exceeds-remaining-host-wall-area');
+});
