@@ -109,3 +109,23 @@ test('normalizes IFC-reported length, area and volume quantities using reference
  assert.equal(byType.volume.normalizedUnit,'m³');
  assert.equal(byType.length.value,1250,'raw IFC quantity remains available');
 });
+
+test('normalizes IFC conversion-based length units from explicit SI conversion factors',()=>{
+ const body=[
+  "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);",
+  "#2=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);",
+  "#3=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(0.3048),#1);",
+  "#4=IFCCONVERSIONBASEDUNIT(#2,.LENGTHUNIT.,'FOOT',#3);",
+  "#5=IFCUNITASSIGNMENT((#4));",
+  "#6=IFCPROJECT('project-feet',$,'Project',$,$,$,$,$,#5);",
+  "#10=IFCWALL('wall-feet',$,'Wall',$,$,$,$,$,$);",
+  "#11=IFCRELDEFINESBYPROPERTIES('rel-feet',$,$,$,(#10),#20);",
+  "#20=IFCELEMENTQUANTITY('qto-feet',$,'BaseQuantities',$,$,(#21));",
+  "#21=IFCQUANTITYLENGTH('Length',$,$,10.,#4);"
+ ].join('\\n');
+ const r=inspectIfc(wrap(body));
+ assert.equal(r.lengthUnit,'m');
+ assert.equal(r.reportedQuantities[0].unitResolution,'resolved-si');
+ assert.equal(r.reportedQuantities[0].normalizedValue,3.048);
+ assert.equal(r.reportedQuantities[0].normalizedUnit,'m');
+});
