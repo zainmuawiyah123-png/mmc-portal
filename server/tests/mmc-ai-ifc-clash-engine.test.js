@@ -19,3 +19,21 @@ test('triangle-level cross-discipline clash rejects disjoint triangles in overla
  assert.equal(r.clashes.length,0);
  assert.equal(r.summary.broadPhaseElementPairs,1);
 });
+
+
+test('cross-model comparison does not confuse matching IFC ExpressIDs between separate files',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
+ const b=mesh(10,'IFCFLOWSEGMENT',[[0.5,0.5,-1],[0.5,0.5,1],[1.5,0.5,0]]);
+ const r=detectClashes([a],[b]);
+ assert.equal(r.clashes.length,1);
+ assert.equal(r.clashes[0].elementA.expressID,10);
+ assert.equal(r.clashes[0].elementB.expressID,10);
+});
+
+test('triangle-test hard cap stops both nested model loops and reports an incomplete scan',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
+ const b=mesh(20,'IFCFLOWSEGMENT',[[0.5,0.5,-1],[0.5,0.5,1],[1.5,0.5,0]]);
+ const r=detectClashes([a,a,a],[b,b,b],{maxTriangleTests:1000});
+ assert.equal(r.summary.triangleTests,1000);
+ assert.equal(r.summary.limited,true);
+});
