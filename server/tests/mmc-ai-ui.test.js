@@ -229,3 +229,13 @@ test('IFC analysis routes enforce project membership and active MMC AI entitleme
  assert.match(clashes,/member\(req\.params\.projectId,req\.user\)/);
  assert.match(clashes,/a\.id===b\.id/);
 });
+
+
+test('IFC geometry preview and analysis are protected as Professional-only compute operations',()=>{
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
+ const preview=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/ifc-preview'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/quantities'"));
+ assert.match(preview,/requireBimOperations\(req\.user\)/);
+ assert.match(routes,/p\.key='mmc_ai_professional'/);
+ assert.match(routes,/geometryCoordinateUnit/);
+ assert.match(routes,/sourceIfcLengthUnit/);
+});
