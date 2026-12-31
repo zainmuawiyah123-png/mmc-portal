@@ -72,6 +72,6 @@ test('bounds disjoint element-pair scans and marks result incomplete',()=>{
 test('bounds solid-containment ray work and flags an incomplete containment test',()=>{
  const outer=cubeMeshes(301,'IFCWALL',[0,0,0],[10,10,10]);
  const inner=cubeMeshes(302,'IFCFLOWSEGMENT',[2,2,2],[3,3,3]);
- const r=detectClashes(outer,inner,{maxContainmentRayTests:1000});
+ const r=detectClashes(outer,inner,{maxContainmentRayTests:1000,maxRayTests:1000});
  assert.equal(r.summary.limited,true);assert.equal(r.summary.containmentRayTests,0);
 });
