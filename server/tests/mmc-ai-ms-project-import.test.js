@@ -1,4 +1,5 @@
 'use strict';
+require('../src/routes/mmc-ai-ms-project'); // verifies route module loads
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {parseMspXml,parseMspDuration}=require('../src/routes/mmc-ai-ms-project');
