@@ -174,3 +174,20 @@ test('does not derive duct or pipe takeoff when explicit section dimensions are 
  const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:100,guid:'duct-100'}],inspection});
  assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
 });
+
+
+test('surfaces IFC void-opening evidence in semantic takeoff without silently deducting it',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:101,guid:'wall-with-opening',type:'IFCWALL',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:6}},
+  {name:'Height',value:{type:'IFCLENGTHMEASURE',value:3}},
+  {name:'Thickness',value:{type:'IFCLENGTHMEASURE',value:0.2}}
+ ]}],voidOpenings:[{entityId:102,guid:'opening-102',type:'IFCOPENINGELEMENT',name:'Door opening'}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:101,guid:'wall-with-opening'}],inspection});
+ const row=result.rows[0];
+ assert.equal(row.ifcVoidOpenings.length,1);
+ assert.equal(row.semanticTakeoff.grossAreaM2,18);
+ assert.equal(row.semanticTakeoff.openingCount,1);
+ assert.equal(row.semanticTakeoff.openingDeductionStatus,'reported-by-IFCRELVOIDSELEMENT-not-deducted');
+ assert.equal(row.semanticTakeoff.deductionsApplied,false);
+ assert.ok(row.semanticTakeoff.limitations.some(x=>x.includes('IFCRELVOIDSELEMENT')));
+});
