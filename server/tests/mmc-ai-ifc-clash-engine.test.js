@@ -89,3 +89,18 @@ test('bounds solid-containment ray work before point-in-solid iteration',()=>{
  const result=allVerticesInside(inner,outer,{maxRayTests:1});
  assert.equal(result.limited,true);assert.equal(result.inside,false);assert.equal(result.rayTests,0);
 });
+
+test('returns the exact coplanar triangle overlap polygon and area',()=>{
+ const a=[[0,0,0],[2,0,0],[0,2,0]],b=[[0.5,0.5,0],[1.5,0.5,0],[0.5,1.5,0]];
+ const evidence=triangleIntersectionEvidence(a,b);
+ assert.equal(evidence.geometryType,'coplanar-overlap-polygon');
+ assert.equal(evidence.points.length,3);
+ assert.ok(Math.abs(evidence.areaSquareMapUnits-0.5)<1e-8);
+ for(const p of evidence.points)assert.ok(Math.abs(p[2])<1e-8);
+});
+test('returns no coplanar overlap polygon for separated coplanar triangles',()=>{
+ const a=[[0,0,0],[1,0,0],[0,1,0]],b=[[2,2,0],[3,2,0],[2,3,0]];
+ const evidence=triangleIntersectionEvidence(a,b);
+ assert.equal(evidence.geometryType,'coplanar-touch-or-disjoint');
+ assert.deepEqual(evidence.points,[]);
+});
