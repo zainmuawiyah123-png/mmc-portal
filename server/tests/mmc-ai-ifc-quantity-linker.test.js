@@ -105,3 +105,35 @@ test('does not calculate slab takeoff without an explicit thickness',()=>{
  const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:94,guid:'slab-94',dimensions:[8,6,0.25]}],inspection});
  assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
 });
+
+test('derives conservative gross prismatic beam volume from explicit section dimensions',()=>{
+ const inspection={lengthUnit:'mm',elements:[{entityId:95,guid:'beam-95',type:'IFCBEAM',propertySets:[{name:'Pset_BeamCommon',properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:6000}},
+  {name:'Width',value:{type:'IFCLENGTHMEASURE',value:300}},
+  {name:'Height',value:{type:'IFCLENGTHMEASURE',value:500}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:95,guid:'beam-95'}],inspection});
+ const q=result.rows[0].semanticTakeoff;
+ assert.equal(q.status,'calculated-gross-prismatic-member-volume-only');
+ assert.equal(q.grossAreaM2,0.15);
+ assert.equal(q.grossVolumeM3,0.9);
+ assert.equal(q.reviewRequired,true);
+});
+test('derives conservative gross prismatic column volume from explicit section dimensions',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:96,guid:'column-96',type:'IFCCOLUMN',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:3.2}},
+  {name:'Width',value:{type:'IFCLENGTHMEASURE',value:0.4}},
+  {name:'Height',value:{type:'IFCLENGTHMEASURE',value:0.4}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:96,guid:'column-96'}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.grossAreaM2,0.16);
+ assert.equal(result.rows[0].semanticTakeoff.grossVolumeM3,0.512);
+});
+test('does not derive prismatic member quantities when section dimensions are incomplete',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:97,guid:'beam-97',type:'IFCBEAM',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:6}},
+  {name:'Width',value:{type:'IFCLENGTHMEASURE',value:0.3}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:97,guid:'beam-97',volume:0.8}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
+});
