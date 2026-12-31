@@ -30,14 +30,32 @@ test('extracts IFC reported physical quantities using schema-specific value attr
 });
 
 test('reads SI length units from parsed IFC records and handles absent prefixes',()=>{
- const mm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\\n#3=IFCPROJECT('project-mm',$,'Project',$,$,$,$,$,#2);"));
- const cm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\\n#3=IFCPROJECT('project-cm',$,'Project',$,$,$,$,$,#2);"));
- const m=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\\n#3=IFCPROJECT('project-m',$,'Project',$,$,$,$,$,#2);"));
+ const mm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n#3=IFCPROJECT('project-mm',$,'Project',$,$,$,$,$,#2);"));
+ const cm=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n#3=IFCPROJECT('project-cm',$,'Project',$,$,$,$,$,#2);"));
+ const m=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCUNITASSIGNMENT((#1));\n#3=IFCPROJECT('project-m',$,'Project',$,$,$,$,$,#2);"));
  assert.equal(mm.lengthUnit,'mm');assert.equal(cm.lengthUnit,'cm');assert.equal(m.lengthUnit,'m');
- const area=inspectIfc(wrap("#1=IFCSIUNIT(*,.AREAUNIT.,.MILLI.,.SQUARE_METRE.);\\n#2=IFCUNITASSIGNMENT((#1));\\n#3=IFCPROJECT('project-area',$,'Project',$,$,$,$,$,#2);"));
- const volume=inspectIfc(wrap("#1=IFCSIUNIT(*,.VOLUMEUNIT.,.MILLI.,.CUBIC_METRE.);\\n#2=IFCUNITASSIGNMENT((#1));\\n#3=IFCPROJECT('project-volume',$,'Project',$,$,$,$,$,#2);"));
- assert.equal(area.reportedQuantities.length,0);
- assert.equal(volume.reportedQuantities.length,0);
+ const area=inspectIfc(wrap([
+  "#1=IFCSIUNIT(*,.AREAUNIT.,.MILLI.,.SQUARE_METRE.);",
+  "#2=IFCUNITASSIGNMENT((#1));",
+  "#3=IFCPROJECT('project-area',$,'Project',$,$,$,$,$,#2);",
+  "#4=IFCWALL('wall-area',$,'Wall',$,$,$,$,$,$);",
+  "#5=IFCRELDEFINESBYPROPERTIES('rel-area',$,$,$,(#4),#6);",
+  "#6=IFCELEMENTQUANTITY('qto-area',$,'BaseQuantities',$,$,(#7));",
+  "#7=IFCQUANTITYAREA('NetArea',$,$,2500000.,#1);"
+ ].join('\\n')));
+ const volume=inspectIfc(wrap([
+  "#1=IFCSIUNIT(*,.VOLUMEUNIT.,.MILLI.,.CUBIC_METRE.);",
+  "#2=IFCUNITASSIGNMENT((#1));",
+  "#3=IFCPROJECT('project-volume',$,'Project',$,$,$,$,$,#2);",
+  "#4=IFCWALL('wall-volume',$,'Wall',$,$,$,$,$,$);",
+  "#5=IFCRELDEFINESBYPROPERTIES('rel-volume',$,$,$,(#4),#6);",
+  "#6=IFCELEMENTQUANTITY('qto-volume',$,'BaseQuantities',$,$,(#7));",
+  "#7=IFCQUANTITYVOLUME('NetVolume',$,$,3000000000.,#1);"
+ ].join('\\n')));
+ assert.equal(area.reportedQuantities[0].normalizedUnit,'m²');
+ assert.equal(area.reportedQuantities[0].normalizedValue,2.5);
+ assert.equal(volume.reportedQuantities[0].normalizedUnit,'m³');
+ assert.equal(volume.reportedQuantities[0].normalizedValue,3);
 
 });
 
