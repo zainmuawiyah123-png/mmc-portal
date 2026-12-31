@@ -58,7 +58,7 @@ function cubeMeshes(id,type,min,max){const [x0,y0,z0]=min,[x1,y1,z1]=max;const v
 test('detects one closed solid fully contained inside another without surface intersection',()=>{
  const outer=cubeMeshes(101,'IFCWALL',[0,0,0],[10,10,10]),inner=cubeMeshes(202,'IFCFLOWSEGMENT',[2,2,2],[3,3,3]);
  const r=detectClashes(outer,inner);
- assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'solid-containment');assert.equal(r.clashes[0].elementA.expressID,101);assert.equal(r.clashes[0].elementB.expressID,202);
+ assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'solid-containment');assert.equal(r.clashes[0].elementA.expressID,101);assert.equal(r.clashes[0].elementB.expressID,202);assert.deepEqual(r.clashes[0].containmentEvidence,{tested:true,containedElement:'B',containerElement:'A',rayTests:r.clashes[0].containmentEvidence.rayTests,method:'closed-mesh vertex-in-solid ray test'});assert.ok(r.clashes[0].containmentEvidence.rayTests>0);assert.equal(r.clashes[0].containmentEvidence.limited,undefined);
 });
 test('aggregates repeated geometry fragments into a single element pair',()=>{
  const a=cubeMeshes(101,'IFCWALL',[0,0,0],[2,2,2]),b=cubeMeshes(202,'IFCFLOWSEGMENT',[1,1,1],[3,3,3]);
