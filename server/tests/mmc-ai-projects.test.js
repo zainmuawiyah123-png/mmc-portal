@@ -58,6 +58,7 @@ test.after(async()=>{if(server)await new Promise(r=>server.close(r));closeDB();f
 
 test('MMC AI project membership isolates projects and enforces viewer permissions',async()=>{
  const userA=await register('ai-owner'),userB=await register('ai-outsider'),userC=await register('ai-viewer');
+ require('../src/db').getDB().prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at) VALUES(?,?,'mmc_ai_standard','active','manual',unixepoch())").run('sub_test_'+userA,userA);
  const created=await call('ai-owner','POST','/api/mmc-ai/projects',{name:'Project Alpha',country:'JO',currency:'JOD'});
  assert.equal(created.status,201,JSON.stringify(created.data));
  const projectId=created.data.project.project_id||created.data.project.id;
@@ -170,7 +171,7 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  const ifcBytes=Buffer.from('ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((\'ViewDefinition [CoordinationView]\'),\'2;1\');\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;');
  const ifcModel=await uploadBimModel('ai-owner',projectId,'coordination.ifc',ifcBytes,{modelReference:'IFC-COORD-R01',discipline:'structural'});assert.equal(ifcModel.status,201,JSON.stringify(ifcModel.data));assert.equal(ifcModel.data.model.model_format,'ifc');
  const modelList=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelList.status,200);assert.equal(modelList.data.summary.ifc,1);
- const modelDownload=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+ifcModel.data.model.id+'/download',{headers:{Cookie:jar['ai-owner']}});assert.equal(modelDownload.status,403);
+ const modelDownload=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+ifcModel.data.model.id+'/download',{headers:{Cookie:jar['ai-owner']}});assert.equal(modelDownload.status,200);assert.deepEqual(Buffer.from(await modelDownload.arrayBuffer()),ifcBytes);
   const inspectBytes=Buffer.from(`ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCPROJECT('project-guid',$,'Test project',$,$,$,$,$,$);\n#3=IFCWALL('wall-guid',$,'External wall',$,$,$,$,$);\n#4=IFCSLAB('slab-guid',$,'Ground slab',$,$,$,$,$);\nENDSEC;\nEND-ISO-10303-21;`);
  const inspectModel=await uploadBimModel('ai-owner',projectId,'inspection.ifc',inspectBytes,{modelReference:'IFC-INSPECT-01'});assert.equal(inspectModel.status,201,JSON.stringify(inspectModel.data));
  const inspect=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+inspectModel.data.model.id+'/inspect');assert.equal(inspect.status,200,JSON.stringify(inspect.data));assert.equal(inspect.data.inspection.schema,'IFC4');assert.equal(inspect.data.inspection.buildingElementCount,2);assert.equal(inspect.data.inspection.lengthUnit,'m');assert.equal(inspect.data.inspection.records,4);
@@ -179,7 +180,7 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  const modelOutsider=await call('ai-outsider','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelOutsider.status,404); const glbBytes=makeGlb();
  const glbModel=await uploadBimModel('ai-owner',projectId,'coordination.glb',glbBytes,{modelReference:'GLB-COORD-R01'});assert.equal(glbModel.status,201,JSON.stringify(glbModel.data));assert.equal(glbModel.data.model.model_format,'glb');
  const modelList2=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelList2.data.summary.glb,1);
- const glbPreview=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download?inline=1',{headers:{Cookie:jar['ai-owner']}});assert.equal(glbPreview.status,403);const geometryPreview=await call('ai-viewer','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/preview-geometry');assert.equal(geometryPreview.status,200,JSON.stringify(geometryPreview.data));assert.equal(geometryPreview.data.preview.summary.triangleCount,1);assert.equal(geometryPreview.data.preview.reduced,true);const viewerOriginal=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download',{headers:{Cookie:jar['ai-viewer']}});assert.equal(viewerOriginal.status,403);
+ const glbPreview=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download?inline=1',{headers:{Cookie:jar['ai-owner']}});assert.equal(glbPreview.status,200);assert.match(glbPreview.headers.get('content-disposition'),/^inline;/);assert.deepEqual(Buffer.from(await glbPreview.arrayBuffer()),glbBytes);const geometryPreview=await call('ai-viewer','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/preview-geometry');assert.equal(geometryPreview.status,200,JSON.stringify(geometryPreview.data));assert.equal(geometryPreview.data.preview.summary.triangleCount,1);assert.equal(geometryPreview.data.preview.reduced,true);const viewerOriginal=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download',{headers:{Cookie:jar['ai-viewer']}});assert.equal(viewerOriginal.status,403);
 
  const bimList=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/issues');assert.equal(bimList.status,200);assert.equal(bimList.data.summary.high,1);
  const bimViewer=await call('ai-viewer','POST','/api/mmc-ai/projects/'+projectId+'/bim/issues',{title:'Viewer not permitted',description:'This should be rejected'});assert.equal(bimViewer.status,403);
@@ -214,7 +215,9 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  assert.equal(docs.status,200);assert.equal(docs.data.documents.length,2);
  const docId=goodPdf.data.document.id;
  const ownerDownload=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/documents/'+docId+'/download',{headers:{Cookie:jar['ai-owner']}});
- assert.equal(ownerDownload.status,403);
+ assert.equal(ownerDownload.status,200);
+ assert.equal(ownerDownload.headers.get('content-length'),String(goodPdf.data.document.size_bytes));
+ assert.match(await ownerDownload.text(),/^%PDF-1\.4/);
  const viewerDownload=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/documents/'+docId+'/download',{headers:{Cookie:jar['ai-viewer']}});
  assert.equal(viewerDownload.status,403);
 
