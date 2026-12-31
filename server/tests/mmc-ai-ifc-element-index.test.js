@@ -17,7 +17,7 @@ test('extracts IFC reported physical quantities using schema-specific value attr
  "#24=IFCQUANTITYCOUNT('Count',$,4,$);",
  "#25=IFCQUANTITYWEIGHT('Weight',$,$,900.0,$);",
  "#26=IFCQUANTITYTIME('Time',$,$,3.5,$);"
- ].join('\\n');
+ ].join('\n');
  const r=inspectIfc(wrap(body));
  assert.equal(r.reportedQuantities.length,6);
  const byType=Object.fromEntries(r.reportedQuantities.map(q=>[q.quantityType,q]));
