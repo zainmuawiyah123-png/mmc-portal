@@ -20,6 +20,11 @@ function membership(projectId,userId) {
     WHERE m.project_id=? AND m.user_id=?`).get(projectId,userId) || null;
 }
 function requireMember(req) {
+  if(req.user.role==='admin') {
+    const p=getDB().prepare('SELECT id AS project_id,created_by AS user_id,\'owner\' AS role,name,description,country,currency,status,created_by,created_at,updated_at FROM ai_projects WHERE id=?').get(req.params.projectId);
+    if(p && p.status==='active') return p;
+    throw E.notFound('المشروع غير موجود.');
+  }
   const m=membership(req.params.projectId,req.user.id);
   if(!m) throw E.notFound('المشروع غير موجود.');
   if(m.status!=='active') throw E.notFound('المشروع غير موجود.');
@@ -36,9 +41,12 @@ function audit(db,projectId,userId,action,entityType,entityId,detail) {
 }
 
 router.get('/projects',wrap(async(req,res)=>{
-  const rows=getDB().prepare(`SELECT p.id,p.name,p.description,p.country,p.currency,p.status,p.created_by,p.created_at,p.updated_at,m.role
-    FROM ai_projects p JOIN ai_project_members m ON m.project_id=p.id
-    WHERE m.user_id=? ORDER BY p.updated_at DESC`).all(req.user.id);
+  const rows=req.user.role==='admin'
+    ? getDB().prepare(`SELECT p.id,p.name,p.description,p.country,p.currency,p.status,p.created_by,p.created_at,p.updated_at,'owner' AS role
+        FROM ai_projects p ORDER BY p.updated_at DESC`).all()
+    : getDB().prepare(`SELECT p.id,p.name,p.description,p.country,p.currency,p.status,p.created_by,p.created_at,p.updated_at,m.role
+        FROM ai_projects p JOIN ai_project_members m ON m.project_id=p.id
+        WHERE m.user_id=? ORDER BY p.updated_at DESC`).all(req.user.id);
   res.setHeader('Cache-Control','no-store');
   res.json({projects:rows});
 }));
