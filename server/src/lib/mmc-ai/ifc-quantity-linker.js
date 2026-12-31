@@ -16,11 +16,18 @@ function explicitLengthProperty(element, aliases) {
       if (!aliases.includes(name)) continue;
       const value = property.value;
       if (!value || typeof value !== 'object' || !/LENGTHMEASURE$/i.test(String(value.type || ''))) continue;
+      // A property-level unit override must be resolved explicitly; never
+      // silently interpret it using the project's default length unit.
+      if (property.unitRef !== null && property.unitRef !== undefined) {
+        matches.push({ name: property.name, invalidUnitOverride: true, unitRef: property.unitRef, propertySet: set.name || null });
+        continue;
+      }
       const numeric = Number(value.value);
       if (Number.isFinite(numeric) && numeric > 0) matches.push({ name: property.name, value: numeric, propertySet: set.name || null });
     }
   }
   if (!matches.length) return { value: null, reason: 'missing-explicit-length-property' };
+  if (matches.some(x => x.invalidUnitOverride)) return { value: null, reason: 'unresolved-property-unit-override', matches };
   const distinct = [...new Set(matches.map(x => x.value))];
   if (distinct.length !== 1) return { value: null, reason: 'conflicting-explicit-length-properties', matches };
   return { value: distinct[0], evidence: matches };
