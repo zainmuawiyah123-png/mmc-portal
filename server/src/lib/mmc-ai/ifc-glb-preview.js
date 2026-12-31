@@ -7,7 +7,7 @@
 const MAX_TRIANGLES=200000, MAX_GEOMETRIES=30000, MAX_OUTPUT_BYTES=64*1024*1024;
 let apiPromise;
 async function getApi(){
- if(!apiPromise) apiPromise=(async()=>{const WebIFC=require('web-ifc/web-ifc-api.js');const api=new WebIFC.IfcAPI();await api.Init();return api;})();
+ if(!apiPromise) apiPromise=(async()=>{const WebIFC=require('web-ifc');const api=new WebIFC.IfcAPI();await api.Init();return api;})();
  return apiPromise;
 }
 function align4(n){return (n+3)&~3;}
