@@ -947,7 +947,7 @@ const loginLink=document.getElementById('mmcDemoLogin');
    }
    // The content wrapper itself remains visible; its only visible branch is the target path.
   }
-  main.querySelectorAll('.nav a[href^="#"]').forEach(a=>{
+  document.querySelectorAll('.sidebar .nav a[href^="#"]').forEach(a=>{
    const link=resolve(a.getAttribute('href').slice(1));
    a.classList.toggle('active',link===key);
   });
