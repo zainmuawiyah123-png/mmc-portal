@@ -285,7 +285,8 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
      <label style="display:flex;align-items:center;gap:8px;font-size:12px"><input id="msProjectEnabled" type="checkbox"> Enable MS Project XML exchange</label>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="msProjectSave" type="button" class="btn">Save Integration Settings</button><button id="msProjectPreview" type="button" class="btn">Validate Schedule</button><button id="msProjectExport" type="button" class="btn primary">Export MS Project XML</button></div>
-    <div id="msProjectReport" class="note" aria-live="polite" style="white-space:pre-wrap;margin-top:9px">Select a project to load integration settings.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:9px"><input id="msProjectImportFile" type="file" accept=".xml,application/xml,text/xml" style="max-width:260px"><button id="msProjectImport" type="button" class="btn">Import XML into MMC</button></div>
+   <div id="msProjectReport" class="note" aria-live="polite" style="white-space:pre-wrap;margin-top:9px">Select a project to load integration settings.</div>
    </section>
    <section id="primaveraIntegration" style="margin:0 0 14px;padding:14px;border:1px solid #34516e;border-radius:10px;background:#10243d">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><strong>Primavera P6 Professional · Integration</strong><span id="primaveraStatus" class="note">File-based · Not connected</span></div>
@@ -1346,6 +1347,20 @@ pdfTake.type='button';pdfTake.textContent='PDF Concrete + Rebar Takeoff (Pilot)'
  async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',...options});const d=await r.json().catch(()=>({message:'Invalid server response'}));if(!r.ok)throw new Error(d.message||d.error?.message||('HTTP '+r.status));return d;}
  async function load(){const id=project();if(!id)return;try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/ms-project');const x=d.integration;el('msProjectName').value=x.externalProjectName||'';el('msProjectUid').value=x.externalProjectUid||'';el('msProjectMode').value=x.syncMode||'manual';el('msProjectEnabled').checked=!!x.enabled;status.textContent='File-based · Not connected · '+x.linkedActivities+' mapped';report.textContent='Microsoft Project XML exchange settings loaded. Live desktop connection: not available.';}catch(e){report.textContent=e.message;}}
  window.addEventListener('mmc-project-selected',load);el('msProjectSave')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/ms-project',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:el('msProjectEnabled').checked,externalProjectName:el('msProjectName').value,externalProjectUid:el('msProjectUid').value,syncMode:el('msProjectMode').value})});report.textContent='Settings saved. File-based integration is not a live connection.';status.textContent='File-based · Not connected';}catch(e){report.textContent=e.message;}});
+
+ el('msProjectImport')?.addEventListener('click',async()=>{
+  try{
+   const id=project(),file=el('msProjectImportFile')?.files?.[0];
+   if(!id)throw new Error('Select a project first.');
+   if(!file)throw new Error('Choose an MS Project XML file first.');
+   const form=new FormData();form.append('file',file);
+   const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/ms-project/import',{method:'POST',credentials:'same-origin',body:form});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(d?.error?.message||d?.message||('Import failed (HTTP '+r.status+').'));
+   report.textContent='Imported '+d.imported+' activities. '+d.notice;
+   window.dispatchEvent(new CustomEvent('mmc-project-selected',{detail:{projectId:id}}));
+  }catch(e){report.textContent=e.message;}
+ });
  el('msProjectPreview')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/ms-project/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});report.textContent='Validation: '+d.summary.ready+'/'+d.summary.activities+' ready · Blockers: '+d.summary.blockers+' · Warnings: '+d.summary.warnings+'\n'+[...d.blockers,...d.warnings].map(x=>x.message).join('\n');el('msProjectExport').disabled=!d.exportAvailable;}catch(e){report.textContent=e.message;el('msProjectExport').disabled=true;}});
  el('msProjectExport')?.addEventListener('click',async()=>{try{const id=project();if(!id)throw new Error('Select a project first.');const r=await fetch('/api/mmc-ai/projects/'+encodeURIComponent(id)+'/ms-project/export',{method:'POST',credentials:'same-origin'});if(!r.ok){const raw=await r.text();let d={};try{d=JSON.parse(raw);}catch{}const message=d?.error?.message||d?.message||('XML export failed (HTTP '+r.status+').');const code=d?.error?.code||'';throw new Error((code?code+': ':'')+message);}const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mmc-ms-project.xml';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);report.textContent='XML file generated from approved MMC activities. Open it in Microsoft Project and review the imported programme.';}catch(e){report.textContent=e.message;}});
  const projectSelect=el('projectSelect');
