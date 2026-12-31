@@ -38,7 +38,7 @@ router.get('/projects/:projectId/bim/clash-matrix',wrap(async(req,res)=>{
   const engine=require('../lib/mmc-ai/ifc-clash-engine'),registration=require('../lib/mmc-ai/ifc-coordinate-registration');
   const clearanceMeters=req.query.clearanceMeters===undefined?0:Number(req.query.clearanceMeters);
   result=await require('../lib/mmc-ai/ifc-clash-matrix').detectDisciplineClashMatrix({
-   models,buffers,clearanceMeters,
+   models:models.map(model=>({...model,discipline:String(model.discipline||'').toLowerCase()==='architectural'?'architecture':model.discipline})),buffers,clearanceMeters,
    convertIfcToGlb:require('../lib/mmc-ai/ifc-glb-preview').convertIfcToGlb,
    detectClashes:engine.detectClashes,
    assertSharedCoordinateReference:registration.assertSharedCoordinateReference,
