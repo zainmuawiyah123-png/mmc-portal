@@ -48,6 +48,7 @@ const mmcAiPublicPreviewRoutes = require('./routes/mmc-ai-public-preview');
 const mmcAiBoqRoutes = require('./routes/mmc-ai-boq');
 const mmcAiScheduleRoutes = require('./routes/mmc-ai-schedule');
 const mmcAiPrimaveraRoutes = require('./routes/mmc-ai-primavera');
+const mmcAiMsProjectRoutes = require('./routes/mmc-ai-ms-project');
 const mmcAiContractManagementRoutes = require('./routes/mmc-ai-contract-management');
 const mmcAiCorrespondenceRoutes = require('./routes/mmc-ai-correspondence');
 const mmcAiRiskRoutes = require('./routes/mmc-ai-risks');
@@ -190,6 +191,7 @@ function createApp() {
   app.use('/api/mmc-ai', mmcAiBoqRoutes);
   app.use('/api/mmc-ai', mmcAiScheduleRoutes);
   app.use('/api/mmc-ai', mmcAiPrimaveraRoutes);
+  app.use('/api/mmc-ai', mmcAiMsProjectRoutes);
   app.use('/api/mmc-ai', mmcAiContractManagementRoutes);
   app.use('/api/mmc-ai', mmcAiCorrespondenceRoutes);
   app.use('/api/mmc-ai', mmcAiRiskRoutes);
