@@ -60,6 +60,25 @@ test('detects one closed solid fully contained inside another without surface in
  const r=detectClashes(outer,inner);
  assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'solid-containment');assert.equal(r.clashes[0].elementA.expressID,101);assert.equal(r.clashes[0].elementB.expressID,202);assert.deepEqual(r.clashes[0].containmentEvidence,{tested:true,containedElement:'B',containerElement:'A',rayTests:r.clashes[0].containmentEvidence.rayTests,method:'closed-mesh vertex-in-solid ray test'});assert.ok(r.clashes[0].containmentEvidence.rayTests>0);assert.equal(r.clashes[0].containmentEvidence.limited,undefined);
 });
+test('rejects IFC clash geometry with out-of-range triangle indices',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
+ a.indices=new Uint32Array([0,1,9]);
+ assert.throws(()=>detectClashes([a],[]),/out-of-range triangle index/);
+});
+test('rejects non-finite IFC clash vertex coordinates',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
+ a.positions[4]=Number.NaN;
+ assert.throws(()=>detectClashes([a],[]),/non-finite vertex coordinates/);
+});
+test('recomputes broad-phase bounds from vertices instead of trusting stale converter bounds',()=>{
+ const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
+ const b=mesh(20,'IFCFLOWSEGMENT',[[0.5,0.5,-1],[0.5,0.5,1],[1.5,0.5,0]]);
+ a.min=[100,100,100];a.max=[101,101,101];
+ b.min=[200,200,200];b.max=[201,201,201];
+ const result=detectClashes([a],[b]);
+ assert.equal(result.clashes.length,1);
+ assert.equal(result.clashes[0].classification,'surface-intersection');
+});
 test('aggregates repeated geometry fragments into a single element pair',()=>{
  const a=cubeMeshes(101,'IFCWALL',[0,0,0],[2,2,2]),b=cubeMeshes(202,'IFCFLOWSEGMENT',[1,1,1],[3,3,3]);
  const r=detectClashes(a,b);assert.equal(r.clashes.length,1);assert.equal(r.clashes[0].classification,'surface-intersection');
