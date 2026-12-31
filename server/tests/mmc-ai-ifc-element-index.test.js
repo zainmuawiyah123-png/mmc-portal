@@ -38,7 +38,7 @@ test('targeted element lookup resolves IFC product records outside the quantity 
  const body=[
  "#1=IFCDISTRIBUTIONPORT('distribution-guid',$,'Air terminal',$,'Supply terminal',$,$,'AT-01',.NOTDEFINED.);",
  "#2=IFCSPACE('space-guid',$,'Room 01',$,$,$,$,$,.INTERNAL.,$);"
- ].join('\\n');
+ ].join('\n');
  const r=inspectIfc(wrap(body),{elementId:1});
  assert.equal(r.elements.length,1);
  assert.equal(r.elements[0].entityId,1);
