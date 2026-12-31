@@ -34,19 +34,22 @@ function explicitLengthProperty(element, aliases) {
 }
 
 function deriveConservativeSemanticTakeoff(element, inspection) {
-  if (!element || !['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB'].includes(element.type)) return null;
+  if (!element || !['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB', 'IFCBEAM', 'IFCCOLUMN'].includes(element.type)) return null;
   const isSlab = element.type === 'IFCSLAB';
-  const ruleId = isSlab ? 'CONCRETE-SLAB-GROSS-DIMENSIONS' : 'MASONRY-WALL-GROSS-DIMENSIONS';
+  const isBeam = element.type === 'IFCBEAM';
+  const isColumn = element.type === 'IFCCOLUMN';
+  const isFrameMember = isBeam || isColumn;
+  const ruleId = isSlab ? 'CONCRETE-SLAB-GROSS-DIMENSIONS' : isBeam ? 'STRUCTURAL-BEAM-GROSS-PRISM' : isColumn ? 'STRUCTURAL-COLUMN-GROSS-PRISM' : 'MASONRY-WALL-GROSS-DIMENSIONS';
   const unit = String(inspection.lengthUnit || '').toLowerCase();
   const factor = LENGTH_TO_METRES[unit];
   if (!factor) return { status: 'not-calculated-unsupported-project-length-unit', ruleId, reviewRequired: true };
-  const first = isSlab
-    ? explicitLengthProperty(element, ['length', 'overalllength', 'slablength'])
-    : explicitLengthProperty(element, ['length', 'overalllength', 'walllength']);
-  const second = isSlab
-    ? explicitLengthProperty(element, ['width', 'overallwidth', 'slabwidth'])
+  const first = explicitLengthProperty(element, ['length', 'overalllength', isSlab ? 'slablength' : 'walllength']);
+  const second = isSlab || isFrameMember
+    ? explicitLengthProperty(element, ['width', 'overallwidth', isSlab ? 'slabwidth' : 'crosssectionwidth'])
     : explicitLengthProperty(element, ['height', 'overallheight', 'wallheight']);
-  const thickness = explicitLengthProperty(element, ['thickness', 'nominalthickness']);
+  const thickness = isFrameMember
+    ? explicitLengthProperty(element, ['height', 'overallheight', 'depth', 'crosssectionheight'])
+    : explicitLengthProperty(element, ['thickness', 'nominalthickness']);
   const missing = [first, second, thickness].filter(x => !x.value);
   if (missing.length) return {
     status: 'not-calculated-insufficient-explicit-dimensions',
@@ -58,22 +61,33 @@ function deriveConservativeSemanticTakeoff(element, inspection) {
   const grossAreaM2 = firstM * secondM, grossVolumeM3 = grossAreaM2 * thicknessM;
   const labels = isSlab
     ? { first: 'length', second: 'width', area: 'Gross slab plan area' }
-    : { first: 'length', second: 'height', area: 'Gross wall face area' };
+    : isFrameMember
+      ? { first: 'length', second: 'crossSectionWidth', area: 'Gross member cross-section area' }
+      : { first: 'length', second: 'height', area: 'Gross wall face area' };
+  const status = isSlab
+    ? 'calculated-gross-slab-only-openings-and-voids-not-deducted'
+    : isFrameMember
+      ? 'calculated-gross-prismatic-member-volume-only'
+      : 'calculated-gross-only-opening-deductions-not-applied';
   return {
-    status: isSlab ? 'calculated-gross-slab-only-openings-and-voids-not-deducted' : 'calculated-gross-only-opening-deductions-not-applied',
-    method: isSlab ? 'ifc-explicit-slab-length-width-thickness' : 'ifc-explicit-wall-length-height-thickness',
+    status,
+    method: isSlab ? 'ifc-explicit-slab-length-width-thickness' : isFrameMember ? 'ifc-explicit-member-length-width-depth' : 'ifc-explicit-wall-length-height-thickness',
     ruleId,
     ruleVersion: '1.0',
-    formula: labels.area + ' = explicit IFC ' + labels.first + ' × explicit IFC ' + labels.second + '; gross volume = gross area × explicit thickness',
+    formula: isFrameMember
+      ? 'Gross prismatic volume = explicit IFC length × cross-section width × cross-section depth'
+      : labels.area + ' = explicit IFC ' + labels.first + ' × explicit IFC ' + labels.second + '; gross volume = gross area × explicit thickness',
     inputs: { [labels.first + 'M']: firstM, [labels.second + 'M']: secondM, thicknessM, sourceLengthUnit: unit },
     grossAreaM2: Number(grossAreaM2.toFixed(6)),
     grossVolumeM3: Number(grossVolumeM3.toFixed(6)),
     deductionsApplied: false,
     evidence: { [labels.first]: first.evidence, [labels.second]: second.evidence, thickness: thickness.evidence },
     reviewRequired: true,
-    limitations: isSlab
-      ? ['Openings, shafts, recesses, edge thickenings and slope corrections are not deducted or added.', 'Confirm structural measurement rules and property semantics before BOQ use.']
-      : ['Opening deductions are not applied; this is gross geometry only.', 'Confirm the property semantics and contract measurement rules before BOQ use.']
+    limitations: isFrameMember
+      ? ['Assumes a constant rectangular prismatic section; tapers, haunches, camber, reinforcement and connection volumes are not modelled.', 'Confirm IFC property semantics and structural measurement rules before BOQ use.']
+      : isSlab
+        ? ['Openings, shafts, recesses, edge thickenings and slope corrections are not deducted or added.', 'Confirm structural measurement rules and property semantics before BOQ use.']
+        : ['Opening deductions are not applied; this is gross geometry only.', 'Confirm the property semantics and contract measurement rules before BOQ use.']
   };
 }
 
