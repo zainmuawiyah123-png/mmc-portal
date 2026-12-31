@@ -220,7 +220,7 @@ test('IFC BIM workspace exposes real geometry preview, geometry quantities and c
 test('IFC analysis routes enforce project membership and active MMC AI entitlement',()=>{
  const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
  assert.match(routes,/function requireBimOperations\(user\)/);
- assert.match(routes,/A\.hasActivePaidSubscription\(user\.id,'mmc_ai'\)/);
+ assert.match(routes,/p\.key='mmc_ai_professional'/);
  const quantities=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/quantities'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/clashes/:otherModelId'"));
  const clashes=routes.slice(routes.indexOf("'/projects/:projectId/bim/models/:modelId/clashes/:otherModelId'"),routes.indexOf("'/projects/:projectId/bim/models/:modelId/download'"));
  assert.match(quantities,/requireBimOperations\(req\.user\)/);
