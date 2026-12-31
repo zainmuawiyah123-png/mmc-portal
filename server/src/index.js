@@ -190,7 +190,7 @@ function createApp() {
   app.use('/api/mmc-ai', mmcAiBoqRoutes);
   app.use('/api/mmc-ai', mmcAiScheduleRoutes);
   app.use('/api/mmc-ai', mmcAiPrimaveraRoutes);
-  app.use('/api/mmc-ai', mmcAiContractManagementRoutes.router || mmcAiContractManagementRoutes);
+  app.use('/api/mmc-ai', mmcAiContractManagementRoutes);
   app.use('/api/mmc-ai', mmcAiCorrespondenceRoutes);
   app.use('/api/mmc-ai', mmcAiRiskRoutes);
   app.use('/api/mmc-ai', mmcAiContractEventRoutes.router);
