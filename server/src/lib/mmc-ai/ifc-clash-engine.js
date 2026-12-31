@@ -78,7 +78,16 @@ function triangleIntersection(a,b){
 function triangleBounds(t){return [0,1,2].map(k=>[Math.min(t[0][k],t[1][k],t[2][k]),Math.max(t[0][k],t[1][k],t[2][k])]);}
 function aggregateElements(meshes){
  const groups=new Map();
- for(const m of meshes){let g=groups.get(m.expressID);if(!g){g={expressID:m.expressID,guid:m.guid||null,type:m.type,name:m.name,parts:[],vertexCount:0,indexCount:0,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};groups.set(m.expressID,g);}g.guid=g.guid||m.guid||null;g.parts.push(m);g.vertexCount+=m.positions.length/3;g.indexCount+=m.indices.length;for(let k=0;k<3;k++){g.min[k]=Math.min(g.min[k],m.min[k]);g.max[k]=Math.max(g.max[k],m.max[k]);}}
+ for(const m of meshes){
+  if(!Number.isSafeInteger(m.expressID)||m.expressID<=0)throw new TypeError('Every IFC geometry fragment must have a positive ExpressID.');
+  if(!m.positions||!m.indices||!Array.isArray(m.min)||!Array.isArray(m.max)||m.min.length!==3||m.max.length!==3)throw new TypeError('IFC geometry fragment is missing positions, indices or 3D bounds.');
+  let g=groups.get(m.expressID);
+  if(!g){g={expressID:m.expressID,guid:m.guid||null,type:m.type,name:m.name,parts:[],vertexCount:0,indexCount:0,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};groups.set(m.expressID,g);}
+  if(g.guid&&m.guid&&g.guid!==m.guid)throw new Error('IFC element GlobalId is inconsistent across clash geometry fragments.');
+  if(g.type&&m.type&&g.type!==m.type)throw new Error('IFC element type is inconsistent across clash geometry fragments.');
+  g.guid=g.guid||m.guid||null;g.parts.push(m);g.vertexCount+=m.positions.length/3;g.indexCount+=m.indices.length;
+  for(let k=0;k<3;k++){if(!Number.isFinite(m.min[k])||!Number.isFinite(m.max[k])||m.min[k]>m.max[k])throw new TypeError('IFC geometry fragment has invalid 3D bounds.');g.min[k]=Math.min(g.min[k],m.min[k]);g.max[k]=Math.max(g.max[k],m.max[k]);}
+ }
  return [...groups.values()].map(g=>{const positions=new Float64Array(g.vertexCount*3),indices=new Uint32Array(g.indexCount);let po=0,io=0,vo=0;for(const p of g.parts){positions.set(p.positions,po);po+=p.positions.length;for(let i=0;i<p.indices.length;i++)indices[io++]=p.indices[i]+vo;vo+=p.positions.length/3;}return {...g,positions,indices,bounds:g.min.map((v,k)=>[v,g.max[k]]),closed:closedMesh(positions,indices)};});
 }
 function closedMesh(positions,indices){
