@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {detectClashes}=require('../src/lib/mmc-ai/ifc-clash-engine');
+const {detectClashes,allVerticesInside}=require('../src/lib/mmc-ai/ifc-clash-engine');
 function mesh(expressID,type,points){const positions=new Float32Array(points.flat()),indices=new Uint32Array([0,1,2]);return {expressID,type,name:type,positions,indices,min:[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.min(...points.map(p=>p[2]))],max:[Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1])),Math.max(...points.map(p=>p[2]))]};}
 test('triangle-level cross-discipline clash detects intersecting surfaces',()=>{
  const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
@@ -69,9 +69,9 @@ test('bounds disjoint element-pair scans and marks result incomplete',()=>{
  const r=detectClashes(a,b,{maxElementComparisons:1000});
  assert.equal(r.summary.elementComparisons,1000);assert.equal(r.summary.limited,true);assert.equal(r.clashes.length,0);
 });
-test('bounds solid-containment ray work and flags an incomplete containment test',()=>{
- const outer=cubeMeshes(301,'IFCWALL',[0,0,0],[10,10,10]);
- const inner=cubeMeshes(302,'IFCFLOWSEGMENT',[2,2,2],[3,3,3]);
- const r=detectClashes(outer,inner,{maxContainmentRayTests:1000,maxRayTests:1});
- assert.equal(r.summary.limited,true);assert.equal(r.summary.containmentRayTests,0);
+test('bounds solid-containment ray work before point-in-solid iteration',()=>{
+ const inner={positions:new Float32Array(36),indices:new Uint32Array([0,1,2,3,4,5,6,7,8,9,10,11])};
+ const outer={positions:new Float32Array(36),indices:new Uint32Array([0,1,2,3,4,5,6,7,8,9,10,11])};
+ const result=allVerticesInside(inner,outer,{maxRayTests:1});
+ assert.equal(result.limited,true);assert.equal(result.inside,false);assert.equal(result.rayTests,0);
 });
