@@ -48,7 +48,7 @@ test('cross-model comparison does not confuse matching IFC ExpressIDs between se
 
 test('triangle-test hard cap stops both nested model loops and reports an incomplete scan',()=>{
  const make=(id,z,offset)=>{const positions=[],indices=[];for(let i=0;i<1200;i++){const x=offset+(i%40)*0.01,y=Math.floor(i/40)*0.01;const n=positions.length/3;positions.push(x,y,z,x+0.001,y,z,x,y+0.001,z);indices.push(n,n+1,n+2);}return {expressID:id,type:'IFCWALL',positions:new Float32Array(positions),indices:new Uint32Array(indices),min:[0,0,-1],max:[2,2,1]};};
- const a=make(10,0,0),b=make(20,1,0);
+ const a=make(10,0,0),b=make(20,0,0);
  const r=detectClashes([a],[b],{maxTriangleTests:1000});
  assert.equal(r.summary.triangleTests,1000);
  assert.equal(r.summary.limited,true);
