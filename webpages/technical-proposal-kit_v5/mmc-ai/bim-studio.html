@@ -2713,13 +2713,14 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     let ocConfig = null;
     try { ocConfig = await doc?.getOptionalContentConfig?.(); } catch (_) { /* optional */ }
     const ocName = id => { try { const g = ocConfig && ocConfig.getGroup && ocConfig.getGroup(id); return g && g.name ? String(g.name) : null; } catch (_) { return null; } };
+    const declaredOcLayers = (() => { try { const groups = ocConfig && ocConfig.getGroups && ocConfig.getGroups(); const values = groups instanceof Map ? Array.from(groups.values()) : Object.values(groups || {}); return values.map(g => g && g.name ? String(g.name) : '').filter(Boolean); } catch (_) { return []; } })();
 
     let ctm = [1, 0, 0, 1, 0, 0]; const stack = [];
     let stroke = [0, 0, 0], fill = [0, 0, 0];
     const mc = []; // marked-content stack: layer name or null
     let pending = [], cur = null;
     const out = [];
-    const layerNow = (useFill) => { for (let i = mc.length - 1; i >= 0; i--) if (mc[i]) return 'OC:' + mc[i]; return colourName(useFill ? fill : stroke); };
+    const layerNow = (useFill) => { for (let i = mc.length - 1; i >= 0; i--) if (mc[i]) return mc[i]; return colourName(useFill ? fill : stroke); };
     const startSub = p => { cur = { pts: [p], closed: false }; pending.push(cur); };
 
     const commit = (kind, closeFirst) => {
@@ -2898,7 +2899,9 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     }
     const by = new Map();
     for (const row of result.rows) { const l = by.get(row.layer) || { layer: row.layer, count: 0, length_m: 0, area_m2: 0 }; l.count++; l.length_m += row.quantity || 0; l.area_m2 += row.area_m2 || 0; by.set(row.layer, l); }
-    result.layers = Array.from(by.values()).sort((a, b) => b.count - a.count);
+    // Preserve every native PDF optional-content layer, including groups with no measurable paths.
+    for (const name of declaredOcLayers) if (!by.has(name)) by.set(name, { layer: name, count: 0, length_m: 0, area_m2: 0, source: 'pdf_optional_content' });
+    result.layers = Array.from(by.values()).sort((a, b) => b.count - a.count || a.layer.localeCompare(b.layer));
     result.extent = result.rows.length ? { widthM: r(allMaxX - allMinX), heightM: r(allMaxY - allMinY) } : null;
     result.metresPerUnit = 1; // geometry is already in metres
     if (!result.rows.length && !result.pages.some(p => p.skipped)) {
