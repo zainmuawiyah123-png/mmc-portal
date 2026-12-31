@@ -20,7 +20,7 @@ const DERIVATION_METHODS = Object.freeze([
 ]);
 const UNITS = Object.freeze([
   'm', 'm2', 'm3', 'mm', 'cm', 'kg', 't', 'nr', 'item', 'set',
-  'point', 'outlet', 'L/s', 'kW', 'kVA', 'm3/h', 'kg/m2'
+  'point', 'outlet', ' L/s', 'kW', 'kVA', 'm3/h', 'kg/m2'
 ]);
 
 function nonBlank(value) { return typeof value === 'string' && value.trim().length > 0; }
