@@ -33,3 +33,18 @@ test('reads SI length units from parsed IFC records and handles absent prefixes'
  const m=inspectIfc(wrap("#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);"));
  assert.equal(mm.lengthUnit,'mm');assert.equal(cm.lengthUnit,'cm');assert.equal(m.lengthUnit,'m');
 });
+
+test('targeted element lookup resolves IFC product records outside the quantity whitelist',()=>{
+ const body=[
+ "#1=IFCDISTRIBUTIONPORT('distribution-guid',$,'Air terminal',$,'Supply terminal',$,$,'AT-01',.NOTDEFINED.);",
+ "#2=IFCSPACE('space-guid',$,'Room 01',$,$,$,$,$,.INTERNAL.,$);"
+ ].join('\\n');
+ const r=inspectIfc(wrap(body),{elementId:1});
+ assert.equal(r.elements.length,1);
+ assert.equal(r.elements[0].entityId,1);
+ assert.equal(r.elements[0].type,'IFCDISTRIBUTIONPORT');
+ assert.equal(r.elements[0].guid,'distribution-guid');
+ assert.equal(r.elements[0].predefinedType,'NOTDEFINED');
+ const spatial=inspectIfc(wrap(body),{elementId:2});
+ assert.equal(spatial.elements.length,0);
+});
