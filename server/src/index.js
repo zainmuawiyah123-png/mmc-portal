@@ -306,6 +306,9 @@ function createApp() {
 
   app.get(['/mmc-ai/connect', '/mmc-ai/connect/', '/mmc-ai/connect.html'], (req, res, next) => sendFromWeb('mmc-ai/connect.html', res, next));
 
+  // Direct viewer URL is authenticated but does not require a paid/demo entitlement.
+  app.get('/mmc-ai/bim-viewer.html', requireMmcAiLogin, (req, res, next) => sendFromWeb('mmc-ai/bim-viewer.html', res, next));
+
   // Standard accounts receive a read-only model viewer. Admin and paid MMC AI subscribers
   // receive the operational studio; demo/trial status alone is not sufficient.
   app.get('/mmc-ai/bim-studio.html', requireMmcAiLogin, (req, res, next) => {
