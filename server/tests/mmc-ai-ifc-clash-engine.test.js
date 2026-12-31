@@ -120,3 +120,14 @@ test('rejects invalid clearance thresholds instead of silently clamping them',()
  assert.throws(()=>detectClashes([a],[a],{clearanceDistance:-1}),/finite non-negative/);
  assert.throws(()=>detectClashes([a],[a],{clearanceDistance:Infinity}),/finite non-negative/);
 });
+
+test('rejects inconsistent IFC identity across geometry fragments before clash grouping',()=>{
+ const a=mesh(55,'IFCWALL',[[0,0,0],[1,0,0],[0,1,0]]);a.guid='global-A';
+ const fragment=mesh(55,'IFCWALL',[[0,0,1],[1,0,1],[0,1,1]]);fragment.guid='global-B';
+ assert.throws(()=>detectClashes([a,fragment],[]),/GlobalId is inconsistent/);
+});
+test('rejects conflicting IFC types sharing one ExpressID within a model',()=>{
+ const a=mesh(56,'IFCWALL',[[0,0,0],[1,0,0],[0,1,0]]);
+ const fragment=mesh(56,'IFCSLAB',[[0,0,1],[1,0,1],[0,1,1]]);
+ assert.throws(()=>detectClashes([a,fragment],[]),/type is inconsistent/);
+});
