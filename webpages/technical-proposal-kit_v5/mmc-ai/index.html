@@ -923,6 +923,14 @@ const loginLink=document.getElementById('mmcDemoLogin');
   node.classList.toggle(hidden,!visible);
   if(visible)node.removeAttribute('aria-hidden');else node.setAttribute('aria-hidden','true');
  };
+ // A previously hidden descendant must be restored when its parent page opens.
+ // Keep other registered page roots isolated, even when nested in that subtree.
+ const registeredPageRoots=new Set(Object.values(pages).flatMap(page=>page.ids.map(id=>document.getElementById(id)).filter(Boolean)));
+ const revealSelected=(node,selectedRoots)=>{
+  if(registeredPageRoots.has(node)&&!selectedRoots.has(node)){setVisible(node,false);return;}
+  setVisible(node,true);
+  Array.from(node.children).forEach(child=>revealSelected(child,selectedRoots));
+ };
  function openPage(raw,write){
   const key=resolve(raw);
   if(!key)return false;
@@ -931,7 +939,7 @@ const loginLink=document.getElementById('mmcDemoLogin');
   const targetSet=new Set(targets);
   const hasTarget=node=>targetSet.has(node)||targets.some(target=>node.contains(target));
   function isolate(node){
-   if(targetSet.has(node)){setVisible(node,true);return;}
+   if(targetSet.has(node)){revealSelected(node,targetSet);return;}
    if(!hasTarget(node)){setVisible(node,false);return;}
    setVisible(node,true);
    Array.from(node.children).forEach(isolate);
@@ -939,7 +947,7 @@ const loginLink=document.getElementById('mmcDemoLogin');
   if(key==='overview'){
    Array.from(contentRoot.children).forEach(node=>{
     const keep=node.matches('.welcome,.cockpit,.activity-illustrations,.grid');
-    setVisible(node,keep);
+    if(keep)revealSelected(node,new Set());else setVisible(node,false);
    });
   }else{
    Array.from(contentRoot.children).forEach(isolate);
