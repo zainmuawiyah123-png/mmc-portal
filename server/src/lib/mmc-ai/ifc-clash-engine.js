@@ -136,15 +136,22 @@ function detectClashes(meshesA,meshesB,limits={}){
   if(broadPairs>=maxPairs){limited=true;break outer;}broadPairs++;
   let hit=0,evidence=null,near=null;
   const leftCount=Math.floor(left.indices.length/3),rightCount=Math.floor(right.indices.length/3);
-  for(let i=0;i<leftCount&&!hit;i++){
+  for(let i=0;i<leftCount;i++){
    const ta=tri(left,i*3),ba=triangleBounds(ta);
    for(let j=0;j<rightCount;j++){
     if(triangleTests>=maxTests){limited=true;break outer;}triangleTests++;
     const tb=tri(right,j*3);if(!overlaps(ba,triangleBounds(tb),clearanceDistance))continue;
-    if(triangleIntersection(ta,tb)){hit++;const detail=triangleIntersectionEvidence(ta,tb);evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb,...detail};break;}if(clearanceDistance>0){const distance=triangleDistance(ta,tb);if(distance<=clearanceDistance&&(!near||distance<near.distance))near={triangleA:i,triangleB:j,distance,verticesA:ta,verticesB:tb};}
+    if(triangleIntersection(ta,tb)){
+     hit++;
+     const detail=triangleIntersectionEvidence(ta,tb);
+     const candidate={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb,...detail};
+     const isPenetrating=['intersection-segment','coplanar-overlap-polygon'].includes(detail.geometryType);
+     const previousIsPenetrating=evidence&&['intersection-segment','coplanar-overlap-polygon'].includes(evidence.geometryType);
+     if(!evidence||(isPenetrating&&!previousIsPenetrating))evidence=candidate;
+    }else if(clearanceDistance>0){const distance=triangleDistance(ta,tb);if(distance<=clearanceDistance&&(!near||distance<near.distance))near={triangleA:i,triangleB:j,distance,verticesA:ta,verticesB:tb};}
    }
   }
-  let classification=hit?(evidence&&['point-contact','coplanar-touch-or-disjoint'].includes(evidence.geometryType)?'surface-contact':'surface-intersection'):null;if(!hit&&left.closed&&right.closed){const remaining=Math.max(0,maxContainmentRayTests-containmentRayTests),ab=allVerticesInside(left,right,{maxRayTests:remaining}),remainingAfterA=Math.max(0,remaining-ab.rayTests),ba=(ab.inside||ab.limited)?{inside:false,limited:false,rayTests:0}:allVerticesInside(right,left,{maxRayTests:remainingAfterA});containmentRayTests+=ab.rayTests+ba.rayTests;if(ab.limited||ba.limited)limited=true;if(ab.inside||ba.inside)classification='solid-containment';}if(!classification&&near)classification='clearance-violation';if(classification){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,clearanceEvidence:near,intersectingTrianglePairs:hit,classification,requiresEngineeringReview:true});}
+  let classification=hit?(evidence&&['point-contact','coplanar-touch-or-disjoint','contact-unresolved'].includes(evidence.geometryType)?'surface-contact':'surface-intersection'):null;if(!hit&&left.closed&&right.closed){const remaining=Math.max(0,maxContainmentRayTests-containmentRayTests),ab=allVerticesInside(left,right,{maxRayTests:remaining}),remainingAfterA=Math.max(0,remaining-ab.rayTests),ba=(ab.inside||ab.limited)?{inside:false,limited:false,rayTests:0}:allVerticesInside(right,left,{maxRayTests:remainingAfterA});containmentRayTests+=ab.rayTests+ba.rayTests;if(ab.limited||ba.limited)limited=true;if(ab.inside||ba.inside)classification='solid-containment';}if(!classification&&near)classification='clearance-violation';if(classification){const key=left.expressID+':'+right.expressID;if(!elements.has(key))elements.set(key,{elementA:{expressID:left.expressID,guid:left.guid||null,type:left.type,name:left.name},elementB:{expressID:right.expressID,guid:right.guid||null,type:right.type,name:right.name},intersectionEvidence:evidence,clearanceEvidence:near,intersectingTrianglePairs:hit,classification,requiresEngineeringReview:true});}
   if(elements.size>=maxPairs){limited=true;break outer;}
  }}
  const clashes=[...elements.values()];
