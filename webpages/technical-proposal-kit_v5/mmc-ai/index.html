@@ -260,14 +260,14 @@ html[dir="rtl"] .plan-heading,html[dir="rtl"] .plan-count{direction:rtl}html[dir
     <div style="border:1px solid var(--line);border-radius:9px;padding:12px;margin:4px 0 14px">
      <strong style="display:block;margin-bottom:6px">Import BOQ from Excel / CSV</strong>
      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <input id="boqImportFile" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" style="flex:2;min-width:220px;padding:8px">
-      <button id="boqImportButton" type="button" class="btn primary">Import BOQ File</button>
+      <input id="boqImportFile" type="file" accept=".csv,text/csv" style="flex:2;min-width:220px;padding:8px">
+      <button id="boqImportButton" type="button" class="btn primary">Import BOQ CSV</button>
      </div>
-     <p class="note" style="margin:7px 0 0">Supports Arabic and English column headings. XLSX / CSV · Maximum 10 MB. Only valid rows are imported; invalid rows and duplicates are reported below. Review imported rates before approval.</p>
+     <p class="note" style="margin:7px 0 0">CSV UTF-8 فقط حالياً · Maximum 10 MB. Excel XLSX غير مدعوم في هذا الإصدار. يدعم عناوين الأعمدة العربية والإنجليزية؛ تُعرض الصفوف غير الصالحة والمكررة للمراجعة.</p>
      <div id="boqImportReport" class="note" aria-live="polite" style="margin-top:8px;white-space:pre-wrap"></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
-     <button id="boqExportCsv" type="button" class="btn">Export BOQ · Excel / CSV</button>
+     <button id="boqExportCsv" type="button" class="btn">Export BOQ · CSV</button>
      <button id="boqPrint" type="button" class="btn primary">Print BOQ / Save PDF</button>
     </div>
     <div id="boqSummary" class="note">Select a project to view Bill of Quantities.</div>
