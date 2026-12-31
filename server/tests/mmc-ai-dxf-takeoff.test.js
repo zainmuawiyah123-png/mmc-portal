@@ -177,7 +177,7 @@ test('preserves native CAD layer names on legacy POLYLINE VERTEX SEQEND sequence
     '0','VERTEX','10','0','20','3',
     '0','SEQEND',
     '0','LINE','8','STR-COLS','10','10','20','0','11','10','21','5'
-  ].join('\\n');
+  ].join('\n');
   const result = takeoffDxf(dxf(ent));
   assert.equal(result.rows.length, 2);
   assert.equal(result.rows[0].layer, 'A-WALL');
@@ -192,8 +192,8 @@ test('inherits INSERT layer for block entities assigned to layer 0 without chang
   const block = [
     '0','LINE','8','0','10','0','20','0','11','2','21','0',
     '0','LINE','8','A-DOOR','10','0','20','1','11','2','21','1'
-  ].join('\\n');
-  const insert = ['0','INSERT','2','TEST_BLOCK','8','A-WALL','10','5','20','5'].join('\\n');
+  ].join('\n');
+  const insert = ['0','INSERT','2','TEST_BLOCK','8','A-WALL','10','5','20','5'].join('\n');
   const result = takeoffDxf(dxfWithBlock(block, insert));
   assert.deepEqual(result.rows.map(row => row.layer), ['A-WALL','A-DOOR']);
   assert.equal(result.byLayer.A_WALL, undefined);
