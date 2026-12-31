@@ -1,0 +1,6 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {readGlb}=require('../src/lib/mmc-ai/glb-preview');
+function glb(){const positions=Buffer.alloc(36);[0,0,0,1,0,0,0,1,0].forEach((v,i)=>positions.writeFloatLE(v,i*4));const json=Buffer.from(JSON.stringify({asset:{version:'2.0'},buffers:[{byteLength:36}],bufferViews:[{buffer:0,byteOffset:0,byteLength:36}],accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3'}],meshes:[{primitives:[{attributes:{POSITION:0}}]}],nodes:[{mesh:0}],scenes:[{nodes:[0]}],scene:0}));const pad=b=>Buffer.concat([b,Buffer.alloc((4-b.length%4)%4)]);const j=pad(json),bin=pad(positions),total=12+8+j.length+8+bin.length;const h=Buffer.alloc(12);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(total,8);const jh=Buffer.alloc(8);jh.writeUInt32LE(j.length);jh.writeUInt32LE(0x4e4f534a,4);const bh=Buffer.alloc(8);bh.writeUInt32LE(bin.length);bh.writeUInt32LE(0x004e4942,4);return Buffer.concat([h,jh,j,bh,bin]);}
+test('extracts reduced triangle geometry without returning GLB bytes',()=>{const p=readGlb(glb());assert.equal(p.format,'mmc-bim-preview-v1');assert.equal(p.summary.triangleCount,1);assert.deepEqual(p.meshes[0].positions[1],[1,0,0]);assert.equal('buffer' in p,false);});
+test('rejects malformed GLB',()=>assert.throws(()=>readGlb(Buffer.from('not glb'))));
