@@ -48,6 +48,7 @@ router.get('/projects/:projectId/documents',wrap(async(req,res)=>{
 router.get('/projects/:projectId/documents/:documentId/download',wrap(async(req,res)=>{
  const m=member(req.params.projectId,req.user.id);
  if(!m||m.status!=='active') throw E.notFound('المشروع غير موجود.');
+ if(req.user.role!=='admin'&&!A.hasActivePaidSubscription(req.user.id,'mmc_ai')) throw E.forbidden('تنزيل ملفات وبيانات المشروع متاح للإدارة والمشتركين المدفوعين فقط.');
  const doc=getDB().prepare('SELECT * FROM ai_documents WHERE id=? AND project_id=?').get(req.params.documentId,req.params.projectId);
  if(!doc) throw E.notFound('المستند غير موجود.');
  const store=storage.getStorage();
