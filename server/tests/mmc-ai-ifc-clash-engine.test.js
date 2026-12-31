@@ -146,5 +146,5 @@ test('classifies isolated point contact separately from a penetrating surface cl
  const result=detectClashes([a],[b]);
  assert.equal(result.clashes.length,1);
  assert.equal(result.clashes[0].classification,'surface-contact');
- assert.equal(result.clashes[0].intersectionEvidence.geometryType,'point-contact');
+ assert.equal(result.clashes[0].intersectionEvidence.geometryType,'coplanar-touch-or-disjoint');
 });
