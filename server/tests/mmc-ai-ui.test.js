@@ -69,6 +69,11 @@ test('BIM workspace supports issues, IFC and GLB uploads, inspection and preview
  assert.match(html,/<model-viewer id="bimModelCanvas"/);
  assert.match(html,/download\?inline=1/);
  assert.match(html,/id="bimViewerClose"/);
+ assert.match(html,/bimIfcElementProperties/);
+ assert.match(html,/materialFromPoint/);
+ assert.match(html,/positionAndNormalFromPoint/);
+ assert.match(html,/inspect\\?elementId=/);
+ assert.match(html,/MMC_IFC_EXPRESS_ID_/);
 });
 
 test('project schedule updates progress and refreshes executive indicators',()=>{
