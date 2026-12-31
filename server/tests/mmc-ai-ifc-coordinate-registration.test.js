@@ -54,6 +54,12 @@ test('converts millimetre projected CRS map units to metres',()=>{
  const result=extractRegistration(ifc({unitPrefix:'.MILLI.'}));
  assert.equal(result.mapUnitToMetres,0.001);
 });
+test('scales transformed model coordinates into millimetre projected map units',()=>{
+ const mesh={positions:new Float32Array([1,2,3]),normals:new Float32Array([1,0,0]),min:[1,2,3],max:[1,2,3]};
+ const result=applyMapConversionToMeshes([mesh],{target:'EPSG:1234',transform:[100000,200000,0,1,0,1],mapUnitToMetres:0.001});
+ assert.deepEqual(Array.from(mesh.positions),[101000,202000,3000]);
+ assert.equal(result.sourceToMapUnits,1000);
+});
 test('rejects projected CRS without a supported map length unit',()=>{
  assert.equal(extractRegistration(ifc({mapUnit:'$'})),null);
 });
