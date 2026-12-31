@@ -34,11 +34,58 @@ function explicitLengthProperty(element, aliases) {
 }
 
 function deriveConservativeSemanticTakeoff(element, inspection) {
-  if (!element || !['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB', 'IFCBEAM', 'IFCCOLUMN'].includes(element.type)) return null;
+  if (!element || !['IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCSLAB', 'IFCBEAM', 'IFCCOLUMN', 'IFCDUCTSEGMENT', 'IFCPIPESEGMENT'].includes(element.type)) return null;
   const isSlab = element.type === 'IFCSLAB';
   const isBeam = element.type === 'IFCBEAM';
   const isColumn = element.type === 'IFCCOLUMN';
   const isFrameMember = isBeam || isColumn;
+  const isDuct = element.type === 'IFCDUCTSEGMENT';
+  const isPipe = element.type === 'IFCPIPESEGMENT';
+  const isServiceRun = isDuct || isPipe;
+  if (isServiceRun) {
+    const length = explicitLengthProperty(element, ['length', 'overalllength', 'segmentlength']);
+    const firstSection = isPipe
+      ? explicitLengthProperty(element, ['outerdiameter', 'nominaldiameter', 'diameter'])
+      : explicitLengthProperty(element, ['width', 'overallwidth', 'outsidewidth']);
+    const secondSection = isDuct
+      ? explicitLengthProperty(element, ['height', 'overallheight', 'outsideheight'])
+      : null;
+    const missing = [length, firstSection, ...(isDuct ? [secondSection] : [])].filter(x => !x.value);
+    const ruleId = isDuct ? 'MEP-RECTANGULAR-DUCT-EXTERNAL-SURFACE' : 'MEP-PIPE-EXTERNAL-SURFACE';
+    if (!factor) return { status: 'not-calculated-unsupported-project-length-unit', ruleId, reviewRequired: true };
+    if (missing.length) return {
+      status: 'not-calculated-insufficient-explicit-dimensions',
+      ruleId,
+      missingEvidence: missing.map(x => x.reason),
+      reviewRequired: true
+    };
+    const lengthM = length.value * factor;
+    const widthOrDiameterM = firstSection.value * factor;
+    const heightM = secondSection ? secondSection.value * factor : null;
+    const externalSurfaceAreaM2 = isDuct
+      ? 2 * (widthOrDiameterM + heightM) * lengthM
+      : Math.PI * widthOrDiameterM * lengthM;
+    const envelopeVolumeM3 = isDuct
+      ? widthOrDiameterM * heightM * lengthM
+      : Math.PI * Math.pow(widthOrDiameterM, 2) / 4 * lengthM;
+    return {
+      status: isDuct ? 'calculated-rectangular-duct-external-surface-only' : 'calculated-pipe-external-surface-only',
+      method: isDuct ? 'ifc-explicit-duct-length-width-height' : 'ifc-explicit-pipe-length-outer-diameter',
+      ruleId,
+      ruleVersion: '1.0',
+      formula: isDuct
+        ? 'External duct surface = 2 × (width + height) × length; envelope volume = width × height × length'
+        : 'External pipe lateral surface = π × outer diameter × length; envelope volume = π × outer diameter² ÷ 4 × length',
+      inputs: { lengthM, widthOrOuterDiameterM: widthOrDiameterM, ...(heightM === null ? {} : { heightM }), sourceLengthUnit: unit },
+      externalSurfaceAreaM2: Number(externalSurfaceAreaM2.toFixed(6)),
+      envelopeVolumeM3: Number(envelopeVolumeM3.toFixed(6)),
+      fittingsIncluded: false,
+      insulationIncluded: false,
+      reviewRequired: true,
+      evidence: { length: length.evidence, section: firstSection.evidence, ...(secondSection ? { height: secondSection.evidence } : {}) },
+      limitations: ['Straight constant-section segments only; fittings, bends, transitions, supports, insulation and branches are excluded.', 'Envelope volume is not pipe material volume; confirm whether the supplied diameter is external and validate specification before BOQ use.']
+    };
+  }
   const ruleId = isSlab ? 'CONCRETE-SLAB-GROSS-DIMENSIONS' : isBeam ? 'STRUCTURAL-BEAM-GROSS-PRISM' : isColumn ? 'STRUCTURAL-COLUMN-GROSS-PRISM' : 'MASONRY-WALL-GROSS-DIMENSIONS';
   const unit = String(inspection.lengthUnit || '').toLowerCase();
   const factor = LENGTH_TO_METRES[unit];
