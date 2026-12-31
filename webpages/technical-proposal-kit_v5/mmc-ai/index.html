@@ -888,15 +888,12 @@ const loginLink=document.getElementById('mmcDemoLogin');
  const css=(document.getElementById("mmc-cpm-print-styles")?.textContent||"").replace(/body\s*\*\s*\{visibility:hidden!important\}/g,"");const printWindow=window.open("","_blank");if(!printWindow){notify("The browser blocked the print window. Allow pop-ups for this site, then try again.");return;}const doc=printWindow.document;doc.open();doc.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>MMC AI CPM Programme</title><style>"+css+"</style><style>html,body{background:#fff!important;color:#15283b!important;margin:0;padding:0}#mmcCpmPrintReport{display:block!important;position:static!important;inset:auto!important;width:100%;background:#fff!important;color:#15283b!important}@page{size:A4 landscape;margin:12mm}</style></head><body>"+root.outerHTML+"\n\n
 
 
-<script id="mmc-ai-single-section-navigation-v4">
-(()=>{
- const main=document.querySelector('main.main');
- const content=main?.querySelector('.content');
- if(!main||!content)return;
- const hidden='mmc-page-hidden';
- // Each page owns one or more real DOM roots. Related roots stay together.
+<script id="mmc-ai-single-section-navigation-v5">
+(()=> {
+ const contentRoot=document.querySelector('main.main .content');
+ if(!contentRoot) return;
  const pages={
-  overview:{ids:['overview'],title:'Dashboard'},
+  overview:{ids:[],title:'Dashboard'},
   drawings:{ids:['drawings','takeoffResultPanel'],title:'Engineering Drawings'},
   takeoff:{ids:['takeoff'],title:'Quantity Takeoff'},
   boqPanel:{ids:['boqPanel'],title:'BOQ & Cost Estimate'},
@@ -920,77 +917,69 @@ const loginLink=document.getElementById('mmcDemoLogin');
   'risks & reports':'riskPanel','project correspondence':'correspondencePanel',
   'site progress photos':'projectGallery','projects':'projectShowcase'
  };
- const show=(el,on)=>{
-  if(!el||el.matches('.topbar'))return;
-  el.classList.toggle(hidden,!on);
-  if(on)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden','true');
+ const hidden='mmc-page-hidden';
+ const resolve=value=>{const key=aliases[value]||value;return pages[key]?key:null;};
+ const setVisible=(node,visible)=>{
+  node.classList.toggle(hidden,!visible);
+  if(visible)node.removeAttribute('aria-hidden');else node.setAttribute('aria-hidden','true');
  };
- function resolve(raw){
-  const key=aliases[raw]||raw;
-  if(pages[key])return key;
-  return Object.keys(pages).find(k=>pages[k].ids.includes(key))||null;
- }
- function open(raw,write=true){
-  const key=resolve(raw);if(!key)return false;
+ function openPage(raw,write){
+  const key=resolve(raw);
+  if(!key)return false;
+  const targets=pages[key].ids.map(id=>document.getElementById(id));
+  if(key!=='overview' && (targets.some(node=>!node||!contentRoot.contains(node)))) return false;
+  const targetSet=new Set(targets);
+  const hasTarget=node=>targetSet.has(node)||targets.some(target=>node.contains(target));
+  function isolate(node){
+   if(targetSet.has(node)){setVisible(node,true);return;}
+   if(!hasTarget(node)){setVisible(node,false);return;}
+   setVisible(node,true);
+   Array.from(node.children).forEach(isolate);
+  }
   if(key==='overview'){
-   for(const child of content.children){
-    const keep=child.matches('.welcome,.cockpit,.activity-illustrations,.grid');
-    show(child,keep);
-   }
+   Array.from(contentRoot.children).forEach(node=>{
+    const keep=node.matches('.welcome,.cockpit,.activity-illustrations,.grid');
+    setVisible(node,keep);
+   });
   }else{
-   const targets=pages[key].ids.map(id=>document.getElementById(id)).filter(el=>el&&content.contains(el));
-   if(targets.length!==pages[key].ids.length)return false;
-   // Build the union of all ancestor paths, so grouped sections remain together
-   // while every unrelated sibling branch is hidden.
-   const keepByParent=new Map();
-   targets.forEach(target=>{
-    let node=target;
-    while(node&&node!==content){
-     const parent=node.parentElement;if(!parent)break;
-     if(!keepByParent.has(parent))keepByParent.set(parent,new Set());
-     keepByParent.get(parent).add(node);
-     node=parent;
-    }
-   });
-   keepByParent.forEach((keep,parent)=>{
-    Array.from(parent.children).forEach(child=>show(child,keep.has(child)));
-   });
+   Array.from(contentRoot.children).forEach(isolate);
   }
   document.querySelectorAll('.sidebar .nav a[href^="#"]').forEach(a=>{
-   const link=resolve(a.getAttribute('href').slice(1));
-   a.classList.toggle('active',link===key);
+   a.classList.toggle('active',resolve(a.getAttribute('href').slice(1))===key);
   });
   if(write)history.pushState({mmcAiPage:key},'','#'+key);
-  window.scrollTo({top:0,behavior:'auto'});
+  window.scrollTo(0,0);
   document.title=pages[key].title+' | MMC AI';
-  const crumb=main.querySelector('.crumb');
+  const crumb=document.querySelector('main.main .crumb');
   if(crumb)crumb.innerHTML='MMC / <b>Construction Intelligence</b> / '+pages[key].title;
+  contentRoot.setAttribute('data-mmc-active-page',key);
   return true;
  }
  document.addEventListener('click',event=>{
-  const a=event.target.closest('a[href^="#"]');
-  if(!a)return;
-  const key=resolve(a.getAttribute('href').slice(1));
-  if(!key)return;
-  event.preventDefault();event.stopImmediatePropagation();open(key,true);
+  const anchor=event.target.closest&&event.target.closest('a[href^="#"]');
+  if(anchor){
+   const key=resolve(anchor.getAttribute('href').slice(1));
+   if(key && openPage(key,true)){event.preventDefault();event.stopPropagation();return;}
+  }
+  const control=event.target.closest&&event.target.closest('[data-mmc-section],.cockpit-card');
+  if(control){
+   const raw=control.getAttribute('data-mmc-section')||
+    labelMap[control.querySelector('strong')?.textContent?.trim().toLowerCase()||''];
+   if(raw && openPage(raw,true)){event.preventDefault();event.stopPropagation();}
+  }
  },true);
- main.querySelectorAll('.cockpit-card').forEach(card=>{
+ document.querySelectorAll('.cockpit-card').forEach(card=>{
   const label=card.querySelector('strong')?.textContent?.trim().toLowerCase()||'';
   const key=labelMap[label];
-  if(!key)return;
-  card.setAttribute('role','button');card.setAttribute('tabindex','0');card.style.cursor='pointer';
-  const activate=()=>open(key,true);
-  card.addEventListener('click',activate);
-  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate();}});
+  if(key){card.setAttribute('role','button');card.setAttribute('tabindex','0');card.style.cursor='pointer';}
+  card.addEventListener('keydown',event=>{
+   if((event.key==='Enter'||event.key===' ')&&key){event.preventDefault();openPage(key,true);}
+  });
  });
- document.addEventListener('click',event=>{
-  const button=event.target.closest('[data-mmc-section]');
-  if(button){const key=resolve(button.getAttribute('data-mmc-section'));if(key){event.preventDefault();open(key,true);}}
- });
- window.addEventListener('popstate',()=>open(location.hash.slice(1)||'overview',false));
- window.addEventListener('hashchange',()=>open(location.hash.slice(1)||'overview',false));
- if(!open(location.hash.slice(1)||'overview',false))open('overview',false);
- window.mmcAiOpenPage=open;
+ window.addEventListener('popstate',()=>openPage(location.hash.slice(1)||'overview',false));
+ window.addEventListener('hashchange',()=>openPage(location.hash.slice(1)||'overview',false));
+ openPage(location.hash.slice(1)||'overview',false);
+ window.mmcAiOpenPage=openPage;
 })();
 </script></body></html>");doc.close();printWindow.focus();setTimeout(()=>{try{printWindow.print();}catch(error){notify("Could not open the print dialog: "+(error?.message||"unknown error"));}},500);
  });
