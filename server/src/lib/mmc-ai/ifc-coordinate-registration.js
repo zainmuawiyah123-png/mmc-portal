@@ -1,7 +1,7 @@
 'use strict';
 
 function normalizeReference(value) {
-  return String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('en');
+  return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
 }
 
 function splitStepArgs(source) {
@@ -20,7 +20,7 @@ function splitStepArgs(source) {
 
 function stepRecords(source) {
   const text=String(source||'');
-  if(!/^\\s*ISO-10303-21;/i.test(text)||!/END-ISO-10303-21;\\s*$/i.test(text.trim())) throw new Error('Invalid IFC STEP envelope');
+  if(!/^\s*ISO-10303-21;/i.test(text)||!/END-ISO-10303-21;\s*$/i.test(text.trim())) throw new Error('Invalid IFC STEP envelope');
   const records=new Map(); let quoted=false,depth=0,start=0;
   for(let i=0;i<text.length;i++){
     const c=text[i];
@@ -30,7 +30,7 @@ function stepRecords(source) {
     else if(c===')')depth--;
     else if(c===';'&&depth===0){
       const line=text.slice(start,i+1).trim();start=i+1;
-      const match=line.match(/^#(\\d+)\\s*=\\s*(IFC[A-Z0-9_]+)\\s*\\(([\\s\\S]*)\\)\\s*;$/i);
+      const match=line.match(/^#(\d+)\s*=\s*(IFC[A-Z0-9_]+)\s*\(([\s\S]*)\)\s*;$/i);
       if(match)records.set(Number(match[1]),{type:match[2].toUpperCase(),args:splitStepArgs(match[3])});
     }
   }
@@ -38,7 +38,7 @@ function stepRecords(source) {
   return records;
 }
 
-function ref(value){const m=String(value||'').match(/^#(\\d+)$/);return m?Number(m[1]):null;}
+function ref(value){const m=String(value||'').match(/^#(\d+)$/);return m?Number(m[1]):null;}
 function scalar(value, fallback){if(value==='$'||value==='*'||value===undefined)return fallback;const n=Number(value);return Number.isFinite(n)?n:null;}
 function projectedCrsSignature(records, id) {
   const crs=records.get(id);
