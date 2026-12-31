@@ -84,7 +84,7 @@ test('MMCUI-03 — دليل العطاءات العامة يبقى في بواب
 
 
 test('OPP-01 — دليل العطاءات مربوط بواجهة API عامة قابلة للبحث والتصفية', () => {
-  assert.ok(tenderDirectory.includes("fetch('/api/public/contractor/opportunities?"));
+  assert.ok(tenderDirectory.includes("fetch('/api/public/consultant-opportunities?"));
   assert.ok(tenderDirectory.includes("opp-q"));
   assert.ok(tenderDirectory.includes("opp-country"));
   assert.ok(tenderDirectory.includes("opp-status"));
@@ -200,7 +200,7 @@ test('OPP-13 — روابط الصفحات التالية من UNGM لا تسم�
 test('OPP-14 — مزامنة العطاءات مستقلة عن جدولة النسخ الاحتياطي والاشتراكات', () => {
   const scheduler = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
   assert.ok(scheduler.includes("'opportunity-sync'"));
-  assert.ok(scheduler.includes('!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED'));
+  assert.ok(scheduler.includes('!config.SCHEDULER_ENABLED && !config.BACKUP_SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED'));
   assert.ok(scheduler.includes('opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED'));
   assert.ok(scheduler.includes('active: _jobs.length > 0'));
 });

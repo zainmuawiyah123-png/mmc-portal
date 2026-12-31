@@ -126,31 +126,45 @@ async function main() {
   console.log('  ✓ SHA-256: ' + gzSum.slice(0, 24) + '…');
   log.steps.push({ step: 'compress', plainBytes: raw.length, gzBytes: gz.length, sha256Gz: gzSum });
 
-  // ---------- 4) رفع إلى السحابة ----------
+  // ---------- 4) رفع إلى مخزن النسخ المستقل (لا يغيّر تخزين ملفات البوابة) ----------
   let uploadedKey = null;
-  const shouldUpload = !LOCAL_ONLY && config.STORAGE_DRIVER === 's3' && config.BACKUP_UPLOAD;
+  const shouldUpload = !LOCAL_ONLY && config.BACKUP_UPLOAD && config.BACKUP_S3_ENABLED;
   if (shouldUpload) {
-    const s3 = require('../src/lib/storage/s3');
+    const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+    const clientConfig = { region: config.BACKUP_S3_REGION || 'auto', forcePathStyle: config.BACKUP_S3_FORCE_PATH_STYLE };
+    if (config.BACKUP_S3_ENDPOINT) clientConfig.endpoint = config.BACKUP_S3_ENDPOINT;
+    if (config.BACKUP_S3_ACCESS_KEY_ID || config.BACKUP_S3_SECRET_ACCESS_KEY) {
+      if (!config.BACKUP_S3_ACCESS_KEY_ID || !config.BACKUP_S3_SECRET_ACCESS_KEY) {
+        throw new Error('إعدادات BACKUP_S3 غير مكتملة: يلزم مفتاح الوصول والسر معاً');
+      }
+      clientConfig.credentials = {
+        accessKeyId: config.BACKUP_S3_ACCESS_KEY_ID,
+        secretAccessKey: config.BACKUP_S3_SECRET_ACCESS_KEY
+      };
+    }
+    if (!config.BACKUP_S3_BUCKET) throw new Error('BACKUP_S3_ENABLED مفعّل لكن BACKUP_S3_BUCKET غير محدد');
+    const client = new S3Client(clientConfig);
     const now = new Date();
     const yyyy = String(now.getUTCFullYear());
     const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
     uploadedKey = config.BACKUP_PREFIX + '/' + yyyy + '/' + mm + '/' + gzName;
-
-    const put = await s3.put(uploadedKey, gz, { mime: 'application/gzip', originalName: gzName });
-    // تحقق: ننزّل ونقارن التجزئة
-    const back = await s3.get(uploadedKey);
-    const backSum = sha256(back);
-    if (backSum !== gzSum) {
-      throw new Error('نسخة السحابة لا تطابق المحلية (checksum mismatch) — ' + uploadedKey);
-    }
-    console.log('  ✓ رُفعت إلى: ' + uploadedKey + ' (تحقق checksum نجح)');
-    log.steps.push({ step: 'upload', key: uploadedKey, bytes: gz.length, verified: true });
-
-    // نرفع البيان أيضاً
-    await s3.put(uploadedKey + '.json', Buffer.from(JSON.stringify(manifest, null, 2)), { mime: 'application/json' });
+    await client.send(new PutObjectCommand({
+      Bucket: config.BACKUP_S3_BUCKET, Key: uploadedKey, Body: gz,
+      ContentType: 'application/gzip', Metadata: { sha256: gzSum }
+    }));
+    const response = await client.send(new GetObjectCommand({ Bucket: config.BACKUP_S3_BUCKET, Key: uploadedKey }));
+    const chunks = [];
+    for await (const chunk of response.Body) chunks.push(Buffer.from(chunk));
+    const back = Buffer.concat(chunks);
+    if (sha256(back) !== gzSum) throw new Error('النسخة الخارجية لا تطابق المحلية (checksum mismatch) — ' + uploadedKey);
+    await client.send(new PutObjectCommand({
+      Bucket: config.BACKUP_S3_BUCKET, Key: uploadedKey + '.json',
+      Body: Buffer.from(JSON.stringify(manifest, null, 2)), ContentType: 'application/json'
+    }));
+    console.log('  ✓ رُفعت إلى مخزن النسخ المستقل وتحقق checksum نجح: ' + uploadedKey);
+    log.steps.push({ step: 'upload', key: uploadedKey, bytes: gz.length, verified: true, bucket: config.BACKUP_S3_BUCKET });
   } else {
-    console.log('  ↷ لم تُرفع للسحابة (' +
-      (LOCAL_ONLY ? '--local-only' : 'STORAGE_DRIVER=' + config.STORAGE_DRIVER) + ') — النسخة محلية فقط');
+    console.log('  ↷ النسخ السحابي المستقل غير مفعّل؛ لم يتغير تخزين ملفات البوابة.');
   }
 
   // ---------- 5) سياسة الاستبقاء ----------
@@ -255,15 +269,14 @@ async function applyRetention() {
 
   // نفس السياسة على السحابة
   const cloudDeleted = [];
-  if (config.STORAGE_DRIVER === 's3' && config.BACKUP_UPLOAD) {
+  if (config.BACKUP_S3_ENABLED && config.BACKUP_UPLOAD) {
     try {
-      const s3 = require('../src/lib/storage/s3');
       const { ListObjectsV2Command, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
       // نجمع كل المفاتيح تحت البادئة ثم نطبّق نفس قاعدة الإبقاء على أسمائها
       const all = [];
       let token;
       for (let g = 0; g < 50; g++) {
-        const res = await listCloud(s3, token);
+        const res = await listCloud(token);
         all.push(...res.objects);
         if (!res.isTruncated) break;
         token = res.nextToken;
@@ -288,11 +301,11 @@ async function applyRetention() {
         const mo = o.date.getUTCFullYear() + '-' + String(o.date.getUTCMonth() + 1).padStart(2, '0');
         if (!sm.has(mo)) { sm.add(mo); if (sm.size <= config.BACKUP_KEEP_MONTHLY) keepNames.add(o.name); }
       }
-      const drop = parsed.filter((o) => !keepNames.has(o.name)).map((o) => o.key);
+      const drop = parsed.filter((o) => !keepNames.has(o.name)).flatMap((o) => [o.key, o.key + '.json']);
       for (let i = 0; i < drop.length; i += 900) {
         const batch = drop.slice(i, i + 900);
         if (!batch.length) continue;
-        await deleteCloudBatch(s3, batch);
+        await deleteCloudBatch(batch);
         cloudDeleted.push(...batch);
       }
     } catch (e) {
@@ -311,27 +324,33 @@ function isoWeek(d) {
   return t.getUTCFullYear() + '-W' + String(Math.ceil(((t - y0) / 86400000 + 1) / 7)).padStart(2, '0');
 }
 
-async function listCloud(s3, token) {
+async function listCloud(token) {
   // نستخدم عميل S3 مباشرة عبر الوحدة (لا نعيد تنفيذ التوقيع)
   const { S3Client, ListObjectsV2Command } = require('@aws-sdk/client-s3');
-  const cfg = { region: config.S3_REGION || 'auto', forcePathStyle: config.S3_FORCE_PATH_STYLE };
-  if (config.S3_ENDPOINT) cfg.endpoint = config.S3_ENDPOINT;
-  if (config.S3_ACCESS_KEY_ID) cfg.credentials = { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY };
+  const cfg = { region: config.BACKUP_S3_REGION || 'auto', forcePathStyle: config.BACKUP_S3_FORCE_PATH_STYLE };
+  if (config.BACKUP_S3_ENDPOINT) cfg.endpoint = config.BACKUP_S3_ENDPOINT;
+  if (config.BACKUP_S3_ACCESS_KEY_ID || config.BACKUP_S3_SECRET_ACCESS_KEY) {
+    if (!config.BACKUP_S3_ACCESS_KEY_ID || !config.BACKUP_S3_SECRET_ACCESS_KEY) throw new Error('إعدادات BACKUP_S3 غير مكتملة');
+    cfg.credentials = { accessKeyId: config.BACKUP_S3_ACCESS_KEY_ID, secretAccessKey: config.BACKUP_S3_SECRET_ACCESS_KEY };
+  }
   const c = new S3Client(cfg);
   const res = await c.send(new ListObjectsV2Command({
-    Bucket: config.S3_BUCKET, Prefix: config.BACKUP_PREFIX + '/', ContinuationToken: token, MaxKeys: 1000
+    Bucket: config.BACKUP_S3_BUCKET, Prefix: config.BACKUP_PREFIX + '/', ContinuationToken: token, MaxKeys: 1000
   }));
   return { objects: (res.Contents || []), isTruncated: res.IsTruncated, nextToken: res.NextContinuationToken };
 }
 
-async function deleteCloudBatch(s3, keys) {
+async function deleteCloudBatch(keys) {
   const { S3Client, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
-  const cfg = { region: config.S3_REGION || 'auto', forcePathStyle: config.S3_FORCE_PATH_STYLE };
-  if (config.S3_ENDPOINT) cfg.endpoint = config.S3_ENDPOINT;
-  if (config.S3_ACCESS_KEY_ID) cfg.credentials = { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY };
+  const cfg = { region: config.BACKUP_S3_REGION || 'auto', forcePathStyle: config.BACKUP_S3_FORCE_PATH_STYLE };
+  if (config.BACKUP_S3_ENDPOINT) cfg.endpoint = config.BACKUP_S3_ENDPOINT;
+  if (config.BACKUP_S3_ACCESS_KEY_ID || config.BACKUP_S3_SECRET_ACCESS_KEY) {
+    if (!config.BACKUP_S3_ACCESS_KEY_ID || !config.BACKUP_S3_SECRET_ACCESS_KEY) throw new Error('إعدادات BACKUP_S3 غير مكتملة');
+    cfg.credentials = { accessKeyId: config.BACKUP_S3_ACCESS_KEY_ID, secretAccessKey: config.BACKUP_S3_SECRET_ACCESS_KEY };
+  }
   const c = new S3Client(cfg);
   await c.send(new DeleteObjectsCommand({
-    Bucket: config.S3_BUCKET, Delete: { Objects: keys.map((k) => ({ Key: k })) }
+    Bucket: config.BACKUP_S3_BUCKET, Delete: { Objects: keys.map((k) => ({ Key: k })) }
   }));
 }
 

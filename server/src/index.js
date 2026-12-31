@@ -44,8 +44,14 @@ const mmcAiRoutes = require('./routes/mmc-ai');
 const mmcAiDocumentRoutes = require('./routes/mmc-ai-documents');
 const mmcAiImageRoutes = require('./routes/mmc-ai-images');
 const mmcAiTakeoffRoutes = require('./routes/mmc-ai-takeoff');
+const mmcAiPublicPreviewRoutes = require('./routes/mmc-ai-public-preview');
 const mmcAiBoqRoutes = require('./routes/mmc-ai-boq');
 const mmcAiScheduleRoutes = require('./routes/mmc-ai-schedule');
+const mmcAiPrimaveraRoutes = require('./routes/mmc-ai-primavera');
+const mmcAiMsProjectRoutes = require('./routes/mmc-ai-ms-project');
+const mmcAiSiteOperationsRoutes = require('./routes/mmc-ai-site-operations');
+const mmcAiContractManagementRoutes = require('./routes/mmc-ai-contract-management');
+const mmcAiCorrespondenceRoutes = require('./routes/mmc-ai-correspondence');
 const mmcAiRiskRoutes = require('./routes/mmc-ai-risks');
 const mmcAiContractEventRoutes = require('./routes/mmc-ai-contract-events');
 const mmcAiBimRoutes = require('./routes/mmc-ai-bim');
@@ -83,6 +89,68 @@ function createApp() {
   }
 
   const WEB_ROOT_HEALTH = config.WEB_ROOT || path.resolve(config.ROOT, '..', 'webpages', 'technical-proposal-kit_v5');
+
+  // API-level MMC AI entitlement: every engineering API requires a live demo or paid contractor subscription.
+  function requireMmcAiApiAccess(req,res,next){
+    // BIM read routes have their own authenticated, project-membership and read-only gate above.
+    // Do not apply the general paid/demo entitlement a second time to those routes.
+    const apiParts=String(req.originalUrl||'').split('?')[0].toLowerCase().split('/').filter(Boolean);
+    if(apiParts[0]==='api' && apiParts[1]==='mmc-ai' && apiParts[2]==='projects' && apiParts[4]==='bim') return next();
+    // Authenticated standard accounts need the membership-filtered project list for the BIM viewer.
+    if(req.method==='GET' && apiParts.join('/')==='api/mmc-ai/projects') {
+      const A=require('./lib/auth');
+      return A.requireAuth(req,res,(err)=>err
+        ? res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لمشاهدة مشاريع BIM.'}})
+        : next());
+    }
+    const A=require('./lib/auth');
+    const {checkTrial}=require('./lib/mmc-ai-demo');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
+      try {
+        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'mmc_ai')) return next();
+        const access=checkTrial(req.user,req);
+        if(access.allowed) return next();
+        return res.status(403).json({error:{code:'MMC_AI_ENTITLEMENT_REQUIRED',reason:access.reason,message:'يلزم تفعيل حساب الديمو أو اشتراك MMC AI مدفوع وفعّال.'}});
+      } catch(e){ return next(e); }
+    });
+  }
+
+  // Standard excludes engineering drawing takeoff and BIM; demo and Professional retain these tools.
+  function requireMmcAiProfessional(req,res,next){
+    const A=require('./lib/auth');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لاستخدام MMC AI.'}});
+      try {
+        if(req.user.role==='admin') return next();
+        const {checkTrial}=require('./lib/mmc-ai-demo');
+        if(checkTrial(req.user,req).allowed) return next();
+        const plan=require('./db').getDB().prepare("SELECT p.key FROM subscriptions s JOIN plans p ON p.key=s.plan_key WHERE s.user_id=? AND s.status='active' AND p.audience='mmc_ai' AND (s.ends_at IS NULL OR s.ends_at>unixepoch()) ORDER BY s.started_at DESC LIMIT 1").get(req.user.id);
+        if(plan && plan.key==='mmc_ai_professional') return next();
+        return res.status(403).json({error:{code:'MMC_AI_PROFESSIONAL_REQUIRED',message:'هذه الأداة متاحة لحساب الديمو أو باقة Professional فقط.'}});
+      } catch(e){return next(e);}
+    });
+  }
+
+  // Read-only BIM metadata/IFC inspection is available to authenticated project members.
+  // Original IFC/GLB bytes, write operations and exports require an active paid MMC AI subscription;
+  // admin retains full access. Demo/trial access does not unlock BIM operations.
+  function requireMmcAiBimAccess(req,res,next){
+    const requestPath = String(req.originalUrl || '').split('?')[0].toLowerCase();
+    const isModelDownload = requestPath.includes('/bim/models/') && requestPath.endsWith('/download');
+    // Never stream the original GLB/IFC bytes to a standard account: inline browser delivery
+    // is still retrievable from network tools. Original model delivery is paid/admin only.
+    const isReadOnlyView = req.method === 'GET' && !isModelDownload;
+    const A=require('./lib/auth');
+    return A.requireAuth(req,res,(err)=>{
+      if(err) return res.status(401).json({error:{code:'AUTH_REQUIRED',message:'سجّل الدخول لمشاهدة نماذج BIM.'}});
+      if(isReadOnlyView) return next();
+      try {
+        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'mmc_ai')) return next();
+        return res.status(403).json({error:{code:'MMC_AI_PAID_SUBSCRIPTION_REQUIRED',message:'يلزم اشتراك MMC AI مدفوع وفعّال لتشغيل BIM أو تنزيل النموذج.'}});
+      } catch(e){ return next(e); }
+    });
+  }
 
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
@@ -142,20 +210,12 @@ function createApp() {
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
-  // Shared MMC AI entitlement: active one-time seven-day demo or paid MMC AI subscription.
-  function requireMmcAiApiAccess(req, res, next) {
-    const A = require('./lib/auth');
-    A.requireAuth(req, res, (err) => {
-      if (err) return res.status(401).json({ error: { code: 'AUTH_REQUIRED', message: 'سجّل الدخول لاستخدام MMC AI.' } });
-      try {
-        if (req.user.role === 'admin' || A.hasActivePaidSubscription(req.user.id, 'mmc_ai')) return next();
-        const access = require('./lib/mmc-ai-demo').checkTrial(req.user, req);
-        if (access.allowed) return next();
-        return res.status(403).json({ error: { code: 'MMC_AI_ENTITLEMENT_REQUIRED', reason: access.reason, message: 'يلزم حساب ديمو فعّال أو اشتراك MMC AI مدفوع.' } });
-      } catch (e) { return next(e); }
-    });
-  }
   app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
+  app.use('/api/mmc-ai/projects/:projectId/documents/:documentId/takeoff', requireMmcAiProfessional);
+  app.use('/api/mmc-ai/projects/:projectId/bim', requireMmcAiBimAccess);
+  // This in-memory, rate-limited PDF evidence endpoint is intentionally public;
+  // mount it before the authenticated MMC AI API entitlement middleware.
+  app.use('/api/mmc-ai', mmcAiPublicPreviewRoutes);
   app.use('/api/mmc-ai', requireMmcAiApiAccess);
   app.use('/api/mmc-ai', mmcAiRoutes);
   app.use('/api/mmc-ai', mmcAiDocumentRoutes);
@@ -163,10 +223,15 @@ function createApp() {
   app.use('/api/mmc-ai', mmcAiTakeoffRoutes);
   app.use('/api/mmc-ai', mmcAiBoqRoutes);
   app.use('/api/mmc-ai', mmcAiScheduleRoutes);
+  app.use('/api/mmc-ai', mmcAiPrimaveraRoutes);
+  app.use('/api/mmc-ai', mmcAiMsProjectRoutes);
+  app.use('/api/mmc-ai', mmcAiContractManagementRoutes);
+  app.use('/api/mmc-ai', mmcAiCorrespondenceRoutes);
   app.use('/api/mmc-ai', mmcAiRiskRoutes);
   app.use('/api/mmc-ai', mmcAiContractEventRoutes.router);
   app.use('/api/mmc-ai', mmcAiBimRoutes);
   app.use('/api/mmc-ai', mmcAiBimModelRoutes);
+  app.use('/api/mmc-ai', mmcAiSiteOperationsRoutes);
   app.use('/api/committee', require('./routes/committee'));
 
   app.use('/api', (req, res) => {
@@ -213,32 +278,58 @@ function createApp() {
     return sendFromWeb('tender-opportunities/index.html', res, next);
   });
 
+  // MMC AI: one shared entitlement for every tool — active seven-day demo OR paid contractor workspace subscription.
+  function requireMmcAiAccess(req,res,next){
+    const A=require('./lib/auth');
+    const {checkTrial}=require('./lib/mmc-ai-demo');
+    A.requireAuth(req,res,(err)=>{
+      if(err) return res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl));
+      try {
+        if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'mmc_ai')) return next();
+        const access=checkTrial(req.user,req);
+        if(access.allowed) return next();
+        return res.redirect(302,'/mmc-ai/?demoGate='+encodeURIComponent(access.reason||'not_started'));
+      } catch(e){ return next(e); }
+    });
+  }
+  function requireMmcAiLogin(req,res,next){
+    const A=require('./lib/auth');
+    return A.requireAuth(req,res,(err)=>err
+      ? res.redirect(302,'/portal/pt-9f3c7a1e5b2d/login.html?next='+encodeURIComponent(req.originalUrl))
+      : next());
+  }
+
   // Route every MMC AI entry from the legacy portal to the current independent MMC AI workspace.
   // Keep the legacy portal and its data untouched; only the MMC AI destination changes.
-  // MMC AI is served from this portal; the landing page itself remains public.
-  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
-    const target = path.resolve(WEB_ROOT, 'mmc-ai/index.html');
-    if (!target.startsWith(path.resolve(WEB_ROOT) + path.sep)) return res.sendStatus(400);
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    return res.sendFile(target, err => { if (err) next(err); });
+// DXF reader is part of the MMC AI demo workspace. Only the isolated preview (MMC_AI_PREVIEW_PUBLIC) exposes this local-file test page without login; production continues to require the normal verified-account/demo entitlement.
+  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/demo.html', res, next));
+
+  app.get(['/mmc-ai/connect', '/mmc-ai/connect/', '/mmc-ai/connect.html'], (req, res, next) => sendFromWeb('mmc-ai/connect.html', res, next));
+
+  // Direct viewer URL is authenticated but does not require a paid/demo entitlement.
+  app.get('/mmc-ai/bim-viewer.html', requireMmcAiLogin, (req, res, next) => sendFromWeb('mmc-ai/bim-viewer.html', res, next));
+
+  // Standard accounts receive a read-only model viewer. Admin and paid MMC AI subscribers
+  // receive the operational studio; demo/trial status alone is not sufficient.
+  app.get('/mmc-ai/bim-studio.html', requireMmcAiLogin, (req, res, next) => {
+    const A=require('./lib/auth');
+    try {
+      if(req.user.role==='admin' || A.hasActivePaidSubscription(req.user.id,'mmc_ai')) {
+        return sendFromWeb('mmc-ai/bim-studio.html', res, next);
+      }
+      return sendFromWeb('mmc-ai/bim-viewer.html', res, next);
+    } catch(e){ return next(e); }
   });
-  // Drawing reader is visible to all MMC AI users, but opening it requires
-  // an admin account, an active paid entitlement, or an active demo trial.
-  app.get(['/mmc-ai/demo', '/mmc-ai/demo/', '/mmc-ai/demo.html'], (req, res, next) => {
-    const A = require('./lib/auth');
-    A.requireAuth(req, res, err => {
-      if (err) return res.redirect(302, '/portal/pt-9f3c7a1e5b2d/login.html?next=' + encodeURIComponent(req.originalUrl));
-      try {
-        let allowed = req.user.role === 'admin' || A.hasActivePaidSubscription(req.user.id, 'mmc_ai');
-        if (!allowed) allowed = require('./lib/mmc-ai-demo').checkTrial(req.user, req).allowed;
-        if (!allowed) return res.status(403).type('text').send('يلزم حساب ديمو فعّال أو اشتراك MMC AI مدفوع لاستخدام قارئ المخططات.');
-        const target = path.resolve(WEB_ROOT, 'mmc-ai/demo.html');
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        return res.sendFile(target, sendErr => { if (sendErr) next(sendErr); });
-      } catch (e) { return next(e); }
-    });
+
+  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
+    // Serve the current full MMC AI portal shell. The DXF reader is embedded
+    // inside its Engineering Drawing Viewer and opens only after account access checks.
+    return sendFromWeb('mmc-ai/index.html', res, next);
+  });
+  // Prevent direct static-HTML URLs from bypassing the shared MMC AI entitlement check.
+  app.use('/mmc-ai', (req,res,next) => {
+    if (req.path.toLowerCase().endsWith('.html') && req.path.toLowerCase() !== '/index.html' && req.path.toLowerCase() !== '/connect.html') return requireMmcAiAccess(req,res,next);
+    return next();
   });
 
 
@@ -394,14 +485,17 @@ function start() {
   // bootstrap it separately here: with scheduled sync disabled that would
   // crawl and persist the same official notices twice on every deploy.
 
-  const jpmcSyncStartedAt = Date.now();
-  try {
-    const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
-    require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: true, ...result });
-    console.log(`[JPMC] verified snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
-  } catch (err) {
-    try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
-    console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+  // Keep the existing production JPMC snapshot import; the isolated MMC AI preview must not touch tender data.
+  if (!process.env.MMC_AI_PREVIEW_PUBLIC) {
+    const jpmcSyncStartedAt = Date.now();
+    try {
+      const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
+      require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: true, ...result });
+      console.log(`[JPMC] verified snapshot imported: received=${result.received}, added=${result.added}, updated=${result.updated}, verified=${result.verifiedAt}`);
+    } catch (err) {
+      try { require('./lib/scheduler').persistOpportunitySync('jpmc', jpmcSyncStartedAt, { ok: false, error: err.message }); } catch (_) {}
+      console.error('[JPMC] snapshot import failed; server will continue:', err.message);
+    }
   }
 
   const app = createApp();
@@ -432,7 +526,11 @@ function start() {
     // initial cycle (general/Jordan first, then UK). Avoid launching a duplicate
     // startup sync against the same SQLite database. Keep the legacy one-shot
     // fallback only when scheduled opportunity sync is explicitly disabled.
-    if (!config.OPPORTUNITY_SYNC_ENABLED) {
+    // Isolated MMC AI preview must never run tender ingestion, even as a one-shot startup fallback.
+    // Its temporary database is for MMC AI acceptance only; production sync remains on its own service.
+    if (process.env.MMC_AI_PREVIEW_PUBLIC) {
+      console.log('[mmc-ai-preview] tender startup sync skipped; isolated preview database only');
+    } else if (!config.OPPORTUNITY_SYNC_ENABLED) {
       setTimeout(async () => {
         const scheduler = require('./lib/scheduler');
         try {

@@ -207,11 +207,12 @@ async function runOpportunitySyncCycle() {
 }
 
 function startScheduler() {
-  if (!config.SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED) {
+  if (!config.SCHEDULER_ENABLED && !config.BACKUP_SCHEDULER_ENABLED && !config.OPPORTUNITY_SYNC_ENABLED) {
     console.log('[scheduler] معطّل (SCHEDULER_ENABLED=false)');
     return { enabled: false, opportunitySyncEnabled: false, jobs: [] };
   }
-  if ((config.SCHEDULER_ENABLED && (!cron.validate(config.BACKUP_CRON) || !cron.validate(config.SUBSCRIPTION_EXPIRY_CRON))) ||
+  if (((config.SCHEDULER_ENABLED || config.BACKUP_SCHEDULER_ENABLED) && !cron.validate(config.BACKUP_CRON)) ||
+      (config.SCHEDULER_ENABLED && !cron.validate(config.SUBSCRIPTION_EXPIRY_CRON)) ||
       (config.OPPORTUNITY_SYNC_ENABLED && !cron.validate(config.OPPORTUNITY_SYNC_CRON))) {
     console.error('[scheduler] تعبير cron غير صالح — لم تُجدول المهام');
     return { enabled: false, jobs: [], error: 'invalid cron' };
@@ -221,11 +222,13 @@ function startScheduler() {
     _jobs.push(cron.schedule(expression,callback,{timezone:config.BACKUP_TZ,name}));
     _jobNames.push(name);jobs.push(name);
   };
-  if (config.SCHEDULER_ENABLED) {
+  if (config.SCHEDULER_ENABLED || config.BACKUP_SCHEDULER_ENABLED) {
     addJob('db-backup',config.BACKUP_CRON,()=>{
       console.log('[scheduler] بدء النسخة الاحتياطية المجدولة...');
       runBackupJob().catch((e)=>console.error('[scheduler] خطأ النسخ:',e.message));
     });
+  }
+  if (config.SCHEDULER_ENABLED) {
     addJob('subscription-expiry',config.SUBSCRIPTION_EXPIRY_CRON,()=>{
       console.log('[scheduler] فحص الاشتراكات المنتهية...');
       runSubscriptionExpiryJob();
@@ -249,12 +252,14 @@ function startScheduler() {
     setTimeout(()=>runOpportunitySyncCycle().catch(e=>console.error('[scheduler] دورة المزامنة الأولية:',e.message)),25000).unref();
     console.log('[scheduler] ✓ دورة مزامنة العطاءات مجدولة: "'+config.OPPORTUNITY_SYNC_CRON+'" ('+config.BACKUP_TZ+')');
   }
-  if (config.SCHEDULER_ENABLED) {
+  if (config.SCHEDULER_ENABLED || config.BACKUP_SCHEDULER_ENABLED) {
     console.log('[scheduler] ✓ النسخة الاحتياطية مجدولة: "' + config.BACKUP_CRON + '" (' + config.BACKUP_TZ + ')');
+  }
+  if (config.SCHEDULER_ENABLED) {
     console.log('[scheduler] ✓ انتهاء الاشتراكات مجدول: "' + config.SUBSCRIPTION_EXPIRY_CRON + '" (' + config.BACKUP_TZ + ')');
   }
   _jobNames = jobs;
-  return { enabled: true, jobs, cron: config.BACKUP_CRON,
+  return { enabled: true, backupOnly: config.BACKUP_SCHEDULER_ENABLED && !config.SCHEDULER_ENABLED, jobs, cron: config.BACKUP_CRON,
     subscriptionExpiryCron: config.SUBSCRIPTION_EXPIRY_CRON,
     opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED,
     opportunitySyncCron: config.OPPORTUNITY_SYNC_CRON, tz: config.BACKUP_TZ };
@@ -268,7 +273,7 @@ function stopScheduler() {
 }
 
 function schedulerStatus() {
-  return { enabled: config.SCHEDULER_ENABLED, cron: config.BACKUP_CRON,
+  return { enabled: config.SCHEDULER_ENABLED || config.BACKUP_SCHEDULER_ENABLED, backupOnly: config.BACKUP_SCHEDULER_ENABLED && !config.SCHEDULER_ENABLED, cron: config.BACKUP_CRON,
     subscriptionExpiryCron: config.SUBSCRIPTION_EXPIRY_CRON, timezone: config.BACKUP_TZ,
     opportunitySyncEnabled: config.OPPORTUNITY_SYNC_ENABLED, jobs: _jobNames.slice(),
     active: _jobs.length > 0, running: _jobs.length, lastRun: _lastRun };

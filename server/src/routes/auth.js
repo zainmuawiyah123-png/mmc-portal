@@ -86,7 +86,7 @@ function publicUser(u) {
     WHERE i.user_id=? AND p.audience='tenders' AND p.key <> 'free'
     LIMIT 1
   `).get(u.id, u.id);
-  const accessPurpose = u.access_purpose === 'mmc_ai_demo' ? 'mmc_ai_demo' : (u.access_purpose === 'tenders' || tenderHistory ? 'tenders' : null);
+  const accessPurpose = u.access_purpose === 'tenders' || tenderHistory ? 'tenders' : null;
   return {
     id: u.id, email: u.email, name: u.name, company: u.company,
     role: u.role || 'contractor', accessPurpose,
@@ -124,9 +124,11 @@ router.post('/register', registerLimiter, wrap(async (req, res) => {
   tx();
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
-  // Notify MMC administration once for each successfully created account.
-  // The notification is independent of OTP and does not change the pending status.
-  if (config.MAIL.adminNotify) {
+  // MMC AI demo sign-ups are self-serve trial registrations, not admin-review
+  // requests. Never send their details to the shared MMC administration inbox;
+  // this also prevents preview/demo sign-ups from notifying production staff.
+  // Other account types retain the existing administration notification flow.
+  if (body.accessPurpose !== 'mmc_ai_demo' && config.MAIL.adminNotify) {
     const roleLabels = {
       buyer: 'جهة مشتريات',
       consultant: 'مكتب استشاري',
@@ -198,8 +200,9 @@ router.post('/verify-email', wrap(async (req, res) => {
     throw E.validation('رمز التحقق غير صحيح.');
   }
   db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now, user.id);
-  // Email verification confirms ownership. Account registration is not an admin-approval gate;
-  // paid services are activated only after the payment provider or verified receipt confirms payment.
+  // Email verification only confirms ownership. The seven-day MMC AI demo starts
+  // on the user's first successful login, not while they are still completing OTP.
+  // Paid services are activated only after the payment provider or verified receipt confirms payment.
   res.json({ verified: true, accountStatus: user.account_status || 'pending', accessPurpose: user.access_purpose || null,
     demoTrial: null,
     message: user.access_purpose === 'mmc_ai_demo' ? 'تم تأكيد البريد. سجّل الدخول لبدء تجربة MMC AI الوحيدة لمدة 7 أيام.' : 'تم تأكيد بريدك الإلكتروني. يمكنك تسجيل الدخول؛ وتُفتح كل خدمة مدفوعة تلقائياً بعد التحقق من دفع اشتراكها.' });
