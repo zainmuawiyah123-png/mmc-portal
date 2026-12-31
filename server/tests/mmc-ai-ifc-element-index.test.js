@@ -25,7 +25,7 @@ test('extracts IFC reported physical quantities using schema-specific value attr
  assert.equal(byType.count.value,4);assert.equal(byType.count.unitRef,null);
  assert.equal(byType.weight.value,900);assert.equal(byType.time.value,3.5);
  assert.ok(r.reportedQuantities.every(q=>q.elementGuid==='wall-guid'&&q.approved===false));
- assert.ok(r.reportedQuantities.filter(q=>q.quantityType!=='count').every(q=>q.unitResolution==='unresolved-not-normalized'),'reported QTO values with IFC unit refs must not be presented as converted or comparable');
+ assert.ok(r.reportedQuantities.filter(q=>q.quantityType!=='count').every(q=>['unresolved-not-normalized','unresolved-unsupported-quantity-unit'].includes(q.unitResolution)),'reported QTO values with unknown or unsupported units must not be presented as converted or comparable');
  assert.equal(r.reportedQuantities.find(q=>q.quantityType==='count').unitResolution,'not-applicable');
 });
 
