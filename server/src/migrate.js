@@ -1828,7 +1828,7 @@ function upgradeMSProject(db) {
 
 /** MMC AI site operations: RFIs/submittals, diaries, meetings/actions, delay evidence and geometric clash review. */
 function upgradeMmcAiSiteOperations(db) {
- db.exec(\`
+ db.exec(`
   CREATE TABLE IF NOT EXISTS ai_site_requests (
    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
    record_type TEXT NOT NULL CHECK(record_type IN ('rfi','submittal')),
@@ -1884,7 +1884,7 @@ function upgradeMmcAiSiteOperations(db) {
    result_json TEXT NOT NULL DEFAULT '[]', created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
    created_at INTEGER NOT NULL DEFAULT (unixepoch())
   );
- \`);
+ `);
 }
 
 function migrate(dbPath = config.DB_PATH) {
