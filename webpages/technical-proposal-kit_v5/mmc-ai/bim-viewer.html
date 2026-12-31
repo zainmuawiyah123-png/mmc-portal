@@ -40,6 +40,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
 <section class="card">
  <h2 style="margin-top:0">بيانات النموذج</h2>
  <div id="details" class="note">اختر نموذجاً لعرض بياناته.</div>
+ <div id="elementInspection" class="hidden" style="margin-top:14px">
+  <label>العنصر المحدد من فهرس IFC <select id="elementSelect"><option value="">اختر عنصراً</option></select></label>
+  <div id="elementProperties" class="note" style="margin-top:10px">اختر عنصراً لعرض خصائصه الكاملة.</div>
+ </div>
 </section>
 </main>
 <script>
@@ -91,9 +95,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1c31;padding:12px;
    const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent(m.id)+'/inspect');
    const report=d.inspection||{};
    $('details').innerHTML='<table><tr><th>اسم النموذج</th><td>'+esc(m.original_name)+'</td></tr><tr><th>الصيغة</th><td>IFC</td></tr><tr><th>التخصص</th><td>'+esc(m.discipline||'—')+'</td></tr><tr><th>عدد السجلات</th><td>'+esc(report.records||0)+'</td></tr><tr><th>المخطط</th><td>'+esc(report.schema||'—')+'</td></tr><tr><th>وحدة الطول</th><td>'+esc(report.lengthUnit||'—')+'</td></tr></table><h3>ملخص أنواع العناصر</h3><pre>'+esc(JSON.stringify(report.entityCounts||report.counts||{},null,2))+'</pre><h3>فهرس العناصر</h3><pre>'+esc(JSON.stringify((report.elements||report.items||[]).slice(0,300),null,2))+'</pre>';
-   status('تم تحميل بيانات IFC للقراءة فقط. لا يتاح تنزيل الملف.');
+   const elements=report.elements||report.items||[], elementSelect=$('elementSelect');
+   elementSelect.innerHTML='<option value="">اختر عنصراً ('+elements.length+')</option>';
+   elements.forEach(el=>{const id=el.entityId??el.expressID;if(id!=null)elementSelect.add(new Option('#'+id+' · '+(el.type||'IFC')+' · '+(el.name||el.guid||''),String(id)));});
+   $('elementInspection').classList.toggle('hidden',!elementSelect.options.length||elementSelect.options.length===1);
+   $('elementProperties').textContent='اختر عنصراً من الفهرس لطلب خصائصه التفصيلية من الخادم.';
+   status('تم تحميل بيانات IFC. اختر عنصراً من الفهرس لقراءة خصائصه التفصيلية.');
   }
  }
+ $('elementSelect').addEventListener('change',async e=>{const id=e.target.value;if(!id)return;const panel=$('elementProperties');panel.textContent='جارٍ تحميل خصائص العنصر #'+id+'…';try{const d=await api('/api/mmc-ai/projects/'+encodeURIComponent(state.project)+'/bim/models/'+encodeURIComponent($('model').value)+'/inspect?elementId='+encodeURIComponent(id));const el=(d.inspection?.elements||[])[0];if(!el)throw new Error('لم يُرجع الفاحص العنصر المطلوب.');panel.innerHTML='<h3>خصائص العنصر #'+esc(el.entityId??id)+'</h3><pre>'+esc(JSON.stringify(el,null,2))+'</pre>';}catch(err){panel.textContent=err.message;}});
  $('project').addEventListener('change',e=>e.target.value?loadModels(e.target.value).catch(x=>status(x.message)):loadProjects().catch(x=>status(x.message)));
  $('model').addEventListener('change',e=>e.target.value?loadModel(e.target.value).catch(x=>status(x.message)):null);
  $('refresh').addEventListener('click',()=>loadProjects().catch(x=>status(x.message)));
