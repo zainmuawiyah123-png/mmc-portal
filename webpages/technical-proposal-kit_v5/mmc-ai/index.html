@@ -1137,7 +1137,42 @@ const loginLink=document.getElementById('mmcDemoLogin');
   const rows=items.map(x=>'<tr><td>'+esc(x.item_code||'—')+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.unit)+'</td><td class="num">'+esc(x.quantity)+'</td><td class="num">'+(x.rateMissing?'Not quoted':esc(Number(x.rate).toFixed(3)))+'</td><td class="num">'+(x.rateMissing?'—':esc(Number(x.line_total).toFixed(3)))+'</td></tr>').join('');
   const total=items.reduce((sum,x)=>sum+(x.rateMissing?0:Number(x.line_total)||0),0),missing=items.filter(x=>x.rateMissing).length;
   const w=window.open('','_blank');if(!w){notify('Allow pop-ups for this site, then try printing again.');return;}
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>MMC BOQ</title><style>body{font:12px Arial,sans-serif;color:#172b40;margin:18mm}header{display:flex;justify-content:space-between;border-bottom:2px solid #183653;padding-bottom:12px;margin-bottom:16px}.brand{font-weight:700;font-size:18px;color:#183653}h1{font-size:20px;margin:8px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5df;padding:7px;text-align:left;vertical-align:top}th{background:#eaf1f8}.num{text-align:right;white-space:nowrap}.summary{margin:12px 0;padding:10px;background:#f3f6f9}.foot{margin-top:20px;font-size:10px;color:#667}@page{size:A4 landscape;margin:12mm}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><header><div><div class="brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div>Bill of Quantities</div></div><div style="text-align:right"><b>'+esc(activeProject?.name||'Project')+'</b><br>Printed: '+esc(new Date().toLocaleString())+'</div></header><h1>Bill of Quantities & Cost Estimate</h1><div class="summary">Items: '+items.length+' · Priced total: '+total.toFixed(3)+' '+esc(activeProject?.currency||'')+' · Missing rates: '+missing+'</div><table><thead><tr><th>Item No.</th><th>Description</th><th>Unit</th><th>Quantity</th><th>Unit Rate</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><p class="foot">Rates marked Not quoted were not provided in the source BOQ and are excluded from the priced total. This report reflects the saved project BOQ at print time.</p></body></html>');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>MMC BOQ</title><style>body{font:12px Arial,sans-serif;color:#172b40;margin:18mm}header{display:flex;justify-content:space-between;border-bottom:2px solid #183653;padding-bottom:12px;margin-bottom:16px}.brand{font-weight:700;font-size:18px;color:#183653}h1{font-size:20px;margin:8px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5df;padding:7px;text-align:left;vertical-align:top}th{background:#eaf1f8}.num{text-align:right;white-space:nowrap}.summary{margin:12px 0;padding:10px;background:#f3f6f9}.foot{margin-top:20px;font-size:10px;color:#667}@page{size:A4 landscape;margin:12mm}thead{display:table-header-group}tr{break-inside:avoid}</style>
+<style id="mmc-ai-unified-orange-theme">
+:root{--mmc-orange:#e87924;--mmc-orange-deep:#c85a16;--mmc-orange-light:#fff0df;--mmc-orange-line:#efbd91}
+body{background:linear-gradient(180deg,#fff0df 0%,#fff7ef 48%,#ffead7 100%)!important}
+.content{background:transparent!important}
+.welcome .eyebrow,.plan-heading .eyebrow{color:var(--mmc-orange)!important}
+.metric:before{background:linear-gradient(90deg,#e87924,#f5ae55)!important}
+.metricicon{background:#fff0df!important;color:#d9691c!important}
+.btn.primary,.plan-action,.aiinput button{background:linear-gradient(135deg,#e87924,#d9651c)!important;border-color:#d9651c!important;color:#fff!important}
+.btn.primary:hover,.plan-action:hover{filter:brightness(1.06)}
+#plans{background:linear-gradient(135deg,#f8a34d 0%,#e87924 55%,#d9651c 100%)!important;border:1px solid #d9651c!important;box-shadow:0 18px 42px #a94d1d30!important}
+#plans .plan-heading h2,#plans .plan-heading p,#plans .plan-heading .plan-role{color:#fff!important}
+#plans .plan-role select{background:#fff!important;color:#71320e!important;border-color:#f8d0ad!important}
+#plans .plan-card{background:#fffaf5!important;border:1px solid #f4c49f!important;box-shadow:0 10px 24px #9e4a1d22!important}
+#plans .plan-card h3,#plans .plan-price strong{color:#71320e!important}
+#plans .plan-card .plan-sub,#plans .plan-price span,#plans .plan-count,#plans .plan-role-note{color:#875638!important}
+#plans .plan-pill{background:#fff0df!important;border-color:#efbd91!important;color:#b95718!important}
+#plans .plan-activity{background:#fff5eb!important;border-color:#f2d2b8!important;color:#754321!important}
+#plans .plan-activity small{color:#956b4e!important}
+#plans .plan-features{color:#68452e!important}
+#plans .plan-features li:before{color:#d96b1e!important}
+#plans .plan-action.secondary{background:#fff0df!important;border-color:#e9a875!important;color:#9b4b17!important}
+#plans .plan-feedback{background:#fff7ef!important;border-color:#efc5a4!important;color:#754321!important}
+#plans .plan-recommended{background:#a94812!important;color:#fff!important}
+.plans-top-button{background:linear-gradient(135deg,#e87924,#c85a16)!important;border-color:#c85a16!important;color:#fff!important}
+#plansDialog{background:#a94d1d99!important}
+#plansDialog .plans-dialog-shell{background:linear-gradient(145deg,#fff0df,#ffe0c2)!important;border:1px solid #e9a875!important}
+#plansDialog .plans-dialog-head{color:#71320e!important}
+#plansDialog .plans-close{background:#e87924!important;border-color:#c85a16!important;color:#fff!important}
+.topright>a[href*="register.html"],.topright>a#mmcDemoLogin{background:linear-gradient(135deg,#e87924,#c85a16)!important;border:1px solid #c85a16!important;color:#fff!important}
+.topright>a[href*="register.html"]:hover,.topright>a#mmcDemoLogin:hover{filter:brightness(1.07)}
+/* Orange-tinted page backdrop behind all functional work sections */
+.cockpit{border-color:#e9ad78!important;box-shadow:0 12px 30px #9e4a1d1a!important}
+@media(max-width:600px){#plans{background:linear-gradient(145deg,#f8a34d,#d9651c)!important}}
+</style>
+</head><body><header><div><div class="brand">MMC AI | CONSTRUCTION INTELLIGENCE</div><div>Bill of Quantities</div></div><div style="text-align:right"><b>'+esc(activeProject?.name||'Project')+'</b><br>Printed: '+esc(new Date().toLocaleString())+'</div></header><h1>Bill of Quantities & Cost Estimate</h1><div class="summary">Items: '+items.length+' · Priced total: '+total.toFixed(3)+' '+esc(activeProject?.currency||'')+' · Missing rates: '+missing+'</div><table><thead><tr><th>Item No.</th><th>Description</th><th>Unit</th><th>Quantity</th><th>Unit Rate</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><p class="foot">Rates marked Not quoted were not provided in the source BOQ and are excluded from the priced total. This report reflects the saved project BOQ at print time.</p></body></html>');
   w.document.close();w.focus();setTimeout(()=>w.print(),350);
  });
  document.getElementById('boqAdd').addEventListener('click',async()=>{
