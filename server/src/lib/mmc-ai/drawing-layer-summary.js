@@ -1,7 +1,7 @@
 'use strict';
 
 /** Builds a truthful layer summary from persisted DXF takeoff rows. */
-function summarizeTakeoffLayers(items) {
+function summarizeTakeoffLayers(items, definitions = {}) {
   if (!Array.isArray(items)) throw new TypeError('takeoff items must be an array');
   const layers = new Map();
   for (const item of items) {
@@ -20,9 +20,16 @@ function summarizeTakeoffLayers(items) {
     if (typeof item.unit === 'string') row.units[item.unit] = (row.units[item.unit] || 0) + 1;
     layers.set(key, row);
   }
-  return [...layers.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(row=>({
-    ...row, id: 'native:' + row.name.toLocaleLowerCase('en-US'), lengths_m: Number(row.lengths_m.toFixed(6)), areas_m2: Number(row.areas_m2.toFixed(6)),
-    source: 'native_dxf_layer', classification: null, reviewRequired: true
-  }));
+  return [...layers.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(row=>{
+    const sourceName=row.name, sourceKey=sourceName.toLocaleLowerCase('en-US');
+    const definition=definitions[sourceKey]&&typeof definitions[sourceKey]==='object'?definitions[sourceKey]:{};
+    return {
+      ...row, id: 'native:' + sourceKey, sourceName,
+      name: typeof definition.name==='string'&&definition.name.trim()?definition.name:sourceName,
+      visible: definition.visible!==false, color: definition.color||null,
+      lengths_m: Number(row.lengths_m.toFixed(6)), areas_m2: Number(row.areas_m2.toFixed(6)),
+      source: 'native_dxf_layer', classification: definition.classification||null, reviewRequired: true
+    };
+  });
 }
 module.exports = { summarizeTakeoffLayers };
