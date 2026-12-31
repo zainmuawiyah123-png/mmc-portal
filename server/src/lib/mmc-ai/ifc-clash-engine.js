@@ -54,7 +54,7 @@ function detectClashes(meshesA,meshesB,limits={}){
  const maxTests=Math.max(1000,Math.min(1000000,Number(limits.maxTriangleTests)||250000)),maxPairs=Math.max(1,Math.min(10000,Number(limits.maxElementPairs)||2000)),clearanceDistance=Math.max(0,Math.min(10,Number(limits.clearanceDistance)||0));
  const elements=new Map(),a=aggregateElements(meshesA),b=aggregateElements(meshesB);let triangleTests=0,broadPairs=0,limited=false;
  outer: for(const left of a){for(const right of b){
-  if(!overlaps(left.bounds,right.bounds))continue;
+  if(!overlaps(left.bounds,right.bounds,clearanceDistance))continue;
   if(broadPairs>=maxPairs){limited=true;break outer;}broadPairs++;
   let hit=0,evidence=null,near=null;
   const leftCount=Math.floor(left.indices.length/3),rightCount=Math.floor(right.indices.length/3);
@@ -62,7 +62,7 @@ function detectClashes(meshesA,meshesB,limits={}){
    const ta=tri(left,i*3),ba=triangleBounds(ta);
    for(let j=0;j<rightCount;j++){
     if(triangleTests>=maxTests){limited=true;break outer;}triangleTests++;
-    const tb=tri(right,j*3);if(!overlaps(ba,triangleBounds(tb)))continue;
+    const tb=tri(right,j*3);if(!overlaps(ba,triangleBounds(tb),clearanceDistance))continue;
     if(triangleIntersection(ta,tb)){hit++;evidence={triangleA:i,triangleB:j,verticesA:ta,verticesB:tb};break;}if(clearanceDistance>0){const distance=triangleDistance(ta,tb);if(distance<=clearanceDistance&&(!near||distance<near.distance))near={triangleA:i,triangleB:j,distance,verticesA:ta,verticesB:tb};}
    }
   }
