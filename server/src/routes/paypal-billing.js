@@ -202,7 +202,21 @@ const PAYPAL_PLAN_MAP = {
   pro: { audience: 'contractor', role: 'contractor', configKey: 'contractorPro' },
   ent: { audience: 'contractor', role: 'contractor', configKey: 'contractorEnterprise' },
   consultant_20: { audience: 'consultant', role: 'consultant', configKey: 'consultant20' },
+  mmc_ai_standard: { audience: 'mmc_ai', roles: ['contractor','consultant'], configKey: 'mmcAiStandard' },
+  mmc_ai_professional: { audience: 'mmc_ai', roles: ['contractor','consultant'], configKey: 'mmcAiProfessional' },
 };
+
+router.get('/mmc-ai-plans', auth, wrap(async (req,res)=>{
+  const account=getDB().prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id);
+  const eligible=!!account && ['mmc_ai','mmc_ai_demo'].includes(account.access_purpose);
+  const standardConfigured=webhookConfigured() && !!config.PAYPAL.plans.mmcAiStandard;
+  const professionalConfigured=webhookConfigured() && !!config.PAYPAL.plans.mmcAiProfessional;
+  const active=A.hasActivePaidSubscription(req.user.id,'mmc_ai');
+  const activePlan=active ? getDB().prepare("SELECT p.key FROM subscriptions s JOIN plans p ON p.key=s.plan_key WHERE s.user_id=? AND s.status='active' AND p.audience='mmc_ai' AND (s.ends_at IS NULL OR s.ends_at>unixepoch()) ORDER BY s.started_at DESC LIMIT 1").get(req.user.id)?.key||null : null;
+  res.setHeader('Cache-Control','no-store');
+  res.json({eligible,configured:standardConfigured||professionalConfigured,active,activePlan,
+    plans:{mmc_ai_standard:standardConfigured,mmc_ai_professional:professionalConfigured}});
+}));
 
 router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
   const planKey = String(req.body && req.body.planKey || '');
@@ -216,7 +230,7 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
   if (!webhookConfigured()) throw E.conflict('يجب إكمال إعداد Webhook في PayPal قبل استقبال أي اشتراك.');
   if (mapping.audience === 'mmc_ai') {
     const aiAccount = getDB().prepare("SELECT access_purpose FROM users WHERE id=?").get(req.user.id);
-    if (!aiAccount || aiAccount.access_purpose !== 'mmc_ai') throw E.forbidden('هذه الباقة مخصصة للحسابات المسجلة لخدمة MMC AI فقط.');
+    if (!aiAccount || !['mmc_ai','mmc_ai_demo'].includes(aiAccount.access_purpose)) throw E.forbidden('هذه الباقة مخصصة للحسابات المسجلة لخدمة MMC AI فقط.');
   }
   const db = getDB();
   const plan = db.prepare('SELECT key,audience,price_month FROM plans WHERE key=?').get(planKey);
@@ -241,8 +255,8 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
         brand_name: 'MMC Ecosystem',
         user_action: 'SUBSCRIBE_NOW',
         shipping_preference: 'NO_SHIPPING',
-        return_url: base + '/portal/pt-9f3c7a1e5b2d/billing.html?audience=' + mapping.audience + '&paypal=return',
-        cancel_url: base + '/portal/pt-9f3c7a1e5b2d/billing.html?audience=' + mapping.audience + '&paypal=cancel'
+        return_url: mapping.audience === 'mmc_ai' ? base + '/mmc-ai/?subscription=return' : base + '/portal/pt-9f3c7a1e5b2d/billing.html?audience=' + mapping.audience + '&paypal=return',
+        cancel_url: mapping.audience === 'mmc_ai' ? base + '/mmc-ai/?subscription=cancel' : base + '/portal/pt-9f3c7a1e5b2d/billing.html?audience=' + mapping.audience + '&paypal=cancel'
       }
     })
   });
@@ -258,9 +272,13 @@ router.post('/create-plan-subscription', auth, wrap(async (req, res) => {
 
 router.get('/plan-subscription-status', auth, wrap(async (req, res) => {
   const audience = String(req.query.audience || '');
-  if (!['contractor','consultant'].includes(audience)) throw E.validation('نوع الاشتراك غير صالح.');
+  if (!['contractor','consultant','mmc_ai'].includes(audience)) throw E.validation('نوع الاشتراك غير صالح.');
   const expectedRole = audience === 'contractor' ? 'contractor' : audience === 'consultant' ? 'consultant' : null;
   if (expectedRole && req.user.role !== expectedRole) throw E.forbidden('هذه الخدمة غير متاحة لنوع حسابك.');
+  if (audience === 'mmc_ai') {
+    const aiAccount = getDB().prepare('SELECT access_purpose FROM users WHERE id=?').get(req.user.id);
+    if (!aiAccount || !['mmc_ai','mmc_ai_demo'].includes(aiAccount.access_purpose)) throw E.forbidden('هذا الحساب غير مسجل لخدمة MMC AI.');
+  }
   const row = getDB().prepare('SELECT plan_key,status,paypal_subscription_id FROM paypal_plan_subscriptions WHERE user_id=? AND audience=? ORDER BY created_at DESC LIMIT 1').get(req.user.id,audience);
   res.json({ status: row ? row.status : 'none', planKey: row ? row.plan_key : null,
     subscriptionId: row ? row.paypal_subscription_id : null,

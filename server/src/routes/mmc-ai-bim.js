@@ -2,8 +2,8 @@
 /** BIM coordination issue log. Model geometry viewing/clash detection is a separate engine stage. */
 const express=require('express');const {getDB,uid}=require('../db');const {E,wrap}=require('../lib/errors');const A=require('../lib/auth');
 const router=express.Router();router.use(A.requireAuth);const EDIT=new Set(['owner','project_manager','engineer','reviewer']);
-function member(pid,user){return getDB().prepare('SELECT m.role,p.status FROM ai_project_members m JOIN ai_projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=?').get(pid,user)||null;}
-function access(req,edit=false){const m=member(req.params.projectId,req.user.id);if(!m||m.status!=='active')throw E.notFound('المشروع غير موجود.');if(edit&&!EDIT.has(m.role))throw E.forbidden('لا تملك صلاحية تعديل سجل تنسيق BIM.');return m;}
+function member(pid,user){const db=getDB();if(user&&user.role==='admin'){const p=db.prepare('SELECT status FROM ai_projects WHERE id=?').get(pid);return p?{role:'owner',status:p.status}:null;}return db.prepare('SELECT m.role,p.status FROM ai_project_members m JOIN ai_projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=?').get(pid,user&&user.id||user)||null;}
+function access(req,edit=false){const m=member(req.params.projectId,req.user);if(!m||m.status!=='active')throw E.notFound('المشروع غير موجود.');if(edit&&!EDIT.has(m.role))throw E.forbidden('لا تملك صلاحية تعديل سجل تنسيق BIM.');return m;}
 function clean(v,n){return String(v??'').trim().slice(0,n);}
 function audit(db,req,action,id,detail){db.prepare('INSERT INTO ai_audit_log(id,project_id,actor_user_id,action,entity_type,entity_id,detail_json) VALUES(?,?,?,?,?,?,?)').run(uid('aial_'),req.params.projectId,req.user.id,action,'bim_issue',id,JSON.stringify(detail||{}));}
 function view(x){return {...x,element_ids:JSON.parse(x.element_ids_json||'[]')};}

@@ -199,12 +199,14 @@ const PLANS_SEED = [
   ['proc_pro',   'المشتريات المجانية', 'Free Procurement', -1, -1, 0, 0, 6],
   ['proc_ent',   'المشتريات المجانية', 'Free Procurement', -1, -1, 0, 0, 7],
   ['consultant_20', 'اشتراك المكتب الاستشاري', 'Consultant subscription', -1, 5 * 1024 * 1024 * 1024, 20, 200, 8],
-  ['tenders_10', 'اشتراك العطاءات', 'Tender Directory subscription', -1, -1, 10, 100, 9]
+  ['tenders_10', 'اشتراك العطاءات', 'Tender Directory subscription', -1, -1, 10, 100, 9],
+  ['mmc_ai_standard', 'MMC AI Standard', 'MMC AI Standard', -1, -1, 30, 0, 10],
+  ['mmc_ai_professional', 'MMC AI Professional', 'MMC AI Professional', -1, -1, 50, 0, 11]
 ];
 // عدد المستخدمين المسموح (-1 = غير محدود) — للعرض حالياً؛ لا يوجد نموذج منظمة/مقاعد بعد
-const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
+const PLAN_SEATS = { free: 1, starter: 1, pro: 10, ent: -1, proc_basic: 3, proc_pro: 10, proc_ent: -1, consultant_20: -1, tenders_10: -1, mmc_ai_standard: -1, mmc_ai_professional: -1 };
 // عدد التقديمات الإلكترونية على عطاءات المنصة خلال 365 يوماً (-1 = غير محدود). حدّ مساحة العمل (max_tenders) منفصل عنه
-const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1 };
+const PLAN_SUBMISSIONS = { free: 2, starter: 10, pro: 40, ent: -1, proc_basic: -1, proc_pro: -1, proc_ent: -1, consultant_20: -1, tenders_10: -1, mmc_ai_standard: -1, mmc_ai_professional: -1 };
 const TRIAL_DAYS = 14;
 
 /**
@@ -403,6 +405,7 @@ function upgradePlans(db) {
   db.prepare("UPDATE plans SET audience='buyer', trial_days=0 WHERE key LIKE 'proc\\_%' ESCAPE '\\'").run();
   db.prepare("UPDATE plans SET audience='consultant', trial_days=0 WHERE key='consultant_20'").run();
   db.prepare("UPDATE plans SET audience='tenders', trial_days=0 WHERE key='tenders_10'").run();
+  db.prepare("UPDATE plans SET audience='mmc_ai', trial_days=0 WHERE key IN ('mmc_ai_standard','mmc_ai_professional')").run();
   if (!cols.has('max_submissions')) db.exec('ALTER TABLE plans ADD COLUMN max_submissions INTEGER NOT NULL DEFAULT -1');
   const upS = db.prepare('UPDATE plans SET max_submissions=? WHERE key=?');
   Object.entries(PLAN_SUBMISSIONS).forEach(([k, v]) => upS.run(v, k));
@@ -1346,7 +1349,275 @@ function upgradeMmcAiProjects(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_ai_bim_models_project ON ai_bim_models(project_id,created_at DESC);
   `);
+  // Additive BOQ provenance and explicit missing-rate state.
+  const boqColumns = new Set(db.prepare('PRAGMA table_info(ai_boq_items)').all().map(c => c.name));
+  const additions = [['source_sheet','TEXT'],['source_row','INTEGER'],['source_amount','REAL'],['rate_missing','INTEGER NOT NULL DEFAULT 0'],['validation_json',"TEXT NOT NULL DEFAULT '[]'"],['section_label','TEXT'],['source_takeoff_run_id','TEXT REFERENCES ai_takeoff_runs(id) ON DELETE SET NULL'],['source_proposal_key','TEXT'],['source_detail_json','TEXT']];
+  for (const [name, definition] of additions) {
+    if (!boqColumns.has(name)) db.exec('ALTER TABLE ai_boq_items ADD COLUMN ' + name + ' ' + definition);
+  }
+
+  // SQLite cannot drop NOT NULL from a column in place. Rebuild this table
+  // transactionally, preserving every BOQ field and converting only rows
+  // explicitly marked rate_missing=1 from the legacy placeholder zero to NULL.
+  const rateColumn = db.prepare('PRAGMA table_info(ai_boq_items)').all().find(c => c.name === 'rate');
+  if (rateColumn?.notnull) {
+    const rebuild = db.transaction(() => {
+      db.exec(`
+        CREATE TABLE ai_boq_items_new (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+          item_code TEXT,
+          description TEXT NOT NULL,
+          unit TEXT NOT NULL,
+          quantity REAL NOT NULL CHECK(quantity >= 0),
+          rate REAL CHECK(rate IS NULL OR rate >= 0),
+          source_takeoff_item_id TEXT REFERENCES ai_takeoff_items(id) ON DELETE SET NULL,
+          created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+          created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+          source_sheet TEXT,
+          source_row INTEGER,
+          source_amount REAL,
+          rate_missing INTEGER NOT NULL DEFAULT 0,
+          validation_json TEXT NOT NULL DEFAULT '[]',
+          section_label TEXT,
+          source_takeoff_run_id TEXT REFERENCES ai_takeoff_runs(id) ON DELETE SET NULL,
+          source_proposal_key TEXT,
+          source_detail_json TEXT
+        );
+        INSERT INTO ai_boq_items_new (
+          id,project_id,item_code,description,unit,quantity,rate,
+          source_takeoff_item_id,created_by,updated_at,created_at,
+          source_sheet,source_row,source_amount,rate_missing,validation_json,section_label,
+          source_takeoff_run_id,source_proposal_key,source_detail_json
+        )
+        SELECT
+          id,project_id,item_code,description,unit,quantity,
+          CASE WHEN rate_missing=1 THEN NULL ELSE rate END,
+          source_takeoff_item_id,created_by,updated_at,created_at,
+          source_sheet,source_row,source_amount,rate_missing,validation_json,section_label,
+          source_takeoff_run_id,source_proposal_key,source_detail_json
+        FROM ai_boq_items;
+        DROP TABLE ai_boq_items;
+        ALTER TABLE ai_boq_items_new RENAME TO ai_boq_items;
+        CREATE INDEX idx_ai_boq_project ON ai_boq_items(project_id,created_at DESC);
+      `);
+    });
+    rebuild();
+  }
+
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_boq_takeoff_proposal ON ai_boq_items(project_id,source_takeoff_run_id,source_proposal_key) WHERE source_takeoff_run_id IS NOT NULL AND source_proposal_key IS NOT NULL;');
+
+  // Additive schedule-to-BOQ linkage and subscriber-controlled duration decisions.
+  const scheduleColumns = new Set(db.prepare('PRAGMA table_info(ai_schedule_tasks)').all().map(c => c.name));
+  const scheduleAdditions = [
+    ['boq_item_id','TEXT REFERENCES ai_boq_items(id) ON DELETE SET NULL'],
+    ['productivity_per_day','REAL'],
+    ['proposed_duration_days','INTEGER'],
+    ['duration_source',"TEXT NOT NULL DEFAULT 'manual'"],
+    ['duration_override','INTEGER NOT NULL DEFAULT 0'],
+    ['duration_override_reason','TEXT'],
+    ['duration_approved_by','TEXT REFERENCES users(id) ON DELETE SET NULL'],
+    ['duration_approved_at','INTEGER']
+  ];
+  for (const [name, definition] of scheduleAdditions) {
+    if (!scheduleColumns.has(name)) db.exec('ALTER TABLE ai_schedule_tasks ADD COLUMN ' + name + ' ' + definition);
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_ai_schedule_boq_item ON ai_schedule_tasks(project_id,boq_item_id)');
 }
+
+
+function upgradeMmcAiContracts(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_project_contracts (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL UNIQUE REFERENCES ai_projects(id) ON DELETE CASCADE,
+      contract_number TEXT,
+      title TEXT NOT NULL,
+      employer TEXT,
+      contractor TEXT,
+      engineer TEXT,
+      contract_form TEXT,
+      fidic_edition TEXT,
+      contract_value REAL CHECK(contract_value IS NULL OR contract_value >= 0),
+      currency TEXT NOT NULL DEFAULT 'JOD',
+      commencement_date TEXT,
+      completion_date TEXT,
+      defects_period_months INTEGER CHECK(defects_period_months IS NULL OR defects_period_months >= 0),
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('draft','active','suspended','completed','terminated')),
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_project_contracts_status ON ai_project_contracts(status,updated_at DESC);
+  `);
+}
+
+/** Additive contract conditions, variation orders and formal claims registers. */
+function upgradeMmcAiContractManagement(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_contract_conditions (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      contract_id TEXT REFERENCES ai_project_contracts(id) ON DELETE SET NULL,
+      condition_type TEXT NOT NULL DEFAULT 'particular' CHECK(condition_type IN ('particular','general_reference','amendment','appendix','specification')),
+      clause_ref TEXT,
+      title TEXT NOT NULL,
+      condition_text TEXT NOT NULL,
+      source_doc_name TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','superseded','archived')),
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_contract_conditions_project ON ai_contract_conditions(project_id,status,sort_order);
+    CREATE TABLE IF NOT EXISTS ai_variation_orders (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      variation_no TEXT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      origin_event_id TEXT,
+      fidic_clause TEXT,
+      instruction_date TEXT,
+      submitted_date TEXT,
+      approved_date TEXT,
+      amount_impact REAL NOT NULL DEFAULT 0 CHECK(amount_impact>=0),
+      currency TEXT NOT NULL DEFAULT 'JOD',
+      time_impact_days INTEGER NOT NULL DEFAULT 0 CHECK(time_impact_days>=0),
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','submitted','under_review','approved','rejected','withdrawn','implemented')),
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_variations_project ON ai_variation_orders(project_id,status,created_at DESC);
+    CREATE TABLE IF NOT EXISTS ai_contract_claims (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      claim_no TEXT,
+      title TEXT NOT NULL,
+      claim_type TEXT NOT NULL DEFAULT 'contractor_claim',
+      fidic_clause TEXT,
+      event_id TEXT,
+      variation_id TEXT REFERENCES ai_variation_orders(id) ON DELETE SET NULL,
+      event_date TEXT,
+      notice_date TEXT,
+      submission_date TEXT,
+      particulars TEXT NOT NULL,
+      relief_sought TEXT,
+      amount_claimed REAL NOT NULL DEFAULT 0 CHECK(amount_claimed>=0),
+      currency TEXT NOT NULL DEFAULT 'JOD',
+      time_extension_days INTEGER NOT NULL DEFAULT 0 CHECK(time_extension_days>=0),
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','notice_prepared','notice_sent','particulars_due','particulars_submitted','under_review','determined','agreed','rejected','disputed','closed')),
+      determination_date TEXT,
+      determination_note TEXT,
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_claims_project ON ai_contract_claims(project_id,status,created_at DESC);
+    CREATE TABLE IF NOT EXISTS ai_claim_procedure_steps (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      claim_id TEXT NOT NULL REFERENCES ai_contract_claims(id) ON DELETE CASCADE,
+      step_type TEXT NOT NULL DEFAULT 'other' CHECK(step_type IN ('notice','detailed_particulars','interim_update','final_submission','response','determination','dispute_referral','other')),
+      title TEXT NOT NULL,
+      fidic_clause TEXT,
+      due_date TEXT,
+      completed_date TEXT,
+      status TEXT NOT NULL DEFAULT 'planned' CHECK(status IN ('planned','due','submitted','completed','overdue','not_required')),
+      notes TEXT,
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_claim_steps ON ai_claim_procedure_steps(project_id,claim_id,due_date);
+    CREATE TABLE IF NOT EXISTS ai_claim_engineer_responses (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      claim_id TEXT NOT NULL REFERENCES ai_contract_claims(id) ON DELETE CASCADE,
+      response_no TEXT,
+      response_type TEXT NOT NULL DEFAULT 'initial_response' CHECK(response_type IN ('acknowledgement','request_particulars','initial_response','recommendation','determination','agreement','rejection','other')),
+      responder_role TEXT NOT NULL DEFAULT 'engineer' CHECK(responder_role IN ('engineer','consultant','employer_representative')),
+      fidic_clause TEXT,
+      received_date TEXT,
+      response_date TEXT,
+      follow_up_due_date TEXT,
+      assessment_status TEXT NOT NULL DEFAULT 'issued' CHECK(assessment_status IN ('draft','issued','for_information','pending_documents','recommended','determined','agreed','rejected','disputed')),
+      findings TEXT NOT NULL,
+      reasons TEXT,
+      time_assessed_days INTEGER NOT NULL DEFAULT 0,
+      amount_assessed REAL NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'JOD',
+      reservations TEXT,
+      created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_claim_engineer_responses ON ai_claim_engineer_responses(project_id,claim_id,response_date,created_at);
+
+
+  `);
+}
+
+
+function upgradePrimaveraP6(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_primavera_projects (
+      project_id TEXT PRIMARY KEY REFERENCES ai_projects(id) ON DELETE CASCADE,
+      enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+      p6_project_id TEXT,
+      p6_project_name TEXT,
+      transfer_format TEXT NOT NULL DEFAULT 'XML' CHECK(transfer_format IN ('XML','XER')),
+      sync_mode TEXT NOT NULL DEFAULT 'manual' CHECK(sync_mode IN ('manual','approved_only')),
+      bridge_id TEXT,
+      bridge_version TEXT,
+      bridge_last_seen_at INTEGER,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE TABLE IF NOT EXISTS ai_primavera_activity_links (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      schedule_task_id TEXT NOT NULL REFERENCES ai_schedule_tasks(id) ON DELETE CASCADE,
+      external_activity_id TEXT,
+      external_wbs_id TEXT,
+      last_export_hash TEXT,
+      last_synced_at INTEGER,
+      sync_status TEXT NOT NULL DEFAULT 'not_synced' CHECK(sync_status IN ('not_synced','pending','synced','conflict','failed')),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      UNIQUE(project_id,schedule_task_id),
+      UNIQUE(project_id,external_activity_id)
+    );
+    CREATE TABLE IF NOT EXISTS ai_primavera_boq_links (
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      boq_item_id TEXT NOT NULL REFERENCES ai_boq_items(id) ON DELETE CASCADE,
+      schedule_task_id TEXT NOT NULL REFERENCES ai_schedule_tasks(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      PRIMARY KEY(project_id,boq_item_id,schedule_task_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_primavera_boq_task
+      ON ai_primavera_boq_links(project_id,schedule_task_id);
+    CREATE TABLE IF NOT EXISTS ai_primavera_sync_runs (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      actor_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      direction TEXT NOT NULL CHECK(direction IN ('mmc_to_p6','p6_to_mmc','handshake')),
+      status TEXT NOT NULL CHECK(status IN ('preview','queued','running','succeeded','partial','failed','conflict')),
+      format TEXT,
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      error_text TEXT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      finished_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_primavera_runs_project
+      ON ai_primavera_sync_runs(project_id,created_at DESC);
+  `);
+}
+
+
 
 /** Email ownership verification for newly registered accounts. Existing accounts remain unaffected. */
 function upgradeEmailVerification(db) {
@@ -1474,9 +1745,155 @@ function upgradePostAwardForms(db) {
   `);
 }
 
+function createPreflightBackup(db, dbPath = config.DB_PATH, backupDir = config.BACKUP_DIR) {
+  // Snapshot the existing SQLite database before SCHEMA, plan seeding, or any
+  // legacy upgrade mutates it. VACUUM INTO includes a consistent WAL snapshot.
+  if (!dbPath || dbPath === ':memory:' || !backupDir || !fs.existsSync(dbPath)) return null;
+  const stat = fs.statSync(dbPath);
+  if (!stat.isFile() || stat.size === 0) return null;
+
+  fs.mkdirSync(backupDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const target = path.join(backupDir, `pre-startup-${stamp}.db`);
+  try {
+    db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+    if (!fs.existsSync(target) || fs.statSync(target).size === 0) {
+      throw new Error('ملف النسخة الاحتياطية فارغ أو غير موجود');
+    }
+    const checkDb = new Database(target, { readonly: true, fileMustExist: true });
+    let integrity;
+    try { integrity = checkDb.pragma('integrity_check'); }
+    finally { checkDb.close(); }
+    if (integrity.length !== 1 || Object.values(integrity[0])[0] !== 'ok') {
+      throw new Error('فشل فحص سلامة SQLite للنسخة الاحتياطية');
+    }
+  } catch (error) {
+    try { if (fs.existsSync(target)) fs.unlinkSync(target); } catch (_) {}
+    throw new Error('توقف الترحيل: تعذر إنشاء/التحقق من نسخة ما قبل التعديل: ' + error.message);
+  }
+
+  // Keep the five newest pre-startup snapshots; never touch manual or cloud backups.
+  const old = fs.readdirSync(backupDir).filter((name) => name.startsWith('pre-startup-') && name.endsWith('.db')).sort();
+  old.slice(0, Math.max(0, old.length - 5)).forEach((name) => {
+    try { fs.unlinkSync(path.join(backupDir, name)); } catch (_) {}
+  });
+  return target;
+}
+
+function upgradeMSProject(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_msproject_projects (
+      project_id TEXT PRIMARY KEY REFERENCES ai_projects(id) ON DELETE CASCADE,
+      enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+      external_project_uid TEXT,
+      external_project_name TEXT,
+      transfer_format TEXT NOT NULL DEFAULT 'XML' CHECK(transfer_format IN ('XML')),
+      sync_mode TEXT NOT NULL DEFAULT 'manual' CHECK(sync_mode IN ('manual','approved_only')),
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE TABLE IF NOT EXISTS ai_msproject_activity_links (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      schedule_task_id TEXT NOT NULL REFERENCES ai_schedule_tasks(id) ON DELETE CASCADE,
+      external_task_uid TEXT,
+      last_export_hash TEXT,
+      last_synced_at INTEGER,
+      sync_status TEXT NOT NULL DEFAULT 'not_synced' CHECK(sync_status IN ('not_synced','pending','synced','conflict','failed')),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      UNIQUE(project_id,schedule_task_id),
+      UNIQUE(project_id,external_task_uid)
+    );
+    CREATE TABLE IF NOT EXISTS ai_msproject_sync_runs (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+      actor_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      direction TEXT NOT NULL CHECK(direction IN ('mmc_to_msproject','msproject_to_mmc')),
+      status TEXT NOT NULL CHECK(status IN ('preview','exported','imported','failed')),
+      format TEXT NOT NULL DEFAULT 'XML',
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      created_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_msproject_runs_project ON ai_msproject_sync_runs(project_id,created_at DESC);
+  `);
+}
+
+
+/**
+ * Drawing reader evidence register. Additive and idempotent: preserves all existing project,
+ * document, BOQ and audit rows.
+ */
+
+
+/** MMC AI site operations: RFIs/submittals, diaries, meetings/actions, delay evidence and geometric clash review. */
+function upgradeMmcAiSiteOperations(db) {
+ db.exec(`
+  CREATE TABLE IF NOT EXISTS ai_site_requests (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   record_type TEXT NOT NULL CHECK(record_type IN ('rfi','submittal')),
+   reference_no TEXT, subject TEXT NOT NULL, description TEXT NOT NULL,
+   discipline TEXT, submitted_by TEXT, assigned_to TEXT, due_date TEXT,
+   status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','submitted','under_review','answered','approved','rejected','closed')),
+   response TEXT, responded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+   created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_site_requests_project ON ai_site_requests(project_id,record_type,status,created_at DESC);
+  CREATE TABLE IF NOT EXISTS ai_site_diaries (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   diary_date TEXT NOT NULL, weather TEXT, manpower_json TEXT NOT NULL DEFAULT '{}',
+   equipment_json TEXT NOT NULL DEFAULT '[]', work_performed TEXT NOT NULL,
+   delays TEXT NOT NULL DEFAULT '', instructions TEXT NOT NULL DEFAULT '',
+   safety_notes TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+   UNIQUE(project_id,diary_date)
+  );
+  CREATE TABLE IF NOT EXISTS ai_site_meetings (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   meeting_date TEXT NOT NULL, meeting_type TEXT NOT NULL DEFAULT 'site',
+   title TEXT NOT NULL, attendees_json TEXT NOT NULL DEFAULT '[]', minutes TEXT NOT NULL DEFAULT '',
+   created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_site_meetings_project ON ai_site_meetings(project_id,meeting_date DESC);
+  CREATE TABLE IF NOT EXISTS ai_site_meeting_actions (
+   id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES ai_site_meetings(id) ON DELETE CASCADE,
+   project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   action TEXT NOT NULL, owner_name TEXT, due_date TEXT,
+   status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','completed','overdue','cancelled')),
+   notes TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_site_actions_project ON ai_site_meeting_actions(project_id,status,due_date);
+  CREATE TABLE IF NOT EXISTS ai_delay_events (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   event_code TEXT, title TEXT NOT NULL, event_date TEXT, notice_date TEXT,
+   cause TEXT NOT NULL, affected_activities_json TEXT NOT NULL DEFAULT '[]',
+   evidence_reference TEXT, claimed_days INTEGER NOT NULL DEFAULT 0 CHECK(claimed_days>=0),
+   assessed_days INTEGER CHECK(assessed_days IS NULL OR assessed_days>=0),
+   status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','notice_sent','submitted','under_review','accepted','rejected','closed')),
+   created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch()), updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_delay_events_project ON ai_delay_events(project_id,status,event_date);
+  CREATE TABLE IF NOT EXISTS ai_bim_clash_runs (
+   id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES ai_projects(id) ON DELETE CASCADE,
+   tolerance REAL NOT NULL DEFAULT 0, element_count INTEGER NOT NULL DEFAULT 0,
+   clash_count INTEGER NOT NULL DEFAULT 0, source_label TEXT NOT NULL DEFAULT 'submitted_bounding_boxes',
+   result_json TEXT NOT NULL DEFAULT '[]', created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+   created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  );
+ `);
+}
+
 function migrate(dbPath = config.DB_PATH) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
+  const preflightBackup = process.env.NODE_ENV === 'test' ? null : createPreflightBackup(db, dbPath, config.BACKUP_DIR);
+  if (preflightBackup && process.env.NODE_ENV !== 'test') {
+    console.log('[migrate] verified pre-startup backup:', preflightBackup);
+  }
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
@@ -1516,6 +1933,11 @@ function migrate(dbPath = config.DB_PATH) {
   upgradeConsultingMarketplace(db);
   upgradeConsultingContractTracking(db);
   upgradeMmcAiProjects(db);
+  upgradeMmcAiContracts(db);
+  upgradeMmcAiContractManagement(db);
+  upgradePrimaveraP6(db);
+  upgradeMSProject(db);
+  upgradeMmcAiSiteOperations(db);
   upgradeEmailVerification(db);
   upgradeTenderSubscriptionFlow(db);
   upgradePayPalBilling(db);
@@ -1526,7 +1948,9 @@ function migrate(dbPath = config.DB_PATH) {
   // Apply ERP schema changes transactionally after the legacy additive upgrades.
   const hasData = !!db.prepare('SELECT 1 FROM users LIMIT 1').get();
   require('./migrations/runner').runMigrations(db, {
-    backupDir: hasData && dbPath !== ':memory:' ? config.BACKUP_DIR : null,
+    // The pre-startup snapshot above already protects all legacy upgrades and
+    // this migration batch. Avoid taking a later, post-upgrade snapshot.
+    backupDir: preflightBackup ? null : (hasData && dbPath !== ':memory:' ? config.BACKUP_DIR : null),
     log: (message) => { if (process.env.NODE_ENV !== 'test') console.log(message); }
   });
 
@@ -1549,4 +1973,4 @@ if (require.main === module) {
   db.close();
 }
 
-module.exports = { migrate, PLANS_SEED, SCHEMA, TRIAL_DAYS };
+module.exports = { migrate, createPreflightBackup, PLANS_SEED, SCHEMA, TRIAL_DAYS };

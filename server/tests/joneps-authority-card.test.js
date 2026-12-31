@@ -61,7 +61,7 @@ test('source-card navigation is separated by directory section', () => {
 test('tender title click copies the title without bypassing the server entitlement check', () => {
   assert.ok(html.includes("titleLink.addEventListener('click'"), 'copy is bound to the title click');
   assert.ok(html.includes('const copyTitleSynchronously=()=>'), 'the title click copies synchronously before navigation');
-  assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source'"), 'the destination always passes through the server entitlement endpoint');
+  assert.ok(html.includes("'/api/public/consultant-opportunities/'+encodeURIComponent(o.id)+'/official-source'"), 'the destination always passes through the server entitlement endpoint');
   assert.ok(html.includes('copyTitle.addEventListener(\'click\',async event=>'), 'the dedicated copy control checks access separately');
   assert.ok(html.includes('response.status===401||response.status===402||response.status===403'), 'the UI honors server entitlement failures');
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
@@ -72,14 +72,14 @@ test('public listing fallbacks are handled by the server redirect endpoint', () 
   assert.ok(html.includes("sourceKey==='joneps'"));
   assert.ok(html.includes("titleCopyListingSources.includes(sourceKey)?'&listing=1':''"));
   assert.ok(html.includes("titleCopyListingSources=['joneps','mutah','modee','moa','yu','moj','mol']"));
-  assert.ok(html.includes("officialSourceHref='/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
+  assert.ok(html.includes("officialSourceHref='/api/public/consultant-opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.rel='noopener noreferrer'"));
 });
 
 
 test('JONEPS and Mutah retain public listing fallbacks through the server redirect route', () => {
-  assert.ok(html.includes("'/api/public/contractor/opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
+  assert.ok(html.includes("'/api/public/consultant-opportunities/'+encodeURIComponent(o.id)+'/official-source?redirect=1'"));
   assert.ok(html.includes("fallbackUrl?'&fallbackUrl='+encodeURIComponent(fallbackUrl)"));
   assert.ok(html.includes("titleLink.target='_self'"));
 });

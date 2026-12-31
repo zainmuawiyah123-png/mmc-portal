@@ -10,6 +10,7 @@ process.env.BACKUP_DIR = path.join(TMP, 'backups');
 process.env.SCHEDULER_ENABLED = 'false';
 process.env.OPPORTUNITY_SYNC_ENABLED = 'true';
 process.env.OPPORTUNITY_SYNC_CRON = '15 */6 * * *';
+const config = require('../src/config');
 const scheduler = require('../src/lib/scheduler');
 
 test('Egypt World Bank sync is opt-in and excluded from global cycles by default', () => {
@@ -81,4 +82,38 @@ test('Jordan authority sync health is persisted immediately after each source fi
   assert.ok(schedulerSource.includes('onSourceResult:(sourceKey,sourceResult,sourceStarted)=>persistOpportunitySync(sourceKey,sourceStarted,sourceResult)'));
   assert.ok(schedulerSource.includes('// Per-authority Jordan health is persisted incrementally by onSourceResult'));
   assert.ok(!schedulerSource.includes('for (const [sourceKey, sourceResult] of Object.entries(results[name].sources))'));
+});
+
+test('backup-only schedule runs without subscription expiry or tender sync jobs', () => {
+  config.SCHEDULER_ENABLED = false;
+  config.BACKUP_SCHEDULER_ENABLED = true;
+  config.OPPORTUNITY_SYNC_ENABLED = false;
+  const started = scheduler.startScheduler();
+  assert.equal(started.enabled, true);
+  assert.equal(started.backupOnly, true);
+  assert.deepEqual(started.jobs, ['db-backup']);
+  assert.equal(scheduler.schedulerStatus().opportunitySyncEnabled, false);
+  scheduler.stopScheduler();
+  config.BACKUP_SCHEDULER_ENABLED = false;
+  config.OPPORTUNITY_SYNC_ENABLED = true;
+});
+
+test('backup-only startup log does not claim subscription expiry is scheduled', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/lib/scheduler.js'), 'utf8');
+  const backupLog = source.indexOf("console.log('[scheduler] ✓ النسخة الاحتياطية مجدولة:");
+  const subscriptionLog = source.indexOf("console.log('[scheduler] ✓ انتهاء الاشتراكات مجدول:");
+  assert.ok(backupLog >= 0);
+  assert.ok(subscriptionLog > backupLog);
+  const subscriptionGuard = source.slice(source.lastIndexOf('if (config.SCHEDULER_ENABLED)', subscriptionLog), subscriptionLog);
+  assert.ok(subscriptionGuard.includes('if (config.SCHEDULER_ENABLED)'));
+});
+
+test('backup S3 destination is isolated from the portal file-storage driver', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/config.js'), 'utf8');
+  const backupSource = fs.readFileSync(path.join(__dirname, '../scripts/backup.js'), 'utf8');
+  assert.ok(source.includes("BACKUP_S3_ENABLED: v('BACKUP_S3_ENABLED', 'false') === 'true'"));
+  assert.ok(source.includes("BACKUP_S3_BUCKET: v('BACKUP_S3_BUCKET', '')"));
+  assert.ok(backupSource.includes('config.BACKUP_S3_ENABLED'));
+  assert.ok(backupSource.includes('config.BACKUP_S3_BUCKET'));
+  assert.ok(!backupSource.includes("require('../src/lib/storage/s3')"));
 });

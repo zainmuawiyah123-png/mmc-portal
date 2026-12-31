@@ -29,6 +29,7 @@ async function call(user,method,url,body){
  return {status:r.status,data};
 }
 const uniq=()=>Math.random().toString(36).slice(2,10);
+function makeGlb(){const b=Buffer.alloc(36);[0,0,0,1,0,0,0,1,0].forEach((v,i)=>b.writeFloatLE(v,i*4));const j=Buffer.from(JSON.stringify({asset:{version:'2.0'},buffers:[{byteLength:36}],bufferViews:[{buffer:0,byteOffset:0,byteLength:36}],accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3'}],meshes:[{primitives:[{attributes:{POSITION:0}}]}],nodes:[{mesh:0}],scenes:[{nodes:[0]}],scene:0}));const pad=x=>Buffer.concat([x,Buffer.alloc((4-x.length%4)%4)]),jp=pad(j),bp=pad(b),n=12+8+jp.length+8+bp.length,h=Buffer.alloc(12),jh=Buffer.alloc(8),bh=Buffer.alloc(8);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(n,8);jh.writeUInt32LE(jp.length);jh.writeUInt32LE(0x4e4f534a,4);bh.writeUInt32LE(bp.length);bh.writeUInt32LE(0x004e4942,4);return Buffer.concat([h,jh,jp,bh,bp]);}
 async function upload(user,projectId,name,bytes){
  const form=new FormData();form.append('file',new Blob([bytes]),name);
  const r=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/documents',{method:'POST',headers:{...(jar[user]?{Cookie:jar[user]}:{})},body:form});
@@ -47,7 +48,7 @@ async function uploadImage(user,projectId,name,bytes,fields={}){
  const data=(r.headers.get('content-type')||'').includes('application/json')?await r.json():await r.text();
  return {status:r.status,data};
 }
-async function register(key){const email=key+uniq()+'@test.local';const r=await call(key,'POST','/api/auth/register',{name:key,email,password:'Password123',company:key});assert.equal(r.status,201,JSON.stringify(r.data));const db=require('../src/db').getDB();const user=db.prepare('SELECT id FROM users WHERE email=?').get(email);const now=Math.floor(Date.now()/1000);db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);db.prepare("UPDATE users SET access_purpose='mmc_ai_demo' WHERE id=?").run(user.id);const login=await call(key,'POST','/api/auth/login',{email,password:'Password123'});assert.equal(login.status,200,JSON.stringify(login.data));return user.id;}
+async function register(key){const email=key+uniq()+'@test.local';const r=await call(key,'POST','/api/auth/register',{name:key,email,password:'Password123',company:key,accessPurpose:'mmc_ai_demo'});assert.equal(r.status,201,JSON.stringify(r.data));const db=require('../src/db').getDB();const user=db.prepare('SELECT id FROM users WHERE email=?').get(email);const now=Math.floor(Date.now()/1000);db.prepare('UPDATE email_verifications SET verified_at=? WHERE user_id=?').run(now,user.id);db.prepare("UPDATE users SET account_status='active' WHERE id=?").run(user.id);const login=await call(key,'POST','/api/auth/login',{email,password:'Password123'});assert.equal(login.status,200,JSON.stringify(login.data));const trial=await call(key,'POST','/api/mmc-ai-demo/start',{});assert.equal(trial.status,200,JSON.stringify(trial.data));assert.equal(trial.data.active,true);return user.id;}
 test.before(async()=>{
  migrate(process.env.DB_PATH);
  const app=createApp();
@@ -57,6 +58,7 @@ test.after(async()=>{if(server)await new Promise(r=>server.close(r));closeDB();f
 
 test('MMC AI project membership isolates projects and enforces viewer permissions',async()=>{
  const userA=await register('ai-owner'),userB=await register('ai-outsider'),userC=await register('ai-viewer');
+ require('../src/db').getDB().prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at) VALUES(?,?,'mmc_ai_standard','active','manual',unixepoch())").run('sub_test_'+userA,userA);
  const created=await call('ai-owner','POST','/api/mmc-ai/projects',{name:'Project Alpha',country:'JO',currency:'JOD'});
  assert.equal(created.status,201,JSON.stringify(created.data));
  const projectId=created.data.project.project_id||created.data.project.id;
@@ -172,13 +174,13 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  const modelDownload=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+ifcModel.data.model.id+'/download',{headers:{Cookie:jar['ai-owner']}});assert.equal(modelDownload.status,200);assert.deepEqual(Buffer.from(await modelDownload.arrayBuffer()),ifcBytes);
   const inspectBytes=Buffer.from(`ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCPROJECT('project-guid',$,'Test project',$,$,$,$,$,$);\n#3=IFCWALL('wall-guid',$,'External wall',$,$,$,$,$);\n#4=IFCSLAB('slab-guid',$,'Ground slab',$,$,$,$,$);\nENDSEC;\nEND-ISO-10303-21;`);
  const inspectModel=await uploadBimModel('ai-owner',projectId,'inspection.ifc',inspectBytes,{modelReference:'IFC-INSPECT-01'});assert.equal(inspectModel.status,201,JSON.stringify(inspectModel.data));
- const inspect=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+inspectModel.data.model.id+'/inspect');assert.equal(inspect.status,200,JSON.stringify(inspect.data));assert.equal(inspect.data.inspection.schema,'IFC4');assert.equal(inspect.data.inspection.buildingElementCount,2);assert.equal(inspect.data.inspection.lengthUnit,'m');assert.equal(inspect.data.inspection.records,4);
+ const inspect=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+inspectModel.data.model.id+'/inspect');assert.equal(inspect.status,200,JSON.stringify(inspect.data));assert.equal(inspect.data.inspection.schema,'IFC4');assert.equal(inspect.data.inspection.elementCount,2);assert.equal(inspect.data.inspection.lengthUnit,'m');assert.equal(inspect.data.inspection.records,4);
  const inspectOutsider=await call('ai-outsider','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+inspectModel.data.model.id+'/inspect');assert.equal(inspectOutsider.status,404);
 
- const modelOutsider=await call('ai-outsider','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelOutsider.status,404); const glbBytes=Buffer.alloc(12);glbBytes.write('glTF',0,'ascii');glbBytes.writeUInt32LE(2,4);glbBytes.writeUInt32LE(12,8);
+ const modelOutsider=await call('ai-outsider','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelOutsider.status,404); const glbBytes=makeGlb();
  const glbModel=await uploadBimModel('ai-owner',projectId,'coordination.glb',glbBytes,{modelReference:'GLB-COORD-R01'});assert.equal(glbModel.status,201,JSON.stringify(glbModel.data));assert.equal(glbModel.data.model.model_format,'glb');
  const modelList2=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/models');assert.equal(modelList2.data.summary.glb,1);
- const glbPreview=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download?inline=1',{headers:{Cookie:jar['ai-owner']}});assert.equal(glbPreview.status,200);assert.match(glbPreview.headers.get('content-disposition'),/^inline;/);assert.deepEqual(Buffer.from(await glbPreview.arrayBuffer()),glbBytes);
+ const glbPreview=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download?inline=1',{headers:{Cookie:jar['ai-owner']}});assert.equal(glbPreview.status,200);assert.match(glbPreview.headers.get('content-disposition'),/^inline;/);assert.deepEqual(Buffer.from(await glbPreview.arrayBuffer()),glbBytes);const geometryPreview=await call('ai-viewer','GET','/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/preview-geometry');assert.equal(geometryPreview.status,200,JSON.stringify(geometryPreview.data));assert.equal(geometryPreview.data.preview.summary.triangleCount,1);assert.equal(geometryPreview.data.preview.reduced,true);const viewerOriginal=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/bim/models/'+glbModel.data.model.id+'/download',{headers:{Cookie:jar['ai-viewer']}});assert.equal(viewerOriginal.status,403);
 
  const bimList=await call('ai-owner','GET','/api/mmc-ai/projects/'+projectId+'/bim/issues');assert.equal(bimList.status,200);assert.equal(bimList.data.summary.high,1);
  const bimViewer=await call('ai-viewer','POST','/api/mmc-ai/projects/'+projectId+'/bim/issues',{title:'Viewer not permitted',description:'This should be rejected'});assert.equal(bimViewer.status,403);
@@ -217,7 +219,7 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  assert.equal(ownerDownload.headers.get('content-length'),String(goodPdf.data.document.size_bytes));
  assert.match(await ownerDownload.text(),/^%PDF-1\.4/);
  const viewerDownload=await fetch(base+'/api/mmc-ai/projects/'+projectId+'/documents/'+docId+'/download',{headers:{Cookie:jar['ai-viewer']}});
- assert.equal(viewerDownload.status,200);
+ assert.equal(viewerDownload.status,403);
 
  const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
  const viewerImage=await uploadImage('ai-viewer',projectId,'site.png',png,{isCover:true});
@@ -252,4 +254,64 @@ test('MMC AI project membership isolates projects and enforces viewer permission
  const outsiderUpload=await upload('ai-outsider',projectId,'other.pdf',Buffer.from('%PDF-1.4\n%%EOF'));
  assert.equal(outsiderUpload.status,404);
 
+});
+
+test('MMC AI verified email starts one seven-day trial on first login, email reuse is blocked, and expiry is enforced',async()=>{
+ const email='demo-owner-'+uniq()+'@test.local';
+ const registered=await call('trial-owner','POST','/api/auth/register',{name:'Trial Owner',email,password:'Password123',company:'Trial Owner',role:'contractor',country:'JO',accessPurpose:'mmc_ai_demo'});
+ assert.equal(registered.status,201,JSON.stringify(registered.data));
+ const db=require('../src/db').getDB();
+ const owner=db.prepare('SELECT * FROM users WHERE email=?').get(email);
+ assert.ok(owner);
+ const code='481625',now=Math.floor(Date.now()/1000);
+ const hash=require('crypto').createHmac('sha256',process.env.JWT_SECRET).update(owner.id+':'+code).digest('hex');
+ db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(hash,now+600,owner.id);
+ const verified=await call('trial-owner','POST','/api/auth/verify-email',{email,code});
+ assert.equal(verified.status,200,JSON.stringify(verified.data));
+ assert.equal(verified.data.demoTrial,null);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id).n,0);
+ const login=await call('trial-owner','POST','/api/auth/login',{email,password:'Password123'});
+ assert.equal(login.status,200,JSON.stringify(login.data));
+ assert.equal(login.data.demoTrial.active,true);
+ const trial=db.prepare('SELECT * FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id);
+ assert.ok(trial);
+ assert.equal(trial.expires_at-trial.started_at,7*24*60*60);
+ const status=await call('trial-owner','GET','/api/mmc-ai-demo/status');
+ assert.equal(status.status,200);
+ assert.equal(status.data.active,true);
+ const repeated=await call('trial-owner','POST','/api/mmc-ai-demo/start',{});
+ assert.equal(repeated.status,200);
+ assert.equal(repeated.data.existing,true);
+
+ // A second account cannot reclaim the trial after the first account changes its email.
+ db.prepare('UPDATE users SET email=? WHERE id=?').run('renamed-'+uniq()+'@test.local',owner.id);
+ const secondEmail=email;
+ const secondReg=await call('trial-second','POST','/api/auth/register',{name:'Second Trial Owner',email:secondEmail,password:'Password123',company:'Second Trial Owner',role:'contractor',country:'JO',accessPurpose:'mmc_ai_demo'});
+ assert.equal(secondReg.status,201,JSON.stringify(secondReg.data));
+ const second=db.prepare('SELECT * FROM users WHERE email=?').get(secondEmail);
+ const secondHash=require('crypto').createHmac('sha256',process.env.JWT_SECRET).update(second.id+':'+code).digest('hex');
+ db.prepare('UPDATE email_verifications SET code_hash=?,expires_at=?,attempts=0,verified_at=NULL WHERE user_id=?').run(secondHash,Math.floor(Date.now()/1000)+600,second.id);
+ const secondVerify=await call('trial-second','POST','/api/auth/verify-email',{email:secondEmail,code});
+ assert.equal(secondVerify.status,200,JSON.stringify(secondVerify.data));
+ assert.equal(secondVerify.data.demoTrial,null);
+ const secondLogin=await call('trial-second','POST','/api/auth/login',{email:secondEmail,password:'Password123'});
+ assert.equal(secondLogin.status,200,JSON.stringify(secondLogin.data));
+ assert.equal(secondLogin.data.demoTrial.active,false);
+ assert.equal(secondLogin.data.demoTrial.reason,'trial_used');
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mmc_ai_demo_trials WHERE email=? COLLATE NOCASE').get(email).n,1);
+
+ const expiredAt=Math.floor(Date.now()/1000); db.prepare("UPDATE mmc_ai_demo_trials SET started_at=?,expires_at=?,status='active' WHERE user_id=?").run(expiredAt-2,expiredAt-1,owner.id);
+ const expired=await call('trial-owner','GET','/api/mmc-ai-demo/status');
+ assert.equal(expired.status,410,JSON.stringify(expired.data));
+ assert.equal(expired.data.reason,'expired');
+ assert.equal(db.prepare('SELECT status FROM mmc_ai_demo_trials WHERE user_id=?').get(owner.id).status,'expired');
+});
+
+test('public PDF evidence preview is reachable without authentication and rejects invalid PDF data',async()=>{
+ const form=new FormData();
+ form.append('file',new Blob(['not-a-pdf'],{type:'application/pdf'}),'invalid.pdf');
+ const response=await fetch(base+'/api/mmc-ai/public-preview/pdf-evidence',{method:'POST',body:form});
+ const data=await response.json();
+ assert.equal(response.status,415,JSON.stringify(data));
+ assert.equal(data.error.code,'INVALID_PDF');
 });

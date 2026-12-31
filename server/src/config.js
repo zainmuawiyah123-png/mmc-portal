@@ -91,6 +91,16 @@ const config = {
   BACKUP_KEEP_MONTHLY: Number(v('BACKUP_KEEP_MONTHLY', 12)),
   /** رفع النسخة إلى السحابة (يحتاج STORAGE_DRIVER=s3 أو يبقى محلياً فقط) */
   BACKUP_UPLOAD: v('BACKUP_UPLOAD', 'true') === 'true',
+  /** جدولة النسخ وحدها دون تشغيل انتهاء الاشتراكات أو الفوترة أو البريد */
+  BACKUP_SCHEDULER_ENABLED: v('BACKUP_SCHEDULER_ENABLED', 'false') === 'true',
+  /** مخزن نسخ احتياطي مستقل؛ لا يغيّر STORAGE_DRIVER الخاص بملفات المستخدمين */
+  BACKUP_S3_ENABLED: v('BACKUP_S3_ENABLED', 'false') === 'true',
+  BACKUP_S3_ENDPOINT: v('BACKUP_S3_ENDPOINT', ''),
+  BACKUP_S3_REGION: v('BACKUP_S3_REGION', 'auto'),
+  BACKUP_S3_BUCKET: v('BACKUP_S3_BUCKET', ''),
+  BACKUP_S3_ACCESS_KEY_ID: v('BACKUP_S3_ACCESS_KEY_ID', ''),
+  BACKUP_S3_SECRET_ACCESS_KEY: v('BACKUP_S3_SECRET_ACCESS_KEY', ''),
+  BACKUP_S3_FORCE_PATH_STYLE: v('BACKUP_S3_FORCE_PATH_STYLE', 'true') === 'true',
 
   /* ============ الجدولة ============ */
   /** تعطيل كل المهام المجدولة بمتغير واحد */
@@ -129,7 +139,9 @@ config.PAYPAL = {
     contractorPro: v('PAYPAL_PLAN_CONTRACTOR_PRO', ''),
     contractorEnterprise: v('PAYPAL_PLAN_CONTRACTOR_ENTERPRISE', ''),
     consultant20: v('PAYPAL_PLAN_CONSULTANT_20', ''),
-    tenders10: v('PAYPAL_PLAN_TENDERS_10', '')
+    tenders10: v('PAYPAL_PLAN_TENDERS_10', ''),
+    mmcAiStandard: v('PAYPAL_PLAN_MMC_AI_STANDARD', ''),
+    mmcAiProfessional: v('PAYPAL_PLAN_MMC_AI_PROFESSIONAL', '')
   },
   webhookId: v('PAYPAL_WEBHOOK_ID', ''),
   publicUrl: v('PAYPAL_PUBLIC_URL', v('PUBLIC_URL', '')).replace(/\/+$/, '')
