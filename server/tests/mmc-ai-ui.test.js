@@ -105,10 +105,10 @@ test('PDF preflight and preliminary text extraction are separate actions',()=>{
 
 test('PDF vector reader resolves optional-content groups from the document proxy',()=>{
  const studio=fs.readFileSync(path.join(webRoot,'mmc-ai/bim-studio.html'),'utf8');
- assert.match(studio,/async function extractPagePaths\\(page, doc, pdfjsLib, opts\\)/);
- assert.match(studio,/doc\\?\\.getOptionalContentConfig\\?\\.\\(\\)/);
- assert.match(studio,/extractPagePaths\\(page, doc, pdfjsLib, \\{ maxPaths \\}\\)/);
- assert.doesNotMatch(studio,/page\\.pdfDocument\\?\\.getOptionalContentConfig/);
+ assert.ok(studio.includes('async function extractPagePaths(page, doc, pdfjsLib, opts)'));
+ assert.ok(studio.includes('doc?.getOptionalContentConfig?.()'));
+ assert.ok(studio.includes('extractPagePaths(page, doc, pdfjsLib, { maxPaths })'));
+ assert.ok(!studio.includes('page.pdfDocument?.getOptionalContentConfig'));
 });
 
 test('PDF vector evidence endpoint is mounted, project-scoped and integrity-checked',()=>{
