@@ -252,12 +252,16 @@ test('IFC quantities keep element identity and IFC-reported QTO separate from ca
  const routes=fs.readFileSync(path.join(__dirname,'../src/routes/mmc-ai-bim-models.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-element-index.js'),'utf8');
  assert.match(routes,/includeAllElements:true/);
- assert.match(routes,/elementByGuid/);
- assert.match(routes,/reportedByGuid/);
+ assert.match(routes,/ifc-quantity-linker/);
+ assert.match(routes,/linkIfcQuantitiesToGeometry/);
+ assert.match(routes,/linkageSummary:linked\.summary/);
  assert.match(routes,/ifcReportedQuantities/);
- assert.match(routes,/semanticTakeoffStatus:'generic_geometry_only_requires_discipline_rule'/);
  assert.match(routes,/approvedBoqModified:false/);
  assert.match(index,/options\.includeAllElements\?elements/);
+ const linker=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/ifc-quantity-linker.js'),'utf8');
+ assert.match(linker,/Duplicate IFC GlobalId/);
+ assert.match(linker,/reportedAndCalculatedKeptSeparate:true/);
+ assert.match(linker,/semanticTakeoffStatus:'generic_geometry_only_requires_discipline_rule'/);
 });
 
 test('IFC clash UI displays metric clearance and inspectable spatial evidence',()=>{
