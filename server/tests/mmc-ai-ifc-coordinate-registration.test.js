@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {assertSharedCoordinateReference,normalizeReference,extractRegistration}=require('../src/lib/mmc-ai/ifc-coordinate-registration');
+const {assertSharedCoordinateReference,normalizeReference,extractRegistration,applyMapConversionToMeshes}=require('../src/lib/mmc-ai/ifc-coordinate-registration');
 
 function ifc({crs='EPSG:1234',east=100,north=200,height=0,axisA=1,axisO=0,scale=1}={}) {
  return `ISO-10303-21;
@@ -30,19 +30,28 @@ test('rejects absent IFC projected CRS/map conversion rather than trusting a mat
 });
 test('accepts matching IFC projected CRS and identical map conversion values',()=>{
  const result=assertSharedCoordinateReference(model,{model_reference:' project   crs / origin 01 '},ifc(),ifc());
- assert.equal(result.validation,'matching-ifc-projected-crs-and-map-conversion');
+ assert.equal(result.validation,'matching-target-ifc-projected-crs');
  assert.equal(result.geometricallyVerified,false);
- assert.deepEqual(result.mapConversion,[100,200,0,1,0,1]);
+ assert.deepEqual(result.mapConversionA,[100,200,0,1,0,1]);
+ assert.deepEqual(result.mapConversionB,[100,200,0,1,0,1]);
 });
 test('rejects a different projected CRS despite identical user labels',()=>{
  const error=captureError(()=>assertSharedCoordinateReference(model,model,ifc(),ifc({crs:'EPSG:9999'})));
  assert.equal(error.code,'BIM_IFC_GEOREFERENCING_MISMATCH');
 });
-test('rejects map origin, rotation, or scale differences',()=>{
- for(const changed of [{east:101},{north:201},{axisA:0,axisO:1},{scale:0.999}]){
-  const error=captureError(()=>assertSharedCoordinateReference(model,model,ifc(),ifc(changed)));
-  assert.equal(error.code,'BIM_IFC_GEOREFERENCING_MISMATCH');
- }
+test('accepts distinct per-model map conversions when both target the same projected CRS',()=>{
+ const result=assertSharedCoordinateReference(model,model,ifc(),ifc({east:101,north:201,axisA:0,axisO:1,scale:0.999}));
+ assert.deepEqual(result.mapConversionA,[100,200,0,1,0,1]);
+ assert.deepEqual(result.mapConversionB,[101,201,0,0,1,0.999]);
+});
+test('applies map conversion to mesh vertices and recalculates bounds without Float32 precision loss',()=>{
+ const mesh={positions:new Float32Array([1,2,3,-1,0,2]),normals:new Float32Array([1,0,0,0,1,0]),min:[-1,0,2],max:[1,2,3]};
+ const result=applyMapConversionToMeshes([mesh],{target:'EPSG:1234',transform:[1000,2000,30,0,1,2]});
+ assert.equal(result.applied,true);
+ assert.deepEqual(Array.from(mesh.positions),[996,2002,36,1000,1998,34]);
+ assert.deepEqual(mesh.min,[996,1998,34]);
+ assert.deepEqual(mesh.max,[1000,2002,36]);
+ assert.deepEqual(Array.from(mesh.normals),[0,1,0,-1,0,0]);
 });
 test('extracts registration and normalizes a declared reference label',()=>{
  const result=extractRegistration(ifc());
