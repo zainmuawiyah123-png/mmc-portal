@@ -42,7 +42,7 @@ test('reads SI length units from parsed IFC records and handles absent prefixes'
   "#5=IFCRELDEFINESBYPROPERTIES('rel-area',$,$,$,(#4),#6);",
   "#6=IFCELEMENTQUANTITY('qto-area',$,'BaseQuantities',$,$,(#7));",
   "#7=IFCQUANTITYAREA('NetArea',$,$,2500000.,#1);"
- ].join('\\n')));
+ ].join('\n')));
  const volume=inspectIfc(wrap([
   "#1=IFCSIUNIT(*,.VOLUMEUNIT.,.MILLI.,.CUBIC_METRE.);",
   "#2=IFCUNITASSIGNMENT((#1));",
@@ -51,7 +51,7 @@ test('reads SI length units from parsed IFC records and handles absent prefixes'
   "#5=IFCRELDEFINESBYPROPERTIES('rel-volume',$,$,$,(#4),#6);",
   "#6=IFCELEMENTQUANTITY('qto-volume',$,'BaseQuantities',$,$,(#7));",
   "#7=IFCQUANTITYVOLUME('NetVolume',$,$,3000000000.,#1);"
- ].join('\\n')));
+ ].join('\n')));
  assert.equal(area.reportedQuantities[0].normalizedUnit,'m²');
  assert.equal(area.reportedQuantities[0].normalizedValue,2.5);
  assert.equal(volume.reportedQuantities[0].normalizedUnit,'m³');
