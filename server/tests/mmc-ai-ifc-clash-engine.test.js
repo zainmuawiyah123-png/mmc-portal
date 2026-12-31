@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {detectClashes,allVerticesInside}=require('../src/lib/mmc-ai/ifc-clash-engine');
+const {detectClashes,allVerticesInside,triangleIntersectionEvidence}=require('../src/lib/mmc-ai/ifc-clash-engine');
 function mesh(expressID,type,points){const positions=new Float32Array(points.flat()),indices=new Uint32Array([0,1,2]);return {expressID,type,name:type,positions,indices,min:[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.min(...points.map(p=>p[2]))],max:[Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1])),Math.max(...points.map(p=>p[2]))]};}
 test('triangle-level cross-discipline clash detects intersecting surfaces',()=>{
  const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
@@ -11,6 +11,20 @@ test('triangle-level cross-discipline clash detects intersecting surfaces',()=>{
  assert.equal(r.clashes[0].classification,'surface-intersection');
  assert.equal(r.clashes[0].elementA.expressID,10);
  assert.equal(r.clashes[0].elementB.expressID,20);
+});
+test('intersection evidence returns the spatial segment between two non-coplanar triangles',()=>{
+ const a=[[0,0,0],[2,0,0],[0,2,0]],b=[[0.5,0.5,-1],[0.5,0.5,1],[1.5,0.5,0]];
+ const evidence=triangleIntersectionEvidence(a,b);
+ assert.equal(evidence.geometryType,'intersection-segment');
+ assert.equal(evidence.points.length,2);
+ for(const p of evidence.points)assert.ok(Math.abs(p[2])<1e-7);
+ assert.ok(evidence.points.every(p=>p[0]>=0&&p[1]>=0&&p[0]+p[1]<=2+1e-7));
+});
+test('coplanar triangle overlap is explicitly marked unresolved rather than given a fabricated point',()=>{
+ const a=[[0,0,0],[2,0,0],[0,2,0]],b=[[0.5,0.5,0],[1.5,0.5,0],[0.5,1.5,0]];
+ const evidence=triangleIntersectionEvidence(a,b);
+ assert.equal(evidence.geometryType,'coplanar-overlap-unresolved');
+ assert.deepEqual(evidence.points,[]);
 });
 test('triangle-level cross-discipline clash rejects disjoint triangles in overlapping broad-phase boxes',()=>{
  const a=mesh(10,'IFCWALL',[[0,0,0],[2,0,0],[0,2,0]]);
