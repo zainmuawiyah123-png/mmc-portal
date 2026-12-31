@@ -41,7 +41,7 @@ test('real Chromium model-viewer hit-testing resolves a clicked IFC surface to i
   });
   assert.ok(picked,'Chromium must find a rendered IFC surface using model-viewer.materialFromPoint');
   assert.ok(expected.has(picked.name),'picked material must map to an IFC ExpressID embedded in the source GLB');
-  assert.match(picked.name,/^MMC_IFC_EXPRESS_ID_\\d+$/);
+  assert.match(picked.name,/^MMC_IFC_EXPRESS_ID_\d+$/);
   assert.ok(picked.position,'picked point must expose a 3D position');
  }finally{
   if(browser)await browser.close();
