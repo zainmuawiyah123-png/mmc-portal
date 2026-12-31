@@ -140,3 +140,37 @@ test('does not derive prismatic member quantities when section dimensions are in
  const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:97,guid:'beam-97',volume:0.8}],inspection});
  assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
 });
+
+test('derives rectangular duct external surface and envelope volume for straight runs only',()=>{
+ const inspection={lengthUnit:'mm',elements:[{entityId:98,guid:'duct-98',type:'IFCDUCTSEGMENT',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:5000}},
+  {name:'Width',value:{type:'IFCLENGTHMEASURE',value:400}},
+  {name:'Height',value:{type:'IFCLENGTHMEASURE',value:250}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:98,guid:'duct-98'}],inspection});
+ const q=result.rows[0].semanticTakeoff;
+ assert.equal(q.status,'calculated-rectangular-duct-external-surface-only');
+ assert.equal(q.externalSurfaceAreaM2,6.5);
+ assert.equal(q.envelopeVolumeM3,0.5);
+ assert.equal(q.fittingsIncluded,false);
+ assert.equal(q.insulationIncluded,false);
+});
+test('derives pipe lateral external surface from explicit outer diameter and straight length',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:99,guid:'pipe-99',type:'IFCPIPESEGMENT',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:10}},
+  {name:'OuterDiameter',value:{type:'IFCLENGTHMEASURE',value:0.2}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:99,guid:'pipe-99'}],inspection});
+ const q=result.rows[0].semanticTakeoff;
+ assert.equal(q.status,'calculated-pipe-external-surface-only');
+ assert.equal(q.externalSurfaceAreaM2,Number((Math.PI*2).toFixed(6)));
+ assert.equal(q.envelopeVolumeM3,Number((Math.PI*0.1*0.1*10).toFixed(6)));
+});
+test('does not derive duct or pipe takeoff when explicit section dimensions are missing',()=>{
+ const inspection={lengthUnit:'m',elements:[{entityId:100,guid:'duct-100',type:'IFCDUCTSEGMENT',propertySets:[{properties:[
+  {name:'Length',value:{type:'IFCLENGTHMEASURE',value:5}},
+  {name:'Width',value:{type:'IFCLENGTHMEASURE',value:0.4}}
+ ]}]}],reportedQuantities:[]};
+ const result=linkIfcQuantitiesToGeometry({geometryRows:[{expressID:100,guid:'duct-100'}],inspection});
+ assert.equal(result.rows[0].semanticTakeoff.status,'not-calculated-insufficient-explicit-dimensions');
+});
