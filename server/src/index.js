@@ -265,13 +265,9 @@ function createApp() {
     return requireMmcAiAccess(req, res, next);
   });
 
-  app.get(['/mmc-ai', '/mmc-ai/'], (req, res, next) => {
-    // On the isolated preview, make the current TAKEOFF WORKSPACE the entry page.
-    // Keep the legacy dashboard available only through its explicit /index.html path.
-    if (process.env.MMC_AI_PREVIEW_PUBLIC) return sendFromWeb('mmc-ai/demo.html', res, next);
-    return sendFromWeb('mmc-ai/index.html', res, next);
-  });
-  app.get('/mmc-ai/index.html', (req, res, next) => {
+  app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
+    // Serve the current full MMC AI portal shell. The DXF reader is embedded
+    // inside its Engineering Drawing Viewer and opens only after account access checks.
     return sendFromWeb('mmc-ai/index.html', res, next);
   });
   // Prevent direct static-HTML URLs from bypassing the shared MMC AI entitlement check.
