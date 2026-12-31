@@ -93,10 +93,10 @@ function assertSharedCoordinateReference(modelA, modelB, ifcA, ifcB) {
   return {
     declaredReference: referenceA,
     validation: 'matching-ifc-projected-crs-and-map-conversion',
-    geometricallyVerified: true,
+    geometricallyVerified: false,
     targetCrs: registrationA.target,
     mapConversion: registrationA.transform,
-    notice: 'تم التحقق من تطابق تعريف CRS وتحويل MapConversion في الملفين؛ تظل مراجعة وحدات النموذج ومواقع العناصر الفعلية مطلوبة.'
+    notice: 'تم التحقق من تطابق تعريف CRS وتحويل MapConversion المعلنَين في الملفين فقط؛ لم يتم إثبات صحة مواقع العناصر أو تطبيق التحويل على هندسة النموذج.'
   };
 }
 
