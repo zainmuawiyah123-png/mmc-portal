@@ -274,6 +274,8 @@ function createApp() {
 
   app.get(['/mmc-ai/connect', '/mmc-ai/connect/', '/mmc-ai/connect.html'], (req, res, next) => sendFromWeb('mmc-ai/connect.html', res, next));
 
+  app.get('/mmc-ai/bim-studio.html', requireMmcAiAccess, (req, res, next) => sendFromWeb('mmc-ai/bim-studio.html', res, next));
+
   app.get(['/mmc-ai', '/mmc-ai/', '/mmc-ai/index.html'], (req, res, next) => {
     // Serve the current full MMC AI portal shell. The DXF reader is embedded
     // inside its Engineering Drawing Viewer and opens only after account access checks.
