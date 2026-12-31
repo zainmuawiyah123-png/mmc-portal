@@ -59,6 +59,7 @@ test.after(async()=>{if(server)await new Promise(r=>server.close(r));closeDB();f
 test('MMC AI project membership isolates projects and enforces viewer permissions',async()=>{
  const userA=await register('ai-owner'),userB=await register('ai-outsider'),userC=await register('ai-viewer');
  require('../src/db').getDB().prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at) VALUES(?,?,'mmc_ai_professional','active','manual',unixepoch())").run('sub_test_'+userA,userA);
+ require('../src/db').getDB().prepare("INSERT INTO subscriptions(id,user_id,plan_key,status,source,started_at) VALUES(?,?,'mmc_ai_professional','active','manual',unixepoch())").run('sub_test_'+userB,userB);
  const created=await call('ai-owner','POST','/api/mmc-ai/projects',{name:'Project Alpha',country:'JO',currency:'JOD'});
  assert.equal(created.status,201,JSON.stringify(created.data));
  const projectId=created.data.project.project_id||created.data.project.id;
