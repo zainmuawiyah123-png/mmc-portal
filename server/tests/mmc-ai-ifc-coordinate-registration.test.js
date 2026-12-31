@@ -70,3 +70,13 @@ test('extracts registration and normalizes a declared reference label',()=>{
  assert.equal(result.mapUnitToMetres,1);
  assert.equal(normalizeReference('  EPSG: 123  '),'epsg: 123');
 });
+
+
+test('buildingSMART architecture, structural and HVAC fixtures are not field-registration evidence',()=>{
+ const fs=require('node:fs');
+ const path=require('node:path');
+ for(const name of ['building-architecture.ifc','building-structural.ifc','building-hvac.ifc']){
+  const source=fs.readFileSync(path.join(__dirname,'fixtures','ifc',name),'utf8');
+  assert.equal(extractRegistration(source),null,name+' must not be treated as georeferenced without IfcProjectedCRS and IfcMapConversion');
+ }
+});
