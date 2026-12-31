@@ -94,9 +94,9 @@ test('normalizes IFC-reported length, area and volume quantities using reference
   "#1=IFCWALL('wall-unit-guid',$,'Wall',$,$,$,$,$,$);",
   "#2=IFCRELDEFINESBYPROPERTIES('rel-unit-guid',$,$,$,(#1),#20);",
   "#20=IFCELEMENTQUANTITY('qto-unit-guid',$,'BaseQuantities',$,$,(#21,#22,#23));",
-  "#21=IFCQUANTITYLENGTH('Length',$,$,1250.,#100);",
-  "#22=IFCQUANTITYAREA('Area',$,$,250000.,#101);",
-  "#23=IFCQUANTITYVOLUME('Volume',$,$,750000000.,#102);"
+  "#21=IFCQUANTITYLENGTH('Length',$,#100,1250.,$);",
+  "#22=IFCQUANTITYAREA('Area',$,#101,250000.,$);",
+  "#23=IFCQUANTITYVOLUME('Volume',$,#102,750000000.,$);"
  ].join(String.fromCharCode(10));
  const r=inspectIfc(wrap(body));
  const byType=Object.fromEntries(r.reportedQuantities.map(q=>[q.quantityType,q]));
