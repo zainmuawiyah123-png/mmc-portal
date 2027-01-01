@@ -20,6 +20,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      # Let the preview service finish its Render deploy before importing.
+      - name: Wait for preview deployment
+        shell: bash
+        run: sleep 45
       - name: Request short-lived GitHub OIDC identity
         id: oidc
         shell: bash
@@ -52,3 +56,21 @@ jobs:
           cat /tmp/joneps-response.json
           test "$status" = "200"
           node -e "const r=require('/tmp/joneps-response.json'); if(!r.ok||r.received!==20||r.added+r.updated!==20) process.exit(1)"
+
+      - name: Verify combined public directory response
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS 'https://mmc-portal-preview.onrender.com/api/public/consultant-opportunities' -o /tmp/combined-directory.json
+          node - <<'NODE'
+          const data = require('/tmp/combined-directory.json');
+          if (!Array.isArray(data.opportunities)) throw new Error('Public directory returned no opportunities array');
+          const sources = data.facets?.sources || {};
+          const counts = data.statusCountsBySource || {};
+          const joneps = Number(sources.joneps || 0);
+          const total = data.opportunities.length;
+          const sourceCount = Object.keys(sources).length;
+          console.log(JSON.stringify({totalReturned:total,sourceCount,jonepsFacet:joneps,jonepsStatusCounts:counts.joneps||null,sourceKeys:Object.keys(sources).sort()},null,2));
+          if (joneps !== 20) throw new Error('Expected 20 JONEPS records in combined directory, got '+joneps);
+          if (total <= 20 || sourceCount <= 1) throw new Error('Other production source cards are not present in combined directory');
+          NODE
