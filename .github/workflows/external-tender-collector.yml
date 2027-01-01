@@ -52,6 +52,5 @@ jobs:
           ALLOW_PRODUCTION_TARGET: 'true'
           COLLECTOR_SOURCE_KEYS: joneps
           JONEPS_TEST_EXPORT_URL: ${{ inputs.import_test_export && 'https://ajnjwyrqcfwqwpnyfhgv.supabase.co/functions/v1/joneps-test-bridge?format=export' || '' }}
-          JONEPS_TEST_EXPORT_TOKEN: ${{ secrets.JONEPS_TEST_EXPORT_TOKEN }}
           OIDC_TOKEN: ${{ steps.oidc.outputs.oidc_token }}
         run: node scripts/external-tender-collector.js
