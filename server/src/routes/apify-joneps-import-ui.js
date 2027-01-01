@@ -78,4 +78,89 @@ router.get('/results', async (req, res) => {
   res.type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عطاءات JONEPS المستوردة</title><style>body{font-family:Arial,sans-serif;margin:24px;background:#f5f7fa;color:#172b4d}h1{font-size:24px}p{line-height:1.8}table{border-collapse:collapse;width:100%;background:white}th,td{border:1px solid #d8e0e8;padding:9px;text-align:right;vertical-align:top}th{background:#eaf0f5}td:nth-child(2){min-width:220px}a{color:#086788}@media(max-width:800px){main{overflow:auto}table{min-width:1050px}}</style><main><h1>سجلات JONEPS المستوردة إلى بيئة الاختبار</h1><p>عدد السجلات: <b>'+rows.length+'</b>. هذه شاشة قراءة فقط، ولا تعدّل حالة أي عطاء أو تاريخ. «مستبعد من السوق» يعني أن شرط السوق الحالي لا يعتبره مفتوحاً بتاريخ إغلاق صالح لم ينتهِ.</p><p><a href="/tools/apify-joneps/">العودة إلى صفحة الاستيراد</a></p><table><thead><tr><th>رقم العطاء</th><th>العنوان</th><th>الجهة</th><th>النشر</th><th>الإغلاق</th><th>الحالة</th><th>الوثائق</th><th>حالة العرض</th><th>المصدر</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></main></html>');
 });
 
+router.get('/publish-preview', async (req, res) => {
+  if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
+  if (req.query.confirm !== 'MMC-JONEPS-PREVIEW') {
+    return res.status(400).json({ ok:false, error:'confirmation_required', expected:'/tools/apify-joneps/publish-preview?confirm=MMC-JONEPS-PREVIEW' });
+  }
+  const bridgeUrl = String(process.env.JONEPS_TEST_BRIDGE_URL || '').trim();
+  const bridgeToken = String(process.env.JONEPS_TEST_BRIDGE_TOKEN || '');
+  const previewToken = String(process.env.PREVIEW_INGEST_TOKEN || '');
+  const previewUrl = 'https://mmc-portal-preview.onrender.com';
+  if (!bridgeUrl || !bridgeToken || !previewToken) {
+    return res.status(503).json({ ok:false, error:'test_bridge_or_preview_ingest_not_configured' });
+  }
+  try {
+    const bridgeResponse = await fetch(bridgeUrl, {
+      headers:{ authorization:'Bearer ' + bridgeToken },
+      signal:AbortSignal.timeout(20000)
+    });
+    const bridgeData = await bridgeResponse.json();
+    if (!bridgeResponse.ok || bridgeData.ok !== true || !Array.isArray(bridgeData.records)) {
+      return res.status(502).json({ ok:false, error:'test_bridge_read_failed' });
+    }
+    const sourceRows = bridgeData.records;
+    const seen = new Set();
+    const records = [];
+    const rejected = {};
+    for (const row of sourceRows) {
+      const externalId = String(row.external_id || '').trim();
+      const sourceUrl = String(row.source_url || '').trim();
+      const title = String(row.title || '').trim();
+      const status = String(row.status || '').toLowerCase();
+      let url;
+      try { url = new URL(sourceUrl); } catch (_) { url = null; }
+      const valid = externalId && title && ['open','closed','cancelled'].includes(status) &&
+        url && url.protocol === 'https:' &&
+        ['www.joneps.gov.jo','joneps.gov.jo'].includes(url.hostname.toLowerCase()) &&
+        url.pathname === '/ep/invt/ServiceDetails.do' &&
+        url.searchParams.get('tendNo') && url.searchParams.get('tendSeq') &&
+        externalId === url.searchParams.get('tendNo') + '-' + url.searchParams.get('tendSeq');
+      if (!valid) {
+        rejected.invalid_or_unsupported = (rejected.invalid_or_unsupported || 0) + 1;
+        continue;
+      }
+      if (seen.has(externalId)) {
+        rejected.duplicate = (rejected.duplicate || 0) + 1;
+        continue;
+      }
+      seen.add(externalId);
+      records.push({
+        sourceKey:'joneps', externalId, title:title.slice(0,500),
+        authority:String(row.authority || 'جهة حكومية أردنية').slice(0,300),
+        country:'JO', sector:row.sector || null,
+        tenderNumber:String(row.tender_number || externalId).slice(0,160),
+        summary:String(row.summary || 'إعلان عطاء منشور على نظام الشراء الإلكتروني الأردني JONEPS.').slice(0,5000),
+        publishedAt:row.published_at || null, closingAt:row.closing_at || null,
+        sourceUrl:url.toString(), applicationUrl:row.application_url || null,
+        status, language:row.language || 'ar',
+        details:row.details_json && typeof row.details_json === 'object' ? row.details_json : null,
+        documents:[]
+      });
+    }
+    if (!records.length) return res.status(422).json({ ok:false, error:'no_valid_records', sourceRows:sourceRows.length, rejected });
+    let added=0, updated=0, received=0, batches=0;
+    for (let i=0; i<records.length; i+=100) {
+      const response = await fetch(new URL('/api/ingest/tenders/batch', previewUrl), {
+        method:'POST',
+        headers:{'content-type':'application/json', authorization:'Bearer '+previewToken},
+        body:JSON.stringify({records:records.slice(i,i+100)}),
+        signal:AbortSignal.timeout(30000)
+      });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok || data.ok !== true) {
+        return res.status(502).json({ok:false,error:'preview_ingestion_failed',httpStatus:response.status,detail:String(data.error || 'unknown').slice(0,200),sourceRows:sourceRows.length,validated:records.length,received,added,updated});
+      }
+      received += Number(data.received)||0;
+      added += Number(data.added)||0;
+      updated += Number(data.updated)||0;
+      batches++;
+    }
+    res.setHeader('Cache-Control','no-store');
+    return res.json({ok:true,target:'preview-only',sourceRows:sourceRows.length,validated:records.length,rejected,received,added,updated,batches,productionTouched:false});
+  } catch (error) {
+    return res.status(502).json({ok:false,error:'preview_publish_failed',detail:String(error.message || error).slice(0,240)});
+  }
+});
+
 module.exports = router;
