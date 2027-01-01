@@ -7,6 +7,7 @@ const path=require('node:path');
 // Test the exact MMC AI page served by Docker's WEB_ROOT in production.
 const webRoot=path.join(__dirname,'../../webpages/technical-proposal-kit_v5');
 const html=fs.readFileSync(path.join(webRoot,'mmc-ai/index.html'),'utf8');
+const bimStudio=fs.readFileSync(path.join(webRoot,'mmc-ai/bim-studio.html'),'utf8');
 const homeAr=fs.readFileSync(path.join(webRoot,'index-ar.html'),'utf8');
 const homeEn=fs.readFileSync(path.join(webRoot,'index.html'),'utf8');
 
@@ -295,4 +296,32 @@ test('IFC element selection fetches the selected server record and renders its f
  assert.match(handler,/row\.propertySets\|\|\[\]/);
  assert.match(handler,/set\.properties\|\|\[\]/);
  assert.match(handler,/details\.append\(title,value\)/);
+});
+
+
+test('DXF layer inventory includes declared layers and editable display names without losing originals',()=>{
+ const dxf=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/dxf-takeoff.js'),'utf8');
+ assert.ok(dxf.includes('function readLayerTable(pairs)'));
+ assert.ok(dxf.includes('layers: Array.from(layerInventory.values())'));
+ assert.ok(bimStudio.includes('S.layerInventory = t.layers || []'));
+ assert.ok(bimStudio.includes('for (const layer of S.layerInventory || [])'));
+ assert.ok(bimStudio.includes('موجودة — لا توجد كميات مقاسة'));
+ assert.ok(bimStudio.includes('data-layer-name='));
+ assert.ok(bimStudio.includes('function onLayerNameChange(ev)'));
+ assert.ok(bimStudio.includes('S.layerNames[name] || name'));
+ assert.ok(bimStudio.includes('const rows = layerStats();'));
+});
+
+test('PDF vector reader resolves CAD optional-content layer names from the document proxy',()=>{
+ const start=bimStudio.indexOf('async function extractPagePaths(page, pdfjsLib, opts, ocConfig = null)');
+ const end=bimStudio.indexOf('async function readPdfDrawing(data, options = {})');
+ assert.ok(start>=0&&end>start,'PDF vector path extractor must accept the document OCG config');
+ const extractor=bimStudio.slice(start,end);
+ const reader=bimStudio.slice(end,bimStudio.indexOf('return { readPdfDrawing',end)>0?bimStudio.indexOf('return { readPdfDrawing',end):end+30000);
+ assert.match(extractor,/ocConfig\.getGroup\(id\)/);
+ assert.match(extractor,/OPS\.beginMarkedContentProps/);
+ assert.match(extractor,/args\[0\]\s*===\s*'OC'/);
+ assert.match(reader,/doc\.getOptionalContentConfig\(\)/);
+ assert.match(reader,/extractPagePaths\(page, pdfjsLib, \{ maxPaths \}, documentOcConfig\)/);
+ assert.doesNotMatch(extractor,/page\.pdfDocument/);
 });
