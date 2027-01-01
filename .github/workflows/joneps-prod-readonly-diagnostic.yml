@@ -1,0 +1,43 @@
+name: JONEPS production read-only count diagnostic
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/joneps-prod-readonly-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  inspect-production-counts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read sanitized public production API only
+        run: |
+          node <<'NODE'
+          const base = 'https://mmc-portal-1.onrender.com/api/public/contractor/opportunities';
+          async function read(url) {
+            const r = await fetch(url, {headers:{accept:'application/json'}, signal:AbortSignal.timeout(20000)});
+            if (!r.ok) throw new Error('Production public API HTTP ' + r.status);
+            return r.json();
+          }
+          (async()=>{
+            const [all,joneps] = await Promise.all([
+              read(base + '?status=all'),
+              read(base + '?source=joneps&status=all')
+            ]);
+            const facet = all.facets?.sources?.joneps ?? null;
+            const status = joneps.opportunities.reduce((a,x)=>{a[x.status]=(a[x.status]||0)+1;return a;},{});
+            const result = {
+              productionApi: 'read-only',
+              totalReturned: all.opportunities?.length ?? null,
+              totalCount: all.count ?? null,
+              jonepsFacet: facet,
+              jonepsReturned: joneps.opportunities?.length ?? null,
+              jonepsCount: joneps.count ?? null,
+              statusCounts: status,
+              sampleIds: (joneps.opportunities||[]).slice(0,5).map(x=>x.tenderNumber||x.id)
+            };
+            console.log(JSON.stringify(result,null,2));
+            if (!Array.isArray(joneps.opportunities)) throw new Error('JONEPS opportunities array missing');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          NODE
