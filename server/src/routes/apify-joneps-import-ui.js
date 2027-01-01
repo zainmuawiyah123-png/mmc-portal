@@ -5,7 +5,7 @@ const router = express.Router();
 router.get('/', (req, res) => {
   if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
   res.setHeader('Cache-Control', 'no-store');
-  res.type('html').send(\`<!doctype html>
+  res.type('html').send(`<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MMC · استيراد عطاءات JONEPS</title>
 <style>
@@ -49,6 +49,6 @@ btn.onclick=async()=>{btn.disabled=true;try{
  out.textContent=JSON.stringify({الملف:file.name,السجلات_الموجودة:items.length,اجتازت_الفحص:records.length,المرفوضة:Object.values(reasons).reduce((a,b)=>a+b,0),أسباب_الرفض:reasons,استقبلها_الخادم:received,المضافة:added,المحدثة:updated,الوثائق:documents},null,2);
  $('token').value='';
  }catch(e){out.textContent='لم يكتمل الاستيراد: '+e.message}finally{btn.disabled=false}};
-</script></body></html>\`);
+</script></body></html>`);
 });
 module.exports = router;
