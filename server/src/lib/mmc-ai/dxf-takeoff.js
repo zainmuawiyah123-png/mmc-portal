@@ -45,6 +45,31 @@ function readHeaderUnits(pairs) {
   return 0;
 }
 
+function readLayerTable(pairs) {
+  const layers = new Map();
+  let inTables = false, section = '', expectTableName = false, inLayerTable = false, current = null;
+  const flush = () => { if (current && current.name) layers.set(current.name, current); current = null; };
+  for (const p of pairs) {
+    if (p.code === 0 && p.value === 'SECTION') { flush(); section = ''; inTables = false; expectTableName = false; inLayerTable = false; continue; }
+    if (p.code === 2 && !section) { section = p.value; inTables = section === 'TABLES'; continue; }
+    if (!inTables) continue;
+    if (p.code === 0 && p.value === 'ENDSEC') { flush(); inTables = false; inLayerTable = false; section = ''; continue; }
+    if (p.code === 0 && p.value === 'TABLE') { flush(); expectTableName = true; inLayerTable = false; continue; }
+    if (expectTableName && p.code === 2) { inLayerTable = p.value === 'LAYER'; expectTableName = false; continue; }
+    if (!inLayerTable) continue;
+    if (p.code === 0 && p.value === 'LAYER') { flush(); current = { name: null, flags: 0, colorIndex: null, trueColor: null, lineType: null }; continue; }
+    if (p.code === 0 && p.value === 'ENDTAB') { flush(); inLayerTable = false; continue; }
+    if (!current) continue;
+    if (p.code === 2) current.name = p.value;
+    else if (p.code === 70) current.flags = Number(p.value);
+    else if (p.code === 62) current.colorIndex = Number(p.value);
+    else if (p.code === 420) current.trueColor = Number(p.value);
+    else if (p.code === 6) current.lineType = p.value;
+  }
+  flush();
+  return Array.from(layers.values());
+}
+
 function entitiesFrom(pairs) {
   let section = '', inEntities = false, current = null;
   const entities = [];
@@ -298,8 +323,18 @@ function takeoffDxf(text, options = {}) {
   }
   const sourceEntities = entitiesFrom(pairs);
   const classic = normalizeClassicPolylines(sourceEntities);
-  const blockExpansion = expandBlockInserts(classic.entities, blocksFrom(pairs));
+  const blocks = blocksFrom(pairs);
+  const blockExpansion = expandBlockInserts(classic.entities, blocks);
   const entities = blockExpansion.entities;
+  const layerInventory = new Map(readLayerTable(pairs).map(layer => [layer.name, { ...layer, source: 'TABLES/LAYER' }]));
+  const addEntityLayer = entity => {
+    const name = layerOf(entity);
+    if (name && !layerInventory.has(name)) layerInventory.set(name, {
+      name, flags: null, colorIndex: null, trueColor: null, lineType: null, source: 'entity'
+    });
+  };
+  sourceEntities.forEach(addEntityLayer);
+  for (const block of blocks.values()) block.entities.forEach(addEntityLayer);
   const rows = [];
   const unsupported = { ...classic.unsupported, ...blockExpansion.unsupported };
   const byLayer = {};
@@ -370,8 +405,9 @@ function takeoffDxf(text, options = {}) {
       totalClosedArea_m2: rows.reduce((s, r) => s + (r.area_m2 || 0), 0)
     },
     byLayer, unsupported, rows,
+    layers: Array.from(layerInventory.values()).sort((a, b) => a.name.localeCompare(b.name)),
     limitations: ['Nested blocks, xrefs and block arrays are not expanded', 'No hatch or spline area extraction', 'No automatic drawing-scale inference', 'No BOQ classification', 'Requires engineer review before contractual use']
   };
 }
 
-module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normalizeClassicPolylines, blocksFrom, expandBlockInserts, polylineMetrics, UNIT_TO_METRE };
+module.exports = { takeoffDxf, parsePairs, readHeaderUnits, readLayerTable, entitiesFrom, normalizeClassicPolylines, blocksFrom, expandBlockInserts, polylineMetrics, UNIT_TO_METRE };

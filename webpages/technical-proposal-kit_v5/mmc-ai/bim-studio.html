@@ -2949,7 +2949,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
 
   const S = {
     file: null, kind: null, text: null, buf: null,
-    rows: [], layerMap: {}, metresPerUnit: 1, units: null, unsupported: {}, pdf: null, extent: null,
+    rows: [], layerInventory: [], layerMap: {}, metresPerUnit: 1, units: null, unsupported: {}, pdf: null, extent: null,
     page: 1, pageInfo: null, pageCanvas: null, calib: [], calibMode: false,
     rules: null, model: null, scaleOk: false
   };
@@ -3018,7 +3018,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     } catch (e) { toast('تعذّرت قراءة الملف: ' + e.message, 'err'); }
   }
   function resetAll() {
-    Object.assign(S, { rows: [], layerMap: {}, pdf: null, extent: null, page: 1, pageInfo: null, pageCanvas: null, calib: [], calibMode: false, rules: null, model: null, scaleOk: false, unsupported: {}, text: null, buf: null });
+    Object.assign(S, { rows: [], layerInventory: [], layerMap: {}, pdf: null, extent: null, page: 1, pageInfo: null, pageCanvas: null, calib: [], calibMode: false, rules: null, model: null, scaleOk: false, unsupported: {}, text: null, buf: null });
     ['stepLayers', 'stepQty', 'stepBim'].forEach(id => $(id).classList.add('hidden'));
     $('readReport').innerHTML = ''; $('calibBox').classList.add('hidden');
     setBimButtons(false);
@@ -3072,7 +3072,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
         let t;
         try { t = AI.takeoffDxf(S.text, opts); }
         catch (e) { $('readReport').innerHTML = '<div class="alert err"><b>تعذّرت قراءة DXF:</b> ' + esc(e.message) + '<br>إن كانت المشكلة في وحدة الرسم فاختر الوحدة من القائمة ثم أعد القراءة.</div>'; return; }
-        S.rows = t.rows; S.units = t.units; S.metresPerUnit = t.units.metresPerUnit; S.unsupported = t.unsupported || {}; S.pdf = null;
+        S.rows = t.rows; S.layerInventory = t.layers || []; S.units = t.units; S.metresPerUnit = t.units.metresPerUnit; S.unsupported = t.unsupported || {}; S.pdf = null;
         S.rows.forEach(r => { r.page = null; });
       } else {
         const pages = parsePages($('pdfPages').value);
@@ -3086,7 +3086,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
             : '<div class="alert err">' + esc((r.warnings[0]) || 'لا توجد هندسة متجهية في الصفحات المختارة.') + '</div>';
           return;
         }
-        S.rows = r.rows; S.metresPerUnit = 1; S.units = { source: 'pdf-scale' }; S.unsupported = {};
+        S.rows = r.rows; S.layerInventory = []; S.metresPerUnit = 1; S.units = { source: 'pdf-scale' }; S.unsupported = {};
         const cand = r.pages[0].scale;
         if (!den && cand.used) $('pdfScale').value = String(cand.used);
         S.scaleOk = $('scaleOk').checked;
@@ -3146,20 +3146,26 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
   // ───────── layers table + mapping ─────────
   function layerStats() {
     const m = new Map();
-    for (const r of S.rows) {
-      const k = r.layer || '0', e = m.get(k) || { layer: k, n: 0, len: 0, area: 0, cat: r.disciplineCategory, disc: r.discipline, src: r.disciplineSource };
-      e.n++; e.len += r.quantity || 0; e.area += r.area_m2 || 0; m.set(k, e);
+    for (const layer of S.layerInventory || []) {
+      const name = typeof layer === 'string' ? layer : layer.name;
+      if (name && !m.has(name)) m.set(name, { layer: name, n: 0, len: 0, area: 0, cat: null, disc: null, src: null, declared: true });
     }
-    return Array.from(m.values()).sort((a, b) => b.n - a.n);
+    for (const r of S.rows) {
+      const k = r.layer || '0', e = m.get(k) || { layer: k, n: 0, len: 0, area: 0, cat: null, disc: null, src: null };
+      e.n++; e.len += r.quantity || 0; e.area += r.area_m2 || 0;
+      if (!e.cat || e.cat === 'unclassified') { e.cat = r.disciplineCategory; e.disc = r.discipline; e.src = r.disciplineSource; }
+      m.set(k, e);
+    }
+    return Array.from(m.values()).sort((a, b) => b.n - a.n || a.layer.localeCompare(b.layer));
   }
   function renderLayers() {
     CHOICES = CHOICES || categoryChoices();
     const rows = layerStats().slice(0, 150);
-    let h = '<table><thead><tr><th>الطبقة / اللون</th><th>العناصر</th><th>طول م</th><th>مساحة م²</th><th>التصنيف الحالي</th><th>تعيين</th></tr></thead><tbody>';
+    let h = '<table><thead><tr><th>الطبقة / اللون</th><th>العناصر المقاسة</th><th>طول م</th><th>مساحة م²</th><th>حالة القياس</th><th>التصنيف الحالي</th><th>تعيين</th></tr></thead><tbody>';
     rows.forEach(l => {
       const m = /^PDF-COLOR-([0-9A-F]{6})$/.exec(l.layer);
       const cur = S.layerMap[l.layer] ? S.layerMap[l.layer].discipline + '|' + S.layerMap[l.layer].category : '';
-      h += '<tr><td>' + esc(l.layer) + (m ? '<span class="sw" style="background:#' + m[1] + '"></span>' : '') + '</td><td>' + l.n + '</td><td>' + fmt(l.len) + '</td><td>' + (l.area ? fmt(l.area) : '—') + '</td><td>' +
+      h += '<tr><td>' + esc(l.layer) + (m ? '<span class="sw" style="background:#' + m[1] + '"></span>' : '') + '</td><td>' + l.n + '</td><td>' + fmt(l.len) + '</td><td>' + (l.area ? fmt(l.area) : '—') + '</td><td>' + (l.n ? '<span class="ok">هندسة مقروءة</span>' : '<span class="bad">موجودة — لا توجد كميات مقاسة</span>') + '</td><td>' +
         (l.cat && l.cat !== 'unclassified' ? esc(l.cat) + ' <small>(' + esc(l.src || '') + ')</small>' : '<span class="bad">غير مصنّف</span>') + '</td><td><select data-layer="' + esc(l.layer) + '"><option value="">تلقائي</option>' +
         CHOICES.map(c => '<option value="' + c.value + '"' + (c.value === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('') + '<option value="unclassified|annotation_or_pattern"' + (cur === 'unclassified|annotation_or_pattern' ? ' selected' : '') + '>تجاهل (تعليقات/هاتش)</option></select></td></tr>';
     });

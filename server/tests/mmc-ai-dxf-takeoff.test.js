@@ -188,6 +188,27 @@ test('preserves native CAD layer names on legacy POLYLINE VERTEX SEQEND sequence
   assert.equal(result.summary.unsupportedEntities, 0);
 });
 
+test('reads declared DXF TABLES/LAYER entries even when a layer has only unsupported entities', () => {
+  const content = [
+    '0','SECTION','2','HEADER','9','$INSUNITS','70','6','0','ENDSEC',
+    '0','SECTION','2','TABLES','0','TABLE','2','LAYER','70','2',
+    '0','LAYER','2','A-WALL','70','0','62','7','6','CONTINUOUS',
+    '0','LAYER','2','A-HATCH','70','0','62','3','6','CONTINUOUS',
+    '0','ENDTAB','0','ENDSEC',
+    '0','SECTION','2','ENTITIES',
+    '0','LINE','8','A-WALL','10','0','20','0','11','4','21','0',
+    '0','HATCH','8','A-HATCH',
+    '0','ENDSEC','0','EOF'
+  ].join(String.fromCharCode(10));
+  const result = takeoffDxf(content);
+  assert.deepEqual(result.layers.map(layer => layer.name), ['A-HATCH', 'A-WALL']);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.byLayer['A-WALL'].entities, 1);
+  assert.equal(result.byLayer['A-HATCH'], undefined);
+  assert.equal(result.unsupported.HATCH, 1);
+  assert.equal(result.layers.find(layer => layer.name === 'A-HATCH').source, 'TABLES/LAYER');
+});
+
 test('inherits INSERT layer for block entities assigned to layer 0 without changing explicit child layers', () => {
   const block = [
     '0','LINE','8','0','10','0','20','0','11','2','21','0',

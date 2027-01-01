@@ -299,6 +299,15 @@ test('IFC element selection fetches the selected server record and renders its f
 });
 
 
+test('DXF layer inventory includes declared layers independently of measured rows',()=>{
+ const dxf=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/dxf-takeoff.js'),'utf8');
+ assert.ok(dxf.includes('function readLayerTable(pairs)'));
+ assert.ok(dxf.includes('layers: Array.from(layerInventory.values())'));
+ assert.ok(bimStudio.includes('S.layerInventory = t.layers || []'));
+ assert.ok(bimStudio.includes('for (const layer of S.layerInventory || [])'));
+ assert.ok(bimStudio.includes('موجودة — لا توجد كميات مقاسة'));
+});
+
 test('PDF vector reader resolves CAD optional-content layer names from the document proxy',()=>{
  const start=bimStudio.indexOf('async function extractPagePaths(page, pdfjsLib, opts, ocConfig = null)');
  const end=bimStudio.indexOf('async function readPdfDrawing(data, options = {})');
