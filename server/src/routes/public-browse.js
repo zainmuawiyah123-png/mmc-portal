@@ -293,6 +293,82 @@ router.get('/consultant-opportunities/:id', async (req,res) => {
 });
 
 
+// Read-only full Tender Directory bridge for isolated preview deployments.
+// Unlike the consultant bridge below, this preserves every source and never applies
+// the consultant-only classification filter. Production remains authoritative.
+const tenderDirectoryUpstream = () => {
+  const configured = String(process.env.MMC_TENDER_DIRECTORY_UPSTREAM || '').trim();
+  let upstream;
+  try { upstream = new URL(configured); } catch (_) { return null; }
+  if (upstream.protocol !== 'https:' || upstream.hostname !== 'mmc-portal-1.onrender.com') return null;
+  return upstream;
+};
+router.get('/tender-directory-opportunities', async (req,res) => {
+  const upstream=tenderDirectoryUpstream();
+  if(!upstream) return res.status(503).json({error:{code:'UPSTREAM_NOT_CONFIGURED',message:'مصدر دليل العطاءات غير مربوط في هذه المعاينة.'}});
+  const target=new URL('/api/public/contractor/opportunities',upstream.origin);
+  for(const key of ['q','country','source','status']) {
+    const value=clean(req.query[key],key==='q'?120:80);
+    if(value) target.searchParams.set(key,value);
+  }
+  try {
+    const response=await fetch(target,{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)});
+    const payload=await response.json();
+    res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+    res.setHeader('X-MMC-Data-Source','production-public-read-only');
+    return res.status(response.status).json(payload);
+  } catch (_) {
+    return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر جلب عطاءات دليل الإنتاج حالياً.'}});
+  }
+});
+router.get('/tender-directory-opportunities/:id', async (req,res) => {
+  const upstream=tenderDirectoryUpstream();
+  if(!upstream) return res.status(503).json({error:{code:'UPSTREAM_NOT_CONFIGURED'}});
+  try {
+    const target=new URL('/api/public/contractor/opportunities/'+encodeURIComponent(clean(req.params.id,180)),upstream.origin);
+    const headers={accept:'application/json'};
+    if(req.get('cookie')) headers.cookie=req.get('cookie');
+    if(req.get('authorization')) headers.authorization=req.get('authorization');
+    const response=await fetch(target,{headers,signal:AbortSignal.timeout(12000)});
+    const payload=await response.json();
+    res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+    res.setHeader('X-MMC-Data-Source','production-public-read-only');
+    return res.status(response.status).json(payload);
+  } catch (_) {
+    return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر تحميل تفاصيل العطاء من دليل الإنتاج.'}});
+  }
+});
+router.get('/tender-directory-opportunities/:id/official-source', async (req,res) => {
+  const upstream=tenderDirectoryUpstream();
+  if(!upstream) return res.status(503).json({error:{code:'UPSTREAM_NOT_CONFIGURED'}});
+  try {
+    const id=encodeURIComponent(clean(req.params.id,180));
+    const headers={accept:'application/json'};
+    if(req.get('cookie')) headers.cookie=req.get('cookie');
+    if(req.get('authorization')) headers.authorization=req.get('authorization');
+    const detailTarget=new URL('/api/public/contractor/opportunities/'+id,upstream.origin);
+    const detailResponse=await fetch(detailTarget,{headers,signal:AbortSignal.timeout(12000)});
+    const detailPayload=await detailResponse.json();
+    if(!detailResponse.ok) return res.status(detailResponse.status).json(detailPayload);
+    const target=new URL('/api/public/contractor/opportunities/'+id+'/official-source',upstream.origin);
+    for(const key of ['redirect','fallbackUrl','listing']) {
+      const value=clean(req.query[key],key==='fallbackUrl'?1200:8);
+      if(value) target.searchParams.set(key,value);
+    }
+    const response=await fetch(target,{headers:{...headers,accept:req.get('accept')||'application/json'},redirect:'manual',signal:AbortSignal.timeout(12000)});
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('X-MMC-Data-Source','production-public-read-only');
+    const location=response.headers.get('location');
+    if(location) res.setHeader('Location',location);
+    const contentType=response.headers.get('content-type');
+    if(contentType) res.setHeader('Content-Type',contentType);
+    const body=await response.arrayBuffer();
+    return res.status(response.status).send(Buffer.from(body));
+  } catch (_) {
+    return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر فتح المصدر الرسمي من دليل الإنتاج.'}});
+  }
+});
+
 // Consultant bridge for the paid official-source navigation. Keep the
 // production handler authoritative for subscription checks and URL validation.
 router.get('/consultant-opportunities/:id/official-source', async (req,res) => {
