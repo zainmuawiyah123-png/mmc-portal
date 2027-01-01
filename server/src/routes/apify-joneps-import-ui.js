@@ -1,0 +1,54 @@
+'use strict';
+const express = require('express');
+const router = express.Router();
+
+router.get('/', (req, res) => {
+  if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('html').send(\`<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMC · استيراد عطاءات JONEPS</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 18px;background:#f6f7f9;color:#18202b}
+main{background:white;padding:24px;border:1px solid #ddd;border-radius:12px}
+label{display:block;margin:18px 0 8px;font-weight:bold}input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:7px}
+button{margin-top:20px;padding:12px 22px;background:#172b4d;color:white;border:0;border-radius:7px;cursor:pointer}
+button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3f5;padding:14px;border-radius:8px}
+small{color:#555}h1{font-size:23px}
+</style></head><body><main>
+<h1>استيراد عطاءات JONEPS من ملف Apify</h1>
+<p>هذه صفحة اختبار مستقلة. يتم إرسال السجلات إلى خدمة MMC التجريبية فقط، ولا يتم إرسال الملف إلى ChatGPT.</p>
+<label for="file">ملف JSON الذي نزّلته من Apify</label><input id="file" type="file" accept=".json,application/json">
+<label for="token">رمز PREVIEW_INGEST_TOKEN من إعدادات خدمة الاختبار في Render</label><input id="token" type="password" autocomplete="off" placeholder="الصق الرمز هنا">
+<button id="go">فحص الملف واستيراد العطاءات</button>
+<pre id="out">بانتظار اختيار الملف.</pre>
+<small>لا تحفظ الصفحة الرمز. أغلقها بعد الانتهاء.</small>
+</main>
+<script>
+const $=id=>document.getElementById(id), out=$('out'), btn=$('go');
+function date(v){if(!v)return null;const s=String(v).trim();if(/^\\d{4}-\\d{2}-\\d{2}/.test(s)){const d=new Date(s.slice(0,10)+'T00:00:00Z');return Number.isNaN(d.getTime())?null:s.slice(0,10)}const m=s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);if(m){const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));return d.getUTCFullYear()===+m[3]&&d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[1]?d.toISOString().slice(0,10):null}const d=new Date(s);return Number.isNaN(d.getTime())?null:d.toISOString().slice(0,10)}
+function normalize(x){
+ if(!x||typeof x!=='object'||Array.isArray(x))return {reason:'not_object'};
+ if(x.detailIssue)return {reason:'detail_issue'};
+ const no=String(x.tendNo||'').trim(),seq=String(x.tendSeq||'').trim();
+ if(!/^\\d{4,}$/.test(no)||!/^\\d{1,6}$/.test(seq))return {reason:'invalid_tender_number'};
+ let u;try{u=new URL(x.url||x.detailUrl||'')}catch{return {reason:'invalid_official_detail_url'}}
+ if(u.protocol!=='https:'||!['www.joneps.gov.jo','joneps.gov.jo'].includes(u.hostname.toLowerCase())||u.username||u.password||(u.port&&u.port!=='443')||u.pathname!=='/ep/invt/ServiceDetails.do'||u.searchParams.get('tendNo')!==no||u.searchParams.get('tendSeq')!==seq)return {reason:'invalid_official_detail_url'};
+ const title=String(x.title||x.titleEnglish||'').trim();if(!title)return {reason:'missing_title'};
+ const docs=[];for(const d of Array.isArray(x.documents)?x.documents:[]){try{const z=new URL(d.url);if(z.protocol==='https:'&&['www.joneps.gov.jo','joneps.gov.jo'].includes(z.hostname.toLowerCase())&&!z.username&&!z.password&&(!z.port||z.port==='443')&&/^\\/um\\/attachment\\/[A-Za-z0-9-]+\\/download$/.test(z.pathname))docs.push({label:String(d.name||'Tender document').slice(0,240),url:z.toString()})}catch{}if(docs.length>=30)break}
+ const closing=date(x.closingAt),raw=[x.status,x.stage].filter(Boolean).join(' ').toLowerCase();let status=/cancel|لغ|ملغ/.test(raw)?'cancelled':closing&&closing<new Date().toISOString().slice(0,10)?'closed':/closed|close|مغلق|منتهي|انته/.test(raw)?'closed':'open';
+ return {record:{sourceKey:'joneps',externalId:no+'-'+seq,title:title.slice(0,500),authority:String(x.procuringEntity||'جهة حكومية أردنية').slice(0,300),country:'JO',sector:x.tenderType?String(x.tenderType).slice(0,120):null,tenderNumber:String(x.tenderNumber||no+'-'+seq).slice(0,160),summary:String(x.description||'إعلان عطاء منشور على نظام الشراء الإلكتروني الأردني JONEPS.').trim().slice(0,5000),publishedAt:date(x.publishedAt),closingAt:closing,sourceUrl:u.toString(),applicationUrl:null,status,language:/[ء-ي]/.test(title)?'ar':'en',details:{titleEnglish:x.titleEnglish||null,procuringEntityCode:x.procuringEntityCode||null,buyerAddress:x.buyerAddress||null,questionsDeadline:date(x.questionsDeadline),openingAt:date(x.openingAt),tenderType:x.tenderType||null,tenderSubType:x.tenderSubType||null,procurementMethod:x.procurementMethod||null,estimatedValue:x.estimatedValue??null,currency:x.currency||null,scrapedAt:x.scrapedAt||null,source:'Apify JONEPS export'},documents:docs}};
+}
+btn.onclick=async()=>{btn.disabled=true;try{
+ const file=$('file').files[0],token=$('token').value.trim();if(!file)throw Error('اختر ملف JSON أولاً.');if(!token)throw Error('أدخل رمز الخدمة أولاً.');
+ const raw=JSON.parse(await file.text()),items=Array.isArray(raw)?raw:Array.isArray(raw.items)?raw.items:null;if(!items)throw Error('يجب أن يكون JSON مصفوفة سجلات أو يحتوي على items.');
+ const records=[],reasons={},seen=new Set();for(const item of items){const r=normalize(item);if(!r.record){reasons[r.reason]=(reasons[r.reason]||0)+1;continue}if(seen.has(r.record.externalId)){reasons.duplicate_in_export=(reasons.duplicate_in_export||0)+1;continue}seen.add(r.record.externalId);records.push(r.record)}
+ if(!records.length)throw Error('لم يجتز أي سجل الفحص؛ لم يتم إرسال شيء.');
+ let added=0,updated=0,received=0,documents=0;
+ for(let i=0;i<records.length;i+=100){const response=await fetch('/api/ingest/tenders/batch',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({records:records.slice(i,i+100)})});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw Error('فشل الاستيراد HTTP '+response.status+': '+(data.error||'unknown'));added+=data.added||0;updated+=data.updated||0;received+=data.received||0;documents+=data.documents||0}
+ out.textContent=JSON.stringify({الملف:file.name,السجلات_الموجودة:items.length,اجتازت_الفحص:records.length,المرفوضة:Object.values(reasons).reduce((a,b)=>a+b,0),أسباب_الرفض:reasons,استقبلها_الخادم:received,المضافة:added,المحدثة:updated,الوثائق:documents},null,2);
+ $('token').value='';
+ }catch(e){out.textContent='لم يكتمل الاستيراد: '+e.message}finally{btn.disabled=false}};
+</script></body></html>\`);
+});
+module.exports = router;
