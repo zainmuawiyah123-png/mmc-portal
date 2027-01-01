@@ -55,7 +55,7 @@ function isVerifiedJonepsNoticeUrl(externalId, rawUrl){
   // Only current individual-detail endpoints are eligible for direct
   // navigation. Legacy GoodsDetails/WorkDetails routes have repeatedly failed
   // in real browser use, so those records must use the official list fallback.
-  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/de-invt/selectDetailTendInvit.do'].includes(u.pathname))return false;
+  if(!['/ep/supp/selectDetailTendInvitCommon.do','/ep/de-invt/selectDetailTendInvit.do','/ep/invt/ServiceDetails.do'].includes(u.pathname))return false;
   return u.searchParams.get('tendNo')===match[1]&&u.searchParams.get('tendSeq')===match[2];
  }catch(_){return false;}
 }
