@@ -14,9 +14,9 @@ function decodeSegment(segment) {
 function verifyClaims(claims, now = Math.floor(Date.now() / 1000)) {
   if (!claims || claims.iss !== ISSUER || claims.aud !== AUDIENCE) return false;
   if (claims.repository !== REPOSITORY) return false;
-  if (claims.ref !== 'refs/heads/main') return false;
-  if (claims.workflow_ref !== WORKFLOW + '@refs/heads/main') return false;
-  if (!['schedule', 'workflow_dispatch'].includes(claims.event_name)) return false;
+  const productionWorkflow = claims.ref === 'refs/heads/main' && claims.workflow_ref === WORKFLOW + '@refs/heads/main' && ['schedule', 'workflow_dispatch'].includes(claims.event_name);
+  const previewWorkflow = claims.ref === 'refs/heads/integration/erp-clean-from-main' && claims.workflow_ref === REPOSITORY + '/.github/workflows/joneps-preview-import.yml@refs/heads/integration/erp-clean-from-main' && claims.event_name === 'workflow_dispatch';
+  if (!productionWorkflow && !previewWorkflow) return false;
   if (!Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + 3600) return false;
   if (!Number.isInteger(claims.iat) || claims.iat > now + 60 || claims.iat < now - 3600) return false;
   if (claims.nbf != null && (!Number.isInteger(claims.nbf) || claims.nbf > now + 60)) return false;
