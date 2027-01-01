@@ -52,17 +52,20 @@ btn.onclick=async()=>{btn.disabled=true;try{
 </script></body></html>`);
 });
 
-router.get('/results', (req, res) => {
+router.get('/results', async (req, res) => {
   if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
-  const { getDB } = require('../db');
-  const rows = getDB().prepare(`
-    SELECT id,title,authority,tender_number,published_at,closing_at,status,source_url,
-      (SELECT COUNT(*) FROM tender_opportunity_public_documents d WHERE d.opportunity_id=o.id) AS document_count
-    FROM tender_opportunities o
-    WHERE source_key='joneps'
-    ORDER BY COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
-    LIMIT 100
-  `).all();
+  const bridgeUrl = String(process.env.JONEPS_TEST_BRIDGE_URL || '').trim();
+  const bridgeToken = String(process.env.JONEPS_TEST_BRIDGE_TOKEN || '');
+  if (!bridgeUrl || !bridgeToken) return res.status(503).send('التخزين الدائم غير مهيأ بعد.');
+  let rows;
+  try {
+    const response = await fetch(bridgeUrl, { headers:{ authorization:'Bearer ' + bridgeToken } });
+    const data = await response.json();
+    if (!response.ok || data.ok !== true || !Array.isArray(data.records)) throw new Error('bridge_unavailable');
+    rows = data.records;
+  } catch (_) {
+    return res.status(502).send('تعذر قراءة سجلات JONEPS من التخزين الدائم. حاول لاحقاً.');
+  }
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[ch]));
