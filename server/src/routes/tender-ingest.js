@@ -101,13 +101,13 @@ router.post('/batch', async (req, res) => {
   const auth = String(req.get('authorization') || '');
   const supplied = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (config.IS_PROD) {
-    // Explicit, preview-host-bound token for manual Apify JSON imports.
-    // The preview secret must exist only in the Render preview service.
+    // Explicit host-bound token for manual Apify JSON imports.
+    // Each isolated test service must have its own secret; never configure it in production.
     const previewHost = String(process.env.PREVIEW_INGEST_HOST || '').trim().toLowerCase();
     const requestHost = String(req.get('host') || '').trim().toLowerCase();
     const previewToken = String(process.env.PREVIEW_INGEST_TOKEN || '');
     const previewAuthorized = Boolean(
-      previewHost === 'mmc-portal-preview.onrender.com' &&
+      ['mmc-portal-preview.onrender.com', 'mmc-apify-joneps-test.onrender.com'].includes(previewHost) &&
       requestHost === previewHost &&
       previewToken &&
       safeEqual(supplied, previewToken)
