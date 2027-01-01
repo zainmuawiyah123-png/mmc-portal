@@ -528,7 +528,9 @@ function start() {
     // fallback only when scheduled opportunity sync is explicitly disabled.
     // Isolated MMC AI preview must never run tender ingestion, even as a one-shot startup fallback.
     // Its temporary database is for MMC AI acceptance only; production sync remains on its own service.
-    if (process.env.MMC_AI_PREVIEW_PUBLIC) {
+    if (process.env.JONEPS_ONLY_TEST === 'true') {
+      console.log('[joneps-only-test] all automatic tender startup sync skipped; isolated Apify ingest only');
+    } else if (process.env.MMC_AI_PREVIEW_PUBLIC) {
       console.log('[mmc-ai-preview] tender startup sync skipped; isolated preview database only');
     } else if (!config.OPPORTUNITY_SYNC_ENABLED) {
       setTimeout(async () => {
