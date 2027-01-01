@@ -84,7 +84,7 @@ test('MMCUI-03 — دليل العطاءات العامة يبقى في بواب
 
 
 test('OPP-01 — دليل العطاءات مربوط بواجهة API عامة قابلة للبحث والتصفية', () => {
-  assert.ok(tenderDirectory.includes("fetch('/api/public/consultant-opportunities?"));
+  assert.ok(tenderDirectory.includes("fetch('/api/public/contractor/opportunities?"));
   assert.ok(tenderDirectory.includes("opp-q"));
   assert.ok(tenderDirectory.includes("opp-country"));
   assert.ok(tenderDirectory.includes("opp-status"));
