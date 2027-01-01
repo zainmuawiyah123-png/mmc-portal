@@ -207,6 +207,7 @@ function createApp() {
   app.use('/api/post-award', postAwardAttachmentRoutes);
   app.use('/api/opportunities', opportunitiesRoutes);
   app.use('/api/ingest/tenders', tenderIngestRoutes);
+  app.use('/tools/apify-joneps', require('./routes/apify-joneps-import-ui'));
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
