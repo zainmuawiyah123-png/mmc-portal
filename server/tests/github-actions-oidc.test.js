@@ -38,6 +38,21 @@ test('production OIDC claims require repository, main branch, workflow and sched
   ]) assert.equal(verifyClaims(claims(bad), now), false);
 });
 
+test('one-time JONEPS import accepts only its exact branch, workflow and push event', () => {
+  const oneTime = {
+    ref: 'refs/heads/mmc-joneps-import-once-20270101',
+    workflow_ref: 'zainmuawiyah123-png/mmc-portal/.github/workflows/joneps-one-time-import.yml@refs/heads/mmc-joneps-import-once-20270101',
+    event_name: 'push'
+  };
+  assert.equal(verifyClaims(claims(oneTime), now), true);
+  for (const bad of [
+    { ...oneTime, ref: 'refs/heads/main' },
+    { ...oneTime, workflow_ref: 'zainmuawiyah123-png/mmc-portal/.github/workflows/other.yml@refs/heads/mmc-joneps-import-once-20270101' },
+    { ...oneTime, event_name: 'workflow_dispatch' },
+    { ...oneTime, repository: 'attacker/repo' }
+  ]) assert.equal(verifyClaims(claims(bad), now), false);
+});
+
 test('valid GitHub OIDC signature is accepted and tampering is rejected', async () => {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength:2048 });
   const jwk = publicKey.export({ format:'jwk' });
