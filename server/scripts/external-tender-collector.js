@@ -50,11 +50,15 @@ async function main() {
       throw new Error('COLLECTOR_SOURCE_KEYS may contain only ideco,ssc,freetender_jo,modee,joneps.');
     }
     const generalKeys = sourceKeys.filter((key) => key !== 'joneps');
+    const importTestExport = process.env.JONEPS_TEST_EXPORT_URL || '';
     const cycles = {};
     if (generalKeys.length) cycles.general = await syncJordanPublicSources({ includeKeys: generalKeys, fetchDetails: false });
-    if (sourceKeys.includes('joneps')) {
+    if (sourceKeys.includes('joneps') && !importTestExport) {
       try { cycles.joneps = await syncJONEPS(); }
       catch (error) { cycles.joneps = { ok:false, error:(error.message||String(error)).slice(0,300) }; }
+    }
+    if (importTestExport && (sourceKeys.length !== 1 || sourceKeys[0] !== 'joneps')) {
+      throw new Error('JONEPS test export mode is isolated: COLLECTOR_SOURCE_KEYS must be exactly joneps.');
     }
     cycle = { ok:Object.values(cycles).every((item) => item && item.ok !== false), failed:Object.entries(cycles).filter(([,item]) => item && item.ok === false).map(([key]) => key), cycles };
     const db = getDB();
@@ -70,7 +74,7 @@ async function main() {
       list.push({label:doc.label,url:doc.document_url});
       byOpportunity.set(doc.opportunity_id,list);
     }
-    const records = rows.filter((row) =>
+    let records = rows.filter((row) =>
       row.source_key === 'joneps'
         ? isVerifiedJonepsNoticeUrl(row.external_id,row.source_url)
         : isAllowedPublicDocumentUrl(row.source_key,row.source_url)
@@ -86,6 +90,32 @@ async function main() {
         isAllowedPublicDocumentUrl(row.source_key,doc.url)
       ).slice(0,30)
     }));
+    if (importTestExport) {
+      const exportToken = bearerToken;
+      if (!exportToken) throw new Error('OIDC_TOKEN is required for test export import.');
+      const exportUrl = new URL(importTestExport);
+      if (exportUrl.protocol !== 'https:' || exportUrl.hostname !== 'ajnjwyrqcfwqwpnyfhgv.supabase.co' ||
+          exportUrl.pathname !== '/functions/v1/joneps-test-bridge' || exportUrl.searchParams.get('format') !== 'export') {
+        throw new Error('JONEPS_TEST_EXPORT_URL must be the approved Supabase export endpoint.');
+      }
+      const response = await fetch(exportUrl, {headers:{authorization:'Bearer '+exportToken,apikey:process.env.SUPABASE_ANON_KEY||''}});
+      const body = await response.json().catch(()=>({}));
+      if (!response.ok || body.ok !== true || !Array.isArray(body.records)) {
+        throw new Error('JONEPS test export rejected: HTTP '+response.status);
+      }
+      records = body.records.map((row) => {
+        if (row.sourceKey !== 'joneps' || !isVerifiedJonepsNoticeUrl(row.externalId,row.sourceUrl)) {
+          throw new Error('Test export contains a JONEPS notice with an unverified source URL.');
+        }
+        const documents = (Array.isArray(row.documents)?row.documents:[]).filter((doc) =>
+          isAllowedPublicDocumentUrl('joneps',doc.url)
+        ).slice(0,30);
+        return {...row,documents};
+      });
+      if (records.length !== 20 || records.reduce((sum,row)=>sum+row.documents.length,0) !== 81) {
+        throw new Error('Expected exactly 20 validated JONEPS notices and 81 allowed document links; received '+records.length+' / '+records.reduce((sum,row)=>sum+row.documents.length,0)+'.');
+      }
+    }
 
     if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');
     let added=0, updated=0, sent=0;
