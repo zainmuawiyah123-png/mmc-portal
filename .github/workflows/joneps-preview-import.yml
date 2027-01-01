@@ -1,4 +1,4 @@
-name: MMC JONEPS one-time preview import
+name: MMC JONEPS preview snapshot import (re-run after preview deploy)
 on:
   push:
     branches:
