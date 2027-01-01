@@ -91,8 +91,8 @@ async function main() {
       ).slice(0,30)
     }));
     if (importTestExport) {
-      const exportToken = process.env.JONEPS_TEST_EXPORT_TOKEN;
-      if (!exportToken) throw new Error('JONEPS_TEST_EXPORT_TOKEN is required for test export import.');
+      const exportToken = bearerToken;
+      if (!exportToken) throw new Error('OIDC_TOKEN is required for test export import.');
       const exportUrl = new URL(importTestExport);
       if (exportUrl.protocol !== 'https:' || exportUrl.hostname !== 'ajnjwyrqcfwqwpnyfhgv.supabase.co' ||
           exportUrl.pathname !== '/functions/v1/joneps-test-bridge' || exportUrl.searchParams.get('format') !== 'export') {
