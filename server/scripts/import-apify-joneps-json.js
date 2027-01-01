@@ -10,8 +10,8 @@ async function main() {
   if (portalUrl !== 'https://mmc-portal-preview.onrender.com') {
     throw new Error('Safety stop: PORTAL_URL must be exactly the MMC preview URL. Production is not supported by this importer.');
   }
-  const token = String(process.env.INGEST_TOKEN || '');
-  if (!token) throw new Error('INGEST_TOKEN is required in the local environment; do not put it in the JSON file or source code.');
+  const token = String(process.env.PREVIEW_INGEST_TOKEN || '');
+  if (!token) throw new Error('PREVIEW_INGEST_TOKEN is required in the local environment; it must match the secret configured only on the Render preview service. Do not put it in the JSON file or source code.');
   const raw = JSON.parse(fs.readFileSync(path.resolve(inputPath), 'utf8'));
   const items = Array.isArray(raw) ? raw : (Array.isArray(raw.items) ? raw.items : null);
   if (!items) throw new Error('JSON must be an array of Apify items (or an object with an items array).');
