@@ -51,4 +51,28 @@ btn.onclick=async()=>{btn.disabled=true;try{
  }catch(e){out.textContent='لم يكتمل الاستيراد: '+e.message}finally{btn.disabled=false}};
 </script></body></html>`);
 });
+
+router.get('/results', (req, res) => {
+  if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
+  const { getDB } = require('../db');
+  const rows = getDB().prepare(`
+    SELECT id,title,authority,tender_number,published_at,closing_at,status,source_url,
+      (SELECT COUNT(*) FROM tender_opportunity_public_documents d WHERE d.opportunity_id=o.id) AS document_count
+    FROM tender_opportunities o
+    WHERE source_key='joneps'
+    ORDER BY COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
+    LIMIT 100
+  `).all();
+  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[ch]));
+  const rowsHtml = rows.map(row => {
+    const status = row.status === 'open' ? 'مفتوح' : row.status === 'cancelled' ? 'ملغي' : row.status === 'closed' ? 'مغلق' : 'مسودة';
+    const visible = row.status === 'open' && row.closing_at && String(row.closing_at).slice(0,10) >= new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
+    return '<tr><td>'+esc(row.tender_number)+'</td><td>'+esc(row.title)+'</td><td>'+esc(row.authority)+'</td><td>'+esc(row.published_at||'—')+'</td><td>'+esc(row.closing_at||'غير محدد')+'</td><td>'+status+'</td><td>'+Number(row.document_count||0)+'</td><td>'+ (visible?'مؤهل للعرض':'مستبعد من السوق') +'</td><td><a href="'+esc(row.source_url)+'" target="_blank" rel="noopener noreferrer">الإعلان الرسمي</a></td></tr>';
+  }).join('');
+  res.setHeader('Cache-Control','no-store');
+  res.type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عطاءات JONEPS المستوردة</title><style>body{font-family:Arial,sans-serif;margin:24px;background:#f5f7fa;color:#172b4d}h1{font-size:24px}p{line-height:1.8}table{border-collapse:collapse;width:100%;background:white}th,td{border:1px solid #d8e0e8;padding:9px;text-align:right;vertical-align:top}th{background:#eaf0f5}td:nth-child(2){min-width:220px}a{color:#086788}@media(max-width:800px){main{overflow:auto}table{min-width:1050px}}</style><main><h1>سجلات JONEPS المستوردة إلى بيئة الاختبار</h1><p>عدد السجلات: <b>'+rows.length+'</b>. هذه شاشة قراءة فقط، ولا تعدّل حالة أي عطاء أو تاريخ. «مستبعد من السوق» يعني أن شرط السوق الحالي لا يعتبره مفتوحاً بتاريخ إغلاق صالح لم ينتهِ.</p><p><a href="/tools/apify-joneps/">العودة إلى صفحة الاستيراد</a></p><table><thead><tr><th>رقم العطاء</th><th>العنوان</th><th>الجهة</th><th>النشر</th><th>الإغلاق</th><th>الحالة</th><th>الوثائق</th><th>حالة العرض</th><th>المصدر</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></main></html>');
+});
+
 module.exports = router;
