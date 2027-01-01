@@ -101,13 +101,26 @@ router.post('/batch', async (req, res) => {
   const auth = String(req.get('authorization') || '');
   const supplied = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (config.IS_PROD) {
+    // Permit the dedicated preview bridge token only on the explicitly configured preview host.
+    // Production ingestion continues to require a verified GitHub Actions OIDC token.
+    const previewHost = String(process.env.PREVIEW_INGEST_HOST || '').trim().toLowerCase();
+    const requestHost = String(req.get('host') || '').trim().toLowerCase();
+    const previewToken = String(process.env.PREVIEW_INGEST_TOKEN || '');
+    const previewAuthorized = Boolean(
+      ['mmc-portal-preview.onrender.com', 'mmc-apify-joneps-test.onrender.com'].includes(previewHost) &&
+      requestHost === previewHost &&
+      previewToken &&
+      safeEqual(supplied, previewToken)
+    );
     let verified = false;
-    try {
-      verified = await verifyGitHubActionsToken(supplied);
-    } catch (_) {
-      verified = false;
+    if (!previewAuthorized) {
+      try {
+        verified = await verifyGitHubActionsToken(supplied);
+      } catch (_) {
+        verified = false;
+      }
     }
-    if (!verified) return res.status(401).json({ ok:false, error:'unauthorized' });
+    if (!previewAuthorized && !verified) return res.status(401).json({ ok:false, error:'unauthorized' });
   } else {
     const expected = config.INGEST_TOKEN;
     if (!expected) return res.status(503).json({ ok:false, error:'ingestion is not configured' });
