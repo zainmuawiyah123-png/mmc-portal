@@ -2,6 +2,8 @@
 // Read-only public browsing endpoints. Deliberately mounted before authenticated portal routers.
 // Never return account, bidder, proposal, evaluation, financial-submission, or document-storage data.
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
@@ -319,34 +321,58 @@ router.get('/tender-directory-opportunities', async (req,res) => {
     const payload=await response.json();
     if(!response.ok) return res.status(response.status).json(payload);
     if(!Array.isArray(payload.opportunities)) return res.status(502).json({error:{code:'UPSTREAM_INVALID_RESPONSE'}});
-    // Append preview-local JONEPS rows; do not replace the production JONEPS records.
-    const db=getDB(), today=ammanToday(), clauses=["source_key='joneps'"], vals=[];
-    if(country){clauses.push('country=?');vals.push(country);}
-    if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';vals.push(like,like,like,like);}
-    if(statusFilter==='open'){clauses.push("status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?");vals.push(today);}
-    if(statusFilter==='closed'){clauses.push("((status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");vals.push(today);}
-    if(statusFilter==='cancelled')clauses.push("status='cancelled'");
-    if(statusFilter==='undated')clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled'");
-    const local=(!source||source==='joneps')?db.prepare(`SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,status,language,source_key,imported_at FROM tender_opportunities WHERE ${clauses.join(' AND ')} ORDER BY COALESCE(closing_at,'9999-12-31'),imported_at DESC LIMIT 2000`).all(...vals):[];
-    const extra=local.map(r=>({id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),language:r.language,sourceKey:'joneps',importedAt:r.imported_at,previewLocal:true}));
+    // The preview container uses an ephemeral /tmp SQLite database. Read the
+    // fixed 20-row preview snapshot from the deployed application bundle instead,
+    // so redeploys/restarts cannot erase the preview rows. Production remains GET-only.
+    const snapshotPath=path.resolve(__dirname,'../../data/joneps-preview-import-20270101.json');
+    const snapshot=JSON.parse(fs.readFileSync(snapshotPath,'utf8'));
+    if(!Array.isArray(snapshot.records)||snapshot.records.length!==20) {
+      return res.status(500).json({error:{code:'PREVIEW_JONEPS_SNAPSHOT_INVALID'}});
+    }
+    const today=ammanToday();
+    const previewRows=(!source||source==='joneps')?snapshot.records.filter(r=>{
+      if(country&&String(r.country||'').toUpperCase()!==country)return false;
+      if(q&&!([r.title,r.authority,r.tenderNumber,r.summary].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase()))))return false;
+      const closing=String(r.closingAt||'').slice(0,10);
+      const effectiveStatus=r.status==='cancelled'?'cancelled':(!closing?'undated':(r.status==='closed'||closing<today?'closed':'open'));
+      if(statusFilter!=='all'&&effectiveStatus!==statusFilter)return false;
+      return true;
+    }):[];
+    const extra=previewRows.map(r=>({
+      id:'preview-joneps-'+String(r.externalId||r.tenderNumber||'').replace(/[^a-zA-Z0-9_-]/g,'-'),
+      title:r.title,authority:r.authority||null,country:r.country||'JO',sector:r.sector||null,
+      tenderNumber:r.tenderNumber||r.externalId||null,summary:r.summary||null,
+      publishedAt:r.publishedAt||null,closingAt:r.closingAt||null,
+      sourceUrl:null,applicationUrl:null,
+      status:r.status==='cancelled'?'cancelled':(!r.closingAt?'undated':(r.status==='closed'||String(r.closingAt).slice(0,10)<today?'closed':'open')),
+      language:r.language||'ar',sourceKey:'joneps',importedAt:r.publishedAt||null,previewLocal:true
+    }));
     payload.opportunities=payload.opportunities.concat(extra);
     payload.opportunities.sort((x,y)=>(x.status==='open'?0:1)-(y.status==='open'?0:1)||String(x.closingAt||'9999-12-31').localeCompare(String(y.closingAt||'9999-12-31')));
-    payload.count=Number(payload.count||0)+extra.length;
-    const totals=db.prepare("SELECT COUNT(*) total,SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) open,SUM(CASE WHEN status='closed' THEN 1 ELSE 0 END) closed,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) cancelled,SUM(CASE WHEN closing_at IS NULL OR closing_at='' THEN 1 ELSE 0 END) undated FROM tender_opportunities WHERE source_key='joneps'").get(today);
+    payload.count=payload.opportunities.length;
     payload.facets=payload.facets||{countries:{},sources:{}};
     payload.facets.sources=payload.facets.sources||{};
     payload.facets.countries=payload.facets.countries||{};
     payload.statusCountsBySource=payload.statusCountsBySource||{};
-    if(Number(totals.total)>0){
-      payload.facets.sources.joneps=Number(payload.facets.sources.joneps||0)+Number(totals.total);
-      payload.facets.countries.JO=Number(payload.facets.countries.JO||0)+Number(totals.total);
+    if(extra.length) {
+      payload.facets.sources.joneps=Number(payload.facets.sources.joneps||0)+extra.length;
+      payload.facets.countries.JO=Number(payload.facets.countries.JO||0)+extra.length;
       const p=payload.statusCountsBySource.joneps||{};
-      payload.statusCountsBySource.joneps={total:Number(p.total||0)+Number(totals.total),open:Number(p.open||0)+Number(totals.open||0),closed:Number(p.closed||0)+Number(totals.closed||0),cancelled:Number(p.cancelled||0)+Number(totals.cancelled||0),undated:Number(p.undated||0)+Number(totals.undated||0)};
+      const counts={open:0,closed:0,cancelled:0,undated:0};
+      for(const row of extra)counts[row.status]=(counts[row.status]||0)+1;
+      payload.statusCountsBySource.joneps={
+        total:Number(p.total||0)+extra.length,
+        open:Number(p.open||0)+counts.open,
+        closed:Number(p.closed||0)+counts.closed,
+        cancelled:Number(p.cancelled||0)+counts.cancelled,
+        undated:Number(p.undated||0)+counts.undated
+      };
     }
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
-    res.setHeader('X-MMC-Data-Source','production-read-only-plus-preview-local');
+    res.setHeader('X-MMC-Data-Source','production-read-only-plus-bundled-preview-joneps');
     return res.json(payload);
-  } catch (_) {
+  } catch (error) {
+    console.error('[preview-joneps-bridge] failed:',error.message);
     return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE'}});
   }
 });
