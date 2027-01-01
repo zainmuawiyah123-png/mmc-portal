@@ -103,18 +103,34 @@ async function main() {
       if (!response.ok || body.ok !== true || !Array.isArray(body.records)) {
         throw new Error('JONEPS test export rejected: HTTP '+response.status);
       }
-      records = body.records.map((row) => {
+      const exportedRecords = body.records.map((row) => {
         if (row.sourceKey !== 'joneps' || !isVerifiedJonepsNoticeUrl(row.externalId,row.sourceUrl)) {
           throw new Error('Test export contains a JONEPS notice with an unverified source URL.');
+        }
+        if (!['open','closed','cancelled'].includes(row.status)) {
+          throw new Error('Test export contains an unsupported JONEPS status.');
         }
         const documents = (Array.isArray(row.documents)?row.documents:[]).filter((doc) =>
           isAllowedPublicDocumentUrl('joneps',doc.url)
         ).slice(0,30);
         return {...row,documents};
       });
-      if (records.length !== 20 || records.reduce((sum,row)=>sum+row.documents.length,0) !== 81) {
-        throw new Error('Expected exactly 20 validated JONEPS notices and 81 allowed document links; received '+records.length+' / '+records.reduce((sum,row)=>sum+row.documents.length,0)+'.');
+      const exportedDocumentCount = exportedRecords.reduce((sum,row)=>sum+row.documents.length,0);
+      const openRecords = exportedRecords.filter((row) => row.status === 'open');
+      const openDocumentCount = openRecords.reduce((sum,row)=>sum+row.documents.length,0);
+      const statusCounts = exportedRecords.reduce((counts,row) => {
+        counts[row.status] = (counts[row.status] || 0) + 1;
+        return counts;
+      }, {});
+      if (exportedRecords.length !== 20 || exportedDocumentCount !== 81 ||
+          statusCounts.open !== 17 || statusCounts.closed !== 1 || statusCounts.cancelled !== 2 ||
+          openRecords.length !== 17 || openDocumentCount !== 70) {
+        throw new Error('JONEPS export safety check failed: expected 20 total / 81 docs and 17 open / 70 docs; received '+
+          exportedRecords.length+' / '+exportedDocumentCount+' and '+openRecords.length+' / '+openDocumentCount+'.');
       }
+      // Production tender directory receives only currently open notices.
+      // Closed and cancelled records remain in the isolated test dataset.
+      records = openRecords;
     }
 
     if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');
