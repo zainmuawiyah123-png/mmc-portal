@@ -2949,7 +2949,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
 
   const S = {
     file: null, kind: null, text: null, buf: null,
-    rows: [], layerInventory: [], layerMap: {}, metresPerUnit: 1, units: null, unsupported: {}, pdf: null, extent: null,
+    rows: [], layerInventory: [], layerNames: {}, layerMap: {}, metresPerUnit: 1, units: null, unsupported: {}, pdf: null, extent: null,
     page: 1, pageInfo: null, pageCanvas: null, calib: [], calibMode: false,
     rules: null, model: null, scaleOk: false
   };
@@ -3066,7 +3066,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
     if (!S.file) return;
     const btn = $('btnRead'); btn.disabled = true; const label = btn.textContent; btn.textContent = 'جارٍ القراءة…';
     try {
-      S.layerMap = {}; S.rules = null; S.model = null; setBimButtons(false);
+      S.layerMap = {}; S.layerNames = {}; S.rules = null; S.model = null; setBimButtons(false);
       if (S.kind === 'dxf') {
         const u = $('unitSel').value, opts = u ? { metresPerUnit: Number(u) } : {};
         let t;
@@ -3160,20 +3160,33 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
   }
   function renderLayers() {
     CHOICES = CHOICES || categoryChoices();
-    const rows = layerStats().slice(0, 150);
-    let h = '<table><thead><tr><th>الطبقة / اللون</th><th>العناصر المقاسة</th><th>طول م</th><th>مساحة م²</th><th>حالة القياس</th><th>التصنيف الحالي</th><th>تعيين</th></tr></thead><tbody>';
+    const rows = layerStats();
+    let h = '<table><thead><tr><th>اسم الطبقة الأصلي</th><th>الاسم الظاهر (قابل للتعديل)</th><th>العناصر المقاسة</th><th>طول م</th><th>مساحة م²</th><th>حالة القياس</th><th>التصنيف الحالي</th><th>تعيين</th></tr></thead><tbody>';
     rows.forEach(l => {
       const m = /^PDF-COLOR-([0-9A-F]{6})$/.exec(l.layer);
+      const meta = (S.layerInventory || []).find(x => (typeof x === 'string' ? x : x.name) === l.layer);
+      const aci = meta && Math.abs(Number(meta.colorIndex));
+      const aciColors = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#ffffff', 8: '#808080', 9: '#c0c0c0' };
+      const color = meta && Number.isFinite(Number(meta.trueColor)) ? '#' + Number(meta.trueColor).toString(16).padStart(6, '0').slice(-6) : aciColors[aci] || (m ? '#' + m[1] : null);
+      const swatch = color ? '<span class="sw" style="background:' + color + '"></span>' : '';
+      const displayName = S.layerNames[l.layer] || l.layer;
       const cur = S.layerMap[l.layer] ? S.layerMap[l.layer].discipline + '|' + S.layerMap[l.layer].category : '';
-      h += '<tr><td>' + esc(l.layer) + (m ? '<span class="sw" style="background:#' + m[1] + '"></span>' : '') + '</td><td>' + l.n + '</td><td>' + fmt(l.len) + '</td><td>' + (l.area ? fmt(l.area) : '—') + '</td><td>' + (l.n ? '<span class="ok">هندسة مقروءة</span>' : '<span class="bad">موجودة — لا توجد كميات مقاسة</span>') + '</td><td>' +
+      h += '<tr><td>' + esc(l.layer) + swatch + '</td><td><input type="text" data-layer-name="' + esc(l.layer) + '" value="' + esc(displayName) + '" aria-label="الاسم الظاهر للطبقة ' + esc(l.layer) + '"></td><td>' + l.n + '</td><td>' + fmt(l.len) + '</td><td>' + (l.area ? fmt(l.area) : '—') + '</td><td>' + (l.n ? '<span class="ok">هندسة مقروءة</span>' : '<span class="bad">موجودة — لا توجد كميات مقاسة</span>') + '</td><td>' +
         (l.cat && l.cat !== 'unclassified' ? esc(l.cat) + ' <small>(' + esc(l.src || '') + ')</small>' : '<span class="bad">غير مصنّف</span>') + '</td><td><select data-layer="' + esc(l.layer) + '"><option value="">تلقائي</option>' +
         CHOICES.map(c => '<option value="' + c.value + '"' + (c.value === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('') + '<option value="unclassified|annotation_or_pattern"' + (cur === 'unclassified|annotation_or_pattern' ? ' selected' : '') + '>تجاهل (تعليقات/هاتش)</option></select></td></tr>';
     });
     h += '</tbody></table>';
-    if (layerStats().length > 150) h += '<p class="note">يُعرض أول 150 طبقة فقط.</p>';
     const uncls = rows.filter(l => !l.cat || l.cat === 'unclassified').length;
     $('layersBox').innerHTML = (S.kind === 'pdf' ? '<p class="note">إذا احتوى PDF على طبقات CAD محفوظة (OCG) فستظهر أسماؤها الأصلية؛ وإلا ستظهر ألوان PDF كأسماء بديلة. ظهور «غير مصنّف» يعني أن اسم الطبقة موجود لكن لم يُربط بفئة هندسية بعد. الطبقات غير المصنّفة <b>لا تُحسب ولا تُنمذج</b>' + (uncls ? ' (عددها الآن ' + uncls + ')' : '') + '.</p>' : '<p class="note">التصنيف تلقائي من أسماء الطبقات؛ عدّله هنا إن كان خاطئاً. غير المصنّف لا يُحسب ولا يُنمذج.</p>') + h;
     $('layersBox').querySelectorAll('select[data-layer]').forEach(sel => sel.addEventListener('change', onMapChange));
+    $('layersBox').querySelectorAll('input[data-layer-name]').forEach(input => input.addEventListener('change', onLayerNameChange));
+  }
+  function onLayerNameChange(ev) {
+    const layer = ev.target.dataset.layerName;
+    const value = String(ev.target.value || '').trim();
+    if (!value || value === layer) delete S.layerNames[layer];
+    else S.layerNames[layer] = value;
+    renderQuantities();
   }
   function onMapChange(ev) {
     const layer = ev.target.dataset.layer, v = ev.target.value;
@@ -3267,7 +3280,7 @@ module.exports = { takeoffDxf, parsePairs, readHeaderUnits, entitiesFrom, normal
       const ok = r.status === 'proposed';
       h += '<tr class="' + (ok ? '' : 'inc') + '"><td>' + esc((r.name && r.name.ar) || r.category) + '<br><small>' + esc(r.discipline) + ' · ' + esc(r.category) + '</small></td><td>' + (ok ? '<span class="ok">مقترحة</span>' : '<span class="bad">ناقصة</span>') + '</td><td>' +
         (ok ? (r.proposed || []).map(q => esc(q.label.ar) + ': <b>' + fmt(q.value, 3) + '</b> ' + esc(q.unit)).join('<br>') : '—') + '</td><td>' +
-        (ok ? esc(r.formula || '') + ((r.assumptions || []).length ? '<br><small>' + r.assumptions.map(esc).join(' · ') + '</small>' : '') : esc(r.reason || '') + ((r.requiredInputs || []).length ? '<br><small>مطلوب: ' + r.requiredInputs.map(esc).join(', ') + '</small>' : '')) + '</td><td><small>' + (r.sourceLayers || []).map(esc).join(', ') + '</small></td></tr>';
+        (ok ? esc(r.formula || '') + ((r.assumptions || []).length ? '<br><small>' + r.assumptions.map(esc).join(' · ') + '</small>' : '') : esc(r.reason || '') + ((r.requiredInputs || []).length ? '<br><small>مطلوب: ' + r.requiredInputs.map(esc).join(', ') + '</small>' : '')) + '</td><td><small>' + (r.sourceLayers || []).map(name => esc(S.layerNames[name] || name) + (S.layerNames[name] && S.layerNames[name] !== name ? ' <small>(الأصل: ' + esc(name) + ')</small>' : '')).join(', ') + '</small></td></tr>';
     });
     host.innerHTML = h + '</tbody></table>';
   }

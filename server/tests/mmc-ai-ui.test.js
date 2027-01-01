@@ -299,13 +299,17 @@ test('IFC element selection fetches the selected server record and renders its f
 });
 
 
-test('DXF layer inventory includes declared layers independently of measured rows',()=>{
+test('DXF layer inventory includes declared layers and editable display names without losing originals',()=>{
  const dxf=fs.readFileSync(path.join(__dirname,'../src/lib/mmc-ai/dxf-takeoff.js'),'utf8');
  assert.ok(dxf.includes('function readLayerTable(pairs)'));
  assert.ok(dxf.includes('layers: Array.from(layerInventory.values())'));
  assert.ok(bimStudio.includes('S.layerInventory = t.layers || []'));
  assert.ok(bimStudio.includes('for (const layer of S.layerInventory || [])'));
  assert.ok(bimStudio.includes('موجودة — لا توجد كميات مقاسة'));
+ assert.ok(bimStudio.includes('data-layer-name='));
+ assert.ok(bimStudio.includes('function onLayerNameChange(ev)'));
+ assert.ok(bimStudio.includes('S.layerNames[name] || name'));
+ assert.ok(bimStudio.includes('const rows = layerStats();'));
 });
 
 test('PDF vector reader resolves CAD optional-content layer names from the document proxy',()=>{
