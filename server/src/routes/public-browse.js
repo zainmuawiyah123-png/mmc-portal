@@ -217,6 +217,9 @@ router.get('/consultant-opportunities', async (req,res) => {
   if (upstream.protocol !== 'https:' || upstream.hostname !== 'mmc-portal-1.onrender.com') {
     return res.status(503).json({error:{code:'UPSTREAM_NOT_ALLOWED',message:'مصدر دليل العطاءات غير مسموح.'}});
   }
+  const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
+  const source=clean(req.query.source,80), requestedStatus=clean(req.query.status,20).toLowerCase();
+  const statusFilter=['open','closed','cancelled','undated'].includes(requestedStatus)?requestedStatus:'all';
   const target = new URL('/api/public/contractor/opportunities', upstream.origin);
   for (const key of ['q','country','source','status']) {
     const value = clean(req.query[key], key === 'q' ? 120 : 80);
@@ -224,14 +227,51 @@ router.get('/consultant-opportunities', async (req,res) => {
   }
   try {
     const upstreamResponse = await fetch(target, {
-      method:'GET',
-      headers:{accept:'application/json'},
-      signal:AbortSignal.timeout(12000)
+      method:'GET', headers:{accept:'application/json'}, signal:AbortSignal.timeout(12000)
     });
+    if(!upstreamResponse.ok) return res.status(upstreamResponse.status).json(await upstreamResponse.json().catch(()=>({error:{code:'UPSTREAM_ERROR'}})));
     const payload = await upstreamResponse.json();
+    if(!Array.isArray(payload.opportunities)) return res.status(502).json({error:{code:'UPSTREAM_INVALID_RESPONSE'}});
+    // Keep the production directory read-only, but replace its JONEPS slice with
+    // the explicitly imported preview snapshot so both datasets appear together.
+    const db=getDB(), today=ammanToday(), clauses=["source_key='joneps'"], values=[];
+    if(country){clauses.push('country=?');values.push(country);}
+    if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';values.push(like,like,like,like);}
+    if(statusFilter==='open'){clauses.push("status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?");values.push(today);}
+    if(statusFilter==='closed'){clauses.push("((status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today);}
+    if(statusFilter==='cancelled')clauses.push("status='cancelled'");
+    if(statusFilter==='undated')clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled'");
+    const localRows=db.prepare(`SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,status,language,source_key,imported_at
+      FROM tender_opportunities WHERE ${clauses.join(' AND ')}
+      ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END,COALESCE(closing_at,'9999-12-31') ASC,imported_at DESC LIMIT 2000`).all(...values);
+    const joneps=localRows.map(r=>({
+      id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
+      tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
+      closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
+      status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
+      language:r.language,sourceKey:'joneps',importedAt:r.imported_at
+    }));
+    let opportunities=payload.opportunities.filter(row=>row.sourceKey!=='joneps');
+    if(!source||source==='joneps') opportunities=opportunities.concat(joneps);
+    opportunities.sort((a,b)=>{
+      const ao=a.status==='open'?0:1,bo=b.status==='open'?0:1;if(ao!==bo)return ao-bo;
+      return String(a.closingAt||'9999-12-31').localeCompare(String(b.closingAt||'9999-12-31'));
+    });
+    const allLocal=db.prepare("SELECT COUNT(*) AS total,SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,SUM(CASE WHEN (status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' THEN 1 ELSE 0 END) AS undated,MAX(imported_at) AS latest FROM tender_opportunities WHERE source_key='joneps'").get(today,today);
+    payload.opportunities=opportunities;
+    payload.count=opportunities.length;
+    payload.facets=payload.facets||{countries:{},sources:{}};
+    payload.facets.sources=payload.facets.sources||{};
+    if(Number(allLocal.total)>0)payload.facets.sources.joneps=Number(allLocal.total);
+    payload.facets.countries=payload.facets.countries||{};
+    if(Number(allLocal.total)>0)payload.facets.countries.JO=Number(payload.facets.countries.JO||0);
+    payload.statusCountsBySource=payload.statusCountsBySource||{};
+    if(Number(allLocal.total)>0)payload.statusCountsBySource.joneps={total:Number(allLocal.total)||0,open:Number(allLocal.open)||0,closed:Number(allLocal.closed)||0,cancelled:Number(allLocal.cancelled)||0,undated:Number(allLocal.undated)||0};
+    payload.sourceHealth=Array.isArray(payload.sourceHealth)?payload.sourceHealth.filter(x=>x.sourceKey!=='joneps'):[];
+    if(Number(allLocal.total)>0)payload.sourceHealth.push({sourceKey:'joneps',status:'success',lastAttemptAt:allLocal.latest||null,finishedAt:allLocal.latest||null,received:Number(allLocal.total),added:Number(allLocal.total),updated:0,error:null});
     res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
-    res.setHeader('X-MMC-Data-Source','production-public-read-only');
-    return res.status(upstreamResponse.status).json(payload);
+    res.setHeader('X-MMC-Data-Source','production-public-read-only+preview-joneps');
+    return res.json(payload);
   } catch (error) {
     return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر جلب عطاءات دليل الإنتاج حالياً.'}});
   }
