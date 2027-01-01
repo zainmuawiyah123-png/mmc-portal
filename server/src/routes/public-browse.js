@@ -2,6 +2,8 @@
 // Read-only public browsing endpoints. Deliberately mounted before authenticated portal routers.
 // Never return account, bidder, proposal, evaluation, financial-submission, or document-storage data.
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const { getDB } = require('../db');
 const router = express.Router();
 const clean = (v, n=120) => String(v == null ? '' : v).trim().slice(0,n);
@@ -213,13 +215,57 @@ router.get('/contractor/opportunities', (req,res) => {
     total:Number(row.total)||0,open:Number(row.open)||0,closed:Number(row.closed)||0,
     cancelled:Number(row.cancelled)||0,undated:Number(row.undated)||0
   }]));
-  res.json({opportunities:rows.map(r=>({
+  const opportunities=rows.map(r=>({
     id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
     tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
     closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
     status:r.status==='cancelled'?'cancelled':(r.source_key==='egypt-worldbank' && ['open','closed'].includes(r.status) && r.closing_at && String(r.closing_at).slice(0,10)>=today?'open':(r.status==='closed'?(r.source_key==='egypt-worldbank' || r.closing_at?'closed':'undated'):(!r.closing_at?'undated':(String(r.closing_at).slice(0,10)<today?'closed':r.status)))),
     language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })),count:rows.length,statusFilter,facets:{countries:facetRows('country'),sources:facetRows('source_key')},sourceHealth,statusCountsBySource});
+  }));
+  // Include the 20 verified JONEPS additions shown in the approved preview,
+  // while retaining every existing production record (including the 629 JONEPS rows).
+  const snapshotPath=path.resolve(__dirname,'../../data/joneps-preview-import-20270101.json');
+  const snapshot=JSON.parse(fs.readFileSync(snapshotPath,'utf8'));
+  if(!Array.isArray(snapshot.records)||snapshot.records.length!==20) {
+    return res.status(500).json({error:{code:'JONEPS_RELEASE_SNAPSHOT_INVALID'}});
+  }
+  const extra=(source&&source!=='joneps')?[]:snapshot.records.filter(r=>{
+    if(country&&String(r.country||'').toUpperCase()!==country)return false;
+    if(sector&&String(r.sector||'')!==sector)return false;
+    if(q&&!([r.title,r.authority,r.tenderNumber,r.summary].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase()))))return false;
+    const closing=String(r.closingAt||'').slice(0,10);
+    const effectiveStatus=r.status==='cancelled'?'cancelled':(!closing?'undated':(r.status==='closed'||closing<today?'closed':'open'));
+    return statusFilter==='all'||effectiveStatus===statusFilter;
+  }).map(r=>{
+    const closing=String(r.closingAt||'').slice(0,10);
+    const status=r.status==='cancelled'?'cancelled':(!closing?'undated':(r.status==='closed'||closing<today?'closed':'open'));
+    return {
+      id:'joneps-added-'+String(r.externalId||r.tenderNumber||'').replace(/[^a-zA-Z0-9_-]/g,'-'),
+      title:r.title,authority:r.authority||null,country:r.country||'JO',sector:r.sector||null,
+      tenderNumber:r.tenderNumber||r.externalId||null,summary:r.summary||null,
+      publishedAt:r.publishedAt||null,closingAt:r.closingAt||null,
+      sourceUrl:null,applicationUrl:null,status,language:r.language||'ar',
+      sourceKey:'joneps',importedAt:r.publishedAt||null
+    };
+  });
+  const allOpportunities=opportunities.concat(extra);
+  allOpportunities.sort((a,b)=>(a.status==='open'?0:1)-(b.status==='open'?0:1)||String(a.closingAt||'9999-12-31').localeCompare(String(b.closingAt||'9999-12-31')));
+  const facets={countries:facetRows('country'),sources:facetRows('source_key')};
+  if(extra.length){
+    facets.sources.joneps=Number(facets.sources.joneps||0)+extra.length;
+    facets.countries.JO=Number(facets.countries.JO||0)+extra.length;
+    const counts={open:0,closed:0,cancelled:0,undated:0};
+    for(const row of extra)counts[row.status]=(counts[row.status]||0)+1;
+    const previous=statusCountsBySource.joneps||{total:0,open:0,closed:0,cancelled:0,undated:0};
+    statusCountsBySource.joneps={
+      total:Number(previous.total||0)+extra.length,
+      open:Number(previous.open||0)+counts.open,
+      closed:Number(previous.closed||0)+counts.closed,
+      cancelled:Number(previous.cancelled||0)+counts.cancelled,
+      undated:Number(previous.undated||0)+counts.undated
+    };
+  }
+  res.json({opportunities:allOpportunities,count:allOpportunities.length,statusFilter,facets,sourceHealth,statusCountsBySource});
 });
 
 // Read-only consultant-directory bridge for isolated preview deployments.
