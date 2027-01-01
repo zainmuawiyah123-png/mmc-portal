@@ -485,8 +485,8 @@ function start() {
   // bootstrap it separately here: with scheduled sync disabled that would
   // crawl and persist the same official notices twice on every deploy.
 
-  // Keep the existing production JPMC snapshot import; the isolated MMC AI preview must not touch tender data.
-  if (!process.env.MMC_AI_PREVIEW_PUBLIC) {
+  // Keep curated JPMC bootstrap on normal environments only. The Apify-only test service must remain isolated.
+  if (process.env.JONEPS_ONLY_TEST !== 'true' && !process.env.MMC_AI_PREVIEW_PUBLIC) {
     const jpmcSyncStartedAt = Date.now();
     try {
       const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
