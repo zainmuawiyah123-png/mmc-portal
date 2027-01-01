@@ -131,6 +131,24 @@ router.post('/batch', async (req, res) => {
   }
   try {
     const records = req.body.records.map(normalizeRecord);
+    // The isolated JONEPS test service stores imported records in durable Supabase storage.
+    // Other sources and all non-test services retain the existing SQLite ingest path.
+    if (process.env.JONEPS_ONLY_TEST === 'true' && records.every((row) => row.sourceKey === 'joneps')) {
+      const bridgeUrl = String(process.env.JONEPS_TEST_BRIDGE_URL || '').trim();
+      const bridgeToken = String(process.env.JONEPS_TEST_BRIDGE_TOKEN || '');
+      if (!bridgeUrl || !bridgeToken) return res.status(503).json({ ok:false, error:'durable JONEPS test storage is not configured' });
+      const bridgeResponse = await fetch(bridgeUrl, {
+        method:'POST',
+        headers:{ 'content-type':'application/json', authorization:'Bearer ' + bridgeToken },
+        body:JSON.stringify({ records })
+      });
+      const bridgeData = await bridgeResponse.json().catch(() => ({}));
+      if (!bridgeResponse.ok || bridgeData.ok !== true) {
+        return res.status(502).json({ ok:false, error:'durable JONEPS storage rejected the batch', detail:clean(bridgeData.error || bridgeResponse.statusText,200) });
+      }
+      res.setHeader('Cache-Control','no-store');
+      return res.json({ ok:true, ...bridgeData });
+    }
     const result = upsertIngestBatch(getDB(), records);
     res.setHeader('Cache-Control','no-store');
     return res.json({ ok:true, ...result });
