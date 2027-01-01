@@ -14,13 +14,9 @@ function decodeSegment(segment) {
 function verifyClaims(claims, now = Math.floor(Date.now() / 1000)) {
   if (!claims || claims.iss !== ISSUER || claims.aud !== AUDIENCE) return false;
   if (claims.repository !== REPOSITORY) return false;
-  const regularCollector = claims.ref === 'refs/heads/main' &&
-    claims.workflow_ref === WORKFLOW + '@refs/heads/main' &&
-    ['schedule', 'workflow_dispatch'].includes(claims.event_name);
-  const oneTimeJonepsImport = claims.ref === 'refs/heads/mmc-joneps-import-once-20270101' &&
-    claims.workflow_ref === REPOSITORY + '/.github/workflows/joneps-one-time-import.yml@refs/heads/mmc-joneps-import-once-20270101' &&
-    claims.event_name === 'push';
-  if (!regularCollector && !oneTimeJonepsImport) return false;
+  if (claims.ref !== 'refs/heads/main') return false;
+  if (claims.workflow_ref !== WORKFLOW + '@refs/heads/main') return false;
+  if (!['schedule', 'workflow_dispatch'].includes(claims.event_name)) return false;
   if (!Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + 3600) return false;
   if (!Number.isInteger(claims.iat) || claims.iat > now + 60 || claims.iat < now - 3600) return false;
   if (claims.nbf != null && (!Number.isInteger(claims.nbf) || claims.nbf > now + 60)) return false;
