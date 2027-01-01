@@ -5,7 +5,11 @@ const ALLOWED_HOSTS = new Set(['www.joneps.gov.jo', 'joneps.gov.jo']);
 function isoDate(value) {
   if (value == null || value === '') return null;
   const s = String(value).trim();
-  if (/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(s)) {
+    const d = new Date(s.slice(0, 10) + 'T00:00:00Z');
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s.slice(0, 10)) return null;
+    return s.slice(0, 10);
+  }
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (m) {
     const d = new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1])));
