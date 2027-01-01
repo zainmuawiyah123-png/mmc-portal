@@ -1,0 +1,29 @@
+name: Verify preview JONEPS combined dataset
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [integration/erp-clean-from-main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read preview public tender endpoint
+        env:
+          PREVIEW_URL: https://mmc-portal-preview.onrender.com/api/public/tender-directory-opportunities?source=joneps%26status=all
+        run: |
+          node <<'NODE'
+          const url = process.env.PREVIEW_URL.replace('%26','&');
+          const response = await fetch(url, { headers: { accept: 'application/json' }, cache: 'no-store' });
+          if (!response.ok) throw new Error('Preview API HTTP ' + response.status);
+          const data = await response.json();
+          const rows = Array.isArray(data.opportunities) ? data.opportunities : [];
+          const joneps = rows.filter(x => x.sourceKey === 'joneps');
+          const preview = joneps.filter(x => x.previewLocal === true);
+          const production = joneps.filter(x => x.previewLocal !== true);
+          console.log(JSON.stringify({http:response.status,totalReturned:rows.length,joneps:joneps.length,productionJoneps:production.length,previewJoneps:preview.length,declaredJonepsFacet:data.facets?.sources?.joneps,statusCounts:data.statusCountsBySource?.joneps},null,2));
+          if (production.length !== 629 || preview.length !== 20 || joneps.length !== 649) {
+            throw new Error('Expected 629 production + 20 preview JONEPS records; got ' + production.length + ' + ' + preview.length);
+          }
+          NODE
