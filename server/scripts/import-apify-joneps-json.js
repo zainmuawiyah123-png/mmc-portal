@@ -7,11 +7,15 @@ async function main() {
   const inputPath = process.argv[2];
   if (!inputPath) throw new Error('Usage: node scripts/import-apify-joneps-json.js <path-to-apify-export.json>');
   const portalUrl = String(process.env.PORTAL_URL || '').replace(/\/+$/, '');
-  if (portalUrl !== 'https://mmc-portal-preview.onrender.com') {
-    throw new Error('Safety stop: PORTAL_URL must be exactly the MMC preview URL. Production is not supported by this importer.');
+  const allowedPortalUrls = new Set([
+    'https://mmc-portal-preview.onrender.com',
+    'https://mmc-apify-joneps-test.onrender.com'
+  ]);
+  if (!allowedPortalUrls.has(portalUrl)) {
+    throw new Error('Safety stop: PORTAL_URL must be an explicitly approved MMC test URL. Production is not supported by this importer.');
   }
   const token = String(process.env.PREVIEW_INGEST_TOKEN || '');
-  if (!token) throw new Error('PREVIEW_INGEST_TOKEN is required in the local environment; it must match the secret configured only on the Render preview service. Do not put it in the JSON file or source code.');
+  if (!token) throw new Error('PREVIEW_INGEST_TOKEN is required in the local environment; it must match the secret configured only on the selected Render test service. Do not put it in the JSON file or source code.');
   const raw = JSON.parse(fs.readFileSync(path.resolve(inputPath), 'utf8'));
   const items = Array.isArray(raw) ? raw : (Array.isArray(raw.items) ? raw.items : null);
   if (!items) throw new Error('JSON must be an array of Apify items (or an object with an items array).');
