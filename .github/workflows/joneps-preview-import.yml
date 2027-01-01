@@ -61,16 +61,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsS 'https://mmc-portal-preview.onrender.com/api/public/consultant-opportunities' -o /tmp/combined-directory.json
+          curl -fsS 'https://mmc-portal-preview.onrender.com/api/public/tender-directory-opportunities?source=joneps&status=all' -o /tmp/combined-directory.json
           node - <<'NODE'
           const data = require('/tmp/combined-directory.json');
           if (!Array.isArray(data.opportunities)) throw new Error('Public directory returned no opportunities array');
           const sources = data.facets?.sources || {};
           const counts = data.statusCountsBySource || {};
+          const rows = data.opportunities;
+          const jonepsRows = rows.filter(x => x.sourceKey === 'joneps');
+          const previewRows = jonepsRows.filter(x => x.previewLocal === true);
+          const productionRows = jonepsRows.filter(x => x.previewLocal !== true);
           const joneps = Number(sources.joneps || 0);
-          const total = data.opportunities.length;
+          const total = rows.length;
           const sourceCount = Object.keys(sources).length;
-          console.log(JSON.stringify({totalReturned:total,sourceCount,jonepsFacet:joneps,jonepsStatusCounts:counts.joneps||null,sourceKeys:Object.keys(sources).sort()},null,2));
-          if (joneps !== 20) throw new Error('Expected 20 JONEPS records in combined directory, got '+joneps);
-          if (total <= 20 || sourceCount <= 1) throw new Error('Other production source cards are not present in combined directory');
+          console.log(JSON.stringify({totalReturned:total,sourceCount,jonepsFacet:joneps,jonepsReturned:jonepsRows.length,productionJoneps:productionRows.length,previewJoneps:previewRows.length,jonepsStatusCounts:counts.joneps||null,sourceKeys:Object.keys(sources).sort()},null,2));
+          if (productionRows.length !== 629 || previewRows.length !== 20 || jonepsRows.length !== 649 || joneps !== 649) {
+            throw new Error('Expected 629 production + 20 preview JONEPS = 649; got production='+productionRows.length+', preview='+previewRows.length+', facet='+joneps);
+          }
+          if (total < 649 || sourceCount <= 1) throw new Error('Other production source cards are not present in combined directory');
           NODE
