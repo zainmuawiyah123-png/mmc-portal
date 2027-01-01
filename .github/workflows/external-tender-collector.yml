@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
+    inputs:
+      import_test_export:
+        description: 'Import the validated JONEPS test batch (20 notices / 81 documents)'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
   id-token: write
