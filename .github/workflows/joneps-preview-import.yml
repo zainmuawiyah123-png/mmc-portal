@@ -1,5 +1,11 @@
 name: MMC JONEPS one-time preview import
 on:
+  push:
+    branches:
+      - integration/erp-clean-from-main
+    paths:
+      - '.github/workflows/joneps-preview-import.yml'
+      - 'server/data/joneps-preview-import-20270101.json'
   workflow_dispatch:
 permissions:
   contents: read
