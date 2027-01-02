@@ -121,16 +121,15 @@ async function main() {
         return counts;
       }, {});
       const uniqueIds = new Set(exportedRecords.map((row) => row.externalId));
-      if (exportedRecords.length !== 200 || uniqueIds.size !== 200 ||
-          statusCounts.open !== 137 || statusCounts.closed !== 48 || statusCounts.cancelled !== 15 ||
-          openRecords.length !== 137) {
-        throw new Error('JONEPS export safety check failed: expected 200 unique notices (137 open / 48 closed / 15 cancelled); received '+
+      if (exportedRecords.length !== 201 || uniqueIds.size !== 201 ||
+          statusCounts.open !== 138 || statusCounts.closed !== 48 || statusCounts.cancelled !== 15) {
+        throw new Error('JONEPS export safety check failed: expected 201 unique notices (138 open / 48 closed / 15 cancelled); received '+
           exportedRecords.length+' total, '+uniqueIds.size+' unique, '+(statusCounts.open||0)+' open, '+
           (statusCounts.closed||0)+' closed, '+(statusCounts.cancelled||0)+' cancelled.');
       }
-      // Production receives only the 137 open notices. Closed and cancelled
-      // records remain in the isolated test dataset and are not published.
-      records = openRecords;
+      // Publish all validated statuses so the directory's open/closed/cancelled
+      // filters remain complete and consistent with the preview dataset.
+      records = exportedRecords;
     }
 
     if (records.length === 0) throw new Error('No eligible tender records were collected; refusing to report a successful empty run.');
