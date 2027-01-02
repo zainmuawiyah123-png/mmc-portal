@@ -155,7 +155,8 @@ router.get('/diagnostics', (req, res) => {
     res.setHeader('Cache-Control','no-store');
     return res.json({
       ok:true, readOnly:true, environment:'preview-only', todayAmman:today,
-      allOpportunities:Number(allOpportunities)||0, allBySource, jonepsLike,\n      joneps: {
+      allOpportunities:Number(allOpportunities)||0, allBySource, jonepsLike,
+      joneps: {
         ...Object.fromEntries(Object.entries(totals).map(([k,v]) => [k, Number(v)||0])),
         documents:Number(documents)||0,
         byStatus, byClosingDate
