@@ -321,33 +321,37 @@ router.get('/tender-directory-opportunities', async (req,res) => {
     const payload=await response.json();
     if(!response.ok) return res.status(response.status).json(payload);
     if(!Array.isArray(payload.opportunities)) return res.status(502).json({error:{code:'UPSTREAM_INVALID_RESPONSE'}});
-    // The preview container uses an ephemeral /tmp SQLite database. Read the
-    // fixed 20-row preview snapshot from the deployed application bundle instead,
-    // so redeploys/restarts cannot erase the preview rows. Production remains GET-only.
-    const snapshotPath=path.resolve(__dirname,'../../data/joneps-preview-import-20270101.json');
-    const snapshot=JSON.parse(fs.readFileSync(snapshotPath,'utf8'));
-    if(!Array.isArray(snapshot.records)||snapshot.records.length!==20) {
-      return res.status(500).json({error:{code:'PREVIEW_JONEPS_SNAPSHOT_INVALID'}});
+    // Preview reads the durable isolated JONEPS test dataset over an authenticated,
+    // read-only bridge. It never writes to the production opportunity database.
+    const feedUrl=new URL('/tools/apify-joneps/preview-feed','https://mmc-apify-joneps-test.onrender.com');
+    const bridgeToken=String(process.env.PREVIEW_INGEST_TOKEN||'');
+    if(!bridgeToken) return res.status(503).json({error:{code:'PREVIEW_JONEPS_BRIDGE_NOT_CONFIGURED'}});
+    const feedResponse=await fetch(feedUrl,{headers:{accept:'application/json',authorization:'Bearer '+bridgeToken},signal:AbortSignal.timeout(20000)});
+    const feed=await feedResponse.json().catch(()=>({}));
+    if(!feedResponse.ok||feed.ok!==true||feed.environment!=='test-only'||!Array.isArray(feed.records)) {
+      return res.status(502).json({error:{code:'PREVIEW_JONEPS_BRIDGE_UNAVAILABLE'}});
     }
     const today=ammanToday();
-    const previewRows=(!source||source==='joneps')?snapshot.records.filter(r=>{
+    const jonepsRows=feed.records.filter(r=>String(r.source_key||'')==='joneps');
+    const filtered=jonepsRows.filter(r=>{
       if(country&&String(r.country||'').toUpperCase()!==country)return false;
-      if(q&&!([r.title,r.authority,r.tenderNumber,r.summary].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase()))))return false;
-      const closing=String(r.closingAt||'').slice(0,10);
+      if(q&&![r.title,r.authority,r.tender_number,r.summary].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase())))return false;
+      const closing=String(r.closing_at||'').slice(0,10);
       const effectiveStatus=r.status==='cancelled'?'cancelled':(!closing?'undated':(r.status==='closed'||closing<today?'closed':'open'));
       if(statusFilter!=='all'&&effectiveStatus!==statusFilter)return false;
       return true;
-    }):[];
-    const extra=previewRows.map(r=>({
-      id:'preview-joneps-'+String(r.externalId||r.tenderNumber||'').replace(/[^a-zA-Z0-9_-]/g,'-'),
+    });
+    const extra=filtered.map(r=>({
+      id:'preview-joneps-'+String(r.external_id||'').replace(/[^a-zA-Z0-9_-]/g,'-'),
       title:r.title,authority:r.authority||null,country:r.country||'JO',sector:r.sector||null,
-      tenderNumber:r.tenderNumber||r.externalId||null,summary:r.summary||null,
-      publishedAt:r.publishedAt||null,closingAt:r.closingAt||null,
-      sourceUrl:null,applicationUrl:null,
-      status:r.status==='cancelled'?'cancelled':(!r.closingAt?'undated':(r.status==='closed'||String(r.closingAt).slice(0,10)<today?'closed':'open')),
-      language:r.language||'ar',sourceKey:'joneps',importedAt:r.publishedAt||null,previewLocal:true
+      tenderNumber:r.tender_number||r.external_id||null,summary:r.summary||null,
+      publishedAt:r.published_at||null,closingAt:r.closing_at||null,
+      sourceUrl:r.source_url||null,applicationUrl:r.application_url||null,
+      status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
+      language:r.language||'ar',sourceKey:'joneps',importedAt:r.updated_at||r.created_at||null,
+      previewLocal:true,documentCount:Number(r.document_count)||0
     }));
-    payload.opportunities=payload.opportunities.concat(extra);
+
     payload.opportunities.sort((x,y)=>(x.status==='open'?0:1)-(y.status==='open'?0:1)||String(x.closingAt||'9999-12-31').localeCompare(String(y.closingAt||'9999-12-31')));
     payload.count=payload.opportunities.length;
     payload.facets=payload.facets||{countries:{},sources:{}};
