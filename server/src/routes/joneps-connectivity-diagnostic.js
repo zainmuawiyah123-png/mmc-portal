@@ -1,18 +1,20 @@
 'use strict';
 
 const express = require('express');
-const { runJonepsConnectivityDiagnostic, authorized } = require('../lib/joneps-connectivity-diagnostic');
+const { requireAuth } = require('../lib/auth');
+const { runJonepsConnectivityDiagnostic } = require('../lib/joneps-connectivity-diagnostic');
 
 const router = express.Router();
 
 // This endpoint is intentionally available only on the isolated JONEPS test service.
-router.get('/joneps-connectivity', async (req, res) => {
+// It requires an authenticated MMC administrator session; no bearer token is exposed in a URL.
+router.get('/joneps-connectivity', requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (process.env.JONEPS_ONLY_TEST !== 'true') {
     return res.status(404).json({ error: 'NOT_FOUND' });
   }
-  if (!authorized(req)) {
-    return res.status(401).json({ error: 'UNAUTHORIZED' });
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'ADMIN_REQUIRED' });
   }
   try {
     const result = await runJonepsConnectivityDiagnostic();
