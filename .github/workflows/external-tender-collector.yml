@@ -2,6 +2,12 @@ name: MMC external tender collector
 on:
   schedule:
     - cron: '*/30 * * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/external-tender-collector.yml'
+      - 'server/scripts/external-tender-collector.js'
   workflow_dispatch:
     inputs:
       import_test_export:
@@ -51,6 +57,6 @@ jobs:
           PORTAL_URL: https://mmc-portal-1.onrender.com
           ALLOW_PRODUCTION_TARGET: 'true'
           COLLECTOR_SOURCE_KEYS: joneps
-          JONEPS_TEST_EXPORT_URL: ${{ (github.event_name == 'schedule' || inputs.import_test_export) && 'https://ajnjwyrqcfwqwpnyfhgv.supabase.co/functions/v1/joneps-test-bridge?format=export' || '' }}
+          JONEPS_TEST_EXPORT_URL: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || inputs.import_test_export) && 'https://ajnjwyrqcfwqwpnyfhgv.supabase.co/functions/v1/joneps-test-bridge?format=export' || '' }}
           OIDC_TOKEN: ${{ steps.oidc.outputs.oidc_token }}
         run: node scripts/external-tender-collector.js
