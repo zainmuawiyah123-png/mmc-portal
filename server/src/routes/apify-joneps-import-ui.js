@@ -72,10 +72,24 @@ router.get('/results', async (req, res) => {
   const rowsHtml = rows.map(row => {
     const status = row.status === 'open' ? 'مفتوح' : row.status === 'cancelled' ? 'ملغي' : row.status === 'closed' ? 'مغلق' : 'مسودة';
     const visible = row.status === 'open' && row.closing_at && String(row.closing_at).slice(0,10) >= new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Amman'}).format(new Date());
-    return '<tr><td>'+esc(row.tender_number)+'</td><td>'+esc(row.title)+'</td><td>'+esc(row.authority)+'</td><td>'+esc(row.published_at||'—')+'</td><td>'+esc(row.closing_at||'غير محدد')+'</td><td>'+status+'</td><td>'+Number(row.document_count||0)+'</td><td>'+ (visible?'مؤهل للعرض':'مستبعد من السوق') +'</td><td><a href="'+esc(row.source_url)+'" target="_blank" rel="noopener noreferrer">الإعلان الرسمي</a></td></tr>';
+    const documents = Array.isArray(row.documents) ? row.documents : [];
+    const documentLinks = documents.map((doc, index) => {
+      const rawUrl = String(doc && doc.url || '');
+      let parsed;
+      try { parsed = new URL(rawUrl); } catch (_) { return ''; }
+      if (parsed.protocol !== 'https:' ||
+          !['www.joneps.gov.jo','joneps.gov.jo'].includes(parsed.hostname.toLowerCase()) ||
+          !/^\\/um\\/attachment\\/[A-Za-z0-9-]+\\/download$/.test(parsed.pathname)) return '';
+      const label = esc(doc.label || ('وثيقة ' + (index + 1)));
+      return '<a class="doc" href="'+esc(parsed.toString())+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
+    }).filter(Boolean);
+    const docsHtml = documentLinks.length
+      ? documentLinks.join('')
+      : '<span class="muted">لا توجد روابط وثائق صالحة</span>';
+    return '<tr><td>'+esc(row.tender_number)+'</td><td>'+esc(row.title)+'</td><td>'+esc(row.authority)+'</td><td>'+esc(row.published_at||'—')+'</td><td>'+esc(row.closing_at||'غير محدد')+'</td><td>'+status+'</td><td>'+Number(row.document_count||documents.length||0)+'</td><td>'+ (visible?'مؤهل للعرض':'مستبعد من السوق') +'</td><td><a href="'+esc(row.source_url)+'" target="_blank" rel="noopener noreferrer">الإعلان الرسمي</a></td><td>'+docsHtml+'</td></tr>';
   }).join('');
   res.setHeader('Cache-Control','no-store');
-  res.type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عطاءات JONEPS المستوردة</title><style>body{font-family:Arial,sans-serif;margin:24px;background:#f5f7fa;color:#172b4d}h1{font-size:24px}p{line-height:1.8}table{border-collapse:collapse;width:100%;background:white}th,td{border:1px solid #d8e0e8;padding:9px;text-align:right;vertical-align:top}th{background:#eaf0f5}td:nth-child(2){min-width:220px}a{color:#086788}@media(max-width:800px){main{overflow:auto}table{min-width:1050px}}</style><main><h1>سجلات JONEPS المستوردة إلى بيئة الاختبار</h1><p>عدد السجلات: <b>'+rows.length+'</b>. هذه شاشة قراءة فقط، ولا تعدّل حالة أي عطاء أو تاريخ. «مستبعد من السوق» يعني أن شرط السوق الحالي لا يعتبره مفتوحاً بتاريخ إغلاق صالح لم ينتهِ.</p><p><a href="/tools/apify-joneps/">العودة إلى صفحة الاستيراد</a></p><table><thead><tr><th>رقم العطاء</th><th>العنوان</th><th>الجهة</th><th>النشر</th><th>الإغلاق</th><th>الحالة</th><th>الوثائق</th><th>حالة العرض</th><th>المصدر</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></main></html>');
+  res.type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عطاءات JONEPS المستوردة</title><style>body{font-family:Arial,sans-serif;margin:24px;background:#f5f7fa;color:#172b4d}h1{font-size:24px}p{line-height:1.8}table{border-collapse:collapse;width:100%;background:white}th,td{border:1px solid #d8e0e8;padding:9px;text-align:right;vertical-align:top}th{background:#eaf0f5}td:nth-child(2){min-width:220px}a{color:#086788}.doc{display:block;margin:3px 0}.muted{color:#777}@media(max-width:800px){main{overflow:auto}table{min-width:1050px}}</style><main><h1>سجلات JONEPS المستوردة إلى بيئة الاختبار</h1><p>عدد السجلات: <b>'+rows.length+'</b>. هذه شاشة قراءة فقط، ولا تعدّل حالة أي عطاء أو تاريخ. «مستبعد من السوق» يعني أن شرط السوق الحالي لا يعتبره مفتوحاً بتاريخ إغلاق صالح لم ينتهِ.</p><p><a href="/tools/apify-joneps/">العودة إلى صفحة الاستيراد</a></p><table><thead><tr><th>رقم العطاء</th><th>العنوان</th><th>الجهة</th><th>النشر</th><th>الإغلاق</th><th>الحالة</th><th>الوثائق</th><th>حالة العرض</th><th>المصدر</th><th>روابط الوثائق</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></main></html>');
 });
 
 router.get('/publish-preview', async (req, res) => {
