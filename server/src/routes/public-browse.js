@@ -136,6 +136,56 @@ router.get('/procurement/tenders/:id', (req,res) => {
   }});
 });
 
+router.get('/contractor/opportunities/diagnostics', async (req,res) => {
+  // Safe, read-only preview diagnostics. Never expose credentials or tender contents.
+  res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+  const result={environment:'preview-only',upstream:'not_checked',baseApiCount:null,jonepsFeed:'not_checked',jonepsFeedCount:0,combinedCount:null};
+  const configured=String(process.env.MMC_TENDER_DIRECTORY_UPSTREAM||'').trim();
+  let upstream;
+  try { upstream=new URL(configured); } catch (_) {
+    result.upstream='not_configured';
+    return res.status(200).json(result);
+  }
+  if(upstream.protocol!=='https:'||upstream.hostname!=='mmc-portal-1.onrender.com') {
+    result.upstream='not_allowed';
+    return res.status(200).json(result);
+  }
+  try {
+    const target=new URL('/api/public/contractor/opportunities',upstream.origin);
+    const response=await fetch(target,{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+    if(!response.ok) result.upstream='http_'+response.status;
+    else {
+      const payload=await response.json();
+      if(!Array.isArray(payload.opportunities)) result.upstream='invalid_response';
+      else {
+        result.upstream='ok';
+        result.baseApiCount=payload.opportunities.length;
+        result.combinedCount=result.baseApiCount;
+      }
+    }
+  } catch (_) { result.upstream='unavailable'; }
+  if(String(process.env.PREVIEW_SAFE_MODE||'').toLowerCase()!=='true') result.jonepsFeed='safe_mode_off';
+  else if(!process.env.PREVIEW_INGEST_TOKEN) result.jonepsFeed='preview_token_missing';
+  else {
+    try {
+      const response=await fetch('https://mmc-apify-joneps-test.onrender.com/tools/apify-joneps/preview-feed',{
+        headers:{accept:'application/json',authorization:'Bearer '+process.env.PREVIEW_INGEST_TOKEN},
+        signal:AbortSignal.timeout(20000)
+      });
+      const feed=await response.json().catch(()=>({}));
+      if(!response.ok) result.jonepsFeed='http_'+response.status;
+      else if(feed.ok!==true||feed.environment!=='test-only'||!Array.isArray(feed.records)) result.jonepsFeed='invalid_feed';
+      else {
+        const records=feed.records.filter(r=>String(r.source_key||'')==='joneps');
+        result.jonepsFeed='ok';
+        result.jonepsFeedCount=records.length;
+        if(result.combinedCount!==null) result.combinedCount=result.baseApiCount+records.length;
+      }
+    } catch (_) { result.jonepsFeed='unavailable'; }
+  }
+  return res.json(result);
+});
+
 router.get('/contractor/opportunities', async (req,res) => {
   // Preview reads the stable public production directory, never its ephemeral local SQLite.
   // The only preview-specific addition is the authenticated, read-only Apify test feed.
