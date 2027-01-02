@@ -5,6 +5,7 @@ on:
     paths:
       - 'server/src/lib/joneps-sync.js'
       - 'server/tests/joneps-sync.test.js'
+      - 'server/tests/joneps-persistence-isolated.test.js'
       - '.github/workflows/joneps-detail-link-regression.yml'
   push:
     branches: [main]
@@ -29,4 +30,4 @@ jobs:
         run: npm ci
       - name: Test JONEPS parser and verified individual notice links
         working-directory: server
-        run: node --test tests/joneps-sync.test.js
+        run: node --test tests/joneps-sync.test.js tests/joneps-persistence-isolated.test.js
