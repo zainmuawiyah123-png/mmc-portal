@@ -139,6 +139,16 @@ router.get('/publish-preview', async (req, res) => {
         continue;
       }
       seen.add(externalId);
+      const documents = (Array.isArray(row.documents) ? row.documents : []).slice(0,30).flatMap(doc => {
+        let documentUrl;
+        try { documentUrl = new URL(String(doc && doc.url || '')); } catch (_) { return []; }
+        if (documentUrl.protocol !== 'https:' ||
+            !['www.joneps.gov.jo','joneps.gov.jo'].includes(documentUrl.hostname.toLowerCase()) ||
+            documentUrl.username || documentUrl.password ||
+            (documentUrl.port && documentUrl.port !== '443') ||
+            !/^\\/um\\/attachment\\/[A-Za-z0-9-]+\\/download$/.test(documentUrl.pathname)) return [];
+        return [{label:String(doc.label || 'وثيقة العطاء').slice(0,240),url:documentUrl.toString()}];
+      });
       records.push({
         sourceKey:'joneps', externalId, title:title.slice(0,500),
         authority:String(row.authority || 'جهة حكومية أردنية').slice(0,300),
@@ -149,7 +159,7 @@ router.get('/publish-preview', async (req, res) => {
         sourceUrl:url.toString(), applicationUrl:row.application_url || null,
         status, language:row.language || 'ar',
         details:row.details_json && typeof row.details_json === 'object' ? row.details_json : null,
-        documents:[]
+        documents
       });
     }
     if (!records.length) return res.status(422).json({ ok:false, error:'no_valid_records', sourceRows:sourceRows.length, rejected });
