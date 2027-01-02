@@ -123,6 +123,18 @@ router.get('/diagnostics', (req, res) => {
         SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<? THEN 1 ELSE 0 END) AS open_past_closing
       FROM tender_opportunities WHERE source_key='joneps'
     `).get(today, today);
+    const allOpportunities = db.prepare('SELECT COUNT(*) AS total FROM tender_opportunities').get().total;
+    const allBySource = db.prepare(`
+      SELECT source_key, COUNT(*) AS count,
+        SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS open,
+        SUM(CASE WHEN status='closed' THEN 1 ELSE 0 END) AS closed,
+        SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled
+      FROM tender_opportunities GROUP BY source_key ORDER BY source_key
+    `).all();
+    const jonepsLike = db.prepare(`
+      SELECT source_key, COUNT(*) AS count FROM tender_opportunities
+      WHERE lower(source_key) LIKE '%joneps%' GROUP BY source_key ORDER BY source_key
+    `).all();
     const documents = db.prepare(`
       SELECT COUNT(*) AS total FROM tender_opportunity_public_documents d
       JOIN tender_opportunities o ON o.id=d.opportunity_id WHERE o.source_key='joneps'
@@ -143,7 +155,7 @@ router.get('/diagnostics', (req, res) => {
     res.setHeader('Cache-Control','no-store');
     return res.json({
       ok:true, readOnly:true, environment:'preview-only', todayAmman:today,
-      joneps: {
+      allOpportunities:Number(allOpportunities)||0, allBySource, jonepsLike,\n      joneps: {
         ...Object.fromEntries(Object.entries(totals).map(([k,v]) => [k, Number(v)||0])),
         documents:Number(documents)||0,
         byStatus, byClosingDate
