@@ -224,7 +224,7 @@ router.get('/contractor/opportunities', async (req,res) => {
         if(!feedResponse.ok||feed.ok!==true||feed.environment!=='test-only'||!Array.isArray(feed.records))throw new Error('feed rejected HTTP '+feedResponse.status);
         previewFeedLoaded=true;
         const today=ammanToday();
-        previewRecords=feed.records.filter(r=>String(r.source_key||'')==='joneps').filter(r=>{
+        previewRecords=feed.records.filter(r=>r&&String(r.external_id||'').trim()&&String(r.title||'').trim()).filter(r=>{
           const close=String(r.closing_at||'').slice(0,10);
           const status=r.status==='cancelled'?'cancelled':(!close?'undated':(r.status==='closed'||close<today?'closed':'open'));
           if(country&&String(r.country||'').toUpperCase()!==country)return false;
@@ -239,7 +239,7 @@ router.get('/contractor/opportunities', async (req,res) => {
           id:'preview-joneps-'+String(r.external_id||'').replace(/[^a-zA-Z0-9_-]/g,'-'),
           title:r.title,authority:r.authority||null,country:r.country||'JO',sector:r.sector||null,
           tenderNumber:r.tender_number||r.external_id||null,summary:r.summary||null,
-          publishedAt:r.published_at||null,closingAt:r.closing_at||null,sourceUrl:null,applicationUrl:null,
+          publishedAt:r.published_at||null,closingAt:r.closing_at||null,sourceUrl:r.source_url||null,applicationUrl:r.application_url||null,
           status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':'open')),
           language:r.language||'ar',sourceKey:'joneps',importedAt:r.updated_at||r.created_at||null
         }));
@@ -404,7 +404,7 @@ router.get('/tender-directory-opportunities', async (req,res) => {
       return res.status(502).json({error:{code:'PREVIEW_JONEPS_BRIDGE_UNAVAILABLE'}});
     }
     const today=ammanToday();
-    const jonepsRows=feed.records.filter(r=>String(r.source_key||'')==='joneps');
+    const jonepsRows=feed.records.filter(r=>r&&String(r.external_id||'').trim()&&String(r.title||'').trim());
     const filtered=jonepsRows.filter(r=>{
       if(country&&String(r.country||'').toUpperCase()!==country)return false;
       if(q&&![r.title,r.authority,r.tender_number,r.summary].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase())))return false;
