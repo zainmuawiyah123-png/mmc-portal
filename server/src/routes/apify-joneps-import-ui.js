@@ -146,7 +146,7 @@ router.get('/publish-preview', async (req, res) => {
             !['www.joneps.gov.jo','joneps.gov.jo'].includes(documentUrl.hostname.toLowerCase()) ||
             documentUrl.username || documentUrl.password ||
             (documentUrl.port && documentUrl.port !== '443') ||
-            !/^\\/um\\/attachment\\/[A-Za-z0-9-]+\\/download$/.test(documentUrl.pathname)) return [];
+            !/^\/um\/attachment\/[A-Za-z0-9-]+\/download$/.test(documentUrl.pathname)) return [];
         return [{label:String(doc.label || 'وثيقة العطاء').slice(0,240),url:documentUrl.toString()}];
       });
       records.push({
