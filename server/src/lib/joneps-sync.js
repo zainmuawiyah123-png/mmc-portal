@@ -129,14 +129,7 @@ function parseJonepsRows(html){
  }
  return out;
 }
-async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
- const firstHtml=await fetchPage(LIST_URL);
- const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
- const htmlPages=[firstHtml];
- for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
- const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
- if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
- const db=getDB();
+function persistJonepsNotices(db,notices,makeUid=uid){
  const upsert=db.prepare(`INSERT INTO tender_opportunities
  (id,source_key,external_id,title,authority,country,sector,tender_number,summary,published_at,closing_at,source_url,application_url,status,language)
  VALUES (@rowId,'joneps',@externalId,@title,@authority,@country,@sector,@tenderNumber,@summary,@publishedAt,@closingAt,@sourceUrl,@applicationUrl,@status,@language)
@@ -151,11 +144,22 @@ async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
   let added=0,updated=0;
   for(const n of rows){
    const old=db.prepare('SELECT id FROM tender_opportunities WHERE source_key=? AND external_id=?').get('joneps',n.id);
-   upsert.run({rowId:old?old.id:uid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl||'',applicationUrl:n.applicationUrl,status:n.status,language:n.language});
+   upsert.run({rowId:old?old.id:makeUid('opp_'),externalId:n.id,title:n.title,authority:n.authority,country:n.country,sector:n.sector,tenderNumber:n.tenderNumber,summary:n.summary,publishedAt:n.publishedAt,closingAt:n.closingAt,sourceUrl:n.sourceUrl||'',applicationUrl:n.applicationUrl,status:n.status,language:n.language});
    if(old)updated++;else added++;
   }
   return {added,updated};
  });
- return {...tx(notices),received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
+ return tx(notices);
 }
-module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};
+
+async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage,db=getDB()}={}){
+ const firstHtml=await fetchPage(LIST_URL);
+ const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
+ const htmlPages=[firstHtml];
+ for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
+ const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
+ if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
+ const persisted=persistJonepsNotices(db,notices);
+ return {...persisted,received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
+}
+module.exports={parseJonepsRows,extractPageUrls,syncJONEPS,persistJonepsNotices,fetchJonepsPage,getVerifiedJonepsNoticeUrl,isVerifiedJonepsNoticeUrl,LIST_URL};
