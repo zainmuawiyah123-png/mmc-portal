@@ -39,6 +39,7 @@ const postAwardAttachmentRoutes = require('./routes/post-award-attachments');
 const opportunitiesRoutes = require('./routes/opportunities');
 const tenderIngestRoutes = require('./routes/tender-ingest').router;
 const consultingRoutes = require('./routes/consulting');
+const vendorRegistryRoutes = require('./routes/vendor-registry');
 const consultingErpRoutes = require('./routes/consulting-erp');
 const mmcAiRoutes = require('./routes/mmc-ai');
 const mmcAiDocumentRoutes = require('./routes/mmc-ai-documents');
@@ -209,6 +210,7 @@ function createApp() {
   app.use('/api/ingest/tenders', tenderIngestRoutes);
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
+  app.use('/api/vendor-registry', vendorRegistryRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
   app.use('/api/mmc-ai-demo', require('./routes/mmc-ai-demo'));
   app.use('/api/mmc-ai/projects/:projectId/documents/:documentId/takeoff', requireMmcAiProfessional);
@@ -258,6 +260,11 @@ function createApp() {
     // Public landing and directory are viewable without an account; all private firm actions
     // remain protected by the consulting API's authentication, role and tenant checks.
     return sendFromWeb('consulting/index.html', res, next);
+  });
+
+  // Dedicated central vendor and service-provider registry entry.
+  app.get(['/vendor-registry', '/vendor-registry/', '/vendor-registry/index.html'], (req, res, next) => {
+    return sendFromWeb('vendor-registry/index.html', res, next);
   });
 
   // Legacy consultant browse URL now opens the full consulting-office portal, not the read-only market page.
