@@ -137,111 +137,98 @@ router.get('/procurement/tenders/:id', (req,res) => {
 });
 
 router.get('/contractor/opportunities', async (req,res) => {
-  const db=getDB();
-  const q=clean(req.query.q,120), country=clean(req.query.country,3).toUpperCase();
-  const source=clean(req.query.source,80), sector=clean(req.query.sector,80);
-  const today=ammanToday();
+  // Preview reads the stable public production directory, never its ephemeral local SQLite.
+  // The only preview-specific addition is the authenticated, read-only Apify test feed.
+  const configured=String(process.env.MMC_TENDER_DIRECTORY_UPSTREAM||'').trim();
+  let upstream;
+  try { upstream=new URL(configured); } catch (_) {
+    return res.status(503).json({error:{code:'UPSTREAM_NOT_CONFIGURED',message:'مصدر دليل العطاءات غير مربوط في هذه المعاينة.'}});
+  }
+  if(upstream.protocol!=='https:'||upstream.hostname!=='mmc-portal-1.onrender.com') {
+    return res.status(503).json({error:{code:'UPSTREAM_NOT_ALLOWED'}});
+  }
+  const q=clean(req.query.q,120),country=clean(req.query.country,3).toUpperCase();
+  const source=clean(req.query.source,80),sector=clean(req.query.sector,80);
   const requestedStatus=clean(req.query.status,20).toLowerCase();
   const statusFilter=['open','closed','cancelled','undated'].includes(requestedStatus)?requestedStatus:'all';
-  // The directory is an archive as well as a live market. Never infer that an
-  // undated record is open; classify it separately so it remains discoverable.
-  const clauses=['1=1'];
-  const values=[];
-  if(statusFilter==='open'){clauses.push("status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=?");values.push(today);}
-  if(statusFilter==='closed'){clauses.push("((status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?))");values.push(today);}
-  if(statusFilter==='cancelled'){clauses.push("status='cancelled'");}
-  if(statusFilter==='undated'){clauses.push("(closing_at IS NULL OR closing_at='') AND status!='cancelled'");}
-  if(country){clauses.push('country=?');values.push(country);}
-  if(source){clauses.push('source_key=?');values.push(source);}
-  if(sector){clauses.push('sector=?');values.push(sector);}
-  if(q){clauses.push('(title LIKE ? OR authority LIKE ? OR tender_number LIKE ? OR summary LIKE ?)');const like='%'+q+'%';values.push(like,like,like,like);}
-  const where=clauses.join(' AND ');
-  const rows=db.prepare(`
-    SELECT id,title,authority,country,sector,tender_number,summary,published_at,closing_at,
-           source_url,application_url,status,language,source_key,imported_at
-    FROM tender_opportunities WHERE ${where}
-    ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, COALESCE(closing_at,'9999-12-31') ASC, imported_at DESC
-    LIMIT 2000
-  `).all(...values);
-  const facetRows=(column)=>db.prepare(`
-    SELECT ${column} AS key, COUNT(*) AS count
-    FROM tender_opportunities
-    WHERE ${column} IS NOT NULL AND ${column} != ''
-    GROUP BY ${column}
-    ORDER BY ${column}
-  `).all().reduce((out,row)=>{out[row.key]=row.count;return out;},{});
-  res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
-  res.setHeader('Pragma','no-cache');
-  const latestRuns=db.prepare(`SELECT source_key,started_at,finished_at,status,received,added,updated,error
-    FROM (SELECT source_key,started_at,finished_at,status,received,added,updated,error,
-      ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY started_at DESC,finished_at DESC) AS rn
-      FROM opportunity_sync_runs)
-    WHERE rn=1 ORDER BY source_key`).all();
-  const sourceHealth=latestRuns.map(r=>({
-    sourceKey:r.source_key,
-    status:r.status==='success'?(Number(r.finished_at)>=Math.floor(Date.now()/1000)-86400?'success':'stale'):r.status,
-    lastAttemptAt:r.started_at?new Date(r.started_at*1000).toISOString():null,
-    finishedAt:r.finished_at?new Date(r.finished_at*1000).toISOString():null,
-    received:Number(r.received)||0,added:Number(r.added)||0,updated:Number(r.updated)||0,
-    error:r.error?String(r.error).slice(0,240):null
-  }));
-  const statusCountsBySource=Object.fromEntries(db.prepare(`
-    SELECT source_key,
-      COUNT(*) AS total,
-      SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN (status='closed' AND closing_at IS NOT NULL AND closing_at!='') OR (status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<?) THEN 1 ELSE 0 END) AS closed,
-      SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled,
-      SUM(CASE WHEN (closing_at IS NULL OR closing_at='') AND status!='cancelled' THEN 1 ELSE 0 END) AS undated
-    FROM tender_opportunities
-    WHERE source_key IS NOT NULL AND source_key!=''
-    GROUP BY source_key
-  `).all(today,today).map(row=>[row.source_key,{
-    total:Number(row.total)||0,open:Number(row.open)||0,closed:Number(row.closed)||0,
-    cancelled:Number(row.cancelled)||0,undated:Number(row.undated)||0
-  }]));
-  let previewJoneps=[];
-  // This authenticated read-only feed is enabled only in the isolated preview.
-  if(String(process.env.PREVIEW_SAFE_MODE||'').toLowerCase()==='true' && process.env.PREVIEW_INGEST_TOKEN) {
-    try {
-      const feedUrl='https://mmc-apify-joneps-test.onrender.com/tools/apify-joneps/preview-feed';
-      const response=await fetch(feedUrl,{headers:{accept:'application/json',authorization:'Bearer '+process.env.PREVIEW_INGEST_TOKEN},signal:AbortSignal.timeout(20000)});
-      const feed=await response.json().catch(()=>({}));
-      if(!response.ok||feed.ok!==true||feed.environment!=='test-only'||!Array.isArray(feed.records)) throw new Error('preview feed rejected: HTTP '+response.status);
-      previewJoneps=feed.records.filter(r=>String(r.source_key||'')==='joneps').filter(r=>{
+  const target=new URL('/api/public/contractor/opportunities',upstream.origin);
+  for(const key of ['q','country','source','status']) {
+    const value=clean(req.query[key],key==='q'?120:80);
+    if(value)target.searchParams.set(key,value);
+  }
+  try {
+    const upstreamResponse=await fetch(target,{headers:{accept:'application/json'},signal:AbortSignal.timeout(15000)});
+    if(!upstreamResponse.ok)return res.status(upstreamResponse.status).json(await upstreamResponse.json().catch(()=>({error:{code:'UPSTREAM_ERROR'}})));
+    const payload=await upstreamResponse.json();
+    if(!Array.isArray(payload.opportunities))return res.status(502).json({error:{code:'UPSTREAM_INVALID_RESPONSE'}});
+    let opportunities=payload.opportunities.slice();
+    let previewRecords=[];
+    let previewFeedLoaded=false;
+    if(String(process.env.PREVIEW_SAFE_MODE||'').toLowerCase()==='true'&&process.env.PREVIEW_INGEST_TOKEN&&(!source||source==='joneps')) {
+      try {
+        const feedResponse=await fetch('https://mmc-apify-joneps-test.onrender.com/tools/apify-joneps/preview-feed',{
+          headers:{accept:'application/json',authorization:'Bearer '+process.env.PREVIEW_INGEST_TOKEN},
+          signal:AbortSignal.timeout(20000)
+        });
+        const feed=await feedResponse.json().catch(()=>({}));
+        if(!feedResponse.ok||feed.ok!==true||feed.environment!=='test-only'||!Array.isArray(feed.records))throw new Error('feed rejected HTTP '+feedResponse.status);
+        previewFeedLoaded=true;
+        const today=ammanToday();
+        previewRecords=feed.records.filter(r=>String(r.source_key||'')==='joneps').filter(r=>{
+          const close=String(r.closing_at||'').slice(0,10);
+          const status=r.status==='cancelled'?'cancelled':(!close?'undated':(r.status==='closed'||close<today?'closed':'open'));
+          if(country&&String(r.country||'').toUpperCase()!==country)return false;
+          if(sector&&String(r.sector||'')!==sector)return false;
+          if(q&&![r.title,r.authority,r.tender_number,r.summary].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase())))return false;
+          if(statusFilter!=='all'&&status!==statusFilter)return false;
+          return true;
+        });
+        // Replace the production JONEPS slice only after the test feed was verified.
+        opportunities=opportunities.filter(row=>row.sourceKey!=='joneps');
+        const mapped=previewRecords.map(r=>({
+          id:'preview-joneps-'+String(r.external_id||'').replace(/[^a-zA-Z0-9_-]/g,'-'),
+          title:r.title,authority:r.authority||null,country:r.country||'JO',sector:r.sector||null,
+          tenderNumber:r.tender_number||r.external_id||null,summary:r.summary||null,
+          publishedAt:r.published_at||null,closingAt:r.closing_at||null,sourceUrl:null,applicationUrl:null,
+          status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':'open')),
+          language:r.language||'ar',sourceKey:'joneps',importedAt:r.updated_at||r.created_at||null
+        }));
+        opportunities=opportunities.concat(mapped);
+      } catch(error) {
+        console.error('[preview-joneps-feed] unavailable:',error.message);
+      }
+    }
+    opportunities.sort((a,b)=>{
+      const ao=a.status==='open'?0:1,bo=b.status==='open'?0:1;
+      if(ao!==bo)return ao-bo;
+      return String(a.closingAt||'9999-12-31').localeCompare(String(b.closingAt||'9999-12-31'));
+    });
+    payload.opportunities=opportunities;
+    payload.count=opportunities.length;
+    payload.facets=payload.facets||{countries:{},sources:{}};
+    payload.facets.sources=payload.facets.sources||{};
+    payload.facets.countries=payload.facets.countries||{};
+    payload.statusCountsBySource=payload.statusCountsBySource||{};
+    if(previewFeedLoaded) {
+      const counts={open:0,closed:0,cancelled:0,undated:0};
+      for(const r of previewRecords) {
         const close=String(r.closing_at||'').slice(0,10);
-        const status=r.status==='cancelled'?'cancelled':(!close?'undated':(r.status==='closed'||close<today?'closed':'open'));
-        if(country&&String(r.country||'').toUpperCase()!==country)return false;
-        if(source&&source!=='joneps')return false;
-        if(sector&&String(r.sector||'')!==sector)return false;
-        if(q&&![r.title,r.authority,r.tender_number,r.summary].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase())))return false;
-        if(statusFilter!=='all'&&status!==statusFilter)return false;
-        return true;
-      });
-    } catch(error) { console.error('[preview-joneps-feed] unavailable:',error.message); }
+        const status=r.status==='cancelled'?'cancelled':(!close?'undated':(r.status==='closed'||close<ammanToday()?'closed':'open'));
+        counts[status]++;
+      }
+      payload.facets.sources.joneps=previewRecords.length;
+      payload.statusCountsBySource.joneps={total:previewRecords.length,...counts};
+      payload.sourceHealth=Array.isArray(payload.sourceHealth)?payload.sourceHealth.filter(x=>x.sourceKey!=='joneps'):[];
+      payload.sourceHealth.push({sourceKey:'joneps',status:'success',received:previewRecords.length,added:previewRecords.length,updated:0,error:null});
+    }
+    res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+    res.setHeader('X-MMC-Data-Source',previewFeedLoaded?'production-public-read-only+isolated-apify-test':'production-public-read-only');
+    return res.json(payload);
+  } catch(error) {
+    console.error('[preview-tender-upstream] unavailable:',error.message);
+    return res.status(502).json({error:{code:'UPSTREAM_UNAVAILABLE',message:'تعذر جلب عطاءات دليل الإنتاج حالياً.'}});
   }
-  const previewRows=previewJoneps.map(r=>({
-    id:'preview-joneps-'+String(r.external_id||'').replace(/[^a-zA-Z0-9_-]/g,'-'),
-    title:r.title,authority:r.authority||null,country:r.country||'JO',sector:r.sector||null,
-    tenderNumber:r.tender_number||r.external_id||null,summary:r.summary||null,
-    publishedAt:r.published_at||null,closingAt:r.closing_at||null,sourceUrl:null,applicationUrl:null,
-    status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':'open')),
-    language:r.language||'ar',sourceKey:'joneps',importedAt:r.updated_at||r.created_at||null
-  }));
-  const baseOpportunities=rows.map(r=>({
-    id:r.id,title:r.title,authority:r.authority,country:r.country,sector:r.sector,
-    tenderNumber:r.tender_number,summary:r.summary,publishedAt:r.published_at,
-    closingAt:r.closing_at,sourceUrl:null,applicationUrl:null,
-    status:r.status==='cancelled'?'cancelled':(!r.closing_at?'undated':(r.status==='closed'||String(r.closing_at).slice(0,10)<today?'closed':r.status)),
-    language:r.language,sourceKey:r.source_key,importedAt:r.imported_at
-  })).concat(previewRows);
-  const countries=facetRows('country'),sources=facetRows('source_key');
-  if(previewRows.length){countries.JO=(countries.JO||0)+previewRows.filter(r=>r.country==='JO').length;sources.joneps=(sources.joneps||0)+previewRows.length;
-    const counts={open:0,closed:0,cancelled:0,undated:0};for(const r of previewRows)counts[r.status]++;
-    const prior=statusCountsBySource.joneps||{total:0,open:0,closed:0,cancelled:0,undated:0};
-    statusCountsBySource.joneps={total:prior.total+previewRows.length,open:prior.open+counts.open,closed:prior.closed+counts.closed,cancelled:prior.cancelled+counts.cancelled,undated:prior.undated+counts.undated};
-  }
-  res.json({opportunities:baseOpportunities,count:baseOpportunities.length,statusFilter,facets:{countries,sources},sourceHealth,statusCountsBySource});
-});
+});;
 
 // Read-only consultant-directory bridge for isolated preview deployments.
 // It proxies only the public sanitized listing; it never writes to the production DB.
