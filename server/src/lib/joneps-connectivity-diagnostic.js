@@ -4,11 +4,10 @@ const dns = require('node:dns').promises;
 const net = require('node:net');
 const tls = require('node:tls');
 const https = require('node:https');
-const crypto = require('node:crypto');
 
 const HOST = 'www.joneps.gov.jo';
 const PATH = '/ep/invt/selectListTendInvitAL.do?searchTendStatusCd=Opened';
-const PHASE_TIMEOUT_MS = 7000;
+const PHASE_TIMEOUT_MS = 9000;
 
 function elapsed(start) {
   return Date.now() - start;
@@ -32,7 +31,7 @@ async function checkDns() {
   const started = Date.now();
   try {
     const records = await withTimeout(() => dns.lookup(HOST, { all: true, verbatim: true }));
-    return { ok: records.length > 0, durationMs: elapsed(started), addresses: records.map(r => ({ address: r.address, family: r.family })) };
+    return { ok: records.length > 0, durationMs: elapsed(started), recordCount: records.length, addressFamilies: [...new Set(records.map(r => r.family))] };
   } catch (error) {
     return { ok: false, durationMs: elapsed(started), error: safeError(error) };
   }
@@ -116,9 +115,17 @@ async function runJonepsConnectivityDiagnostic() {
   const result = {
     target: 'https://' + HOST + PATH,
     startedAt: new Date().toISOString(),
-    dns: await checkDns(),
+    dns: null,
   };
-  const address = result.dns.addresses?.[0];
+  const dnsStarted = Date.now();
+  let resolvedAddresses = [];
+  try {
+    resolvedAddresses = await withTimeout(() => dns.lookup(HOST, { all: true, verbatim: true }));
+    result.dns = { ok: resolvedAddresses.length > 0, durationMs: elapsed(dnsStarted), recordCount: resolvedAddresses.length, addressFamilies: [...new Set(resolvedAddresses.map(r => r.family))] };
+  } catch (error) {
+    result.dns = { ok: false, durationMs: elapsed(dnsStarted), error: safeError(error) };
+  }
+  const address = resolvedAddresses[0];
   if (!result.dns.ok || !address) {
     result.tcp = { ok: false, skipped: true, reason: 'DNS_FAILED' };
     result.tls = { ok: false, skipped: true, reason: 'DNS_FAILED' };
@@ -133,13 +140,4 @@ async function runJonepsConnectivityDiagnostic() {
   return result;
 }
 
-function authorized(req) {
-  const expected = process.env.PREVIEW_INGEST_TOKEN || '';
-  const supplied = String(req.get('authorization') || '').replace(/^Bearer\\s+/i, '');
-  if (!expected || !supplied) return false;
-  const a = Buffer.from(expected);
-  const b = Buffer.from(supplied);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-module.exports = { runJonepsConnectivityDiagnostic, authorized };
+module.exports = { runJonepsConnectivityDiagnostic };
