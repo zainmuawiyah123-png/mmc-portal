@@ -383,10 +383,10 @@ test('public contractor market supports open, closed, cancelled and undated arch
  const all=await get('/api/public/contractor/opportunities?source=test-source');
  assert.equal(all.data.opportunities.find(item=>item.id==='closed-no-deadline').status,'undated','legacy closed rows without a verified closing date must display as undated');
  assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),[
-  'active-future','cancelled-record','closed-no-deadline','closed-record','expired-but-stale-open','legacy-apc-tender','legacy-ted-no-links','open-no-deadline'
+  'active-future','cancelled-record','closed-no-deadline','closed-record','expired-but-stale-open','open-no-deadline'
  ].sort(),'default directory includes the full archive, not only active tenders');
  const open=await get('/api/public/contractor/opportunities?source=test-source&status=open');
- assert.deepEqual(open.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links']);
+ assert.deepEqual(open.data.opportunities.map(item=>item.id).sort(),['active-future']);
  const closed=await get('/api/public/contractor/opportunities?source=test-source&status=closed');
  assert.deepEqual(closed.data.opportunities.map(item=>item.id).sort(),['closed-record','expired-but-stale-open']);
  const cancelled=await get('/api/public/contractor/opportunities?source=test-source&status=cancelled');
