@@ -16,7 +16,7 @@ function verifyClaims(claims, now = Math.floor(Date.now() / 1000)) {
   if (claims.repository !== REPOSITORY) return false;
   if (claims.ref !== 'refs/heads/main') return false;
   if (claims.workflow_ref !== WORKFLOW + '@refs/heads/main') return false;
-  if (!['schedule', 'workflow_dispatch'].includes(claims.event_name)) return false;
+  if (!['schedule', 'workflow_dispatch', 'push'].includes(claims.event_name)) return false;
   if (!Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + 3600) return false;
   if (!Number.isInteger(claims.iat) || claims.iat > now + 60 || claims.iat < now - 3600) return false;
   if (claims.nbf != null && (!Number.isInteger(claims.nbf) || claims.nbf > now + 60)) return false;
