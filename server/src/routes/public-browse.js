@@ -352,6 +352,9 @@ router.get('/tender-directory-opportunities', async (req,res) => {
       previewLocal:true,documentCount:Number(r.document_count)||0
     }));
 
+    // Include the isolated Apify snapshot in this preview response.
+    // The upstream production dataset remains read-only and is never modified.
+    payload.opportunities=payload.opportunities.concat(extra);
     payload.opportunities.sort((x,y)=>(x.status==='open'?0:1)-(y.status==='open'?0:1)||String(x.closingAt||'9999-12-31').localeCompare(String(y.closingAt||'9999-12-31')));
     payload.count=payload.opportunities.length;
     payload.facets=payload.facets||{countries:{},sources:{}};
