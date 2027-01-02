@@ -149,6 +149,7 @@ function persistJonepsNotices(db,notices,makeUid=uid){
   }
   return {added,updated};
  });
+ return tx(notices);
 }
 
 async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
