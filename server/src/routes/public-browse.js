@@ -176,7 +176,7 @@ router.get('/contractor/opportunities/diagnostics', async (req,res) => {
       if(!response.ok) result.jonepsFeed='http_'+response.status;
       else if(feed.ok!==true||feed.environment!=='test-only'||!Array.isArray(feed.records)) result.jonepsFeed='invalid_feed';
       else {
-        const records=feed.records.filter(r=>String(r.source_key||'')==='joneps');
+        const records=feed.records.filter(r=>r&&String(r.external_id||'').trim()&&String(r.title||'').trim());
         result.jonepsFeed='ok';
         result.jonepsFeedCount=records.length;
         if(result.combinedCount!==null) result.combinedCount=result.baseApiCount+records.length;
