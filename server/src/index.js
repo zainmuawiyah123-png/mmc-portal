@@ -155,6 +155,9 @@ function createApp() {
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
   app.use('/api/public', publicBrowseRoutes);
+  if (process.env.JONEPS_ONLY_TEST === 'true') {
+    app.use('/api/diagnostics', require('./routes/joneps-connectivity-diagnostic'));
+  }
   app.get('/api/health', (req, res) => {
     const db = require('./db').getDB();
     const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
