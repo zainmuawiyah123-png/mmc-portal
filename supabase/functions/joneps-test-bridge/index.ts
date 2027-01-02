@@ -33,7 +33,7 @@ Deno.serve(async (req: Request) => {
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!bearer) {
     return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
       status: 401,
