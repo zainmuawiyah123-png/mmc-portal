@@ -152,14 +152,13 @@ function persistJonepsNotices(db,notices,makeUid=uid){
  return tx(notices);
 }
 
-async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage}={}){
+async function syncJONEPS({maxPages=100,fetchPage=fetchJonepsPage,db=getDB()}={}){
  const firstHtml=await fetchPage(LIST_URL);
  const pageUrls=extractPageUrls(firstHtml,maxPages).slice(0,Math.min(100,Math.max(1,maxPages)));
  const htmlPages=[firstHtml];
  for(const url of pageUrls.slice(1))htmlPages.push(await fetchPage(url));
  const notices=[...new Map(htmlPages.flatMap(parseJonepsRows).map(n=>[n.id,n])).values()];
  if(!notices.length)throw new Error('JONEPS page loaded but no recognizable tender rows were found; importer stopped without changing records.');
- const db=getDB();
  const persisted=persistJonepsNotices(db,notices);
  return {...persisted,received:notices.length,normalized:notices.length,source:'joneps',sourceUrl:LIST_URL};
 }
