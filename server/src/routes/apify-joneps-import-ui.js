@@ -92,6 +92,32 @@ router.get('/results', async (req, res) => {
   res.type('html').send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>عطاءات JONEPS المستوردة</title><style>body{font-family:Arial,sans-serif;margin:24px;background:#f5f7fa;color:#172b4d}h1{font-size:24px}p{line-height:1.8}table{border-collapse:collapse;width:100%;background:white}th,td{border:1px solid #d8e0e8;padding:9px;text-align:right;vertical-align:top}th{background:#eaf0f5}td:nth-child(2){min-width:220px}a{color:#086788}.doc{display:block;margin:3px 0}.muted{color:#777}@media(max-width:800px){main{overflow:auto}table{min-width:1050px}}</style><main><h1>سجلات JONEPS المستوردة إلى بيئة الاختبار</h1><p>عدد السجلات: <b>'+rows.length+'</b>. هذه شاشة قراءة فقط، ولا تعدّل حالة أي عطاء أو تاريخ. «مستبعد من السوق» يعني أن شرط السوق الحالي لا يعتبره مفتوحاً بتاريخ إغلاق صالح لم ينتهِ.</p><p><a href="/tools/apify-joneps/">العودة إلى صفحة الاستيراد</a></p><table><thead><tr><th>رقم العطاء</th><th>العنوان</th><th>الجهة</th><th>النشر</th><th>الإغلاق</th><th>الحالة</th><th>الوثائق</th><th>حالة العرض</th><th>المصدر</th><th>روابط الوثائق</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></main></html>');
 });
 
+router.get('/auth-check', async (req, res) => {
+  if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
+  const token = String(process.env.PREVIEW_INGEST_TOKEN || '');
+  if (!token) return res.status(503).json({ok:false,error:'sender_token_missing'});
+  try {
+    const response = await fetch('https://mmc-portal-preview.onrender.com/api/ingest/tenders/batch', {
+      method:'POST',
+      headers:{'content-type':'application/json',authorization:'Bearer '+token},
+      body:JSON.stringify({records:[]}),
+      signal:AbortSignal.timeout(15000)
+    });
+    const data = await response.json().catch(()=>({}));
+    return res.setHeader('Cache-Control','no-store').status(200).json({
+      ok:true,
+      target:'preview-only',
+      receiverHttpStatus:response.status,
+      authentication:response.status===400?'accepted':'not_confirmed',
+      receiverError:String(data.error||'').slice(0,100),
+      recordsSent:0,
+      productionTouched:false
+    });
+  } catch (error) {
+    return res.status(502).json({ok:false,error:'diagnostic_request_failed',detail:String(error.message||error).slice(0,160),recordsSent:0,productionTouched:false});
+  }
+});
+
 router.get('/publish-preview', async (req, res) => {
   if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
   if (req.query.confirm !== 'MMC-JONEPS-PREVIEW') {
