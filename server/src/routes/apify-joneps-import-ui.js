@@ -52,6 +52,36 @@ btn.onclick=async()=>{btn.disabled=true;try{
 </script></body></html>`);
 });
 
+router.get('/preview-feed', async (req, res) => {
+  if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
+  const expected = String(process.env.PREVIEW_INGEST_TOKEN || '');
+  const auth = String(req.get('authorization') || '');
+  const supplied = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  const left = Buffer.from(supplied, 'utf8');
+  const right = Buffer.from(expected, 'utf8');
+  if (!expected || left.length !== right.length || !left.length || !require('crypto').timingSafeEqual(left, right)) {
+    return res.status(401).json({ ok:false, error:'unauthorized' });
+  }
+  const bridgeUrl = String(process.env.JONEPS_TEST_BRIDGE_URL || '').trim();
+  const bridgeToken = String(process.env.JONEPS_TEST_BRIDGE_TOKEN || '');
+  if (!bridgeUrl || !bridgeToken) return res.status(503).json({ ok:false, error:'test_storage_not_configured' });
+  try {
+    const response = await fetch(bridgeUrl, {
+      headers:{ authorization:'Bearer ' + bridgeToken, accept:'application/json' },
+      signal:AbortSignal.timeout(20000)
+    });
+    const data = await response.json();
+    if (!response.ok || data.ok !== true || !Array.isArray(data.records)) {
+      return res.status(502).json({ ok:false, error:'test_storage_read_failed' });
+    }
+    res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+    res.setHeader('X-MMC-Data-Source','isolated-joneps-test-supabase');
+    return res.json({ ok:true, environment:'test-only', readOnly:true, count:data.records.length, records:data.records });
+  } catch (_) {
+    return res.status(502).json({ ok:false, error:'test_storage_unavailable' });
+  }
+});
+
 router.get('/results', async (req, res) => {
   if (process.env.JONEPS_ONLY_TEST !== 'true') return res.sendStatus(404);
   const bridgeUrl = String(process.env.JONEPS_TEST_BRIDGE_URL || '').trim();
