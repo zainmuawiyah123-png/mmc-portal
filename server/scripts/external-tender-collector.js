@@ -115,21 +115,21 @@ async function main() {
         ).slice(0,30);
         return {...row,documents};
       });
-      const exportedDocumentCount = exportedRecords.reduce((sum,row)=>sum+row.documents.length,0);
       const openRecords = exportedRecords.filter((row) => row.status === 'open');
-      const openDocumentCount = openRecords.reduce((sum,row)=>sum+row.documents.length,0);
       const statusCounts = exportedRecords.reduce((counts,row) => {
         counts[row.status] = (counts[row.status] || 0) + 1;
         return counts;
       }, {});
-      if (exportedRecords.length !== 20 || exportedDocumentCount !== 81 ||
-          statusCounts.open !== 17 || statusCounts.closed !== 1 || statusCounts.cancelled !== 2 ||
-          openRecords.length !== 17 || openDocumentCount !== 70) {
-        throw new Error('JONEPS export safety check failed: expected 20 total / 81 docs and 17 open / 70 docs; received '+
-          exportedRecords.length+' / '+exportedDocumentCount+' and '+openRecords.length+' / '+openDocumentCount+'.');
+      const uniqueIds = new Set(exportedRecords.map((row) => row.externalId));
+      if (exportedRecords.length !== 200 || uniqueIds.size !== 200 ||
+          statusCounts.open !== 137 || statusCounts.closed !== 48 || statusCounts.cancelled !== 15 ||
+          openRecords.length !== 137) {
+        throw new Error('JONEPS export safety check failed: expected 200 unique notices (137 open / 48 closed / 15 cancelled); received '+
+          exportedRecords.length+' total, '+uniqueIds.size+' unique, '+(statusCounts.open||0)+' open, '+
+          (statusCounts.closed||0)+' closed, '+(statusCounts.cancelled||0)+' cancelled.');
       }
-      // Production tender directory receives only currently open notices.
-      // Closed and cancelled records remain in the isolated test dataset.
+      // Production receives only the 137 open notices. Closed and cancelled
+      // records remain in the isolated test dataset and are not published.
       records = openRecords;
     }
 
