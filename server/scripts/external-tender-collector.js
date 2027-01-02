@@ -23,8 +23,8 @@ function validateTargetUrl(value) {
 async function main() {
   const portalUrl = validateTargetUrl(process.env.PORTAL_URL);
   const isProductionTarget = new URL(portalUrl).hostname === 'mmc-portal-1.onrender.com';
-  const bearerToken = isProductionTarget ? process.env.OIDC_TOKEN : process.env.INGEST_TOKEN;
-  if (!bearerToken) {
+  const ingestToken = isProductionTarget ? process.env.OIDC_TOKEN : process.env.INGEST_TOKEN;
+  if (!ingestToken) {
     throw new Error(isProductionTarget
       ? 'OIDC_TOKEN is required for the production target.'
       : 'INGEST_TOKEN is required for an isolated test target.');
@@ -91,7 +91,8 @@ async function main() {
       ).slice(0,30)
     }));
     if (importTestExport) {
-      const exportToken = bearerToken;
+      const exportToken = process.env.OIDC_TOKEN;
+      if (!exportToken) throw new Error('OIDC_TOKEN is required to read the approved JONEPS test export.');
       if (!exportToken) throw new Error('OIDC_TOKEN is required for test export import.');
       const exportUrl = new URL(importTestExport);
       if (exportUrl.protocol !== 'https:' || exportUrl.hostname !== 'ajnjwyrqcfwqwpnyfhgv.supabase.co' ||
@@ -140,7 +141,7 @@ async function main() {
     for (let i=0;i<records.length;i+=10) {
       const response = await fetch(new URL('/api/ingest/tenders/batch',portalUrl),{
         method:'POST',
-        headers:{'content-type':'application/json','authorization':'Bearer '+bearerToken},
+        headers:{'content-type':'application/json','authorization':'Bearer '+ingestToken},
         body:JSON.stringify({records:records.slice(i,i+10)})
       });
       const body = await response.json().catch(()=>({}));
