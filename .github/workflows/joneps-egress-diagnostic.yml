@@ -1,5 +1,6 @@
 name: JONEPS external egress diagnostic
 on:
+  workflow_dispatch:
   push:
     branches:
       - diagnostics/joneps-egress-check
