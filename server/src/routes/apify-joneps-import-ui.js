@@ -79,7 +79,7 @@ router.get('/results', async (req, res) => {
       try { parsed = new URL(rawUrl); } catch (_) { return ''; }
       if (parsed.protocol !== 'https:' ||
           !['www.joneps.gov.jo','joneps.gov.jo'].includes(parsed.hostname.toLowerCase()) ||
-          !/^\\/um\\/attachment\\/[A-Za-z0-9-]+\\/download$/.test(parsed.pathname)) return '';
+          !/^\/um\/attachment\/[A-Za-z0-9-]+\/download$/.test(parsed.pathname)) return '';
       const label = esc(doc.label || ('وثيقة ' + (index + 1)));
       return '<a class="doc" href="'+esc(parsed.toString())+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
     }).filter(Boolean);
