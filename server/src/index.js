@@ -155,6 +155,9 @@ function createApp() {
   /* ---------------- API ---------------- */
   // Strictly read-only, sanitized public listings; protected routers remain unchanged.
   app.use('/api/public', publicBrowseRoutes);
+  if (process.env.JONEPS_ONLY_TEST === 'true') {
+    app.use('/api/diagnostics', require('./routes/joneps-connectivity-diagnostic'));
+  }
   app.get('/api/health', (req, res) => {
     const db = require('./db').getDB();
     const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
@@ -207,6 +210,7 @@ function createApp() {
   app.use('/api/post-award', postAwardAttachmentRoutes);
   app.use('/api/opportunities', opportunitiesRoutes);
   app.use('/api/ingest/tenders', tenderIngestRoutes);
+  app.use('/tools/apify-joneps', require('./routes/apify-joneps-import-ui'));
   app.use('/api/procurement', procurementRoutes);
   app.use('/api/consulting', consultingRoutes);
   app.use('/api/consulting-erp', consultingErpRoutes);
@@ -485,8 +489,8 @@ function start() {
   // bootstrap it separately here: with scheduled sync disabled that would
   // crawl and persist the same official notices twice on every deploy.
 
-  // Keep the existing production JPMC snapshot import; the isolated MMC AI preview must not touch tender data.
-  if (!process.env.MMC_AI_PREVIEW_PUBLIC) {
+  // Keep curated JPMC bootstrap on normal environments only. The Apify-only test service must remain isolated.
+  if (process.env.JONEPS_ONLY_TEST !== 'true' && !process.env.MMC_AI_PREVIEW_PUBLIC) {
     const jpmcSyncStartedAt = Date.now();
     try {
       const result = require('./lib/jpmc-curated-sync').syncJPMCCurated();
@@ -528,7 +532,9 @@ function start() {
     // fallback only when scheduled opportunity sync is explicitly disabled.
     // Isolated MMC AI preview must never run tender ingestion, even as a one-shot startup fallback.
     // Its temporary database is for MMC AI acceptance only; production sync remains on its own service.
-    if (process.env.MMC_AI_PREVIEW_PUBLIC) {
+    if (process.env.JONEPS_ONLY_TEST === 'true') {
+      console.log('[joneps-only-test] all automatic tender startup sync skipped; isolated Apify ingest only');
+    } else if (process.env.MMC_AI_PREVIEW_PUBLIC) {
       console.log('[mmc-ai-preview] tender startup sync skipped; isolated preview database only');
     } else if (!config.OPPORTUNITY_SYNC_ENABLED) {
       setTimeout(async () => {

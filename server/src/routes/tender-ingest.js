@@ -101,13 +101,26 @@ router.post('/batch', async (req, res) => {
   const auth = String(req.get('authorization') || '');
   const supplied = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (config.IS_PROD) {
+    // Explicit host-bound token for manual Apify JSON imports.
+    // Each isolated test service must have its own secret; never configure it in production.
+    const previewHost = String(process.env.PREVIEW_INGEST_HOST || '').trim().toLowerCase();
+    const requestHost = String(req.get('host') || '').trim().toLowerCase();
+    const previewToken = String(process.env.PREVIEW_INGEST_TOKEN || '');
+    const previewAuthorized = Boolean(
+      ['mmc-portal-preview.onrender.com', 'mmc-apify-joneps-test.onrender.com'].includes(previewHost) &&
+      requestHost === previewHost &&
+      previewToken &&
+      safeEqual(supplied, previewToken)
+    );
     let verified = false;
-    try {
-      verified = await verifyGitHubActionsToken(supplied);
-    } catch (_) {
-      verified = false;
+    if (!previewAuthorized) {
+      try {
+        verified = await verifyGitHubActionsToken(supplied);
+      } catch (_) {
+        verified = false;
+      }
     }
-    if (!verified) return res.status(401).json({ ok:false, error:'unauthorized' });
+    if (!previewAuthorized && !verified) return res.status(401).json({ ok:false, error:'unauthorized' });
   } else {
     const expected = config.INGEST_TOKEN;
     if (!expected) return res.status(503).json({ ok:false, error:'ingestion is not configured' });
@@ -118,6 +131,24 @@ router.post('/batch', async (req, res) => {
   }
   try {
     const records = req.body.records.map(normalizeRecord);
+    // The isolated JONEPS test service stores imported records in durable Supabase storage.
+    // Other sources and all non-test services retain the existing SQLite ingest path.
+    if (process.env.JONEPS_ONLY_TEST === 'true' && records.every((row) => row.sourceKey === 'joneps')) {
+      const bridgeUrl = String(process.env.JONEPS_TEST_BRIDGE_URL || '').trim();
+      const bridgeToken = String(process.env.JONEPS_TEST_BRIDGE_TOKEN || '');
+      if (!bridgeUrl || !bridgeToken) return res.status(503).json({ ok:false, error:'durable JONEPS test storage is not configured' });
+      const bridgeResponse = await fetch(bridgeUrl, {
+        method:'POST',
+        headers:{ 'content-type':'application/json', authorization:'Bearer ' + bridgeToken },
+        body:JSON.stringify({ records })
+      });
+      const bridgeData = await bridgeResponse.json().catch(() => ({}));
+      if (!bridgeResponse.ok || bridgeData.ok !== true) {
+        return res.status(502).json({ ok:false, error:'durable JONEPS storage rejected the batch', detail:clean(bridgeData.error || bridgeResponse.statusText,200) });
+      }
+      res.setHeader('Cache-Control','no-store');
+      return res.json({ ok:true, ...bridgeData });
+    }
     const result = upsertIngestBatch(getDB(), records);
     res.setHeader('Cache-Control','no-store');
     return res.json({ ok:true, ...result });
