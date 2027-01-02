@@ -1,0 +1,32 @@
+name: JONEPS external egress diagnostic
+on:
+  push:
+    branches:
+      - diagnostics/joneps-egress-check
+    paths:
+      - .github/workflows/joneps-egress-diagnostic.yml
+permissions:
+  contents: read
+jobs:
+  connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Resolve JONEPS IPv4
+        shell: bash
+        run: |
+          set +e
+          getent ahostsv4 www.joneps.gov.jo
+      - name: Test HTTPS connection once
+        shell: bash
+        run: |
+          set +e
+          curl -4 -sS -L \
+            --connect-timeout 10 \
+            --max-time 25 \
+            -o /dev/null \
+            -w 'http_code=%{http_code}\nremote_ip=%{remote_ip}\ntime_namelookup=%{time_namelookup}\ntime_connect=%{time_connect}\ntime_appconnect=%{time_appconnect}\nssl_verify_result=%{ssl_verify_result}\nerrormsg=%{errormsg}\n' \
+            'https://www.joneps.gov.jo/ep/invt/selectListTendInvitAL.do?searchTendStatusCd=Opened'
+          code=$?
+          echo "curl_exit_code=$code"
+          exit 0
