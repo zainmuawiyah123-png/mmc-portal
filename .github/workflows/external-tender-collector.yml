@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       import_test_export:
-        description: 'Import the validated JONEPS test batch (20 notices / 81 documents)'
+        description: 'Import the latest validated JONEPS batch already stored in Supabase'
         required: true
         type: boolean
         default: false
@@ -51,6 +51,6 @@ jobs:
           PORTAL_URL: https://mmc-portal-1.onrender.com
           ALLOW_PRODUCTION_TARGET: 'true'
           COLLECTOR_SOURCE_KEYS: joneps
-          JONEPS_TEST_EXPORT_URL: ${{ inputs.import_test_export && 'https://ajnjwyrqcfwqwpnyfhgv.supabase.co/functions/v1/joneps-test-bridge?format=export' || '' }}
+          JONEPS_TEST_EXPORT_URL: ${{ (github.event_name == 'schedule' || inputs.import_test_export) && 'https://ajnjwyrqcfwqwpnyfhgv.supabase.co/functions/v1/joneps-test-bridge?format=export' || '' }}
           OIDC_TOKEN: ${{ steps.oidc.outputs.oidc_token }}
         run: node scripts/external-tender-collector.js
