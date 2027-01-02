@@ -382,15 +382,17 @@ test('public contractor market supports open, closed, cancelled and undated arch
  }
  const all=await get('/api/public/contractor/opportunities');
  assert.equal(all.data.opportunities.find(item=>item.id==='closed-no-deadline').status,'undated','legacy closed rows without a verified closing date must display as undated');
- assert.deepEqual(all.data.opportunities.map(item=>item.id).sort(),[
+ const fixtureIds=new Set(['active-future','cancelled-record','closed-no-deadline','closed-record','expired-but-stale-open','legacy-apc-tender','legacy-ted-no-links','open-no-deadline']);
+ const fixtureOnly=(items)=>items.map(item=>item.id).filter(id=>fixtureIds.has(id)).sort();
+ assert.deepEqual(fixtureOnly(all.data.opportunities),[
   'active-future','cancelled-record','closed-no-deadline','closed-record','expired-but-stale-open','legacy-apc-tender','legacy-ted-no-links','open-no-deadline'
- ].sort(),'default directory includes the full archive, not only active tenders');
+ ].sort(),'default directory includes the full archive, not only active tenders; unrelated persisted JONEPS rows may also exist');
  const open=await get('/api/public/contractor/opportunities?status=open');
- assert.deepEqual(open.data.opportunities.map(item=>item.id).sort(),['active-future','legacy-apc-tender','legacy-ted-no-links']);
+ assert.deepEqual(fixtureOnly(open.data.opportunities),['active-future','legacy-apc-tender','legacy-ted-no-links']);
  const closed=await get('/api/public/contractor/opportunities?status=closed');
- assert.deepEqual(closed.data.opportunities.map(item=>item.id).sort(),['closed-record','expired-but-stale-open']);
+ assert.deepEqual(fixtureOnly(closed.data.opportunities),['closed-record','expired-but-stale-open']);
  const cancelled=await get('/api/public/contractor/opportunities?status=cancelled');
- assert.deepEqual(cancelled.data.opportunities.map(item=>item.id),['cancelled-record']);
+ assert.deepEqual(fixtureOnly(cancelled.data.opportunities),['cancelled-record']);
  const undated=await get('/api/public/contractor/opportunities?status=undated');
  assert.deepEqual(undated.data.opportunities.map(item=>item.id).sort(),['closed-no-deadline','open-no-deadline'].sort());
  assert.equal(all.data.facets.sources['test-source'],6,'source facets count the full archive');

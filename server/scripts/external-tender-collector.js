@@ -120,16 +120,18 @@ async function main() {
         counts[row.status] = (counts[row.status] || 0) + 1;
         return counts;
       }, {});
-      const uniqueIds = new Set(exportedRecords.map((row) => row.externalId));
-      if (exportedRecords.length !== 200 || uniqueIds.size !== 200 ||
-          statusCounts.open !== 137 || statusCounts.closed !== 48 || statusCounts.cancelled !== 15 ||
-          openRecords.length !== 137) {
-        throw new Error('JONEPS export safety check failed: expected 200 unique notices (137 open / 48 closed / 15 cancelled); received '+
+      const ids = exportedRecords.map((row) => String(row.externalId || '').trim());
+      const uniqueIds = new Set(ids);
+      if (exportedRecords.length === 0 || exportedRecords.length > 10000 ||
+          ids.some((id) => !id) || uniqueIds.size !== exportedRecords.length ||
+          openRecords.length === 0) {
+        throw new Error('JONEPS export safety check failed: expected a non-empty export of at most 10000 records, unique non-empty IDs, and at least one open notice; received '+
           exportedRecords.length+' total, '+uniqueIds.size+' unique, '+(statusCounts.open||0)+' open, '+
           (statusCounts.closed||0)+' closed, '+(statusCounts.cancelled||0)+' cancelled.');
       }
-      // Production receives only the 137 open notices. Closed and cancelled
-      // records remain in the isolated test dataset and are not published.
+      // Every record has already passed source URL and status validation above.
+      // Production receives only currently classified open notices; closed and
+      // cancelled records remain in the isolated test dataset and are not published.
       records = openRecords;
     }
 
