@@ -3,6 +3,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { getDB, uid } = require('../db');
 const config = require('../config');
+const A = require('../lib/auth');
 const { SOURCE_HOSTS, isAllowedPublicDocumentUrl } = require('../lib/public-tender-documents');
 
 const router = express.Router();
@@ -96,6 +97,66 @@ function upsertIngestBatch(db, records) {
 }
 
 const { verifyGitHubActionsToken } = require('../lib/github-actions-oidc');
+
+
+/**
+ * Read-only diagnostics for the isolated preview opportunity feed.
+ * Available only on the preview hostname to authenticated MMC admins.
+ */
+router.get('/diagnostics', A.requireAuth, A.requireRole('admin'), (req, res) => {
+  const host = String(req.get('host') || '').trim().toLowerCase();
+  const configuredPreviewHost = String(process.env.PREVIEW_INGEST_HOST || '').trim().toLowerCase();
+  if (host !== 'mmc-portal-preview.onrender.com' || configuredPreviewHost !== host) {
+    return res.status(404).json({ ok:false, error:'not_found' });
+  }
+  try {
+    const db = getDB();
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Amman' }).format(new Date());
+    const totals = db.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS status_open,
+        SUM(CASE WHEN status='closed' THEN 1 ELSE 0 END) AS status_closed,
+        SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS status_cancelled,
+        SUM(CASE WHEN status='draft' THEN 1 ELSE 0 END) AS status_draft,
+        SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)>=? THEN 1 ELSE 0 END) AS visible_open,
+        SUM(CASE WHEN status='open' AND closing_at IS NULL THEN 1 ELSE 0 END) AS open_missing_closing,
+        SUM(CASE WHEN status='open' AND closing_at IS NOT NULL AND substr(closing_at,1,10)<? THEN 1 ELSE 0 END) AS open_past_closing
+      FROM tender_opportunities WHERE source_key='joneps'
+    `).get(today, today);
+    const documents = db.prepare(`
+      SELECT COUNT(*) AS total FROM tender_opportunity_public_documents d
+      JOIN tender_opportunities o ON o.id=d.opportunity_id WHERE o.source_key='joneps'
+    `).get().total;
+    const byStatus = db.prepare(`
+      SELECT status, COUNT(*) AS count FROM tender_opportunities
+      WHERE source_key='joneps' GROUP BY status ORDER BY status
+    `).all();
+    const byClosingDate = db.prepare(`
+      SELECT CASE
+        WHEN closing_at IS NULL OR trim(closing_at)='' THEN 'missing'
+        WHEN substr(closing_at,1,10) < ? THEN 'past'
+        ELSE 'today_or_future'
+      END AS bucket, COUNT(*) AS count
+      FROM tender_opportunities WHERE source_key='joneps'
+      GROUP BY bucket ORDER BY bucket
+    `).all(today);
+    const recent = db.prepare(`
+      SELECT COUNT(*) AS total FROM tender_opportunities
+      WHERE source_key='joneps' AND imported_at >= unixepoch()-86400
+    `).get().total;
+    res.setHeader('Cache-Control','no-store');
+    return res.json({
+      ok:true, readOnly:true, environment:'preview-only', todayAmman:today,
+      joneps: {
+        ...Object.fromEntries(Object.entries(totals).map(([k,v]) => [k, Number(v)||0])),
+        documents:Number(documents)||0, importedLast24Hours:Number(recent)||0,
+        byStatus, byClosingDate
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ ok:false, error:'diagnostics_failed', detail:clean(err.message,240) });
+  }
+});
 
 router.post('/batch', async (req, res) => {
   const auth = String(req.get('authorization') || '');
