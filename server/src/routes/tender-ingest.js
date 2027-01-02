@@ -140,16 +140,12 @@ router.get('/diagnostics', A.requireAuth, A.requireRole('admin'), (req, res) => 
       FROM tender_opportunities WHERE source_key='joneps'
       GROUP BY bucket ORDER BY bucket
     `).all(today);
-    const recent = db.prepare(`
-      SELECT COUNT(*) AS total FROM tender_opportunities
-      WHERE source_key='joneps' AND imported_at >= unixepoch()-86400
-    `).get().total;
     res.setHeader('Cache-Control','no-store');
     return res.json({
       ok:true, readOnly:true, environment:'preview-only', todayAmman:today,
       joneps: {
         ...Object.fromEntries(Object.entries(totals).map(([k,v]) => [k, Number(v)||0])),
-        documents:Number(documents)||0, importedLast24Hours:Number(recent)||0,
+        documents:Number(documents)||0,
         byStatus, byClosingDate
       }
     });
