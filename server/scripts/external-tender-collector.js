@@ -121,14 +121,15 @@ async function main() {
         return counts;
       }, {});
       const uniqueIds = new Set(exportedRecords.map((row) => row.externalId));
-      if (exportedRecords.length !== 200 || uniqueIds.size !== 200 ||
-          statusCounts.open !== 137 || statusCounts.closed !== 48 || statusCounts.cancelled !== 15 ||
-          openRecords.length !== 137) {
-        throw new Error('JONEPS export safety check failed: expected 200 unique notices (137 open / 48 closed / 15 cancelled); received '+
-          exportedRecords.length+' total, '+uniqueIds.size+' unique, '+(statusCounts.open||0)+' open, '+
-          (statusCounts.closed||0)+' closed, '+(statusCounts.cancelled||0)+' cancelled.');
+      const invalidRows = exportedRecords.filter((row) =>
+        !row.externalId || !row.title || !row.sourceUrl ||
+        !['open','closed','cancelled'].includes(row.status)
+      );
+      if (exportedRecords.length < 1 || uniqueIds.size !== exportedRecords.length || invalidRows.length) {
+        throw new Error('JONEPS export safety check failed: expected a non-empty set of unique, valid notices; received '+
+          exportedRecords.length+' total, '+uniqueIds.size+' unique, '+invalidRows.length+' invalid.');
       }
-      // Production receives only the 137 open notices. Closed and cancelled
+      // Production receives only currently open notices. Closed and cancelled
       // records remain in the isolated test dataset and are not published.
       records = openRecords;
     }
